@@ -1,8 +1,8 @@
 # Flashpoint Noctropolis VID
 
-Container with reader, writer and indexed encoder for version 2. All multibyte fields are little endian. The recovered on-disk rules for version 1 and palette-less overlays are below.
+Container with reader and writer for versions 1 and 2, and an indexed encoder that writes version 2. All multibyte fields are little endian. The rules for version 1 and palette-less overlays are below; the reader follows them and matches their regression vectors.
 
-Header: 15 bytes; VID followed by NUL, version byte 2, frame count (u16), width (u16), height (u16), regular frame delay (u16, in 1/60-second ticks), and an unidentified u16 preserved verbatim. Width, height and delay must be positive. The Bethesda VID probe in FFmpeg accepts exactly the same signature and version, and Access VID has the same documented header and chunk IDs. There is no established producer-specific discriminator; the probe identifies the version-2 VID family, not the originating game. A compatible file from another producer may be accepted; exclusive identification must remain unverified. The probe also requires a nonzero frame delay, which ScummVM refuses and Bethesda VID permits; the Bethesda VID probe in turn requires its final header word to be 14, so a Bethesda movie with that word is detected as Bethesda VID first.
+Header: 15 bytes; VID followed by NUL, version byte 1 or 2, frame count (u16), width (u16), height (u16), regular frame delay (u16, in 1/60-second ticks), and an unidentified u16 preserved verbatim. Width, height and delay must be positive. The Bethesda VID probe in FFmpeg accepts exactly the same signature and version, and Access VID has the same documented header and chunk IDs. There is no established producer-specific discriminator; the probe identifies the version-2 VID family, not the originating game. A compatible file from another producer may be accepted; exclusive identification must remain unverified. The probe also requires a nonzero frame delay, which ScummVM refuses and Bethesda VID permits; the Bethesda VID probe in turn requires its final header word to be 14, so a Bethesda movie with that word is detected as Bethesda VID first.
 
 Chunk boundaries:
 - 00: u16 frame delay/sync followed by width × height palette indices.
@@ -11,7 +11,7 @@ Chunk boundaries:
 - 03: u16 delay/sync, full raster runs; no terminator.
 - 04: same as 01 with a u16 starting row after delay/sync. A starting row equal to the height (seen in C23903.VID) is an empty picture with no runs and no terminator; larger rows are refused.
 - 7C: u16 sync, VOC time constant byte, u16 sample count, unsigned mono PCM bytes.
-- 7D: u16 sample count and PCM bytes; requires preceding 7C.
+- 7D: u16 sample count and PCM bytes. It may precede the first 7C (BOOTH3.VID), but a file with 7D chunks needs some 7C to state the rate.
 - 14: end marker. Physical EOF at a chunk boundary also ends the walk. Some demo movies end with a doubled marker (14 14), so trailing bytes are accepted only when every one of them is 0x14.
 
 Run counts are the low seven bits. Low-bit commands carry that many literal pixels; high-bit commands skip pixels for delta frames or carry one fill value for full RLE frames. Runs cannot exceed the remaining raster. Zero terminates delta frames only. Unknown chunk types and truncated chunks are refused rather than guessed. No on-disk seek index is defined.
@@ -20,19 +20,19 @@ Video packets carry complete typed chunks, including palettes, with picture time
 
 ## Real files
 
-The demos contain 128×100 movies with sound and a 320×200 EALOGO without sound. These use delay 4 (15 fps) and final header words 12 and 14, respectively. Bethesda VID uses 14 and the detector gives Bethesda priority on that value, so the writer defaults to 12. The larger scene overlays also use word 4. The current reader refuses the version-1 clips and the leading audio continuations in `BOOTH3.VID`.
+The demos contain 128×100 movies with sound and a 320×200 EALOGO without sound. These use delay 4 (15 fps) and final header words 12 and 14, respectively. Bethesda VID uses 14 and the detector gives Bethesda priority on that value, so the writer defaults to 12. The larger scene overlays also use word 4. The reader takes the five version-1 clips and `BOOTH3.VID`'s leading audio continuations; all 131 demo movies are read and remux byte for byte.
 
 ## Writer and encoder
 
 Rung 2 (ScummVM GPL player as behavioural reference, MultimediaWiki), with FFmpeg's LGPL `bethsoftvid` decoder used as the independent oracle, since it shares chunk types 01–04 and the palette chunk. No code is copied.
 
-`NoctropolisVidWriter` takes one `VID ` video stream and an optional unsigned 8-bit mono PCM stream whose rate equals 1000000 / (256 − tc) for an integer tc. It takes the 15-byte header from the container private data when present, after validating it. Otherwise it needs a 1/60 time base with an integral delay and writes word 12. Each video packet must be exactly one chunk that the reader accepts. Pictures must arrive at n × delay with duration delay. Audio packets keep a 7C/7D chunk prefix from their private data when present; otherwise the writer emits 7C (sync 0, tc) for the first chunk and 7D after that, in chunks of at most 65535 bytes, interleaved by timestamp. Finish appends 14 and patches the frame count. Packet copy of the demo movies is byte-identical.
+`NoctropolisVidWriter` keeps a source header of version 1 or 2 and checks picture chunks by that version's rules. It takes one `VID ` video stream and an optional unsigned 8-bit mono PCM stream whose rate equals 1000000 / (256 − tc) for an integer tc. It takes the 15-byte header from the container private data when present, after validating it. Otherwise it needs a 1/60 time base with an integral delay and writes word 12. Each video packet must be exactly one chunk that the reader accepts. Pictures must arrive at n × delay with duration delay. Audio packets keep a 7C/7D chunk prefix from their private data when present; otherwise the writer emits 7C (sync 0, tc) for the first chunk and 7D after that, in chunks of at most 65535 bytes, interleaved by timestamp. Finish appends 14 and patches the frame count. Packet copy of the demo movies is byte-identical.
 
 `NoctropolisVidEncoder` sets delay = round(60 / fps), defaulting to 4. Input may be indexed or RGB. Used palette entries must be six-bit representable, and at most 256 colours may be live at once. Slots unused by the current picture are recycled. A palette chunk precedes any picture whose palette changed. Each picture is then the smallest of: type 03 (fill runs of 3 or more), type 00 (raw), type 01 (delta from row 0), or type 04 (delta from the first changed row). Type 00 and 03 pictures are marked as key frames. An unchanged picture is the four-byte type-01 chunk with only the terminator.
 
 ## Observable behavior
 
-Given a version-2 header and all known chunk kinds, when demuxed, then frame count, dimensions, nominal time base, chunk boundaries, palette data and PCM sample positions are preserved. Given invalid signature/version, truncated chunks, raster overruns or unknown types, then probe rejects the signature or the reader refuses the malformed data. Given a palette update, then it does not increment the picture count. Given raw, delta, fill and partial frames, when decoded in order, then unchanged pixels survive and each returned image retains its own palette and indices.
+Given a version-2 header and all known chunk kinds, when demuxed, then frame count, dimensions, nominal time base, chunk boundaries, palette data and PCM sample positions are preserved. Given invalid signature/version, truncated chunks, raster overruns or unknown types, then probe rejects the signature or the reader refuses the malformed data. Given a version-1 delta whose last run passes the raster's end, then only the remaining pixels are taken and no terminator follows; version 2 refuses the same bytes. Given 7D chunks before the first 7C, then they are kept in order; given 7D chunks and no 7C, then the file is refused. Given the demo movies of the regression table, then pictures, PCM and digests match and packet copy reproduces each file. Given a palette update, then it does not increment the picture count. Given raw, delta, fill and partial frames, when decoded in order, then unchanged pixels survive and each returned image retains its own palette and indices.
 
 ## Evidence
 
