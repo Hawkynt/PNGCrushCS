@@ -75,6 +75,9 @@ internal sealed class H264SliceHeader {
     if (sps.SeparateColourPlaneFlag)
       reader.Skip(2);
     header.FrameNum = reader.ReadBits(sps.Log2MaxFrameNum);
+    if (!sps.FrameMbsOnlyFlag && reader.ReadBit() != 0)
+      throw new NotSupportedException(
+        "This H.264 slice sets field_pic_flag, so its picture is a single field. Field picture reconstruction is not implemented.");
     if (header.IdrPicFlag)
       header.IdrPicId = reader.ReadUnsignedExpGolomb();
 

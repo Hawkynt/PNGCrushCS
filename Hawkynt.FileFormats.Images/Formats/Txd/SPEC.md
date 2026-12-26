@@ -1,7 +1,6 @@
 # RenderWare Texture Dictionary (TXD)
 
-Issue #749. Read and write. PC (D3D8, D3D9), Xbox and PS2 native textures are decoded; GameCube
-native textures are kept but refused by name.
+Issue #749. Read and write. PC (D3D8, D3D9), Xbox, PS2 and GameCube native textures are decoded.
 
 ## Sources
 
@@ -16,6 +15,12 @@ native textures are kept but refused by name.
 - **Rung 1 (oracle):** FFmpeg's `libavcodec/txd.c` (LGPL-2.1) decodes D3D8/D3D9 8888, PAL8 and
   DXT1/3; used as oracle only, nothing converted.
 - The Xbox Z-order unswizzle reuses `Formats/XboxXpr/XboxSwizzle` (already in the repository).
+- **Rung 2 (GameCube, spec only):** Magic.TXD's rwlib (`vendor/rwlib/src/txdread.gc.cpp`,
+  `txdread.gc.hxx`: `textureMetaHeaderStructGeneric35`, `getGCPaletteSize`, the level loop) and
+  NukkoroRecomp's `tools/assets/txd_extract.py` notes carry no licence for their own code; the
+  header layout and the palette/level order below were derived from them and confirmed on real
+  dictionaries, and the implementation is clean-room. GX texels and palettes are decoded by the
+  repository's `GxTextureCodec` (shared with TPL/BTI).
 
 ## Layout (little-endian)
 
@@ -84,6 +89,24 @@ way `ps2::writeNativeTexture` lays them out; it does not make PS2 textures from 
 Each texture is one image (`ImageCount` = texture count); `ToRawImage(file, i)` decodes texture
 *i*'s largest level to RGBA32.
 
+### GameCube native textures
+
+Platform 6, and unlike every other struct the whole body is **big-endian**. RenderWare 3.3.0.3 and
+later (the library stamp of the struct chunk):
+
+```
++0   u32 platform (6)           +4  u32 filter/addressing    +8 u32 x4 GX register words (0,1,1,0 seen)
++24  char name[32]              +56 char mask[32]            +88 u32 raster format flags
++92  u16 width, u16 height      +96 u8 depth, u8 level count, u8 GX texture format, u8 GX palette format
++100 u32 has alpha              +104 palette: 16 (C4) or 256 (C8) big-endian entries; absent otherwise
+     u32 texel bytes            then the levels, each a GX surface padded to whole blocks
+```
+
+The GX palette format is 0 IA8, 1 RGB565, 2 RGB5A3, 0xFF none. The texel length follows the
+palette, so its offset is 104, 136 (C4) or 616 (C8). The model keeps the body verbatim (the writer
+writes it back unchanged) and copies name, mask, size, depth, level count, has-alpha
+(`FormatOrAlpha`) and the GX format (`Compression`) into the texture for listing.
+
 ## Writer
 
 `TxdWriter` serialises the model: D3D8/D3D9/Xbox structs are rebuilt from the fields, other
@@ -98,7 +121,8 @@ is not taken.
 
 ## Refused
 
-- `NotSupportedException`: GameCube and any other platform (including platform number 4 without
+- `NotSupportedException`: GameCube structs older than 3.3.0.3 (other header layouts), GameCube
+  C14X2 and unknown GX formats, any other platform (including platform number 4 without
   the PS2 FOURCC), PS2 raster formats other than PAL4/PAL8 (C8888 or C1555 palettes), C8888, C888,
   C1555 and C555, D3D9 compressed formats other than DXT1–5, raster formats outside the list above.
 - `InvalidDataException`: truncated chunks, levels or palettes; a texture count the file cannot
@@ -123,6 +147,14 @@ bytes here, and every file is rewritten byte for byte. Ten small ones (52 KB) ar
 `Tests/.../Txd/Fixtures` with the SHA-256 of librw's output; the large ones were compared locally
 (the `TXD_PS2_ORACLE_DIR` test).
 
+GameCube: three real dictionaries from Shadow the Hedgehog (RenderWare 3.7.0.2, 7 textures: C4 and
+C8 with RGB565 and RGB5A3 palettes, 1x1 to 1024x512; not committed) were decoded. Every struct is
+exactly 108 + palette + texel bytes, and the texel length is exactly the block-padded level size.
+The same texels and palettes wrapped in a TPL decode in wimgt 2.42a to the same RGBA bytes for four
+textures and within 1 per colour channel (alpha exact) for the other three: wimgt rounds 5-bit
+colours by 255/31 where the GX codec replicates bits (see `Formats/Bti/SPEC.md`). The SHA-256 of
+each decode is in the `TXD_GC_SAMPLES` test; every file is rewritten byte for byte.
+
 ## Unverified
 
 - Xbox native textures (swizzled 8888/565/PAL8, DXT1/3/5): checked only against synthetic data built
@@ -132,7 +164,7 @@ bytes here, and every file is rewritten byte for byte. Ten small ones (52 KB) ar
 - PS2 C1555 palettes: librw's `rasterToImage` copies them unconverted (and its `convertPalette`
   tests C8888 twice, so it never reorders 16-bit CLUTs); here they are converted like C1555 texels
   and 256-entry ones reordered from CSM1, which is unverified.
-- GameCube native textures are refused (`NotSupportedException`): librw has no GameCube driver,
-  and the only implementation found (Magic.TXD's rwlib) carries no licence for its own code, so it
-  was not used.
+- GameCube: no real dictionary with CMPR, direct formats (I4/I8/IA4/IA8/RGB565/RGB5A3/RGBA8) or
+  mip chains was available; those follow the shared GX codec and rwlib's level loop. The headers
+  before 3.3.0.3 (rwlib's `Generic32`/`Generic33`) are refused; no sample of them was found.
 - Mip levels below the top one are not decoded on any platform.

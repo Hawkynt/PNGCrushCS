@@ -184,7 +184,7 @@ internal sealed class H264TestStream {
   }
 
   /// <summary>An interlaced sequence parameter set, which codes fields or macroblock pairs.</summary>
-  internal H264TestStream InterlacedSequenceParameterSet() {
+  internal H264TestStream InterlacedSequenceParameterSet(bool mbaff = false) {
     this.Bits(77, 8); // profile_idc: Main
     this.Bits(0, 8);
     this.Bits(30, 8);
@@ -196,7 +196,7 @@ internal sealed class H264TestStream {
     this.Unsigned(0); // pic_width_in_mbs_minus1
     this.Unsigned(0); // pic_height_in_map_units_minus1
     this.Bits(0, 1); // frame_mbs_only_flag: fields or macroblock pairs
-    this.Bits(0, 1); // mb_adaptive_frame_field_flag
+    this.Bits(mbaff ? 1 : 0, 1); // mb_adaptive_frame_field_flag
     this.Bits(1, 1); // direct_8x8_inference_flag
     this.Bits(0, 1); // frame_cropping_flag
     this.Bits(0, 1); // vui_parameters_present_flag
@@ -233,11 +233,16 @@ internal sealed class H264TestStream {
   /// <summary>
   /// The header of an IDR slice covering a whole picture, leaving the payload open for slice data.
   /// </summary>
-  internal H264TestStream BeginIdrSliceHeader(int sliceType = 7) {
+  internal H264TestStream BeginIdrSliceHeader(int sliceType = 7, int? fieldPicFlag = null) {
     this.Unsigned(0); // first_mb_in_slice
     this.Unsigned(sliceType);
     this.Unsigned(0); // pic_parameter_set_id
     this.Bits(0, 4); // frame_num
+    if (fieldPicFlag is { } field) {
+      this.Bits(field, 1); // field_pic_flag, present when frame_mbs_only_flag is 0
+      if (field != 0)
+        this.Bits(0, 1); // bottom_field_flag
+    }
     this.Unsigned(0); // idr_pic_id
     this.Bits(0, 1); // no_output_of_prior_pics_flag
     this.Bits(0, 1); // long_term_reference_flag

@@ -122,17 +122,16 @@ public static class UtxReader {
       if (count is < 0 or > MaxMips)
         throw new InvalidDataException($"Texture '{names[export.Name]}' claims {count} mip levels.");
 
-      List<UtxMip> mips = [];
-      for (var i = 0; i < count; ++i) {
-        if (version > LazySkipVersion)
-          body.I32();
-        var length = body.Index();
-        var texels = body.Bytes(length);
-        int width = body.I32(), height = body.I32();
-        byte widthBits = body.U8(), heightBits = body.U8();
-        if (width is < 0 or > MaxDimension || height is < 0 or > MaxDimension)
-          throw new InvalidDataException($"Texture '{names[export.Name]}' level {i} claims {width}×{height}.");
-        mips.Add(new(width, height, texels) { WidthBits = widthBits, HeightBits = heightBits });
+      var mips = _Mips(ref body, count, names[export.Name], version);
+      // UE1 (UT's S3TC textures): bHasComp adds a second mip array in CompFormat after the first,
+      // as UE Viewer's UTexture::Serialize reads it (UELib reads it first; the UT GOTY CD2 packages
+      // end exactly after base-then-compressed, P8 sizes first and DXT1 sizes second).
+      List<UtxMip> compressed = [];
+      if (properties.HasComp && version < UtxFile.FirstEngine2Version) {
+        var compCount = body.Index();
+        if (compCount is < 0 or > MaxMips)
+          throw new InvalidDataException($"Texture '{names[export.Name]}' claims {compCount} compressed mip levels.");
+        compressed = _Mips(ref body, compCount, names[export.Name], version);
       }
 
       byte[]? palette = null;
@@ -146,6 +145,7 @@ public static class UtxReader {
       textures.Add(new() {
         Name = names[export.Name], Format = properties.Format, Masked = properties.Masked, ObjectFlags = export.Flags,
         Palette = palette, PaletteName = paletteName, Mips = mips,
+        HasComp = properties.HasComp, CompFormat = properties.CompFormat, CompMips = compressed,
       });
     }
 
@@ -160,12 +160,29 @@ public static class UtxReader {
       throw new InvalidDataException($"The {what} table claims {count} entries at offset {offset}, more than the package holds.");
   }
 
-  private readonly record struct Properties(byte Format, bool Masked, int Palette);
+  private static List<UtxMip> _Mips(ref Cursor body, int count, string name, int version) {
+    List<UtxMip> mips = [];
+    for (var i = 0; i < count; ++i) {
+      if (version > LazySkipVersion)
+        body.I32();
+      var length = body.Index();
+      var texels = body.Bytes(length);
+      int width = body.I32(), height = body.I32();
+      byte widthBits = body.U8(), heightBits = body.U8();
+      if (width is < 0 or > MaxDimension || height is < 0 or > MaxDimension)
+        throw new InvalidDataException($"Texture '{name}' level {i} claims {width}×{height}.");
+      mips.Add(new(width, height, texels) { WidthBits = widthBits, HeightBits = heightBits });
+    }
+    return mips;
+  }
+
+  private readonly record struct Properties(byte Format, bool Masked, int Palette, bool HasComp, byte CompFormat);
 
   /// <summary>Walks the tagged properties up to <c>None</c>, keeping the ones a texture decode needs.</summary>
   private static Properties _Properties(ref Cursor cursor, string[] names) {
-    byte format = 0;
+    byte format = 0, compFormat = 0;
     var masked = false;
+    var hasComp = false;
     var palette = 0;
     for (var count = 0; ; ++count) {
       if (count > MaxProperties)
@@ -173,7 +190,7 @@ public static class UtxReader {
 
       var name = names[cursor.NameIndex(names.Length)];
       if (name.Equals("None", StringComparison.OrdinalIgnoreCase))
-        return new(format, masked, palette);
+        return new(format, masked, palette, hasComp, compFormat);
 
       var info = cursor.U8();
       var type = info & 0x0F;
@@ -212,6 +229,12 @@ public static class UtxReader {
           break;
         case "bmasked" when type == 3:
           masked = isArray;
+          break;
+        case "bhascomp" when type == 3:
+          hasComp = isArray;
+          break;
+        case "compformat" when type == 1 && size >= 1:
+          compFormat = cursor.U8();
           break;
         case "palette" when type == 5:
           palette = cursor.Index();

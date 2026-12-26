@@ -5,6 +5,19 @@ using System.Security.Cryptography;
 namespace FileFormat.Hds;
 
 /// <summary>
+/// One F4M <c>drmAdditionalHeader</c> (F4M 3.0 §11.8): the AMF0 <c>|AdditionalHeader</c> message a
+/// Flash Access client sends for its licence, the set it belongs to (§11.9) and, for license rotation
+/// (§10), the presentation time in seconds from which it applies.
+/// </summary>
+/// <param name="Id">The header's <c>id</c>, or null for the header that applies to media naming none.</param>
+/// <param name="SetId">The <c>id</c> of its <c>drmAdditionalHeaderSet</c>, null outside a set or for the set without an ID.</param>
+/// <param name="InSet">Whether the header belongs to a <c>drmAdditionalHeaderSet</c>.</param>
+/// <param name="StartTimestamp">The <c>startTimestamp</c> in seconds, if stated.</param>
+/// <param name="PrefetchDeadline">The <c>prefetchDeadline</c> in seconds, if stated.</param>
+/// <param name="Data">The header bytes, decoded from base64 or read from its <c>url</c>.</param>
+public sealed record HdsDrmHeader(string? Id, string? SetId, bool InSet, double? StartTimestamp, double? PrefetchDeadline, byte[] Data);
+
+/// <summary>
 /// The FLV encrypted-tag wire format of Adobe FLV 10.1 Annex F, as carried in HDS fragments.
 /// </summary>
 /// <remarks>
