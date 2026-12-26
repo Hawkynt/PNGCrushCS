@@ -232,6 +232,15 @@ public sealed class StosTests {
     Assert.Throws<InvalidDataException>(() => StosPicture.FromSpan(amos, StosPictureMode.Low));
   }
 
+  [Test]
+  public void GivenLumpsTimesLinesBeyondAnInt_WhenRead_ThenItIsRefusedAndHasNoInfo() {
+    var data = StosPicture.FromRawImage(_Image(64, 8), StosPictureMode.Low).ToBytes();
+    BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(12), 0xFFFF);
+    BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(16), 0xFFFF);
+    Assert.Throws<InvalidDataException>(() => StosPicture.FromSpan(data, StosPictureMode.Low));
+    Assert.That(StosPicture.ReadImageInfo(data, StosPictureMode.Low), Is.Null);
+  }
+
   [TestCase(StosPictureMode.Low, 24, 4)]
   [TestCase(StosPictureMode.Pp3, 48, 4)]
   [TestCase(StosPictureMode.Pp3, 64, 5)]

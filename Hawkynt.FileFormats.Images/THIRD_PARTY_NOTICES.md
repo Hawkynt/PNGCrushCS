@@ -232,3 +232,7 @@ Source: https://github.com/LJMUAstroecology/flirpy
 ## KOLOR Raw (GDAL)
 
 `Formats/Kro` converts the header layout, the accepted sample depths and the size check of GDAL's KRO driver, `frmts/raw/krodataset.cpp` (MIT, Copyright (c) 2014 Even Rouault). The licence text is in `Formats/Kro/THIRD-PARTY-NOTICE.Kro.txt`.
+
+## STOS memory banks and Picture Packer (Deark)
+
+`Formats/Stos` is converted from Deark 1.7.3 (commit `316a2c5`, MIT, Copyright (C) 2016-2026 Jason Summers): the STOS memory bank module `modules/mbk.c` and the three-stream picture bank unpacker `fmtutil_decompress_stos_pictbank` of `src/fmtutil-rle.c`. The licence text is in `Formats/Stos/THIRD-PARTY-NOTICE.Stos.txt`.

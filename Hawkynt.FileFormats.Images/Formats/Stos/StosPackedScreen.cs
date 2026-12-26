@@ -62,6 +62,10 @@ internal static class StosPackedScreen {
     if (resolution > 2 || words == 0 || lumps == 0 || lines == 0)
       return false;
 
+    // Lumps times lines is the picture's height; two 16-bit words can claim more than an int holds, no screen does.
+    if ((long)lumps * lines > ushort.MaxValue)
+      return false;
+
     // AMOS picture banks share the identifier; Deark tells them apart by these two words.
     var field14 = BinaryPrimitives.ReadUInt16BigEndian(block[14..]);
     if (field14 is >= 1 and <= 6 && BinaryPrimitives.ReadUInt16BigEndian(block[18..]) >= 8)

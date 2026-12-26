@@ -39,9 +39,10 @@ public sealed class StosDearkTests {
       foreach (var argument in arguments)
         start.ArgumentList.Add(argument);
       using var process = Process.Start(start)!;
-      process.StandardOutput.ReadToEnd();
-      process.StandardError.ReadToEnd();
-      process.WaitForExit();
+      var output = process.StandardOutput.ReadToEndAsync();
+      var error = process.StandardError.ReadToEndAsync();
+      Assert.That(process.WaitForExit(60_000), Is.True, "Deark did not finish");
+      Assert.That(process.ExitCode, Is.EqualTo(0), error.Result + output.Result);
       return dir.GetFiles("out.*.png").OrderBy(static f => f.Name, StringComparer.Ordinal)
         .Select(static f => FormatRegistry.Read(f)!.ToRgba32()).ToList();
     } finally {
