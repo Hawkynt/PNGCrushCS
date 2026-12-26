@@ -21,12 +21,15 @@ public sealed class HnmVideoEncoderTests {
     var encoder = HnmVideoEncoder.Create(_Request(tag));
     var packets = new List<CodedPacket>();
     for (var i = 0; i < frames; ++i) {
-      var picture = RetroClip.Picture(320, 200, tag == "hnm0" ? Math.Min(i, 3) : i);
+      var picture = _Picture(tag == "hnm0" ? Math.Min(i, 3) : i);
       Assert.That(encoder.TryEncode(picture, i, out var packet), Is.True);
       packets.Add(packet);
     }
     return (encoder.DescribeStream(), packets);
   }
+
+  /// <summary>A clip picture whose palette is widened by bit replication, as the HNM0/HNM1 reader widens it.</summary>
+  private static RawImage _Picture(int frame) => RetroClip.Picture(320, 200, frame, replicate: true);
 
   private static int _Source(string tag, int i) => tag == "hnm0" ? Math.Min(i, 3) : i;
 
@@ -50,7 +53,7 @@ public sealed class HnmVideoEncoderTests {
     var decoder = HnmVideoDecoder.Create(stream);
     for (var i = 0; i < packets.Count; ++i) {
       Assert.That(decoder.TryDecode(packets[i], out var frame), Is.True, $"picture {i}");
-      var source = RetroClip.Picture(320, 200, _Source(tag, i));
+      var source = _Picture(_Source(tag, i));
       Assert.That(frame.PixelData, Is.EqualTo(source.PixelData), $"indices of picture {i}");
       Assert.That(frame.Palette, Is.EqualTo(source.Palette), $"palette of picture {i}");
     }
@@ -157,14 +160,14 @@ public sealed class HnmVideoEncoderTests {
   [Category("Unit")]
   public void PicturesThatWouldNeedReducingAreRefused() {
     var encoder = HnmVideoEncoder.Create(_Request("hnm1"));
-    var notVga = RetroClip.Picture(320, 200, 0);
+    var notVga = _Picture(0);
     notVga.Palette![5] = 3;
     Assert.That(() => encoder.TryEncode(notVga, 0, out _), Throws.InstanceOf<NotSupportedException>().With.Message.Contains("VGA"));
 
     var rgb = new byte[320 * 200 * 3];
     for (var i = 0; i < 320 * 200; ++i) {
-      rgb[i * 3] = (byte)((i % 64) * 4);
-      rgb[i * 3 + 1] = (byte)((i / 64 % 64) * 4);
+      rgb[i * 3] = ChannelScaling.Expand6(i % 64);
+      rgb[i * 3 + 1] = ChannelScaling.Expand6(i / 64 % 64);
     }
     var trueColour = new RawImage { Width = 320, Height = 200, Format = PixelFormat.Rgb24, PixelData = rgb };
     Assert.That(() => encoder.TryEncode(trueColour, 0, out _), Throws.InstanceOf<NotSupportedException>().With.Message.Contains("256"));
@@ -176,15 +179,15 @@ public sealed class HnmVideoEncoderTests {
   [Category("Unit")]
   public void Hnm0RefusesALaterPictureWithColoursOutsideItsOnlyPalette() {
     var encoder = HnmVideoEncoder.Create(_Request("hnm0"));
-    Assert.That(encoder.TryEncode(RetroClip.Picture(320, 200, 0), 0, out _), Is.True);
-    Assert.That(() => encoder.TryEncode(RetroClip.Picture(320, 200, 5), 1, out _),
+    Assert.That(encoder.TryEncode(_Picture(0), 0, out _), Is.True);
+    Assert.That(() => encoder.TryEncode(_Picture(5), 1, out _),
       Throws.InstanceOf<NotSupportedException>().With.Message.Contains("cannot change its palette"));
   }
 
   [Test]
   [Category("Unit")]
   public void TrueColourPicturesOnTheVgaGridAreAccepted() {
-    var source = RetroClip.Picture(320, 200, 2);
+    var source = _Picture(2);
     var rgb = source.ToRgb24();
     var encoder = HnmVideoEncoder.Create(_Request("hnm1"));
     Assert.That(encoder.TryEncode(new RawImage { Width = 320, Height = 200, Format = PixelFormat.Rgb24, PixelData = rgb }, 0, out var packet), Is.True);
@@ -209,10 +212,10 @@ public sealed class HnmVideoEncoderTests {
     var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".hnm");
     try {
       File.WriteAllBytes(path, VideoIO.Mux<HnmWriter>([stream], packets));
-      var pictures = RetroClip.DecodeWithGameTool(path, tag);
+      var pictures = RetroClip.DecodeWithGameTool(path, tag, fullDepth: true);
       Assert.That(pictures, Has.Count.EqualTo(packets.Count));
       for (var i = 0; i < pictures.Count; ++i)
-        Assert.That(pictures[i], Is.EqualTo(RetroClip.SixBitRgb(RetroClip.Picture(320, 200, _Source(tag, i)))), $"picture {i}");
+        Assert.That(pictures[i], Is.EqualTo(_Picture(_Source(tag, i)).ToRgb24()), $"picture {i}");
     } finally {
       File.Delete(path);
     }

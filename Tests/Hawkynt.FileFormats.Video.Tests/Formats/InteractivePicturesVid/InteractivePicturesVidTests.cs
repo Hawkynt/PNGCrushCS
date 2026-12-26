@@ -21,8 +21,8 @@ public sealed class InteractivePicturesVidTests {
     data[19] = 1;
     BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(21), 8000);
     data[255] = 42;
-    new byte[] { 1, 2, 3, 2, 0, 3, 0, 2, 0, 128, 129, 4, 5, 6, 255, 0,
-      1, 0, 0, 0, 2, 0, 130, 255, 1 }.CopyTo(data, 256);
+    new byte[] { 1, 2, 3, 2, 0, 128, 129, 3, 0, 4, 5, 6, 2, 0, 255, 0,
+      1, 0, 130, 0, 0, 2, 0, 255, 1 }.CopyTo(data, 256);
     return data;
   }
 
@@ -63,10 +63,9 @@ public sealed class InteractivePicturesVidTests {
   [Test]
   public void GivenTruncatedLastFrame_WhenWalking_ThenFirstFrameSurvives() {
     var container = InteractivePicturesVidContainer.FromBytes(_Fixture()[..^1]);
-    using var packets = InteractivePicturesVidContainer.ReadPackets(container).GetEnumerator();
-    Assert.That(packets.MoveNext(), Is.True);
-    Assert.That(packets.MoveNext(), Is.True);
-    Assert.Throws<InvalidDataException>(() => packets.MoveNext());
+    var read = new System.Collections.Generic.List<CodedPacket>();
+    Assert.Throws<InvalidDataException>(() => read.AddRange(InteractivePicturesVidContainer.ReadPackets(container)));
+    Assert.That(read.Where(p => p.PresentationTimestamp == 0).Select(p => p.StreamIndex), Is.EquivalentTo(new[] { 0, 1 }));
   }
 
   [Test]
@@ -82,12 +81,13 @@ public sealed class InteractivePicturesVidTests {
   [Test]
   public void GivenInvalidPaletteLength_WhenDemuxed_ThenFrameIsRejected() {
     var data = _Fixture();
-    data[261] = 2;
+    data[263] = 2;
     Assert.Throws<InvalidDataException>(() => InteractivePicturesVidContainer.ReadPackets(InteractivePicturesVidContainer.FromBytes(data)).ToArray());
   }
 
   [Test]
-  public void GivenAudioWithoutDeclaredRate_WhenDemuxed_ThenFrameIsRejected() {
+  public void GivenAudioLengthsWithoutDeclaredRate_WhenDemuxed_ThenTheFramesDoNotParse() {
+    // Without an audio rate a frame starts with the palette length: here the audio length 2.
     var data = _Fixture();
     data.AsSpan(21, 4).Clear();
     Assert.Throws<InvalidDataException>(() => InteractivePicturesVidContainer.ReadPackets(InteractivePicturesVidContainer.FromBytes(data)).ToArray());

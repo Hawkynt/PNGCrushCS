@@ -6,10 +6,10 @@ namespace FileFormat.Codecs;
 
 /// <summary>Decodes Microcosm CA2's five scalable-RLE modes into indexed pictures.</summary>
 /// <remarks>
-/// Four quarter-width groups are interleaved by column. Even and odd pictures have independent
-/// prediction histories. The documented opcode semantics are implemented independently; the
-/// selector width, palette precision and 16-bit command order remain unverified against real
-/// files. See ca2-container-spec.md. No encoder or independent conformance is claimed.
+/// Four quarter-width groups are interleaved by column, the first group in the rightmost column of
+/// each four. Even and odd pictures have independent prediction histories. The opcode semantics
+/// follow the published description, with the group order, the 16-bit command layout and the skip
+/// limit taken from na_game_tool 0.6.0 (rung 2, oracle only); see ca2-container-spec.md.
 /// </remarks>
 public sealed class Ca2VideoDecoder : IVideoCodecDecoder<Ca2VideoDecoder> {
 
@@ -34,10 +34,8 @@ public sealed class Ca2VideoDecoder : IVideoCodecDecoder<Ca2VideoDecoder> {
       this._palette[3 * i + 2] = palette[1 + 3 * i];
     }
 
-    // The initial picture is unspecified. An invalid palette index marks positions that have
-    // not yet been initialized, rather than fabricating a background for either chain.
-    foreach (var reference in this._references)
-      reference.AsSpan().Fill(byte.MaxValue);
+    // Both prediction histories start at index 0, as in na_game_tool: the films rely on it (BRIEFA1.CA2
+    // skips positions in its first pictures).
   }
 
   /// <summary>The codec's name in the registry.</summary>
@@ -67,25 +65,13 @@ public sealed class Ca2VideoDecoder : IVideoCodecDecoder<Ca2VideoDecoder> {
     if (packet.StreamIndex != this._streamIndex)
       throw new InvalidDataException("CA2 picture belongs to a different stream.");
 
-    var littleValid = this._TryPicture(packet.Data.Span, false, out var little, out var usesWords, out var error);
-    byte[] picture;
-    if (!usesWords) {
-      if (!littleValid)
-        throw new InvalidDataException(error);
-      picture = little;
-    } else {
-      var bigValid = this._TryPicture(packet.Data.Span, true, out var big, out _, out var bigError);
-      if (!littleValid && !bigValid)
-        throw new InvalidDataException($"CA2 picture is invalid in either 16-bit command order: {error}; {bigError}");
-      if (littleValid && bigValid && !little.AsSpan().SequenceEqual(big))
-        throw new InvalidDataException("CA2 16-bit commands admit two different valid pictures.");
-      picture = littleValid ? little : big;
-    }
+    if (!this._TryPicture(packet.Data.Span, out var picture, out var error))
+      throw new InvalidDataException(error);
 
     var pixels = new byte[_WIDTH * _HEIGHT];
     for (var group = 0; group < _GROUPS; ++group)
       for (var p = 0; p < _GROUP_PIXELS; ++p)
-        pixels[p * _GROUPS + group] = picture[group * _GROUP_PIXELS + p];
+        pixels[p * _GROUPS + (group ^ 3)] = picture[group * _GROUP_PIXELS + p];
 
     frame = new() {
       Width = _WIDTH,
@@ -101,22 +87,17 @@ public sealed class Ca2VideoDecoder : IVideoCodecDecoder<Ca2VideoDecoder> {
     return true;
   }
 
-  private bool _TryPicture(ReadOnlySpan<byte> data, bool bigEndian, out byte[] picture, out bool usesWords, out string? error) {
+  private bool _TryPicture(ReadOnlySpan<byte> data, out byte[] picture, out string? error) {
     picture = (byte[])this._references[this._chain].Clone();
-    usesWords = false;
     var at = 0;
     try {
       for (var group = 0; group < _GROUPS; ++group) {
         var mode = _Byte(data, ref at);
-        usesWords |= mode == 3;
-        _ReadGroup(data, ref at, picture.AsSpan(group * _GROUP_PIXELS, _GROUP_PIXELS), mode, bigEndian, this._paletteCount);
+        _ReadGroup(data, ref at, picture.AsSpan(group * _GROUP_PIXELS, _GROUP_PIXELS), mode, this._paletteCount);
       }
 
       if (at != data.Length)
         throw new InvalidDataException("CA2 picture has bytes after its fourth group terminator.");
-      foreach (var pixel in picture)
-        if (pixel >= this._paletteCount)
-          throw new InvalidDataException("CA2 picture skips positions without an initialized prediction reference.");
 
       error = null;
       return true;
@@ -126,16 +107,20 @@ public sealed class Ca2VideoDecoder : IVideoCodecDecoder<Ca2VideoDecoder> {
     }
   }
 
-  private static void _ReadGroup(ReadOnlySpan<byte> data, ref int at, Span<byte> group, int mode, bool bigEndian, int paletteCount) {
+  private static void _ReadGroup(ReadOnlySpan<byte> data, ref int at, Span<byte> group, int mode, int paletteCount) {
     if (mode is < 0 or > 4)
       throw new InvalidDataException($"CA2 compression method {mode} is not defined.");
 
     var position = 0;
     while (true) {
       int command = _Byte(data, ref at);
+      var mask = command;
       if (mode == 3) {
+        // A little-endian word picks the operation; its mask lists the first byte's eight bits,
+        // then the second byte's low seven, each high bit first.
         var second = _Byte(data, ref at);
-        command = bigEndian ? command << 8 | second : command | second << 8;
+        mask = command << 7 | (second & 0x7F);
+        command |= second << 8;
       }
 
       if (mode == 0) {
@@ -146,7 +131,7 @@ public sealed class Ca2VideoDecoder : IVideoCodecDecoder<Ca2VideoDecoder> {
           var colour = _Index(data, ref at, paletteCount);
           _Take(group, ref position, count).Fill(colour);
         } else if (command < 0x80)
-          _Take(group, ref position, command);
+          _Skip(group, ref position, command);
         else {
           var destination = _Take(group, ref position, 256 - command);
           foreach (ref var pixel in destination)
@@ -164,7 +149,7 @@ public sealed class Ca2VideoDecoder : IVideoCodecDecoder<Ca2VideoDecoder> {
             throw new InvalidDataException("CA2 picture refers to a missing palette entry.");
           destination[0] = (byte)command;
         } else
-          _Take(group, ref position, 256 - command);
+          _Skip(group, ref position, 256 - command);
         continue;
       }
 
@@ -173,17 +158,18 @@ public sealed class Ca2VideoDecoder : IVideoCodecDecoder<Ca2VideoDecoder> {
       var maskLimit = 1 << maskBits;
       var terminator = mode == 3 ? 0xC000 : 0xC0;
       if (command < maskLimit) {
-        var destination = _Take(group, ref position, maskBits);
         for (var i = 0; i < maskBits; ++i)
-          if ((command & (1 << (maskBits - i - 1))) != 0)
-            destination[i] = _Index(data, ref at, paletteCount);
+          if ((mask & (1 << (maskBits - i - 1))) != 0)
+            _Take(group, ref position, 1)[0] = _Index(data, ref at, paletteCount);
+          else
+            _Skip(group, ref position, 1);
       } else if (command == terminator)
         return;
       else if (command < terminator) {
         var skip = mode == 4
           ? command < 0xA0 ? command - 0x80 : (command - 0xA0) * 2 * _GROUP_WIDTH
           : terminator - command;
-        _Take(group, ref position, skip);
+        _Skip(group, ref position, skip);
       } else {
         var first = _Index(data, ref at, paletteCount);
         var second = _Index(data, ref at, paletteCount);
@@ -200,6 +186,13 @@ public sealed class Ca2VideoDecoder : IVideoCodecDecoder<Ca2VideoDecoder> {
     var result = group.Slice(position, count);
     position += count;
     return result;
+  }
+
+  // na_game_tool lets a skip run into the row below the group, as long as nothing is written there.
+  private static void _Skip(Span<byte> group, ref int position, int count) {
+    if (count > group.Length + _GROUP_WIDTH - 1 - position)
+      throw new InvalidDataException("CA2 skip runs past its 80x200 group.");
+    position += count;
   }
 
   private static byte _Byte(ReadOnlySpan<byte> data, ref int at) {

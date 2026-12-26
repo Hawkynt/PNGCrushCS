@@ -31,8 +31,8 @@ public sealed class Hnm5VideoTests {
     Assert.Multiple(() => {
       Assert.That(first.PixelData, Is.EqualTo(new byte[] { 1, 1, 1, 1, 1, 1, 1, 1 }));
       Assert.That(second.PixelData, Is.EqualTo(first.PixelData));
-      Assert.That(first.Palette!.Skip(3).Take(3), Is.EqualTo(new byte[] { 252, 0, 0 }));
-      Assert.That(second.Palette!.Skip(3).Take(3), Is.EqualTo(new byte[] { 0, 252, 0 }));
+      Assert.That(first.Palette!.Skip(3).Take(3), Is.EqualTo(new byte[] { 255, 0, 0 }));
+      Assert.That(second.Palette!.Skip(3).Take(3), Is.EqualTo(new byte[] { 0, 255, 0 }));
     });
   }
 

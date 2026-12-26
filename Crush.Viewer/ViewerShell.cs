@@ -2146,7 +2146,7 @@ internal sealed class ViewerShell : Form {
       dialog.Destination.FullName,
       Path.GetFileNameWithoutExtension(this._file.Name) + dialog.Container.PrimaryExtension));
     var result = VideoService.Convert(this._file, dialog.Container.Format, dialog.Codec, target, dialog.Overwrite,
-      reencodeCaimans22: dialog.ReencodeCaimans22);
+      reencodeCaimans22: dialog.ReencodeCaimans22, codecId: dialog.CodecId);
     ConvertOptionsDialog.ShowReport(this, "Convert this video", [result]);
     if (this._folder.Folder != null)
       this._ListFolder(this._folder.Folder, this._folder.Current, null);

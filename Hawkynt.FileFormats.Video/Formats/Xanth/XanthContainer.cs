@@ -205,7 +205,7 @@ public sealed class XanthContainer : IVideoContainerReader<XanthContainer> {
     for (var i = 0; i < palette.Length; ++i) {
       if (source[i] > 63)
         throw new InvalidDataException("Xanth PIC palette contains a component outside VGA six-bit range.");
-      palette[i] = (byte)(source[i] * 255 / 63);
+      palette[i] = ChannelScaling.Expand6(source[i]);
     }
 
     return palette;

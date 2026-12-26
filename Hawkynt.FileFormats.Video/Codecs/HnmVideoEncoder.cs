@@ -83,7 +83,7 @@ public sealed class HnmVideoEncoder : IVideoCodecEncoder<HnmVideoEncoder> {
 
   public bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet) {
     var fixedPalette = !this._versionOne && (this._initialPalette != null || this._describedEarly);
-    var (indices, palette) = VgaIndexedPicture.Index(frame, _WIDTH, _HEIGHT, this._palette, VgaExpansion.Shift, fixedPalette, this._name);
+    var (indices, palette) = VgaIndexedPicture.Index(frame, _WIDTH, _HEIGHT, this._palette, VgaExpansion.Replicate, fixedPalette, this._name);
 
     byte[] prefix = [];
     if (this._initialPalette == null && !this._describedEarly)
