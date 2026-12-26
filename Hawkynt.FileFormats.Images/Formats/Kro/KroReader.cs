@@ -53,8 +53,9 @@ public static class KroReader {
     if (width <= 0 || height <= 0 || channels <= 0 || depth is not (8 or 16 or 32))
       return false;
 
+    // Bits a pixel are reported as an int, so a band count that overflows them is no picture either.
     var row = (long)width * channels * (depth / 8);
-    if (row > int.MaxValue)
+    if (row > int.MaxValue || (long)depth * channels > int.MaxValue)
       return false;
 
     payload = row * height;

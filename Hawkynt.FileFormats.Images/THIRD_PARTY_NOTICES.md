@@ -228,3 +228,7 @@ Exiftool is provided under the terms of its license, derived from Perl:
     -- Larry Wall
 
 Source: https://github.com/LJMUAstroecology/flirpy
+
+## KOLOR Raw (GDAL)
+
+`Formats/Kro` converts the header layout, the accepted sample depths and the size check of GDAL's KRO driver, `frmts/raw/krodataset.cpp` (MIT, Copyright (c) 2014 Even Rouault). The licence text is in `Formats/Kro/THIRD-PARTY-NOTICE.Kro.txt`.
