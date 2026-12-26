@@ -90,6 +90,75 @@ internal static class AslcLzw {
     return (int)((bit + 7) >> 3);
   }
 
+  /// <summary>Writes one record for <paramref name="residuals"/>.</summary>
+  /// <remarks>
+  /// The encoder tracks the decoder's dictionary: the decoder adds an entry for every code after the first
+  /// following a reset, and widens its codes when the next free code reaches <c>2^width − 1</c>. Before the
+  /// dictionary would fill, a clear code starts it over.
+  /// </remarks>
+  internal static void Encode(ReadOnlySpan<byte> residuals, Stream output, int parameter) {
+    var limit = parameter == 1 ? 12 : 16;
+    var maximum = (1 << limit) - 1;
+    var writer = new _BitWriter(output);
+    var dictionary = new System.Collections.Generic.Dictionary<int, int>();
+    var width = _INITIAL_WIDTH;
+    var decoderNext = _FIRST;
+    var encoderNext = _FIRST;
+    var emitted = 0;
+
+    var i = 0;
+    while (i < residuals.Length) {
+      // Longest dictionary string starting at i.
+      var code = (int)residuals[i++];
+      while (i < residuals.Length && dictionary.TryGetValue((code << 8) | residuals[i], out var longer)) {
+        code = longer;
+        ++i;
+      }
+      writer.Write(code, width);
+      if (emitted++ > 0 && decoderNext <= (1 << width) - 1) {
+        ++decoderNext;
+        if (decoderNext == (1 << width) - 1 && width < limit)
+          ++width;
+      }
+      if (i < residuals.Length)
+        dictionary[(code << 8) | residuals[i]] = encoderNext++;
+      if (encoderNext >= maximum) {
+        writer.Write(_CLEAR, width);
+        dictionary.Clear();
+        width = _INITIAL_WIDTH;
+        decoderNext = _FIRST;
+        encoderNext = _FIRST;
+        emitted = 0;
+      }
+    }
+    writer.Write(_END, width);
+    writer.Flush();
+  }
+
+  private sealed class _BitWriter(Stream output) {
+    private int _buffer;
+    private int _filled;
+
+    public void Write(int code, int width) {
+      for (var b = width - 1; b >= 0; --b) {
+        this._buffer = (this._buffer << 1) | ((code >> b) & 1);
+        if (++this._filled == 8) {
+          output.WriteByte((byte)this._buffer);
+          this._buffer = 0;
+          this._filled = 0;
+        }
+      }
+    }
+
+    public void Flush() {
+      if (this._filled == 0)
+        return;
+      output.WriteByte((byte)(this._buffer << (8 - this._filled)));
+      this._buffer = 0;
+      this._filled = 0;
+    }
+  }
+
   private static void _Emit(Span<byte> residuals, ref int produced, byte value) {
     if (produced >= residuals.Length)
       throw new InvalidDataException("ASLC LZW record yields more bytes than its plane holds.");

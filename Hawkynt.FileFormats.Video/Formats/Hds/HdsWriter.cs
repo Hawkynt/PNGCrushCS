@@ -25,7 +25,30 @@ public enum HdsFragmentLayout {
   Complete,
 }
 
-/// <summary>Writes FFmpeg-style recorded named-access HDS with FLV-tag mdat fragments.</summary>
+/// <summary>
+/// How <see cref="HdsWriter"/> lays out a presentation: the fragment layout and an optional sliding
+/// window, as FFmpeg's HDS muxer keeps one with <c>-window_size</c> and <c>-extra_window_size</c>.
+/// </summary>
+public sealed record HdsWriterOptions {
+  /// <summary>What each named fragment contains.</summary>
+  public HdsFragmentLayout Layout { get; init; } = HdsFragmentLayout.MediaDataOnly;
+
+  /// <summary>How many of the last fragments the bootstrap lists; 0 lists every fragment.</summary>
+  public int WindowSize { get; init; }
+
+  /// <summary>How many fragments before the window are still written as files without being listed (FFmpeg's default is 5).</summary>
+  public int ExtraWindowSize { get; init; } = 5;
+
+  /// <summary>
+  /// Writes the presentation as a running live stream (F4M <c>streamType</c> live, no duration, abst
+  /// live flag, open-ended segment run, CurrentMediaTime at the last fragment's start), the state
+  /// FFmpeg's muxer leaves after publishing a fragment; otherwise it is recorded, the state FFmpeg
+  /// leaves when it closes.
+  /// </summary>
+  public bool Live { get; init; }
+}
+
+/// <summary>Writes FFmpeg-style named-access HDS with FLV-tag mdat fragments, recorded or as a live window.</summary>
 [VerifiedBy(ConformanceOracle.YtDlp)]
 public sealed class HdsWriter : IVideoContainerWriter<HdsWriter> {
   private const uint _TARGET_DURATION = 10_000;
@@ -39,13 +62,16 @@ public sealed class HdsWriter : IVideoContainerWriter<HdsWriter> {
 
   private readonly List<_Rendition> _renditions = [];
   private readonly (int Rendition, int Index)[] _routes;
-  private readonly HdsFragmentLayout _layout;
+  private readonly HdsWriterOptions _options;
   private bool _finished;
 
-  private HdsWriter(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata, HdsFragmentLayout layout) {
-    if (!Enum.IsDefined(layout))
-      throw new ArgumentOutOfRangeException(nameof(layout));
-    this._layout = layout;
+  private HdsWriter(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata, HdsWriterOptions options) {
+    ArgumentNullException.ThrowIfNull(options);
+    if (!Enum.IsDefined(options.Layout))
+      throw new ArgumentOutOfRangeException(nameof(options), options.Layout, "Unknown HDS fragment layout.");
+    if (options.WindowSize < 0 || options.ExtraWindowSize < 0)
+      throw new ArgumentOutOfRangeException(nameof(options), "HDS window sizes cannot be negative.");
+    this._options = options;
     ArgumentNullException.ThrowIfNull(streams);
     ArgumentNullException.ThrowIfNull(metadata);
     if (streams.Count == 0)
@@ -77,10 +103,13 @@ public sealed class HdsWriter : IVideoContainerWriter<HdsWriter> {
   public static string PrimaryExtension => ".f4m";
   public static string[] FileExtensions => [".f4m", ".f4f"];
 
-  public static HdsWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata) => new(streams, metadata, HdsFragmentLayout.MediaDataOnly);
+  public static HdsWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata) => new(streams, metadata, new());
 
   /// <summary>Writes a recorded presentation whose named fragments use <paramref name="layout"/>.</summary>
-  public static HdsWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata, HdsFragmentLayout layout) => new(streams, metadata, layout);
+  public static HdsWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata, HdsFragmentLayout layout) => new(streams, metadata, new() { Layout = layout });
+
+  /// <summary>Writes a presentation laid out as <paramref name="options"/> says.</summary>
+  public static HdsWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata, HdsWriterOptions options) => new(streams, metadata, options);
 
   public void WritePacket(CodedPacket packet) {
     if (this._finished)
@@ -109,10 +138,11 @@ public sealed class HdsWriter : IVideoContainerWriter<HdsWriter> {
       return [new(fileName, this.Finish())];
 
     this._BeginFinish();
+    var options = this._options;
     var stem = Path.GetFileNameWithoutExtension(fileName);
     var root = new XElement(_NS + "manifest",
       new XElement(_NS + "id", stem),
-      new XElement(_NS + "streamType", "recorded"),
+      new XElement(_NS + "streamType", options.Live ? "live" : "recorded"),
       new XElement(_NS + "deliveryType", "streaming"));
     var files = new List<ContainerFile>();
     ulong duration = 0;
@@ -120,27 +150,39 @@ public sealed class HdsWriter : IVideoContainerWriter<HdsWriter> {
       var rendition = this._renditions[i];
       var flv = rendition.Writer.Finish();
       var (fragments, metadata) = _Cut(flv, rendition.HasVideo);
+
+      // FFmpeg's window: the bootstrap lists the last WindowSize fragments, the files of the
+      // ExtraWindowSize before them stay on disk, older ones are removed.
+      var total = fragments.Count;
+      var listedFrom = options.WindowSize == 0 ? 0 : Math.Max(0, total - options.WindowSize);
+      var keptFrom = options.WindowSize == 0 ? 0 : Math.Max(0, total - options.WindowSize - options.ExtraWindowSize);
+      var listed = fragments.Skip(listedFrom).Select(f => f.Index).ToArray();
+      var last = listed[^1];
+      var bootstrap = options.Live
+        ? HdsBootstrap.Write(listed, (uint)total, true, last.Timestamp, uint.MaxValue)
+        : HdsBootstrap.Write(listed, (uint)total, false, checked(last.Timestamp + last.Duration), (uint)total);
+
       var prefix = FormattableString.Invariant($"{stem}-stream{i}");
       var bootstrapId = FormattableString.Invariant($"bootstrap{i}");
-      var bootstrap = HdsBootstrap.Write(fragments.Select(f => f.Index).ToArray());
       root.Add(new XElement(_NS + "bootstrapInfo", new XAttribute("id", bootstrapId), new XAttribute("profile", "named"), Convert.ToBase64String(bootstrap)));
 
-      var end = fragments[^1].Index.Timestamp + fragments[^1].Index.Duration;
+      var end = last.Timestamp + last.Duration;
       duration = Math.Max(duration, end);
-      var bytes = fragments.Sum(f => (long)f.Bytes.Length);
-      var span = end - fragments[0].Index.Timestamp;
+      var bytes = fragments.Skip(listedFrom).Sum(f => (long)f.Bytes.Length);
+      var span = end - listed[0].Timestamp;
       var bitrate = Math.Max(1L, (long)((UInt128)(ulong)bytes * 8 / Math.Max(1UL, span)));
       var media = new XElement(_NS + "media", new XAttribute("url", Uri.EscapeDataString(prefix)),
         new XAttribute("bootstrapInfoId", bootstrapId), new XAttribute("bitrate", bitrate));
       if (metadata != null)
         media.Add(new XElement(_NS + "metadata", Convert.ToBase64String(metadata)));
       root.Add(media);
-      foreach (var fragment in fragments)
+      foreach (var fragment in fragments.Skip(keptFrom))
         files.Add(new(FormattableString.Invariant($"{prefix}Seg{fragment.Index.Segment}-Frag{fragment.Index.Number}"),
-          this._layout == HdsFragmentLayout.Complete ? _Complete(fragment.Index, fragment.Bytes, bootstrap, rendition.HasVideo) : fragment.Bytes));
+          options.Layout == HdsFragmentLayout.Complete ? _Complete(fragment.Index, fragment.Bytes, bootstrap, rendition.HasVideo) : fragment.Bytes));
     }
 
-    root.AddFirst(new XElement(_NS + "duration", (duration / 1000m).ToString(CultureInfo.InvariantCulture)));
+    if (!options.Live)
+      root.AddFirst(new XElement(_NS + "duration", (duration / 1000m).ToString(CultureInfo.InvariantCulture)));
     var manifest = Encoding.UTF8.GetBytes("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n" + root);
     files.Insert(0, new(fileName, manifest));
     return files;

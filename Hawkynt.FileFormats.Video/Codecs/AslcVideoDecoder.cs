@@ -6,19 +6,22 @@ using FileFormat.Core;
 namespace FileFormat.Codecs;
 
 /// <summary>
-/// Decodes the Alparysoft Lossless Codec (<c>ASLC</c>): three median-predicted planes, each coded raw,
-/// with LZW or with a static Huffman code. See <c>Codecs/Aslc/SPEC.md</c>.
+/// Decodes the Alparysoft Lossless Codec (<c>ASLC</c>): three median-predicted planes (one for the greyscale
+/// source), each coded raw, with LZW or with a static Huffman code. See <c>Codecs/Aslc/SPEC.md</c>.
 /// </summary>
 /// <remarks>
-/// The specification was written from static analysis of the vendor's VfW driver and from the vendor
-/// encoder run as a black box; both corpus files decode and agree with each other. RGB24 and RGB32
-/// sources decode to top-down <see cref="PixelFormat.Bgr24"/> (RGB32 alpha is not coded), YUY2 to
-/// <see cref="PixelFormat.Yuv422P8"/> and YV12 to <see cref="PixelFormat.Yuv420P8"/>.
+/// The specification was written from static analysis of the vendor's VfW driver and checked with the vendor
+/// encoder and decoder run as black boxes. RGB24 and RGB32 sources decode to top-down
+/// <see cref="PixelFormat.Bgr24"/> (RGB32 alpha is not coded), RGB8 to <see cref="PixelFormat.Gray8"/>, the
+/// 4:2:2 sources (YUY2, UYVY, YVYU) to <see cref="PixelFormat.Yuv422P8"/> and the 4:2:0 sources (YV12, I420)
+/// to <see cref="PixelFormat.Yuv420P8"/>.
 /// <para/>
 /// <b>Vendor quirks reproduced.</b> The vendor Huffman encoder drops the high-order bytes of each
 /// plane's last partial code word, so the last few samples of such a plane read whatever follows;
-/// this decoder reads exactly what the vendor decoder reads. A record yielding fewer samples than
-/// its plane leaves the previous plane's residuals in place, as the vendor's shared buffer does.
+/// this decoder reads them as the vendor decoder does, with zero past the packet. A record yielding fewer
+/// samples than its plane leaves the previous plane's residuals in place. Without prediction every plane
+/// comes out one row high with a zero last row, and UYVY chroma lands in swapped positions, both exactly
+/// as the vendor decoder outputs them.
 /// </remarks>
 public sealed class AslcVideoDecoder : IVideoCodecDecoder<AslcVideoDecoder> {
 
@@ -79,18 +82,52 @@ public sealed class AslcVideoDecoder : IVideoCodecDecoder<AslcVideoDecoder> {
       if (this._format.Prediction)
         AslcPlanes.Reconstruct(residuals, plane, w, h);
       else
-        residuals.CopyTo(plane);
+        // Without prediction the vendor decoder copies each plane one row up and leaves its last row zero.
+        residuals[w..].CopyTo(plane);
       decoded[p] = plane;
     }
     if (position > data.Length)
       throw new InvalidDataException($"Video stream {this._streamIndex} carries an ASLC packet shorter than its plane records.");
 
     frame = this._format.Source switch {
-      AslcSource.Yuy2 => RawImageFactory.FromYuv422P8(this._width, this._height, decoded[0], this._width, decoded[1], decoded[2], this._width / 2),
-      AslcSource.Yv12 => RawImageFactory.FromYuv420P8(this._width, this._height, decoded[0], this._width, decoded[2], decoded[1], this._width / 2),
+      AslcSource.Grey => this._Grey(decoded[0]),
+      AslcSource.Yuy2 or AslcSource.Uyvy or AslcSource.Yvyu => this._Yuv(decoded, PixelFormat.Yuv422P8, this._height),
+      AslcSource.Yv12 or AslcSource.I420 => this._Yuv(decoded, PixelFormat.Yuv420P8, this._height / 2),
       _ => this._Rgb(decoded),
     };
     return true;
+  }
+
+  // YUV planes are top-down; the second coded plane is V for YVYU and YV12.
+  private RawImage _Yuv(byte[][] planes, PixelFormat format, int chromaHeight) {
+    var width = this._width;
+    var height = this._height;
+    var y = this._Deinterlace(planes[0], width, height, 0);
+    var first = this._Deinterlace(planes[1], width / 2, chromaHeight, 1);
+    var second = this._Deinterlace(planes[2], width / 2, chromaHeight, 2);
+    var (u, v) = this._format.VFirst ? (second, first) : (first, second);
+    return format == PixelFormat.Yuv422P8
+      ? RawImageFactory.FromYuv422P8(width, height, y, width, u, v, width / 2)
+      : RawImageFactory.FromYuv420P8(width, height, y, width, u, v, width / 2);
+  }
+
+  // A greyscale plane holds bottom-up rows, like every RGB source.
+  private RawImage _Grey(byte[] plane) {
+    var width = this._width;
+    var height = this._height;
+    var pixels = new byte[width * height];
+    for (var y = 0; y < height; ++y)
+      plane.AsSpan(this._format.PlaneRow(y, height, 0) * width, width).CopyTo(pixels.AsSpan((height - 1 - y) * width));
+    return new() { Width = width, Height = height, Format = PixelFormat.Gray8, PixelData = pixels };
+  }
+
+  private byte[] _Deinterlace(byte[] plane, int width, int height, int index) {
+    if (!this._format.Interlace)
+      return plane;
+    var rows = new byte[plane.Length];
+    for (var y = 0; y < height; ++y)
+      plane.AsSpan(this._format.PlaneRow(y, height, index) * width, width).CopyTo(rows.AsSpan(y * width));
+    return rows;
   }
 
   private RawImage _Rgb(byte[][] planes) {
@@ -102,7 +139,7 @@ public sealed class AslcVideoDecoder : IVideoCodecDecoder<AslcVideoDecoder> {
     var pixels = new byte[width * height * 3];
     for (var y = 0; y < height; ++y) {
       // Planes hold bottom-up rows; interlace correction stores even rows in the second half.
-      var row = this._format.Interlace ? ((y & 1) == 0 ? height / 2 + y / 2 : y / 2) : y;
+      var row = this._format.PlaneRow(y, height, 0);
       var target = (height - 1 - y) * width * 3;
       var source = row * width;
       for (var x = 0; x < width; ++x) {

@@ -29,7 +29,11 @@ Video class 1 = packed RAW, 2 = YUV, 3 = JPEG, 4 = H.264. Flags 0x20 = LJ92, 0x4
 
 ## Limits to verify
 
-The single-array registry cannot represent an arbitrarily large (>2 GiB) concatenation; splitting output and streaming large recordings require a different API. FFmpeg synthesizes TIFF packets for LJ92, so compare JPEG strips rather than wrapper bytes. FFmpeg ignores the hardware timestamp for packet PTS; preserve it separately. The actual corpus, packed sample decoding, LJ92, viewer conversion, and external conformance remain to be tested before claiming full support.
+The single-array registry cannot represent an arbitrarily large (>2 GiB) concatenation; splitting output and streaming large recordings require a different API. FFmpeg synthesizes TIFF packets for LJ92, so compare JPEG strips rather than wrapper bytes. FFmpeg ignores the hardware timestamp for packet PTS; preserve it separately. Spanned (.M00...) camera recordings and viewer conversion remain to be checked against real files.
+
+### Camera recordings checked
+
+Opt-in (`MLV_SAMPLES`), files kept local: FFmpeg FATE `M19-0333-cut.MLV` (stream copy matches the published FATE CRC and ffprobe's packets), `M16-1626.MLV` from FFmpeg trac #7367 (EOS 700D, 1280x720, 28 packed 14-bit frames, every sample equal to FFmpeg's unscaled Bayer decode), and `ElgersburgBHF.MLV` from trac #10674 (5D Mark III, 1920x2340 LJ92 14-bit, five frames plus DARK, DISO, RAWC, WAVI/AUDF). FFmpeg cannot judge the LJ92 clip: it decodes LJ92 through its DNG path, which processes the samples, and returns two of the five frames. Magic Lantern's own liblj92 (MIT) is the oracle instead, run through `Tools/parity/mlv-lj92-decode` (`MLV_LJ92_DECODER`); all five frames match it sample for sample, and its SHA-256 digests are kept in `MlvRealSampleTests` for runs without the harness. The truncated recording from trac #4296 (a VIDF block running past the end of the file) is refused with InvalidDataException, by design.
 
 ### Implemented codec representation
 

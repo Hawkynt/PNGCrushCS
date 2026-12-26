@@ -472,7 +472,7 @@ public sealed class MxfContainer : IVideoContainerReader<MxfContainer> {
       var track = this._tracks[i];
       if (track.IsUnreferenced
             ? track.TrackNumber == element.TrackNumber && track.BodySid == element.BodySid
-            : track.TrackNumber == element.TrackNumber
+            : (element.IsArriLegacyPicture ? track.ClaimsArriLegacyPicture : track.TrackNumber == element.TrackNumber)
               && (element.BodySid == 0 || track.BodySid == 0 || track.BodySid == element.BodySid))
         return i;
     }
@@ -573,6 +573,7 @@ public sealed class MxfContainer : IVideoContainerReader<MxfContainer> {
     var truncated = false;
     var hasRip = false;
     var cryptographic = false;
+    var primer = new Dictionary<int, byte[]>();
     MxfPartition? current = null;
 
     var position = runIn;
@@ -610,10 +611,14 @@ public sealed class MxfContainer : IVideoContainerReader<MxfContainer> {
       } else if (key.SequenceEqual(MxfLabels.IndexTableSegmentKey)) {
         if (!cut && _ReadIndexSegment(value, current?.Score ?? 0) is { } segment)
           segments.Add(segment);
-      } else if (key[..13].SequenceEqual(MxfLabels.MetadataSetPrefix)) {
-        if (!cut && _ReadSet((ushort)((key[13] << 8) | key[14]), value, current?.Score ?? 0) is { } set
+      } else if (key[..13].SequenceEqual(MxfLabels.MetadataSetPrefix) || _ArriSetType(key) != 0) {
+        var type = _ArriSetType(key) is var arri and not 0 ? arri : (ushort)((key[13] << 8) | key[14]);
+        if (!cut && _ReadSet(type, value, current?.Score ?? 0) is { } set
             && (!sets.TryGetValue(set.InstanceUid, out var existing) || existing.Score <= set.Score))
           sets[set.InstanceUid] = set;
+      } else if (key.SequenceEqual(MxfLabels.PrimerPackKey)) {
+        if (!cut)
+          _ReadPrimer(value.Span, primer);
       } else if (key.SequenceEqual(MxfLabels.CryptographicContextKey)) {
         cryptographic = true;
       } else if (_IsEssenceKey(key) || key.SequenceEqual(MxfLabels.EncryptedTripletKey)
@@ -652,6 +657,8 @@ public sealed class MxfContainer : IVideoContainerReader<MxfContainer> {
         static g => g.GroupBy(static s => s.StartPosition).Select(static same => same.OrderByDescending(static s => s.Score).First())
           .OrderBy(static s => s.StartPosition).ToArray());
 
+    foreach (var set in sets.Values)
+      set.Primer = primer;
     var (tracks, timecode, packageInfo) = _ResolveTracks(sets, header, isAtom, cryptographic);
 
     // Clip-wrapped elements: their container offset is that of their value.
@@ -675,7 +682,7 @@ public sealed class MxfContainer : IVideoContainerReader<MxfContainer> {
       if (element.Encrypted)
         continue;
 
-      var owned = tracks.Any(t => t.TrackNumber == element.TrackNumber
+      var owned = tracks.Any(t => (element.IsArriLegacyPicture ? t.ClaimsArriLegacyPicture : t.TrackNumber == element.TrackNumber)
                                   && (element.BodySid == 0 || t.BodySid == 0 || t.BodySid == element.BodySid))
                   || (tracks.Count == 1 && !tracks[0].IsUnreferenced);
       if (owned || !claimed.Add((element.TrackNumber, element.BodySid)))
@@ -693,8 +700,30 @@ public sealed class MxfContainer : IVideoContainerReader<MxfContainer> {
     return new(data, runIn, [.. partitions], [.. tracks], [.. elements], indexTables, metadata, operationalPattern, truncated, hasRip, timecode);
   }
 
+  /// <summary>The synthetic set type of an ARRI metadata set this reader interprets, or zero.</summary>
+  private static ushort _ArriSetType(ReadOnlySpan<byte> key)
+    => MxfLabels.Matches(key, MxfLabels.ArriLegacyPictureDescriptorKey, 16) ? MxfLabels.SetArriLegacyPictureDescriptor
+      : key.Length == 16 && key[..5].SequenceEqual(MxfLabels.ArrirawProcessingSubDescriptorKey[..5]) && key[6] == 0x01
+        && key[8..].SequenceEqual(MxfLabels.ArrirawProcessingSubDescriptorKey[8..]) ? MxfLabels.SetArrirawProcessingSubDescriptor
+      : (ushort)0;
+
+  /// <summary>ST 377-1 §9.2: a batch of (local tag, item UL) pairs; later primers override earlier tags.</summary>
+  private static void _ReadPrimer(ReadOnlySpan<byte> value, Dictionary<int, byte[]> primer) {
+    if (value.Length < 8)
+      return;
+    var count = BinaryPrimitives.ReadUInt32BigEndian(value);
+    var size = BinaryPrimitives.ReadUInt32BigEndian(value[4..]);
+    if (size < 18 || count > (value.Length - 8) / size)
+      return;
+    for (var i = 0; i < (int)count; ++i) {
+      var entry = value.Slice(8 + i * (int)size, 18);
+      primer[BinaryPrimitives.ReadUInt16BigEndian(entry)] = entry[2..].ToArray();
+    }
+  }
+
   private static bool _IsEssenceKey(ReadOnlySpan<byte> key)
     => key[..12].SequenceEqual(MxfLabels.EssenceElementPrefix)
+       || key[..12].SequenceEqual(MxfLabels.ArriLegacyPictureElementPrefix)
        || key[..12].SequenceEqual(MxfLabels.AvidEssenceElementPrefix)
        || key[..12].SequenceEqual(MxfLabels.CanopusEssenceElementPrefix)
        || key.StartsWith(MxfLabels.SonyRawEssenceElementPrefix);
@@ -935,7 +964,7 @@ public sealed class MxfContainer : IVideoContainerReader<MxfContainer> {
       var duration = sequence.Int(0x0202) ?? clip.Int(0x0202) ?? 0;
       var track = _DescribeTrack(
         tracks.Count, trackSet, sourceTrack, descriptor, header, dataDefinition, editRate, duration,
-        (uint)(ecd?.Int(0x3F07) ?? 0), (uint)(ecd?.Int(0x3F06) ?? 0), isAtom, cryptographic);
+        (uint)(ecd?.Int(0x3F07) ?? 0), (uint)(ecd?.Int(0x3F06) ?? 0), isAtom, cryptographic, _ArrirawCfaLayout(descriptor, Get));
       if (track != null)
         tracks.Add(track);
     }
@@ -943,10 +972,32 @@ public sealed class MxfContainer : IVideoContainerReader<MxfContainer> {
     return (tracks, timecode, info);
   }
 
+  /// <summary>
+  /// The RDD 54 Table 4 CFA layout UL of an ARRIRAW picture: from the CFALayout item of the ARRIRAW
+  /// processing subdescriptor, or translated from the four-letter order of the pre-RDD 54 ARRI descriptor.
+  /// </summary>
+  private static byte[]? _ArrirawCfaLayout(MxfSet? descriptor, Func<UInt128?, MxfSet?> get) {
+    if (descriptor == null)
+      return null;
+    if (descriptor.Type == MxfLabels.SetArriLegacyPictureDescriptor) {
+      var tag = descriptor.TagOf(MxfLabels.ArriLegacyCfaTextItem);
+      return tag < 0 ? null : MxfLabels.ArrirawCfaLayoutUl(descriptor.Raw(tag));
+    }
+
+    var references = descriptor.TagOf(MxfLabels.SubDescriptorsItem);
+    if (references < 0)
+      return null;
+    foreach (var reference in descriptor.References(references))
+      if (get(reference) is { Type: MxfLabels.SetArrirawProcessingSubDescriptor } processing
+          && processing.TagOf(MxfLabels.ArrirawCfaLayoutItem) is var cfa and >= 0 && processing.Raw(cfa).Length == 16)
+        return processing.Raw(cfa).ToArray();
+    return null;
+  }
+
   private static MxfTrack? _DescribeTrack(
     int index, MxfSet materialTrack, MxfSet sourceTrack, MxfSet? descriptor, MxfPartition header,
     ReadOnlySpan<byte> dataDefinition, Rational editRate, long duration, uint bodySid, uint indexSid,
-    bool isAtom, bool cryptographic) {
+    bool isAtom, bool cryptographic, byte[]? cfaLayout = null) {
     var trackNumber = (uint)(sourceTrack.Int(0x4804) ?? 0);
     var containerLabel = descriptor != null ? descriptor.Label(0x3004) : [];
     if (containerLabel.IsEmpty && header.EssenceContainers.Length > 0)
@@ -1064,6 +1115,7 @@ public sealed class MxfContainer : IVideoContainerReader<MxfContainer> {
         Width = Math.Max(0, width),
         Height = Math.Max(0, height),
         BitsPerPixel = isArriraw ? arrirawPrecision : codec == CodecTag.FromCharacters("UYVY") ? 16 : codec == CodecTag.FromCharacters("v210") ? 20 : 0,
+        CodecPrivateData = isArriraw && cfaLayout != null ? cfaLayout : ReadOnlyMemory<byte>.Empty,
         Name = name,
       },
       TrackNumber = trackNumber,
@@ -1077,6 +1129,7 @@ public sealed class MxfContainer : IVideoContainerReader<MxfContainer> {
       IsLongGop = isLongGop,
       IsArriraw = isArriraw,
       ImageStartOffset = isArriraw ? descriptor?.Int(0x3213) ?? 0 : 0,
+      ClaimsArriLegacyPicture = isArriraw && descriptor?.Type == MxfLabels.SetArriLegacyPictureDescriptor,
     };
   }
 

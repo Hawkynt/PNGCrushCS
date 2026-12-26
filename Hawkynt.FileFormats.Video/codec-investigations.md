@@ -4273,11 +4273,12 @@ evidence exists, no decoder, encoder, mapping, or Viewer support is claimed.
 ## Microcosm (Mczm)
 
 Issue [#1544](https://github.com/Hawkynt/PNGCrushCS/issues/1544). Decoded (all plane versions) and
-encoded (four 8-bit or 16-bit RGB(A) planes, three 16-bit RGB planes). The bitstream was recovered from
+encoded (every layout the vendor encoder writes: 1, 3 or 4 planes of 8 or 16 bits). The bitstream was recovered from
 Digital Anarchy's `MicrocosmDecode.qtx`/`MicrocosmEncode.qtx` 1.3 by static analysis and is written down
 in [`microcosm-codec-spec.md`](microcosm-codec-spec.md). The QuickTime components could not be run, so
-the only check is the one public sample, `Mczm.mov`: all 164 frames decode, and re-encoding frames
-0–152 reproduces their packets byte for byte.
+the checks are the one public sample, `Mczm.mov` (all 164 frames decode, and re-encoding frames
+0–152 reproduces their packets byte for byte), and the reference model's 68 vectors for the layouts
+the sample does not use.
 
 ## IgCodec (IGC1–IGC4)
 
@@ -4308,10 +4309,11 @@ was not. 0.x beta streams carry no version-1.0 format bytes and are refused.
 
 ## Alparysoft Lossless (ASLC)
 
-Issue [#1536](https://github.com/Hawkynt/PNGCrushCS/issues/1536). Decoded; the encoder writes the
-vendor's default real-time Huffman RGB24 mode. The bitstream was recovered from the vendor driver and is
-written down in [`Codecs/Aslc/SPEC.md`](Codecs/Aslc/SPEC.md), with what was checked against the vendor
-encoder and what was not (no comparison with the vendor decoder).
+Issue [#1536](https://github.com/Hawkynt/PNGCrushCS/issues/1536). Decoded and encoded in every source
+layout (RGB24, RGB32, RGB8, YUY2, UYVY, YVYU, YV12, I420), coder and option the codec defines; the encoder
+refuses only the two configurations the vendor decoder cannot reproduce. The bitstream was recovered from
+the vendor driver and is written down in [`Codecs/Aslc/SPEC.md`](Codecs/Aslc/SPEC.md), with what was checked
+against the vendor encoder and decoder (both run as black boxes) and what was not.
 
 ## Lightning Strike Video (LSVC, LSVM, LSVX)
 

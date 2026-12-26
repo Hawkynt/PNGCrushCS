@@ -105,6 +105,39 @@ public sealed class ArrirawFrame {
     }
   }
 
+  /// <summary>Builds a new version-3 frame file: the payload follows a 4096-byte header that states only
+  /// the stored geometry, the image interval and a stored-raster crop.</summary>
+  /// <remarks>RDD 30 section 6.1: all-one bits mark unset metadata, so no camera settings, look curve or
+  /// calibration are invented. A direct HDE bitstream gets the CDXA magic of the ARX frame header.</remarks>
+  internal static byte[] Compose(int width, int height, ReadOnlySpan<byte> payload, bool isHde) {
+    var bytes = new byte[checked(_HEADER_SIZE + payload.Length)];
+    bytes.AsSpan(0, _HEADER_SIZE).Fill(0xFF);
+    (isHde ? "CDXA\x12\x34\x56\x78"u8 : "ARRI\x12\x34\x56\x78"u8).CopyTo(bytes);
+    _Put(bytes, 8, _HEADER_SIZE);
+    _Put(bytes, 12, 3);
+    _Put(bytes, 16, 60);
+    _Put(bytes, 20, (uint)width);
+    _Put(bytes, 24, (uint)height);
+    _Put(bytes, 28, 1);
+    _Put(bytes, 32, 1);
+    foreach (var offset in new[] { 36, 52 }) {
+      _Put(bytes, offset, 0);
+      _Put(bytes, offset + 4, 0);
+      _Put(bytes, offset + 8, (uint)width);
+      _Put(bytes, offset + 12, (uint)height);
+    }
+    _Put(bytes, 68, _HEADER_SIZE);
+    _Put(bytes, 72, (uint)payload.Length);
+    _Put(bytes, 84, 224);
+    _Put(bytes, 88, 4);
+    _Put(bytes, 236, 0);
+    payload.CopyTo(bytes.AsSpan(_HEADER_SIZE));
+    return bytes;
+  }
+
+  private static void _Put(Span<byte> data, int offset, uint value)
+    => BinaryPrimitives.WriteUInt32LittleEndian(data[offset..], value);
+
   internal static bool Matches(ReadOnlySpan<byte> data)
     => data.Length >= 8 && (data[..8].SequenceEqual("ARRI\x12\x34\x56\x78"u8) || data[..8].SequenceEqual("CDXA\x12\x34\x56\x78"u8));
 

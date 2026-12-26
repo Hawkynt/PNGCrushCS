@@ -48,11 +48,11 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 | [Standard & broadcast video](#standard--broadcast-video) | [#523](https://github.com/Hawkynt/PNGCrushCS/issues/523) | 0 | 21 | 7 | 0 | 28 |
 | [Game & multimedia-title video](#game--multimedia-title-video) | [#524](https://github.com/Hawkynt/PNGCrushCS/issues/524) | 0 | 29 | 168 | 0 | 197 |
 | [Legacy PC & capture-card video](#legacy-pc--capture-card-video) | [#525](https://github.com/Hawkynt/PNGCrushCS/issues/525) | 0 | 16 | 4 | 0 | 20 |
-| [Screen-capture video](#screen-capture-video) | [#526](https://github.com/Hawkynt/PNGCrushCS/issues/526) | 0 | 3 | 0 | 0 | 3 |
-| [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 3 | 0 | 0 | 3 |
-| [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 6 | 6 | 0 | 12 |
+| [Screen-capture video](#screen-capture-video) | [#526](https://github.com/Hawkynt/PNGCrushCS/issues/526) | 0 | 2 | 0 | 0 | 2 |
+| [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 2 | 0 | 0 | 2 |
+| [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 4 | 5 | 0 | 9 |
 | [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 1 | 0 | 1 |
-| **All** | | **462** | **78** | **186** | **0** | **726** |
+| **All** | | **462** | **74** | **185** | **0** | **721** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -862,7 +862,6 @@ Screen recording and remote-desktop codecs. Tracked in [#526](https://github.com
 | --- | --- | --- | --- | --- | --- | --- |
 | Giga Link Video Codec (GLCC) | Codec | `GLCC` | decode (references) | partial — references resolved and written; no real capture, not verified against the vendor decoder | low | [#1515](https://github.com/Hawkynt/PNGCrushCS/issues/1515) |
 | Microsoft Office Camcorder Video (CGDI) | Codec | `CGDI` | decode + encode | missing, [original draw driver and command layouts recovered](../Hawkynt.FileFormats.Video/Codecs/Cgdi/SPEC.md) | low | [#1521](https://github.com/Hawkynt/PNGCrushCS/issues/1521) |
-| MSU Screen Capture Lossless Codec | Codec | `SCLS` | 16-bit decode + encode | partial — 24/32-bit decoded and encoded | low | [#1526](https://github.com/Hawkynt/PNGCrushCS/issues/1526) |
 
 ## Lossless & uncompressed video
 
@@ -870,9 +869,8 @@ Lossless intermediate and uncompressed video codecs. Tracked in [#527](https://g
 
 | Format | Kind | Extensions / ids | Needs | Status | Priority | Issue |
 | --- | --- | --- | --- | --- | --- | --- |
-| Alparysoft Lossless (ASLC) | Codec | `ASLC` | decode + encode | partial — decoded; encoder writes only the default Huffman RGB24 mode; not compared with the vendor decoder | low | [#1536](https://github.com/Hawkynt/PNGCrushCS/issues/1536) |
 | AMV3 lossless | Codec | `AMV3` | decode + encode | missing | low | [#1537](https://github.com/Hawkynt/PNGCrushCS/issues/1537) |
-| Microcosm (Mczm) | Codec | `Mczm` | decode + encode | partial — decoded and encoded; checked against the one public sample only, no vendor oracle | low | [#1544](https://github.com/Hawkynt/PNGCrushCS/issues/1544) |
+| Microcosm (Mczm) | Codec | `Mczm` | decode + encode | partial — decoded and encoded (all layouts); checked against the one public sample and the reference model only, no vendor oracle | low | [#1544](https://github.com/Hawkynt/PNGCrushCS/issues/1544) |
 
 ## Cinema camera RAW video
 
@@ -880,18 +878,15 @@ Cinema/phone camera raw video codecs and containers. Tracked in [#528](https://g
 
 | Format | Kind | Extensions / ids | Needs | Status | Priority | Issue |
 | --- | --- | --- | --- | --- | --- | --- |
-| Apple ProRes RAW | Codec | `.mov` | decode + encode | partial (decoder, checked against FFmpeg on RAW HQ; encoder outstanding) | medium | [#1550](https://github.com/Hawkynt/PNGCrushCS/issues/1550) |
 | Blackmagic RAW codec | Codec | `.braw` | decode + encode | missing | medium | [#1552](https://github.com/Hawkynt/PNGCrushCS/issues/1552) |
-| REDCODE RAW | Codec | `.r3d` | decode + encode | missing | medium | [#1554](https://github.com/Hawkynt/PNGCrushCS/issues/1554) |
+| REDCODE RAW | Codec | `.r3d` | decode + encode | partial (RED ONE decode; encoder and later generations missing) | medium | [#1554](https://github.com/Hawkynt/PNGCrushCS/issues/1554) |
 | Blackmagic RAW (.braw) | Container | `.braw` | demux + mux | partial (read-only; camera verification pending) | medium | [#1551](https://github.com/Hawkynt/PNGCrushCS/issues/1551) |
-| RED R3D (REDCODE RAW container) | Container | `.r3d`, `.rdc` | demux (RED2 and metadata incomplete; read-only) | partial | medium | [#1553](https://github.com/Hawkynt/PNGCrushCS/issues/1553) |
-| ARRIRAW / ARRIRAW HDE | Codec | `.ari`, `.arx` | decode + encode | missing | low | [#1556](https://github.com/Hawkynt/PNGCrushCS/issues/1556) |
 | Canon Cinema RAW Light | Codec | `.crm` | decode + encode | missing | low | [#1557](https://github.com/Hawkynt/PNGCrushCS/issues/1557) |
 | Sony X-OCN (eXtended tonal range Original Camera Negative) | Codec | `.mxf` | decode + encode | missing | low | [#1561](https://github.com/Hawkynt/PNGCrushCS/issues/1561) |
-| ARRIRAW (.ari frame files / .arx / ARRIRAW in MXF) | Container | `.ari`, `.arx` | demux + mux | missing | low | [#1555](https://github.com/Hawkynt/PNGCrushCS/issues/1555) |
+| ARRIRAW (.ari frame files / .arx / ARRIRAW in MXF) | Container | `.ari`, `.arx` | demux + mux | partial (ARX camera profile, MXF writer and ART verification pending) | low | [#1555](https://github.com/Hawkynt/PNGCrushCS/issues/1555) |
 | Canon Cinema RAW Light (.crm) | Container | `.crm`, `.rmf` | demux + mux | partial (CRM demux; RMF and validation pending) | low | [#1558](https://github.com/Hawkynt/PNGCrushCS/issues/1558) |
 | Magic Lantern Video (MLV) | Container | `.mlv`, `.m00`, `.m01` | demux + mux | partial | low | [#1559](https://github.com/Hawkynt/PNGCrushCS/issues/1559) |
-| MotionCam RAW (.mcraw) | Container | `.mcraw` | demux + mux | partial (float audio and real-file conformance pending) | low | [#1560](https://github.com/Hawkynt/PNGCrushCS/issues/1560) |
+| MotionCam RAW (.mcraw) | Container | `.mcraw` | demux + mux | partial (float32 audio pending) | low | [#1560](https://github.com/Hawkynt/PNGCrushCS/issues/1560) |
 
 ## Elementary streams & streaming manifests
 
