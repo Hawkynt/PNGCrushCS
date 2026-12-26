@@ -75,16 +75,16 @@ public sealed class InterspectiveWriter : IVideoContainerWriter<InterspectiveWri
   private void _FlushBlock() {
     if (this._count == 0)
       return;
-    var total = checked((uint)(this._block.Length + 6));
+    var size = checked((uint)this._block.Length);
     if (this._originalHeader is { } original) {
       var originalSize = BinaryPrimitives.ReadUInt32LittleEndian(original);
       var originalCount = BinaryPrimitives.ReadUInt16LittleEndian(original.AsSpan(4));
-      if (originalCount != this._count || originalSize != total && originalSize != total - 4)
+      if (originalCount != this._count || originalSize != size)
         throw new InvalidDataException("Interspective packet-copy block no longer matches its original header.");
       this._output.Write(original);
     } else {
-      // Fixture-only convention: total block bytes. Not yet verified against the game or oracle.
-      ContainerWriterTools.WriteUInt32LittleEndian(this._output, total);
+      // The size counts the bytes after the six-byte block header.
+      ContainerWriterTools.WriteUInt32LittleEndian(this._output, size);
       ContainerWriterTools.WriteUInt16LittleEndian(this._output, (ushort)this._count);
     }
     this._block.Position = 0;

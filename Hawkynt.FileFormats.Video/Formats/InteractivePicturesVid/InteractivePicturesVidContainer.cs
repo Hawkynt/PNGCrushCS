@@ -81,30 +81,43 @@ public sealed class InteractivePicturesVidContainer : IVideoContainerReader<Inte
     ArgumentNullException.ThrowIfNull(container);
     var data = container._data;
     var at = HeaderSize + container._paletteSize;
+    // Each payload follows its own length: audio (only when the header declares an audio rate),
+    // then the palette update, then the video.
+    var hasAudio = container._sampleRate != 0;
     for (long frame = 0; frame < container._frameCount; ++frame) {
-      if (data.Length - at < 6)
-        throw new InvalidDataException($"Interactive Pictures VID frame {frame} header is truncated.");
-      var audio = BinaryPrimitives.ReadUInt16LittleEndian(data.Span[at..]);
-      var palette = BinaryPrimitives.ReadUInt16LittleEndian(data.Span[(at + 2)..]);
-      var video = BinaryPrimitives.ReadUInt16LittleEndian(data.Span[(at + 4)..]);
-      at += 6;
-      if (audio + palette + video > data.Length - at)
-        throw new InvalidDataException($"Interactive Pictures VID frame {frame} payload is truncated.");
-      if (palette > 768 || palette % 3 != 0 || (audio != 0 && container._sampleRate == 0))
-        throw new InvalidDataException($"Interactive Pictures VID frame {frame} has an invalid palette or undeclared audio.");
+      var audio = hasAudio ? _Length(data.Span, ref at, frame) : 0;
       if (audio != 0)
         yield return new(1, data.Slice(at, audio), frame, frame, 1);
       at += audio;
 
+      var palette = _Length(data.Span, ref at, frame);
+      if (palette > 768 || palette % 3 != 0)
+        throw new InvalidDataException($"Interactive Pictures VID frame {frame} has an invalid palette update.");
+      var paletteAt = at;
+      at += palette;
+      var video = _Length(data.Span, ref at, frame);
+
       // Preserve the frame-local palette update together with its coded video.
       var packet = new byte[2 + palette + video];
-      BinaryPrimitives.WriteUInt16LittleEndian(packet, palette);
-      data.Span.Slice(at, palette + video).CopyTo(packet.AsSpan(2));
+      BinaryPrimitives.WriteUInt16LittleEndian(packet, (ushort)palette);
+      data.Span.Slice(paletteAt, palette).CopyTo(packet.AsSpan(2));
+      data.Span.Slice(at, video).CopyTo(packet.AsSpan(2 + palette));
       yield return new(0, packet, frame, frame, 1);
-      at += palette + video;
+      at += video;
     }
     if (at != data.Length)
       throw new InvalidDataException("Interactive Pictures VID has bytes after its declared frame count.");
+  }
+
+  // Reads a 16-bit payload length and checks that the payload follows in full.
+  private static int _Length(ReadOnlySpan<byte> data, ref int at, long frame) {
+    if (data.Length - at < 2)
+      throw new InvalidDataException($"Interactive Pictures VID frame {frame} header is truncated.");
+    var length = BinaryPrimitives.ReadUInt16LittleEndian(data[at..]);
+    at += 2;
+    if (length > data.Length - at)
+      throw new InvalidDataException($"Interactive Pictures VID frame {frame} payload is truncated.");
+    return length;
   }
 
   public static VideoMetadata Metadata(InteractivePicturesVidContainer container) {

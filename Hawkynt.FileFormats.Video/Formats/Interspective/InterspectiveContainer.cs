@@ -32,8 +32,9 @@ public sealed class InterspectiveContainer : IVideoContainerReader<Interspective
     var firstSize = BinaryPrimitives.ReadUInt16LittleEndian(header[6..]);
     if (count == 0 || firstSize < InterspectivePicture.MinimumIntraSize)
       return false;
-    var minimum = 4 + firstSize + (count - 1) * 4;
-    return size >= minimum && (count != 1 || size == minimum || size == minimum + 4);
+    // The block size counts the bytes after the six-byte block header.
+    var minimum = 2 + firstSize + (count - 1) * 4;
+    return size >= minimum && (count != 1 || size == minimum);
   }
 
   public static bool? MatchesSignature(ReadOnlySpan<byte> header) {
@@ -45,20 +46,22 @@ public sealed class InterspectiveContainer : IVideoContainerReader<Interspective
     try {
       InterspectivePicture.ReadIntra(header.Slice(8, firstSize), Span<byte>.Empty);
       var size = BinaryPrimitives.ReadUInt32LittleEndian(header);
-      if (header.Length < size)
-        return true; // bounded probe or truncated later packet
       var count = BinaryPrimitives.ReadUInt16LittleEndian(header[4..]);
       var at = _BLOCK_HEADER;
       for (var i = 0; i < count; ++i) {
+        // Running out of bytes inside the block is a bounded probe or a truncated file; the pictures
+        // that are present must still end where the block size says.
         if (header.Length - at < _PICTURE_HEADER)
-          return false;
+          return header.Length - _BLOCK_HEADER < size;
         var length = BinaryPrimitives.ReadUInt16LittleEndian(header[at..]);
         at += _PICTURE_HEADER;
-        if (length < 2 || length > header.Length - at)
+        if (length < 2 || at + length > (long)size + _BLOCK_HEADER)
           return false;
+        if (length > header.Length - at)
+          return header.Length - _BLOCK_HEADER < size;
         at += length;
       }
-      return at == size || (long)at == (long)size + 4;
+      return at == (long)size + _BLOCK_HEADER;
     } catch (InvalidDataException) {
       return false;
     }
@@ -102,25 +105,25 @@ public sealed class InterspectiveContainer : IVideoContainerReader<Interspective
       var header = data.Slice(at, _BLOCK_HEADER);
       var size = BinaryPrimitives.ReadUInt32LittleEndian(header.Span);
       var count = BinaryPrimitives.ReadUInt16LittleEndian(header.Span[4..]);
-      if (count == 0 || size < 4)
+      if (count == 0 || size < 2)
         throw new InvalidDataException("Invalid Interspective block size or picture count.");
       at += _BLOCK_HEADER;
-      // The documentation does not resolve the size origin. Accept only one of the two exact
-      // block lengths described in SPEC.md; never use an unchecked length to slice or allocate.
-      var latestEnd = start + (long)size + 4;
+      // The size counts the bytes after the block header (GBG_F04.DAT, na_game_tool); it is checked
+      // against the pictures, never used unchecked to slice or allocate.
+      var end = start + _BLOCK_HEADER + (long)size;
       for (var i = 0; i < count; ++i) {
-        if (data.Length - at < _PICTURE_HEADER || at + 2L > latestEnd)
+        if (data.Length - at < _PICTURE_HEADER || at + 2L > end)
           throw new InvalidDataException("Truncated Interspective picture header.");
         var length = BinaryPrimitives.ReadUInt16LittleEndian(data.Span[at..]);
         at += _PICTURE_HEADER;
-        if (length < 2 || length > data.Length - at || at + (long)length > latestEnd)
+        if (length < 2 || length > data.Length - at || at + (long)length > end)
           throw new InvalidDataException("Interspective picture extends past its block or file.");
 
         var payload = data.Slice(at, length);
         if (i == 0 && !InterspectivePicture.HasDimensions(payload.Span))
           throw new InvalidDataException("Interspective block does not start with a 320x200 intra picture.");
         at += length;
-        if (i == count - 1 && at != start + (long)size && at != latestEnd)
+        if (i == count - 1 && at != end)
           throw new InvalidDataException("Interspective block length disagrees with its picture count.");
 
         yield return new(0, payload, IsKeyFrame: i == 0,

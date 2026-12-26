@@ -166,39 +166,29 @@ public sealed class EncoderOracleTests {
   [Test]
   [Category("ExternalTool")]
   public void LmsWriterIsDecodedByNihavWhenInstalled() {
-    var tool = Environment.GetEnvironmentVariable("NA_GAME_TOOL");
-    if (string.IsNullOrWhiteSpace(tool))
-      Assert.Inconclusive("Set NA_GAME_TOOL to the NihAV Game Tool executable.");
-    FFmpegOracle.RequireAvailable();
+    NaGameToolOracle.RequireTool();
 
     const int frames = 12, size = 8192;
     var fixture = new byte[122880];
     for (var i = 0; i < frames; ++i)
-      fixture.AsSpan(24576 + i * size, size).Fill((byte)(i * 17));
+      fixture.AsSpan(i * size, size).Fill((byte)(i * 17));
     var container = FileFormat.Lms.LmsContainer.FromBytes(fixture);
     var streams = FileFormat.Lms.LmsContainer.Streams(container);
-    var input = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".lms");
-    var output = input + ".avi";
-    try {
-      File.WriteAllBytes(input, VideoIO.Mux<FileFormat.Lms.LmsWriter>(streams,
-        FileFormat.Lms.LmsContainer.ReadPackets(container)));
-      var start = new System.Diagnostics.ProcessStartInfo(tool!) { UseShellExecute = false };
-      foreach (var argument in new[] { "-f", "lms", input, output })
-        start.ArgumentList.Add(argument);
-      using var process = System.Diagnostics.Process.Start(start)!;
-      if (!process.WaitForExit(60000)) {
-        process.Kill();
-        Assert.Fail("NihAV LMS conversion timed out.");
-      }
-      Assert.That(process.ExitCode, Is.Zero);
-      var (decoded, diagnostic, pixels) = FFmpegOracle.TryDecodePicturesAs(output, 128, 128, frames, "rgb24", 128 * 128 * 3);
-      Assert.That(decoded, Is.True, diagnostic);
-      var expected = Enumerable.Range(0, frames)
-        .SelectMany(i => Enumerable.Repeat((byte)(i * 17), 128 * 128 * 3)).ToArray();
-      Assert.That(pixels, Is.EqualTo(expected));
-    } finally {
-      File.Delete(input);
-      File.Delete(output);
+    var pictures = NaGameToolOracle.DecodeImageSequence(VideoIO.Mux<FileFormat.Lms.LmsWriter>(streams,
+      FileFormat.Lms.LmsContainer.ReadPackets(container)), "clip.lms", "lms");
+    Assert.That(pictures, Has.Count.EqualTo(frames));
+    // na_game_tool shows index n as the 15-bit grey level n of 31, this package as n * 17: compare indices.
+    var decoder = VideoFormatRegistry.CreateDecoder(streams[0]);
+    var ours = FileFormat.Lms.LmsContainer.ReadPackets(container, 0).Select(p => {
+      Assert.That(decoder.TryDecode(p, out var picture), Is.True);
+      return picture.PixelData.Select(static v => (byte)(v / 17)).ToArray();
+    }).ToArray();
+    for (var i = 0; i < frames; ++i) {
+      Assert.That((pictures[i].Width, pictures[i].Height), Is.EqualTo((128, 128)));
+      var indices = Enumerable.Range(0, 128 * 128).Select(p => (byte)(pictures[i].Rgb[p * 3] >> 3)).ToArray();
+      Assert.That(pictures[i].Rgb.Where((v, at) => v != pictures[i].Rgb[at - at % 3]), Is.Empty, $"picture {i} is grey");
+      Assert.That(indices, Is.EqualTo(ours[i]), $"picture {i}");
+      Assert.That(indices, Is.All.EqualTo((byte)i), $"picture {i}");
     }
   }
 
@@ -667,24 +657,27 @@ public sealed class EncoderOracleTests {
   [Test]
   [Category("ExternalTool")]
   public void HafPacketCopyWriterIsReadableByNaGameTool() {
-    var tool = _RequireHafOracle();
+    NaGameToolOracle.RequireTool();
     var folder = Directory.CreateTempSubdirectory("haf-oracle-");
     try {
       var stream = new MediaStreamInfo {
         Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("haf "),
         Width = 320, Height = 120, BitsPerPixel = 8, TimeBase = new Rational(1, 70),
       };
+      // Delays of 1, 1 and 2 ticks at 70 Hz: na_game_tool shows the first picture, drops the second
+      // and shows the third.
       var packets = new CodedPacket[] {
         new(0, Formats.Haf.HafContainerTests.CreatePicture(63), 0, 0, 1, true),
         new(0, Formats.Haf.HafContainerTests.CreatePicture(0), 1, 1, 1, true),
+        new(0, Formats.Haf.HafContainerTests.CreatePicture(63), 2, 2, 2, true),
       };
       var source = Path.Combine(folder.FullName, "fixture.haf");
       File.WriteAllBytes(source, VideoIO.Mux<HafWriter>([stream], packets));
-      var expected = new byte[2 * 320 * 120 * 3];
-      for (var i = 0; i < 320 * 120 * 3; i += 3)
-        expected[i] = 255;
+      var red = new byte[320 * 120 * 3];
+      for (var i = 0; i < red.Length; i += 3)
+        red[i] = 255;
 
-      _CompareHafOracle(tool, source, Path.Combine(folder.FullName, "fixture.avi"), 2, expected);
+      _CompareHafOracle(source, [red, new byte[red.Length], red], [1, 1, 2], expectedPictures: 2);
     } finally {
       folder.Delete(recursive: true);
     }
@@ -695,7 +688,7 @@ public sealed class EncoderOracleTests {
   [Category("ExternalTool")]
   [Category("Slow")]
   public void HafRealFramesMatchNaGameTool(string name) {
-    var tool = _RequireHafOracle();
+    NaGameToolOracle.RequireTool();
     var sampleDirectory = Environment.GetEnvironmentVariable("HAF_SAMPLE_DIR");
     if (string.IsNullOrEmpty(sampleDirectory) || !Directory.Exists(sampleDirectory))
       Assert.Ignore("Set HAF_SAMPLE_DIR to a directory of legally obtained Death Rally assets.");
@@ -709,39 +702,39 @@ public sealed class EncoderOracleTests {
     try {
       var input = new FileInfo(source!);
       var frames = VideoFormatRegistry.DecodeFrames(input).Select(f => f.Image.ToRgb24()).ToArray();
+      var delays = VideoFormatRegistry.ReadPackets(File.ReadAllBytes(input.FullName)).Select(static p => (int)p.Duration!.Value).ToArray();
       Assert.That(VideoFormatRegistry.Detect(input), Is.EqualTo(VideoFormat.Haf));
-      _CompareHafOracle(tool, input.FullName, Path.Combine(folder.FullName, "sample.avi"),
-        frames.Length, frames.SelectMany(static f => f).ToArray());
+      _CompareHafOracle(input.FullName, frames, delays);
     } finally {
       folder.Delete(recursive: true);
     }
   }
 
-  private static string _RequireHafOracle() {
-    var tool = Environment.GetEnvironmentVariable("NA_GAME_TOOL");
-    if (string.IsNullOrWhiteSpace(tool) || !File.Exists(tool))
-      Assert.Ignore("Set NA_GAME_TOOL to the na_game_tool 0.6.0 executable.");
-
-    FFmpegOracle.RequireAvailable();
-    return tool!;
-  }
-
-  private static void _CompareHafOracle(string tool, string source, string destination, int frames, byte[] expected) {
-    var startInfo = new ProcessStartInfo(tool) { UseShellExecute = false };
-    foreach (var argument in new[] { "-f", "haf", source, destination })
-      startInfo.ArgumentList.Add(argument);
-
-    using var process = Process.Start(startInfo)
-      ?? throw new InvalidOperationException("na_game_tool would not start.");
-    if (!process.WaitForExit(120_000)) {
-      process.Kill(entireProcessTree: true);
-      Assert.Fail("na_game_tool timed out.");
+  /// <summary>
+  /// Compares na_game_tool's pictures of a HAF file with this package's. na_game_tool always shows a
+  /// 320x200 canvas (the 320x120 picture is its top) and resamples the 70 Hz delays to 35 pictures a
+  /// second: a picture is shown for every 70 ticks of 140 a second that start before it ends, so short
+  /// pictures are dropped and the last one is dropped when it ends on a tick.
+  /// </summary>
+  private static void _CompareHafOracle(string source, byte[][] frames, int[] delays, int? expectedPictures = null) {
+    var expected = new List<byte[]>();
+    long now = 0, end = 0;
+    for (var next = 0;; now += 70) {
+      while (now >= end && next < frames.Length)
+        end += delays[next++] * 35L;
+      if (now >= end)
+        break;
+      expected.Add(frames[next - 1]);
     }
+    if (expectedPictures != null)
+      Assert.That(expected, Has.Count.EqualTo(expectedPictures.Value));
 
-    Assert.That(process.ExitCode, Is.Zero, "na_game_tool rejected the HAF stream.");
-    var (decoded, output, pixels) = FFmpegOracle.TryDecodePictures(destination, 320, 120, frames);
-    Assert.That(decoded, Is.True, output);
-    Assert.That(pixels, Is.EqualTo(expected), "RGB24 frames differ from na_game_tool.");
+    var pictures = NaGameToolOracle.DecodeImageSequence(source, "haf");
+    Assert.That(pictures, Has.Count.EqualTo(expected.Count));
+    for (var i = 0; i < expected.Count; ++i) {
+      Assert.That((pictures[i].Width, pictures[i].Height), Is.EqualTo((320, 200)));
+      Assert.That(pictures[i].Rgb[..(320 * 120 * 3)], Is.EqualTo(expected[i]), $"RGB24 picture {i} differs from na_game_tool.");
+    }
   }
 
 
@@ -842,56 +835,71 @@ public sealed class EncoderOracleTests {
     }
   }
 
+  /// <summary>
+  /// An MGIF LZW stream of literal codes only. A clear code every 200 codes keeps the dictionary below
+  /// the point where codes widen, so every code is nine bits; the codes are byte differences, because
+  /// MGIF accumulates the expanded bytes (restarting from zero at each clear).
+  /// </summary>
+  private static byte[] _MgifLiteralLzw(byte[] indices) {
+    var output = new List<byte>();
+    ulong buffer = 0;
+    var bits = 0;
+    void Put(int code) {
+      buffer |= (ulong)code << bits;
+      for (bits += 9; bits >= 8; bits -= 8) {
+        output.Add((byte)buffer);
+        buffer >>= 8;
+      }
+    }
+
+    byte previous = 0;
+    for (var i = 0; i < indices.Length; ++i) {
+      if (i % 200 == 0) {
+        Put(256);
+        previous = 0;
+      }
+      Put((byte)(indices[i] - previous));
+      previous = indices[i];
+    }
+    Put(257);
+    if (bits > 0)
+      output.Add((byte)buffer);
+    return output.ToArray();
+  }
+
   [Test]
   [Category("ExternalTool")]
   public void MgifPacketCopyIsReadableByNihav() {
-    var executable = Environment.GetEnvironmentVariable("NA_GAME_TOOL");
-    if (string.IsNullOrWhiteSpace(executable))
-      Assert.Inconclusive("Set NA_GAME_TOOL to the NihAV game-tool executable (0.6.0).");
-    FFmpegOracle.RequireAvailable();
+    NaGameToolOracle.RequireTool();
 
-    // Construct a one-block raw MGIF picture independently of the muxer.
-    var input = new byte[595 + 4 + 4 + 512 + 4 + 57600];
+    // Construct a one-block MGIF picture independently of the muxer. na_game_tool decodes only the
+    // LZW picture chunks (1 and 2), not the raw chunk 6, so the picture is an LZW stream.
+    var picture = _MgifLiteralLzw(Enumerable.Repeat((byte)1, 320 * 180).ToArray());
+    var palette = new byte[512];
+    palette[3] = 0x7C;
+    var block = new List<byte> { 2, 0, 0, 0, 3, 0, 2, 0 };
+    block.AddRange(palette);
+    block.AddRange([1, (byte)picture.Length, (byte)(picture.Length >> 8), (byte)(picture.Length >> 16)]);
+    block.AddRange(picture);
+    var size = block.Count - 4;
+    block[1] = (byte)size;
+    block[2] = (byte)(size >> 8);
+    block[3] = (byte)(size >> 16);
+    var input = new byte[595 + block.Count];
     "MGIF97"u8.CopyTo(input);
     input[6] = 26;
     input[8] = 1;
     input[9] = 1;
-    input[595] = 2;
-    var size = input.Length - 599;
-    input[596] = (byte)size;
-    input[597] = (byte)(size >> 8);
-    input[598] = (byte)(size >> 16);
-    input[599] = 3;
-    input[601] = 2;
-    input[605] = 0;
-    input[606] = 0x7C;
-    input[1115] = 6;
-    input[1117] = 225;
-    input.AsSpan(1119).Fill(1);
+    block.CopyTo(input, 595);
 
     var container = FileFormat.Mgif.MgifContainer.FromBytes(input);
     var muxed = VideoIO.Mux<FileFormat.Mgif.MgifWriter>(
       FileFormat.Mgif.MgifContainer.Streams(container), FileFormat.Mgif.MgifContainer.ReadPackets(container));
-    var folder = Directory.CreateTempSubdirectory("mgif-oracle");
-    try {
-      var mgf = Path.Combine(folder.FullName, "clip.mgf");
-      var avi = Path.Combine(folder.FullName, "clip.avi");
-      File.WriteAllBytes(mgf, muxed);
-      var start = new System.Diagnostics.ProcessStartInfo(executable!) { UseShellExecute = false, CreateNoWindow = true };
-      foreach (var arg in new[] { "-f", "mgif", mgf, avi })
-        start.ArgumentList.Add(arg);
-      using var process = System.Diagnostics.Process.Start(start)!;
-      if (!process.WaitForExit(60000)) {
-        process.Kill(entireProcessTree: true);
-        Assert.Fail("NihAV did not finish within 60 seconds.");
-      }
-      Assert.That(process.ExitCode, Is.Zero);
-      var (ok, detail, rgb) = FFmpegOracle.TryDecodePictures(avi, 320, 180, 1);
-      Assert.That(ok, Is.True, detail);
-      Assert.That(rgb, Is.EqualTo(Enumerable.Range(0, 320 * 180 * 3).Select(i => (byte)(i % 3 == 0 ? 255 : 0)).ToArray()));
-    } finally {
-      folder.Delete(recursive: true);
-    }
+    var pictures = NaGameToolOracle.DecodeImageSequence(muxed, "clip.mgf", "mgif");
+    Assert.That(pictures, Has.Count.EqualTo(1));
+    Assert.That((pictures[0].Width, pictures[0].Height), Is.EqualTo((320, 180)));
+    Assert.That(NaGameToolOracle.WidenFifteenBitPpm(pictures[0].Rgb),
+      Is.EqualTo(Enumerable.Range(0, 320 * 180 * 3).Select(i => (byte)(i % 3 == 0 ? 255 : 0)).ToArray()));
   }
 
   [Test]
@@ -1212,40 +1220,17 @@ public sealed class EncoderOracleTests {
   [Test]
   [Category("ExternalTool")]
   public void InteractivePicturesVidWriterReadsBackThroughNihav() {
-    var executable = Environment.GetEnvironmentVariable("NA_GAME_TOOL");
-    if (string.IsNullOrWhiteSpace(executable))
-      Assert.Inconclusive("Set NA_GAME_TOOL to the NihAV game tool executable to verify VID output.");
-    FFmpegOracle.RequireAvailable();
+    NaGameToolOracle.RequireTool();
 
     var input = Formats.InteractivePicturesVid.InteractivePicturesVidPictureTests.Fixture();
     var streams = VideoFormatRegistry.ReadStreams(input);
     var packets = VideoFormatRegistry.ReadPackets(input);
     var expected = VideoFormatRegistry.DecodeFrames(input).SelectMany(f => f.Image.ToRgb24()).ToArray();
-    var directory = Directory.CreateTempSubdirectory("ivd-oracle");
-    try {
-      var vid = Path.Combine(directory.FullName, "clip.gvd");
-      var avi = Path.Combine(directory.FullName, "clip.avi");
-      File.WriteAllBytes(vid, VideoFormatRegistry.Mux(VideoFormat.InteractivePicturesVid, streams, packets));
-      var start = new System.Diagnostics.ProcessStartInfo(executable!) {
-        UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
-      };
-      foreach (var argument in new[] { "-f", "ivd", vid, avi })
-        start.ArgumentList.Add(argument);
-      using var process = System.Diagnostics.Process.Start(start)
-        ?? throw new InvalidOperationException("NihAV did not start.");
-      var stdout = process.StandardOutput.ReadToEndAsync();
-      var stderr = process.StandardError.ReadToEndAsync();
-      if (!process.WaitForExit(30000)) {
-        process.Kill(entireProcessTree: true);
-        Assert.Fail("NihAV timed out.");
-      }
-      Assert.That(process.ExitCode, Is.Zero, stdout.Result + stderr.Result);
-      var (decoded, output, pixels) = FFmpegOracle.TryDecodePicturesAs(avi, 8, 8, 2, "rgb24", 8 * 8 * 3);
-      Assert.That(decoded, Is.True, output);
-      Assert.That(pixels, Is.EqualTo(expected));
-    } finally {
-      directory.Delete(recursive: true);
-    }
+    var pictures = NaGameToolOracle.DecodeImageSequence(
+      VideoFormatRegistry.Mux(VideoFormat.InteractivePicturesVid, streams, packets), "clip.gvd", "ivd");
+    Assert.That(pictures, Has.Count.EqualTo(2));
+    Assert.That(pictures.All(static p => p is { Width: 8, Height: 8 }), Is.True);
+    Assert.That(pictures.SelectMany(static p => p.Rgb).ToArray(), Is.EqualTo(expected));
   }
 
 
@@ -1365,20 +1350,21 @@ public sealed class EncoderOracleTests {
   [Test]
   [Category("ExternalTool")]
   public void InterspectiveMuxedFixtureMatchesNihav() {
-    var executable = _RequireNihavGameTool();
+    NaGameToolOracle.RequireTool();
     var stream = new MediaStreamInfo {
       Index = 0, Kind = MediaStreamKind.Video, CodecId = "guilty", Width = 320, Height = 200, BitsPerPixel = 8,
     };
     var data = VideoIO.Mux<FileFormat.Interspective.InterspectiveWriter>([stream], [
       new CodedPacket(0, Formats.Interspective.InterspectiveContainerTests.Intra(17), IsKeyFrame: true),
-      new CodedPacket(0, new byte[] { 1, 2, 4 }),
+      // na_game_tool needs a predicted picture to cover the canvas: one literal, then a long skip.
+      new CodedPacket(0, new byte[] { 1, 2, 4, 2, 0xFF, 0xF9 }),
       new CodedPacket(0, Formats.Interspective.InterspectiveContainerTests.Intra(41), IsKeyFrame: true),
     ]);
     var directory = Directory.CreateTempSubdirectory("interspective-");
     try {
       var input = Path.Combine(directory.FullName, "GBG_F01.DAT");
       File.WriteAllBytes(input, data);
-      _CompareInterspectiveWithNihav(executable, input, Path.Combine(directory.FullName, "oracle.avi"));
+      _CompareInterspectiveWithNihav(input);
     } finally {
       directory.Delete(recursive: true);
     }
@@ -1387,7 +1373,7 @@ public sealed class EncoderOracleTests {
   [Test]
   [Category("ExternalTool")]
   public void InterspectiveSamplesAndPacketCopiesMatchNihav() {
-    var executable = _RequireNihavGameTool();
+    NaGameToolOracle.RequireTool();
     var samples = Environment.GetEnvironmentVariable("INTERSPECTIVE_SAMPLES");
     if (string.IsNullOrEmpty(samples))
       Assert.Inconclusive("Set INTERSPECTIVE_SAMPLES to a directory of original DAT cutscenes.");
@@ -1400,46 +1386,27 @@ public sealed class EncoderOracleTests {
         var input = files[i];
         var data = File.ReadAllBytes(input);
         Assert.That(VideoFormatRegistry.Detect(data), Is.EqualTo(VideoFormat.Interspective), input);
-        _CompareInterspectiveWithNihav(executable, input, Path.Combine(directory.FullName, $"sample-{i}.avi"));
+        _CompareInterspectiveWithNihav(input);
         var remuxed = VideoFormatRegistry.Mux(VideoFormat.Interspective, VideoFormatRegistry.ReadStreams(data),
           VideoFormatRegistry.ReadPackets(data), VideoFormatRegistry.ReadMetadata(data));
         Assert.That(remuxed, Is.EqualTo(data), input);
         var copy = Path.Combine(directory.FullName, $"copy-{i}.dat");
         File.WriteAllBytes(copy, remuxed);
-        _CompareInterspectiveWithNihav(executable, copy, Path.Combine(directory.FullName, $"copy-{i}.avi"));
+        _CompareInterspectiveWithNihav(copy);
       }
     } finally {
       directory.Delete(recursive: true);
     }
   }
 
-  private static string _RequireNihavGameTool() {
-    var executable = Environment.GetEnvironmentVariable("NA_GAME_TOOL");
-    if (string.IsNullOrEmpty(executable))
-      Assert.Inconclusive("Set NA_GAME_TOOL to the separately built NihAV game tool executable.");
-    FFmpegOracle.RequireAvailable();
-    return executable!;
-  }
-
-  private static void _CompareInterspectiveWithNihav(string executable, string input, string output) {
+  private static void _CompareInterspectiveWithNihav(string input) {
     var expected = VideoFormatRegistry.DecodeFrames(File.ReadAllBytes(input)).Select(frame => frame.Image.ToRgb24()).ToArray();
     Assert.That(expected, Is.Not.Empty, input);
-    var start = new System.Diagnostics.ProcessStartInfo(executable) {
-      UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
-    };
-    foreach (var argument in new[] { "-f", "guilty", input, output })
-      start.ArgumentList.Add(argument);
-    using var process = System.Diagnostics.Process.Start(start) ?? throw new InvalidOperationException("NihAV did not start.");
-    var stdout = process.StandardOutput.ReadToEndAsync();
-    var stderr = process.StandardError.ReadToEndAsync();
-    if (!process.WaitForExit(60_000)) {
-      process.Kill(entireProcessTree: true);
-      Assert.Fail("NihAV timed out.");
-    }
-    Assert.That(process.ExitCode, Is.Zero, stdout.Result + stderr.Result);
-    var (decoded, diagnostics, pixels) = FFmpegOracle.TryDecodePictures(output, 320, 200, expected.Length);
-    Assert.That(decoded, Is.True, diagnostics);
-    Assert.That(pixels, Is.EqualTo(expected.SelectMany(static p => p).ToArray()), input);
+    var pictures = NaGameToolOracle.DecodeImageSequence(input, "guilty");
+    Assert.That(pictures, Has.Count.EqualTo(expected.Length), input);
+    Assert.That(pictures.All(static p => p is { Width: 320, Height: 200 }), Is.True, input);
+    for (var i = 0; i < expected.Length; ++i)
+      Assert.That(pictures[i].Rgb, Is.EqualTo(expected[i]), $"{input}: picture {i}");
   }
 
   [Test]
@@ -1669,58 +1636,33 @@ public sealed class EncoderOracleTests {
   [Test]
   [Category("ExternalTool")]
   public void LotrAvWriterPreservesPicturesAndPcmThroughNihav() {
-    var oracle = Environment.GetEnvironmentVariable("NA_GAME_TOOL");
-    if (string.IsNullOrWhiteSpace(oracle))
-      Assert.Inconclusive("Set NA_GAME_TOOL to the na_game_tool 0.6.0 executable.");
-    FFmpegOracle.RequireAvailable();
+    NaGameToolOracle.RequireTool();
 
-    var folder = Path.Combine(Path.GetTempPath(), "lotr-av-" + Path.GetRandomFileName());
-    Directory.CreateDirectory(folder);
-    try {
-      // Include a complete final audio block. Use the same input for packet and picture comparisons.
-      var fixture = Formats.LotrAv.LotrAvContainerTests.Fixture();
-      Array.Resize(ref fixture, fixture.Length + 732);
-      var source = FileFormat.LotrAv.LotrAvContainer.FromBytes(fixture);
-      var streams = FileFormat.LotrAv.LotrAvContainer.Streams(source);
-      var packets = FileFormat.LotrAv.LotrAvContainer.ReadPackets(source).ToArray();
-      var input = Path.Combine(folder, "clip.av");
-      var output = Path.Combine(folder, "clip.avi");
-      var audio = Path.Combine(folder, "audio.raw");
-      File.WriteAllBytes(input, VideoIO.Mux<FileFormat.LotrAv.LotrAvWriter>(streams, packets));
-      _RunLotrOracle(oracle!, "-f", "lotr-av", input, output);
+    // Include a complete final audio block. Use the same input for packet and picture comparisons.
+    var fixture = Formats.LotrAv.LotrAvContainerTests.Fixture();
+    Array.Resize(ref fixture, fixture.Length + 732);
+    var source = FileFormat.LotrAv.LotrAvContainer.FromBytes(fixture);
+    var streams = FileFormat.LotrAv.LotrAvContainer.Streams(source);
+    var packets = FileFormat.LotrAv.LotrAvContainer.ReadPackets(source).ToArray();
+    var movie = VideoIO.Mux<FileFormat.LotrAv.LotrAvWriter>(streams, packets);
 
-      var decoder = VideoFormatRegistry.CreateDecoder(streams[0]);
-      var expected = new List<byte>();
-      foreach (var packet in packets.Where(p => p.StreamIndex == 0)) {
-        Assert.That(decoder.TryDecode(packet, out var picture), Is.True);
-        expected.AddRange(picture.ToRgb24());
-      }
-      var (decoded, detail, pictures) = FFmpegOracle.TryDecodePictures(output, 224, 144, 2);
-      Assert.That(decoded, Is.True, detail);
-      Assert.That(pictures, Is.EqualTo(expected.ToArray()));
-      _RunLotrOracle(FFmpegOracle.ExecutablePath!, "-hide_banner", "-loglevel", "error", "-y",
-        "-i", output, "-map", "0:a:0", "-vn", "-c:a", "pcm_u8", "-f", "u8", audio);
-      Assert.That(File.ReadAllBytes(audio), Is.EqualTo(packets.Where(p => p.StreamIndex == 1)
-        .SelectMany(p => p.Data.ToArray()).ToArray()));
-    } finally {
-      Directory.Delete(folder, recursive: true);
+    var decoder = VideoFormatRegistry.CreateDecoder(streams[0]);
+    var expected = new List<byte[]>();
+    foreach (var packet in packets.Where(p => p.StreamIndex == 0)) {
+      Assert.That(decoder.TryDecode(packet, out var picture), Is.True);
+      expected.Add(picture.ToRgb24());
     }
-  }
-
-  private static void _RunLotrOracle(string executable, params string[] arguments) {
-    var start = new ProcessStartInfo(executable) {
-      UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
-    };
-    foreach (var argument in arguments)
-      start.ArgumentList.Add(argument);
-    using var process = Process.Start(start) ?? throw new InvalidOperationException("Oracle did not start.");
-    var output = process.StandardOutput.ReadToEndAsync();
-    var error = process.StandardError.ReadToEndAsync();
-    if (!process.WaitForExit(60_000)) {
-      process.Kill(entireProcessTree: true);
-      Assert.Fail("Oracle timed out.");
+    var pictures = NaGameToolOracle.DecodeImageSequence(movie, "clip.av", "lotr-av");
+    Assert.That(pictures, Has.Count.EqualTo(expected.Count));
+    for (var i = 0; i < expected.Count; ++i) {
+      Assert.That((pictures[i].Width, pictures[i].Height), Is.EqualTo((224, 144)));
+      Assert.That(pictures[i].Rgb, Is.EqualTo(expected[i]), $"picture {i}");
     }
-    Assert.That(process.ExitCode, Is.Zero, output.Result + "\n" + error.Result);
+    // na_game_tool keeps thirteen blocks of 732 samples queued and plays one block per picture plus
+    // one at the end, so its PCM is the start of the stream's.
+    var pcm = packets.Where(p => p.StreamIndex == 1).SelectMany(p => p.Data.ToArray()).ToArray();
+    Assert.That(NaGameToolOracle.DecodeAudio(movie, "clip.av", "lotr-av"),
+      Is.EqualTo(pcm[..((expected.Count + 1) * 732)]));
   }
 
   [Test]
@@ -1928,7 +1870,7 @@ public sealed class EncoderOracleTests {
   [Test]
   [Category("ExternalTool")]
   public void SksNativePacketFixtureDecodesInNihav() {
-    var executable = _RequireSksOracle();
+    NaGameToolOracle.RequireTool();
     const int width = 16, height = 8, count = 3;
     var encoder = MotionJpegVideoEncoder.Create(new MediaStreamInfo {
       Index = 0, Kind = MediaStreamKind.Video, Width = width, Height = height,
@@ -1939,7 +1881,7 @@ public sealed class EncoderOracleTests {
       for (var j = 0; j < pixels.Length; j += 3) {
         pixels[j] = (byte)(100 + i * 40);
         pixels[j + 1] = 100;
-        pixels[j + 2] = 60;
+        pixels[j + 2] = (byte)(i == 0 ? 100 : 60); // the first picture is grey and must match exactly
       }
       Assert.That(encoder.TryEncode(new RawImage {
         Width = width, Height = height, Format = PixelFormat.Rgb24, PixelData = pixels,
@@ -1950,13 +1892,16 @@ public sealed class EncoderOracleTests {
       Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("sks "),
       Width = width, Height = height, TimeBase = new Rational(1, 25), FrameRate = new Rational(25, 1),
     };
-    _CompareSksWithNihav(VideoIO.Mux<FileFormat.Sks.SksWriter>([stream], packets), executable, "constructed fixture");
+    var movie = VideoIO.Mux<FileFormat.Sks.SksWriter>([stream], packets);
+    _CompareSksWithNihav(movie, "constructed fixture");
+    var grey = NaGameToolOracle.DecodeImageSequence(movie, "clip.sks", "sks")[0].Rgb;
+    Assert.That(grey, Is.EqualTo(VideoFormatRegistry.DecodeFrames(movie).First().Image.ToRgb24()), "grey picture");
   }
 
   [Test]
   [Category("ExternalTool")]
   public void SksRealSamplesDecodeEveryPictureInNihav() {
-    var executable = _RequireSksOracle();
+    NaGameToolOracle.RequireTool();
     var directory = Environment.GetEnvironmentVariable("SKS_SAMPLE_DIR");
     if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))
       Assert.Inconclusive("Set SKS_SAMPLE_DIR to a directory of original Patrician SKS files.");
@@ -1967,44 +1912,45 @@ public sealed class EncoderOracleTests {
     Assert.That(samples, Is.Not.Empty, "No SKS samples in the configured directory.");
     foreach (var sample in samples) {
       TestContext.Out.WriteLine(sample);
-      _CompareSksWithNihav(File.ReadAllBytes(sample), executable, Path.GetFileName(sample));
+      _CompareSksWithNihav(File.ReadAllBytes(sample), Path.GetFileName(sample));
     }
   }
 
-  private static string _RequireSksOracle() {
-    var executable = Environment.GetEnvironmentVariable("NA_GAME_TOOL");
-    if (string.IsNullOrWhiteSpace(executable))
-      Assert.Inconclusive("Set NA_GAME_TOOL to the NihAV na_game_tool executable.");
-    FFmpegOracle.RequireAvailable();
-    return executable!;
+  /// <summary>
+  /// Compares a picture with na_game_tool's. na_game_tool turns YCbCr into RGB with the analogue
+  /// BT.601 factors (1.13983 and 2.03211 for red and blue) where JPEG uses JFIF's (1.402 and 1.772),
+  /// so only neutral colours agree exactly; a colour may differ by the factors' gap times its chroma,
+  /// at most 34 levels. Swapped chroma planes or misplaced pictures differ far more.
+  /// </summary>
+  private static void _AssertSksPictureMatchesNihav(ReadOnlySpan<byte> oracle, byte[] ours, string label) {
+    Assert.That(oracle.Length, Is.EqualTo(ours.Length), label);
+    var largest = 0;
+    long total = 0;
+    for (var i = 0; i < ours.Length; ++i) {
+      var difference = Math.Abs(oracle[i] - ours[i]);
+      largest = Math.Max(largest, difference);
+      total += difference;
+    }
+    Assert.That(largest, Is.LessThanOrEqualTo(34), label + ": largest difference from NihAV");
+    // The fixture's strongest colour (180, 100, 60) has Cb - 128 = -33 and Cr - 128 = 43, which the
+    // factor gaps turn into differences of about 11, 4 and 9 levels: a mean near 8.
+    Assert.That(total / (double)ours.Length, Is.LessThanOrEqualTo(12), label + ": mean difference from NihAV");
   }
 
-  private static void _CompareSksWithNihav(byte[] bytes, string executable, string label) {
+  private static void _CompareSksWithNihav(byte[] bytes, string label) {
+    FFmpegOracle.RequireAvailable();
     Assert.That(VideoFormatRegistry.Detect(bytes), Is.EqualTo(VideoFormat.Sks), label);
     var stream = VideoFormatRegistry.ReadStreams(bytes).Single();
     Assert.That(stream.Kind, Is.EqualTo(MediaStreamKind.Video), label);
     Assert.That(stream.DeclaredFrameCount, Is.Not.Null.And.Positive, label);
     var count = checked((int)stream.DeclaredFrameCount!.Value);
     var frameBytes = checked(stream.Width * stream.Height * 3);
-    var folder = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
-    Directory.CreateDirectory(folder);
+    var folder = Directory.CreateTempSubdirectory("sks-oracle-").FullName;
     try {
       var input = Path.Combine(folder, "input.sks");
       var output = Path.Combine(folder, "decoded.avi");
       File.WriteAllBytes(input, bytes);
-      var start = new ProcessStartInfo(executable) {
-        UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
-      };
-      foreach (var arg in new[] { "-f", "sks", input, output })
-        start.ArgumentList.Add(arg);
-      using var process = Process.Start(start) ?? throw new InvalidOperationException("Cannot launch na_game_tool.");
-      var stdout = process.StandardOutput.ReadToEndAsync();
-      var stderr = process.StandardError.ReadToEndAsync();
-      if (!process.WaitForExit(60_000)) {
-        process.Kill(entireProcessTree: true);
-        Assert.Fail("na_game_tool timed out.");
-      }
-      Assert.That(process.ExitCode, Is.Zero, label + ": " + stdout.GetAwaiter().GetResult() + stderr.GetAwaiter().GetResult());
+      NaGameToolOracle.Run("-ifmt", "sks", input, "-ofmt", "avi", output);
 
       var oracleStream = VideoFormatRegistry.ReadStreams(File.ReadAllBytes(output)).Single(s => s.Kind == MediaStreamKind.Video);
       Assert.Multiple(() => {
@@ -2024,8 +1970,7 @@ public sealed class EncoderOracleTests {
           Assert.That(frame.Image.Height, Is.EqualTo(stream.Height), label + ": frame " + index);
           Assert.That(frame.PresentationTimestamp, Is.EqualTo(index), label + ": frame " + index);
         });
-        Assert.That(actual.AsSpan(index * frameBytes, frameBytes).SequenceEqual(frame.Image.ToRgb24()), Is.True,
-          label + ": RGB24 differs from NihAV at frame " + index);
+        _AssertSksPictureMatchesNihav(actual.AsSpan(index * frameBytes, frameBytes), frame.Image.ToRgb24(), label + ": frame " + index);
         ++index;
       }
       Assert.That(index, Is.EqualTo(count), label + ": managed frame count");
@@ -2245,19 +2190,15 @@ public sealed class EncoderOracleTests {
   [Test]
   [Category("ExternalTool")]
   public void Ca2FixtureWriterCanBeReadByNihavWithoutGameSamples() {
-    var executable = Environment.GetEnvironmentVariable("NA_GAME_TOOL");
-    if (string.IsNullOrWhiteSpace(executable)) {
-      Assert.Inconclusive("Set NA_GAME_TOOL to the NihAV executable; no game sample is required.");
-      return;
-    }
+    NaGameToolOracle.RequireAvailable();
 
     var directory = Directory.CreateTempSubdirectory("ca2-fixture");
     try {
       var sample = Path.Combine(directory.FullName, "fixture.ca2");
       // Provisional little-endian fixture, generated from the documented mode-0 runs.
       // An oracle refusal is a test failure, not a reason to silently accept another layout.
-      File.WriteAllBytes(sample, Formats.Ca2.Ca2VideoDecoderTests.BuildFixture(bigEndian: false));
-      _VerifyCa2Sample(executable, sample);
+      File.WriteAllBytes(sample, Formats.Ca2.Ca2VideoDecoderTests.BuildFixture());
+      _VerifyCa2Sample(sample);
     } finally {
       directory.Delete(recursive: true);
     }
@@ -2266,9 +2207,9 @@ public sealed class EncoderOracleTests {
   [Test]
   [Category("ExternalTool")]
   public void Ca2PacketCopyCanBeReadByNihavWhenSampleIsAvailable() {
-    var executable = Environment.GetEnvironmentVariable("NA_GAME_TOOL");
+    NaGameToolOracle.RequireAvailable();
     var sample = Environment.GetEnvironmentVariable("CA2_SAMPLE");
-    if (string.IsNullOrWhiteSpace(executable) || string.IsNullOrWhiteSpace(sample)) {
+    if (string.IsNullOrWhiteSpace(sample)) {
       Assert.Inconclusive("Set NA_GAME_TOOL to the NihAV executable and CA2_SAMPLE to a real Microcosm CA2 file or sample directory.");
       return;
     }
@@ -2278,10 +2219,10 @@ public sealed class EncoderOracleTests {
       : new[] { sample };
     Assert.That(samples, Is.Not.Empty, "No CA2 samples found.");
     foreach (var path in samples)
-      _VerifyCa2Sample(executable, path);
+      _VerifyCa2Sample(path);
   }
 
-  private static void _VerifyCa2Sample(string executable, string sample) {
+  private static void _VerifyCa2Sample(string sample) {
     var source = File.ReadAllBytes(sample);
     var container = FileFormat.Ca2.Ca2Container.FromBytes(source);
     var packets = FileFormat.Ca2.Ca2Container.ReadPackets(container).ToArray();
@@ -2297,8 +2238,8 @@ public sealed class EncoderOracleTests {
       var copiedAvi = Path.Combine(directory.FullName, "copy.avi");
       File.WriteAllBytes(input, source);
       File.WriteAllBytes(copy, remux);
-      _RunNihav(executable, input, originalAvi);
-      _RunNihav(executable, copy, copiedAvi);
+      NaGameToolOracle.Run("-ifmt", "ca2", input, "-ofmt", "avi", originalAvi);
+      NaGameToolOracle.Run("-ifmt", "ca2", copy, "-ofmt", "avi", copiedAvi);
 
       var original = File.ReadAllBytes(originalAvi);
       var written = File.ReadAllBytes(copiedAvi);
@@ -2333,24 +2274,6 @@ public sealed class EncoderOracleTests {
       directory.Delete(recursive: true);
     }
   }
-
-  private static void _RunNihav(string executable, string input, string output) {
-    var start = new System.Diagnostics.ProcessStartInfo(executable) { UseShellExecute = false };
-    start.ArgumentList.Add("-f");
-    start.ArgumentList.Add("ca2");
-    start.ArgumentList.Add(input);
-    start.ArgumentList.Add(output);
-    using var process = System.Diagnostics.Process.Start(start)
-      ?? throw new InvalidOperationException("Could not start NihAV game tool.");
-    if (!process.WaitForExit(60_000)) {
-      process.Kill(entireProcessTree: true);
-      process.WaitForExit();
-      Assert.Fail("NihAV game tool timed out.");
-    }
-    Assert.That(process.ExitCode, Is.Zero, "NihAV must accept the CA2 file.");
-    Assert.That(File.Exists(output), Is.True, "NihAV must produce AVI output.");
-  }
-
 
   [Test]
   [Category("ExternalTool")]

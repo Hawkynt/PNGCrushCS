@@ -7,7 +7,7 @@ using FileFormat.Core;
 namespace FileFormat.Ca2;
 
 /// <summary>Microcosm CA2 palette and opaque scalable-RLE video records.</summary>
-/// <remarks>There is no magic signature. The size-field interpretation is provisional; see ca2-container-spec.md.</remarks>
+/// <remarks>There is no magic signature; see ca2-container-spec.md.</remarks>
 [FormatMimeType("video/x-ca2")]
 public sealed class Ca2Container : IVideoContainerReader<Ca2Container> {
 
@@ -62,11 +62,15 @@ public sealed class Ca2Container : IVideoContainerReader<Ca2Container> {
   }
 
   /// <summary>Returns complete, opaque frame payloads in storage order.</summary>
+  /// <remarks>
+  /// A record is two zero bytes and a little-endian size that counts the whole record, prefix
+  /// included; a zero size ends the film, and the original files pad that terminator with four more
+  /// zero bytes.
+  /// </remarks>
   public static IEnumerable<CodedPacket> ReadPackets(Ca2Container container) {
     ArgumentNullException.ThrowIfNull(container);
     var data = container._data;
     var at = container._paletteLength;
-    bool? bigEndian = null;
     while (true) {
       if (data.Length - at < _FRAME_HEADER_SIZE)
         throw new InvalidDataException($"CA2 frame header or terminator is incomplete at byte {at}.");
@@ -75,26 +79,27 @@ public sealed class Ca2Container : IVideoContainerReader<Ca2Container> {
       if (header[0] != 0 || header[1] != 0)
         throw new InvalidDataException($"CA2 frame marker is not zero at byte {at}.");
 
-      var little = BinaryPrimitives.ReadUInt16LittleEndian(header[2..]);
-      var big = BinaryPrimitives.ReadUInt16BigEndian(header[2..]);
-      if (little == 0) {
-        if (data.Length - at != _FRAME_HEADER_SIZE)
+      var size = BinaryPrimitives.ReadUInt16LittleEndian(header[2..]);
+      if (size == 0) {
+        var padding = data.Span[(at + _FRAME_HEADER_SIZE)..];
+        if (padding.Length > TerminatorPadding || padding.ContainsAnyExcept((byte)0))
           throw new InvalidDataException("CA2 has trailing bytes after its terminator.");
         yield break;
       }
 
-      if (bigEndian == null && little != big)
-        bigEndian = _DetermineByteOrder(data.Span, at, little, big);
-
-      var size = bigEndian == true ? big : little;
-      var payloadAt = at + _FRAME_HEADER_SIZE;
-      if (size > data.Length - payloadAt)
+      if (size <= _FRAME_HEADER_SIZE)
+        throw new InvalidDataException($"CA2 frame size at byte {at} does not cover its own prefix.");
+      if (size > data.Length - at)
         throw new InvalidDataException($"CA2 frame payload is truncated at byte {at}.");
 
-      yield return new(0, data.Slice(payloadAt, size), ContainerPrivateData: data.Slice(at, _FRAME_HEADER_SIZE));
-      at = payloadAt + size;
+      yield return new(0, data.Slice(at + _FRAME_HEADER_SIZE, size - _FRAME_HEADER_SIZE),
+        ContainerPrivateData: data.Slice(at, _FRAME_HEADER_SIZE));
+      at += size;
     }
   }
+
+  /// <summary>The zero bytes after the terminating record in the original files.</summary>
+  internal const int TerminatorPadding = 4;
 
   /// <summary>Only stream zero has packets.</summary>
   public static IEnumerable<CodedPacket> ReadPackets(Ca2Container container, int streamIndex)
@@ -105,73 +110,17 @@ public sealed class Ca2Container : IVideoContainerReader<Ca2Container> {
     ArgumentNullException.ThrowIfNull(container);
     return new() { Streams = [new(0, MediaStreamKind.Video, Tag)] };
   }
-
-  // The text describes a size field but not its byte order. Only use an interpretation
-  // with an observable next boundary; if both qualify, a complete record chain can
-  // disambiguate them. Never choose between two plausible but incomplete chains.
-  private static bool _DetermineByteOrder(ReadOnlySpan<byte> data, int at, int little, int big) {
-    var payloadAt = at + _FRAME_HEADER_SIZE;
-    var littleBoundary = _HasBoundary(data, payloadAt, little);
-    var bigBoundary = _HasBoundary(data, payloadAt, big);
-    if (littleBoundary != bigBoundary)
-      return bigBoundary;
-
-    if (littleBoundary) {
-      var littleComplete = HasCompleteChain(data, at, false);
-      var bigComplete = HasCompleteChain(data, at, true);
-      if (littleComplete != bigComplete)
-        return bigComplete;
-    }
-
-    throw new InvalidDataException($"CA2 frame size at byte {at} is ambiguous, invalid or truncated.");
-  }
-
-  private static bool _HasBoundary(ReadOnlySpan<byte> data, int payloadAt, int size) {
-    if (size > data.Length - payloadAt)
-      return false;
-    var next = payloadAt + size;
-    // A cut immediately after the payload or in the next marker is reported by the next walk step.
-    return (data.Length - next) switch {
-      0 => true,
-      1 => data[next] == 0,
-      _ => data[next] == 0 && data[next + 1] == 0,
-    };
-  }
-
-  internal static bool HasCompleteChain(ReadOnlySpan<byte> data, int at, bool bigEndian) {
-    while (data.Length - at >= _FRAME_HEADER_SIZE) {
-      var header = data.Slice(at, _FRAME_HEADER_SIZE);
-      if (header[0] != 0 || header[1] != 0)
-        return false;
-      var size = bigEndian
-        ? BinaryPrimitives.ReadUInt16BigEndian(header[2..])
-        : BinaryPrimitives.ReadUInt16LittleEndian(header[2..]);
-      if (size == 0)
-        return data.Length - at == _FRAME_HEADER_SIZE;
-      at += _FRAME_HEADER_SIZE;
-      if (size > data.Length - at)
-        return false;
-      at += size;
-    }
-    return false;
-  }
 }
 
 /// <summary>Copies original CA2 frame records and palette without re-encoding their pixels.</summary>
-/// <remarks>No external tool has yet validated output from this writer.</remarks>
+/// <remarks>na_game_tool 0.6.0 reads its output (Ca2FixtureWriterCanBeReadByNihavWithoutGameSamples).</remarks>
 [VerifiedBy(ConformanceOracle.None)]
 public sealed class Ca2Writer : IVideoContainerWriter<Ca2Writer> {
 
   private readonly MemoryStream _output = new();
-  private readonly int _paletteLength;
-  private bool _allowsLittleEndian = true;
-  private bool _allowsBigEndian = true;
   private bool _finished;
 
-  private Ca2Writer(ReadOnlySpan<byte> palette) {
-    this._paletteLength = palette.Length;
-    this._output.Write(palette);
-  }
+  private Ca2Writer(ReadOnlySpan<byte> palette) => this._output.Write(palette);
 
   /// <summary>The native file extension.</summary>
   public static string PrimaryExtension => ".ca2";
@@ -215,34 +164,27 @@ public sealed class Ca2Writer : IVideoContainerWriter<Ca2Writer> {
         || packet.Duration != null || packet.IsKeyFrame || packet.FragmentOffsets != null)
       throw new InvalidDataException("CA2 requires opaque untimed packets from stream zero.");
 
-    var size = packet.Data.Length;
+    var size = packet.Data.Length + 4;
     var header = packet.ContainerPrivateData.Span;
-    if (header.Length != 4 || header[0] != 0 || header[1] != 0 || size is <= 0 or > ushort.MaxValue)
-      throw new InvalidDataException("CA2 packet copying requires an original four-byte frame prefix and a nonempty payload.");
+    if (packet.Data.IsEmpty || size > ushort.MaxValue)
+      throw new InvalidDataException("CA2 packet payload must hold 1 to 65531 bytes.");
+    if (!header.IsEmpty && (header.Length != 4 || header[0] != 0 || header[1] != 0
+                            || BinaryPrimitives.ReadUInt16LittleEndian(header[2..]) != size))
+      throw new InvalidDataException("CA2 frame prefix does not match the payload.");
 
-    var little = this._allowsLittleEndian && BinaryPrimitives.ReadUInt16LittleEndian(header[2..]) == size;
-    var big = this._allowsBigEndian && BinaryPrimitives.ReadUInt16BigEndian(header[2..]) == size;
-    if (!little && !big)
-      throw new InvalidDataException("CA2 frame size does not match the payload or previous frame byte order.");
-
-    this._allowsLittleEndian = little;
-    this._allowsBigEndian = big;
-    this._output.Write(header);
+    Span<byte> prefix = stackalloc byte[4];
+    prefix.Clear();
+    BinaryPrimitives.WriteUInt16LittleEndian(prefix[2..], (ushort)size);
+    this._output.Write(prefix);
     this._output.Write(packet.Data.Span);
   }
 
-  /// <summary>Appends the zero-size terminator and returns the complete file.</summary>
+  /// <summary>Appends the zero-size terminator and its padding and returns the complete file.</summary>
   public byte[] Finish() {
     if (this._finished)
       throw new InvalidOperationException("The CA2 writer has already been finished.");
     this._finished = true;
-    this._output.Write(new byte[4]);
-    // Consistent input prefixes can nevertheless serialize into two complete, distinct walks.
-    // Neutral prefixes have identical lengths under both orders and need no such check.
-    if (this._allowsLittleEndian != this._allowsBigEndian
-        && Ca2Container.HasCompleteChain(this._output.GetBuffer().AsSpan(0, (int)this._output.Length),
-          this._paletteLength, bigEndian: this._allowsLittleEndian))
-      throw new InvalidDataException("CA2 output admits two distinct complete frame chains.");
+    this._output.Write(new byte[4 + Ca2Container.TerminatorPadding]);
     return this._output.ToArray();
   }
 }

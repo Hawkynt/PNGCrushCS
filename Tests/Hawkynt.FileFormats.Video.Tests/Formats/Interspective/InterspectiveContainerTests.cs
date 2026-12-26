@@ -20,17 +20,18 @@ public sealed class InterspectiveContainerTests {
       payload.WriteByte(3);
       remaining -= run;
     }
-    payload.WriteByte(0xc0);
+    payload.WriteByte(0x0c);
     var palette = new byte[768];
     palette[9] = colour;
     payload.Write(palette);
     return payload.ToArray();
   }
 
-  private static byte[] _Block(bool includesSize, params byte[][] pictures) {
+  /// <summary>A block whose size counts the bytes after its six-byte header, as GBG_F04.DAT's does.</summary>
+  private static byte[] _Block(params byte[][] pictures) {
     var length = 6 + pictures.Sum(p => p.Length + 2);
     var bytes = new byte[length];
-    BinaryPrimitives.WriteUInt32LittleEndian(bytes, (uint)(includesSize ? length : length - 4));
+    BinaryPrimitives.WriteUInt32LittleEndian(bytes, (uint)(length - 6));
     BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), (ushort)pictures.Length);
     var at = 6;
     foreach (var picture in pictures) {
@@ -41,14 +42,13 @@ public sealed class InterspectiveContainerTests {
     return bytes;
   }
 
-  [TestCase(true)]
-  [TestCase(false)]
+  [Test]
   [Category("Unit")]
-  public void GivenBlocks_WhenDemuxedAndRemuxed_ThenPayloadsAndGroupingArePreserved(bool includesSize) {
+  public void GivenBlocks_WhenDemuxedAndRemuxed_ThenPayloadsAndGroupingArePreserved() {
     var intra = Intra(17);
     byte[] delta = [1, 2, 1, 4, 2, 3, 1, 1, 0, 2, 0, 0];
     var next = Intra(41);
-    byte[] file = [.. _Block(includesSize, intra, delta), .. _Block(!includesSize, next)];
+    byte[] file = [.. _Block(intra, delta), .. _Block(next)];
     var container = InterspectiveContainer.FromBytes(file);
     var streams = InterspectiveContainer.Streams(container);
     var stream = streams.Single();
@@ -70,7 +70,7 @@ public sealed class InterspectiveContainerTests {
   [Category("Unit")]
   public void GivenPaletteAndDelta_WhenDecoded_ThenCanvasAndPaletteChangeOnCorrectFrame() {
     byte[] delta = [1, 2, 1, 4, 2, 3, 1, 1, 0, 2, 0, 0];
-    byte[] file = [.. _Block(true, Intra(17), delta), .. _Block(true, Intra(41))];
+    byte[] file = [.. _Block(Intra(17), delta), .. _Block(Intra(41))];
     var container = InterspectiveContainer.FromBytes(file);
     var decoder = VideoFormatRegistry.CreateDecoder(InterspectiveContainer.Streams(container).Single());
     var packets = InterspectiveContainer.ReadPackets(container).ToArray();
@@ -92,7 +92,7 @@ public sealed class InterspectiveContainerTests {
   [Test]
   [Category("Unit")]
   public void GivenTruncatedDelta_WhenWalking_ThenCompleteIntraSurvives() {
-    var file = _Block(true, Intra(7), [1, 2, 9]);
+    var file = _Block(Intra(7), [1, 2, 9]);
     var container = InterspectiveContainer.FromBytes(file[..^1]);
     using var packets = InterspectiveContainer.ReadPackets(container).GetEnumerator();
     Assert.That(packets.MoveNext(), Is.True);
@@ -104,7 +104,7 @@ public sealed class InterspectiveContainerTests {
   [Category("Unit")]
   public void GivenUnrelatedDat_WhenProbed_ThenItIsNotClaimed() {
     Assert.That(InterspectiveContainer.MatchesSignature(new byte[4096]), Is.Not.True);
-    var file = _Block(true, Intra(5));
+    var file = _Block(Intra(5));
     file[8] ^= 1;
     Assert.That(InterspectiveContainer.MatchesSignature(file), Is.Not.True);
   }
@@ -112,7 +112,7 @@ public sealed class InterspectiveContainerTests {
   [Test]
   [Category("Unit")]
   public void GivenMalformedDelta_WhenDecoded_ThenBoundsAreCheckedAndPreviousPictureSurvives() {
-    var file = _Block(true, Intra(7));
+    var file = _Block(Intra(7));
     var stream = InterspectiveContainer.Streams(InterspectiveContainer.FromBytes(file)).Single();
     var decoder = VideoFormatRegistry.CreateDecoder(stream);
     Assert.That(decoder.TryDecode(new(0, Intra(7), IsKeyFrame: true), out _), Is.True);
@@ -124,11 +124,20 @@ public sealed class InterspectiveContainerTests {
   [Test]
   [Category("Unit")]
   public void GivenWrongBlockSize_WhenWalking_ThenItIsRejected() {
-    var file = _Block(true, Intra(7), [1, 2, 9]);
+    var file = _Block(Intra(7), [1, 2, 9]);
     BinaryPrimitives.WriteUInt32LittleEndian(file, (uint)(file.Length - 1));
     Assert.That(InterspectiveContainer.MatchesSignature(file), Is.Not.True);
     var container = InterspectiveContainer.FromBytes(file);
     Assert.Throws<InvalidDataException>(() => InterspectiveContainer.ReadPackets(container).ToArray());
+  }
+
+  [TestCase(0)]
+  [TestCase(4)]
+  [Category("Unit")]
+  public void GivenABlockSizeCountingPartOfItsHeader_WhenProbed_ThenItIsNotClaimed(int bytesLeftOut) {
+    var file = _Block(Intra(7), [1, 2, 9]);
+    BinaryPrimitives.WriteUInt32LittleEndian(file, (uint)(file.Length - bytesLeftOut));
+    Assert.That(InterspectiveContainer.MatchesSignature(file), Is.Not.True);
   }
 
   [Test]

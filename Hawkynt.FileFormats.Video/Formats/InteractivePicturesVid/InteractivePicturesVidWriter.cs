@@ -86,13 +86,17 @@ public sealed class InteractivePicturesVidWriter : IVideoContainerWriter<Interac
     var video = packet.Data.Length - 2 - palette;
     if (palette > 768 || palette % 3 != 0 || video is < 0 or > ushort.MaxValue)
       throw new InvalidDataException("Interactive Pictures VID packet has an invalid palette or video length.");
-    Span<byte> sizes = stackalloc byte[6];
-    BinaryPrimitives.WriteUInt16LittleEndian(sizes, (ushort)this._pendingAudio.Length);
-    BinaryPrimitives.WriteUInt16LittleEndian(sizes[2..], palette);
-    BinaryPrimitives.WriteUInt16LittleEndian(sizes[4..], (ushort)video);
-    this._output.Write(sizes);
-    this._output.Write(this._pendingAudio.Span);
-    this._output.Write(packet.Data.Span[2..]);
+    // Each payload follows its own length; the audio length only when the header declares a rate.
+    Span<byte> length = stackalloc byte[2];
+    if (this._hasAudio) {
+      BinaryPrimitives.WriteUInt16LittleEndian(length, (ushort)this._pendingAudio.Length);
+      this._output.Write(length);
+      this._output.Write(this._pendingAudio.Span);
+    }
+    this._output.Write(packet.Data.Span[..(2 + palette)]);
+    BinaryPrimitives.WriteUInt16LittleEndian(length, (ushort)video);
+    this._output.Write(length);
+    this._output.Write(packet.Data.Span[(2 + palette)..]);
     this._pendingAudio = default;
     ++this._frameCount;
   }

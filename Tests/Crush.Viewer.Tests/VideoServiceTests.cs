@@ -129,8 +129,8 @@ public sealed class VideoServiceTests {
   public void LmsOpensByExtensionStepsAndRemuxesInViewer() {
     using var scratch = new ScratchFolder("video-lms");
     var bytes = new byte[122880];
-    bytes.AsSpan(24576, 8192).Fill(0x11);
-    bytes.AsSpan(24576 + 11 * 8192, 8192).Fill(0xFF);
+    bytes.AsSpan(0, 8192).Fill(0x11);
+    bytes.AsSpan(11 * 8192, 8192).Fill(0xFF);
     var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.lms"));
     File.WriteAllBytes(file.FullName, bytes);
     var document = VideoService.Open(file);
@@ -1427,7 +1427,7 @@ public sealed class VideoServiceTests {
   [Test]
   public void InteractivePicturesVidOpensStepsAndRemuxesDocumentedSolidTiles() {
     using var scratch = new ScratchFolder("interactive-pictures-vid");
-    var data = new byte[256 + 6 + 2 * 8];
+    var data = new byte[256 + 6 + 2 * 6];
     "VID\u0001"u8.CopyTo(data);
     data[4] = 2;
     data[12] = data[13] = data[15] = 8;
@@ -1435,10 +1435,10 @@ public sealed class VideoServiceTests {
     data[19] = 2;
     data[256] = data[260] = 63;
     for (var i = 0; i < 2; ++i) {
-      var at = 262 + i * 8;
-      data[at + 4] = 2;
-      data[at + 6] = 0xff;
-      data[at + 7] = (byte)i;
+      var at = 262 + i * 6;
+      data[at + 2] = 2;
+      data[at + 4] = 0xff;
+      data[at + 5] = (byte)i;
     }
     var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.gvd"));
     File.WriteAllBytes(file.FullName, data);
@@ -2250,10 +2250,11 @@ public sealed class VideoServiceTests {
         }
         payload.AddRange([0, 0]);
       }
-      bytes.AddRange([0, 0, (byte)payload.Count, (byte)(payload.Count >> 8)]);
+      var size = payload.Count + 4; // the record size counts its prefix
+      bytes.AddRange([0, 0, (byte)size, (byte)(size >> 8)]);
       bytes.AddRange(payload);
     }
-    bytes.AddRange([0, 0, 0, 0]);
+    bytes.AddRange([0, 0, 0, 0, 0, 0, 0, 0]);
     var source = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.ca2"));
     File.WriteAllBytes(source.FullName, bytes.ToArray());
 
@@ -3043,7 +3044,7 @@ public sealed class VideoServiceTests {
         picture.WriteByte(3);
         left -= count;
       }
-      picture.WriteByte(0xc0);
+      picture.WriteByte(0x0c);
       var palette = new byte[768];
       palette[9] = red;
       picture.Write(palette);
