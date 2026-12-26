@@ -5646,6 +5646,13 @@ public sealed class EncoderOracleTests {
       return;
     }
 
+    if (container == "Crm") {
+      // CRM is written only as a packet copy of an original movie, whose Canon metadata the generic
+      // trial has none of; the writer test remuxes a structural movie and has ffprobe read both.
+      FileFormat.Crm.Tests.CrmWriterTests.VerifyWriterWithFFmpeg();
+      return;
+    }
+
     if (container == "R3d") {
       // R3D carries only REDCODE, which no encoder here produces; the muxer test writes JPEG 2000
       // pictures and PCM, the RED ONE payloads, and has FFmpeg's r3d demuxer read them back.

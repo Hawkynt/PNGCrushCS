@@ -21,7 +21,7 @@ public sealed class CrmReaderTests {
       Assert.That(VideoFormatRegistry.Detect(movie), Is.EqualTo(VideoFormat.Crm));
       Assert.That(VideoFormatRegistry.Detect(still), Is.EqualTo(VideoFormat.Unknown));
       Assert.That(VideoFormatRegistry.Detect(mp4), Is.EqualTo(VideoFormat.Mp4));
-      Assert.That(VideoFormatRegistry.GetEntry(VideoFormat.Crm)!.Mux, Is.Null);
+      Assert.That(VideoFormatRegistry.GetEntry(VideoFormat.Crm)!.Mux, Is.Not.Null, "packet-copy CRM writer");
     });
     Assert.Throws<InvalidDataException>(() => CrmContainer.FromBytes(still));
   }
@@ -256,7 +256,7 @@ public sealed class CrmReaderTests {
 
   // The structure follows the published C200 box dump, with small invented
   // payloads. These are structural tests, not camera-original oracle tests.
-  private static byte[] _Fixture(string compressor) {
+  internal static byte[] _Fixture(string compressor) {
     var file = Mp4TestContainer.Build([
       new Mp4TestTrack { Codec = "CRAW", Width = 4096, Height = 2160, Timescale = 60000,
         SampleDuration = 1001, Samples = [[1, 2, 3], [4, 5]], ChunkOffsets64 = true },
