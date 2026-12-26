@@ -266,4 +266,106 @@ public sealed class MlvRealSampleTests {
     if (compared == 0)
       Assert.Inconclusive("No LJ92 MLV recording with a liblj92 harness or captured digests in the supplied directory.");
   }
+
+  // Every tag FFmpeg's demuxer reports for a camera recording is exposed here under the same name
+  // and value. FFmpeg keeps the last of repeated blocks (EXPO, LENS, VERS); the metadata here keeps
+  // each one, so the comparison is containment.
+  [Test]
+  [Category("ExternalTool")]
+  [Category("Slow")]
+  public void CameraMetadataMatchesFFmpegTags() {
+    var directory = Environment.GetEnvironmentVariable("MLV_SAMPLES");
+    if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))
+      Assert.Inconclusive("Set MLV_SAMPLES to a directory of real MLV recordings.");
+    FFmpegOracle.RequireAvailable();
+    var compared = 0;
+    foreach (var path in Directory.GetFiles(directory!).Where(p => Path.GetExtension(p).Equals(".mlv", StringComparison.OrdinalIgnoreCase))) {
+      using var document = _Probe(path, "-show_format");
+      if (!document.RootElement.GetProperty("format").TryGetProperty("tags", out var tags))
+        continue;
+      var entries = MlvContainer.Metadata(MlvContainer.FromFile(new(path))).TextEntries.Select(e => (e.Keyword, e.Text)).ToHashSet();
+      foreach (var tag in tags.EnumerateObject())
+        Assert.That(entries, Does.Contain((tag.Name, tag.Value.GetString()!)), $"{Path.GetFileName(path)}: {tag.Name}");
+      ++compared;
+    }
+    Assert.That(compared, Is.GreaterThan(0), "No MLV recording with tags in the supplied directory.");
+  }
+
+  // No split camera recording is public. Each real recording is split here the way Magic Lantern
+  // splits at the FAT32 limit (an MLVI header per file, format blocks in the first, numbered .M00…
+  // siblings), at a part size that forces several files; FFmpeg, which opens the siblings itself,
+  // must then report exactly the packets it reports for the unsplit original.
+  [Test]
+  [Category("ExternalTool")]
+  [Category("Slow")]
+  public void CameraRecordingSplitIntoPartsMatchesFFmpegOnTheOriginal() {
+    var directory = Environment.GetEnvironmentVariable("MLV_SAMPLES");
+    if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))
+      Assert.Inconclusive("Set MLV_SAMPLES to a directory of real MLV recordings.");
+    FFmpegOracle.RequireAvailable();
+    var compared = 0;
+    foreach (var path in Directory.GetFiles(directory!).Where(p => Path.GetExtension(p).Equals(".mlv", StringComparison.OrdinalIgnoreCase))) {
+      var clip = MlvContainer.FromFile(new(path));
+      var packets = MlvContainer.ReadPackets(clip).ToArray();
+      if (packets.Count(p => p.StreamIndex == 0) < 3)
+        continue;
+      var writer = MlvWriter.Create(MlvContainer.Streams(clip), MlvContainer.Metadata(clip));
+      foreach (var packet in packets)
+        writer.WritePacket(packet);
+      var limit = Math.Max(new FileInfo(path).Length / 3, packets.Max(p => p.Data.Length + p.ContainerPrivateData.Length) + 65_536);
+      var parts = writer.FinishSpanned(limit);
+      Assert.That(parts.Count, Is.GreaterThanOrEqualTo(2), path);
+      var folder = Directory.CreateTempSubdirectory("mlv-real-span-");
+      try {
+        var primary = Path.Combine(folder.FullName, Path.GetFileName(path));
+        for (var i = 0; i < parts.Count; ++i)
+          File.WriteAllBytes(MlvWriter.PartPath(primary, i), parts[i]);
+        var reread = MlvContainer.ReadPackets(MlvContainer.FromFile(new(MlvWriter.PartPath(primary, parts.Count - 1)))).ToArray();
+        Assert.That(reread.Select(p => (p.StreamIndex, p.PresentationTimestamp, p.Data.Length)),
+          Is.EqualTo(packets.Select(p => (p.StreamIndex, p.PresentationTimestamp, p.Data.Length))));
+        Assert.That(Enumerable.Range(0, packets.Length).All(i => reread[i].Data.Span.SequenceEqual(packets[i].Data.Span)), Is.True);
+
+        // FFmpeg walks frame numbers from zero and finds each through its index, so it reads a recording
+        // cut out of a longer one (ElgersburgBHF starts at frame 99) only in part; such a clip is checked
+        // by the reader above alone. Its audio packets also run eight bytes past each AUDF block, bytes
+        // that differ once the blocks move, so the comparison is of video packets.
+        using var original = _Probe(path, "-show_packets", "-show_data_hash", "sha256");
+        var expected = _PacketSummary(original).Where(p => p.Stream == 0).ToArray();
+        if (expected.Length != packets.Count(p => p.StreamIndex == 0)) {
+          TestContext.Out.WriteLine($"{Path.GetFileName(path)}: {parts.Count} parts read back; FFmpeg reads {expected.Length} of its frames, not compared.");
+          continue;
+        }
+        using var split = _Probe(primary, "-show_packets", "-show_data_hash", "sha256");
+        Assert.That(_PacketSummary(split).Where(p => p.Stream == 0), Is.EqualTo(expected), Path.GetFileName(path));
+        TestContext.Out.WriteLine($"{Path.GetFileName(path)}: {parts.Count} parts, {expected.Length} video packets equal in FFmpeg.");
+        ++compared;
+      } finally {
+        folder.Delete(true);
+      }
+    }
+    Assert.That(compared, Is.GreaterThan(0), "No MLV recording with three or more frames in the supplied directory.");
+  }
+
+  private static (int Stream, long Pts, string Size, string Hash)[] _PacketSummary(JsonDocument document)
+    => document.RootElement.GetProperty("packets").EnumerateArray()
+      .Select(p => (p.GetProperty("stream_index").GetInt32(), p.GetProperty("pts").GetInt64(),
+        p.GetProperty("size").GetString()!, p.GetProperty("data_hash").GetString()!)).ToArray();
+
+  private static JsonDocument _Probe(string path, params string[] arguments) {
+    var probe = Path.Combine(Path.GetDirectoryName(FFmpegOracle.ExecutablePath!)!, OperatingSystem.IsWindows() ? "ffprobe.exe" : "ffprobe");
+    if (!File.Exists(probe))
+      Assert.Inconclusive("ffprobe is required alongside ffmpeg.");
+    var start = new ProcessStartInfo(probe) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+    foreach (var arg in new[] { "-v", "error" }.Concat(arguments).Concat(["-of", "json", path]))
+      start.ArgumentList.Add(arg);
+    using var process = Process.Start(start) ?? throw new InvalidOperationException("Could not start ffprobe.");
+    var stdout = process.StandardOutput.ReadToEndAsync();
+    var stderr = process.StandardError.ReadToEndAsync();
+    if (!process.WaitForExit(300_000)) {
+      process.Kill(entireProcessTree: true);
+      Assert.Fail("ffprobe timed out.");
+    }
+    Assert.That(process.ExitCode, Is.Zero, stderr.GetAwaiter().GetResult());
+    return JsonDocument.Parse(stdout.GetAwaiter().GetResult());
+  }
 }
