@@ -1,4 +1,5 @@
 using System;
+using FileFormat.Core;
 
 namespace FileFormat.DoomPicture;
 
@@ -59,6 +60,9 @@ public static class DoomPlaypal {
 
     return rgb;
   }
+
+  /// <summary>The 256 colours as a fixed palette for colour reduction.</summary>
+  public static FixedPalette ToFixedPalette(string name) => new(name, _Colors);
 
   /// <summary>The first palette of a PLAYPAL lump, or null when it is shorter than one.</summary>
   public static byte[]? FromLump(ReadOnlySpan<byte> lump) => lump.Length < PaletteSize ? null : lump[..PaletteSize].ToArray();

@@ -12,6 +12,12 @@ internal sealed class Jp2DecodedImage {
   public required Jp2Component[] Components { get; init; }
 
   /// <summary>One plane per component, in raster order over that component's own sample grid.</summary>
+  /// <remarks>
+  /// The values are before the DC level shift (T.800 G.1.2): an unsigned component's samples need
+  /// <c>2^(precision - 1)</c> added before they are clamped to <c>0..2^precision - 1</c>. Clamping
+  /// without the shift turns a picture whose samples all lie below half the range, such as 14-bit
+  /// data in a 16-bit component, into an all-zero one.
+  /// </remarks>
   public required int[][] Planes { get; init; }
 
   public required int[] PlaneWidths { get; init; }

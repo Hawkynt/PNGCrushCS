@@ -10,7 +10,9 @@ source (`r_data.c`, `r_things.c`, `v_video.c`; GPL-2.0), DeuTex 5.2.3 `src/pictu
 ZDoom's tall-picture rule as documented on the Doom Wiki. The layout below was written from them.
 
 Rung 1 data: the default palette is Freedoom 0.13.0's PLAYPAL (BSD-3-Clause), copied exactly into
-`DoomPlaypal.cs`; see `THIRD-PARTY-NOTICE.DoomPicture.txt`. Freedoom keeps Doom's palette.
+`DoomPlaypal.cs`; see `THIRD-PARTY-NOTICE.DoomPicture.txt`. Freedoom keeps Doom's palette: its
+lump is byte-identical to the PLAYPAL of id's `doom2.wad`. The flat format (`DoomFlat`) draws with
+the same table (#1929).
 
 Oracle: DeuTex 5.2.3, built locally. It built the test PWAD (a tall 3x300 and a small 5x4 sprite
 from hand-made PPMs; synthetic, embedded in the tests) and extracted all 2735 pictures of Freedoom
