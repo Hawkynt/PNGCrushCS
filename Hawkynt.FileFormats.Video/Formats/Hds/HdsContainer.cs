@@ -31,14 +31,20 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
 
   /// <summary>Per-call reading context: the optional content key and the live-session state.</summary>
   internal sealed class _Context {
-    internal byte[]? Key;
+    /// <summary>The content key for a DRM additional header (null when the presentation names none); null reads filtered tags as opaque packets.</summary>
+    internal Func<HdsDrmHeader?, byte[]>? Keys;
     internal HdsLiveSession? Live;
+    internal readonly List<HdsDrmHeader> Headers = [];
   }
 
   private readonly Lazy<(MediaStreamInfo[] Streams, List<_Rendition> Renditions, VideoMetadata Metadata)> _opened;
 
-  private HdsContainer(byte[] data, string? location, _Context? context = null)
-    => this._opened = new(() => _Open(data, location, context ?? new()));
+  private readonly _Context _context;
+
+  private HdsContainer(byte[] data, string? location, _Context? context = null) {
+    this._context = context ?? new();
+    this._opened = new(() => _Open(data, location, this._context));
+  }
 
   internal static HdsContainer _ForLive(byte[] data, string location, HdsLiveSession live) => new(data, location, new() { Live = live });
 
@@ -91,14 +97,42 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
   /// </summary>
   public static HdsContainer FromFile(FileInfo file, ReadOnlySpan<byte> contentKey) {
     ArgumentNullException.ThrowIfNull(file);
-    return new(File.ReadAllBytes(file.FullName), ManifestResources.BaseOf(file), new() { Key = _CheckKey(contentKey) });
+    var key = _CheckKey(contentKey);
+    return new(File.ReadAllBytes(file.FullName), ManifestResources.BaseOf(file), new() { Keys = _ => key });
+  }
+
+  /// <summary>
+  /// Opens a presentation that uses license rotation (F4M 3.0 §10, §11.8, §11.9): each
+  /// <c>drmAdditionalHeader</c> a rendition refers to stands for one licence and its AES-128 content
+  /// key. <paramref name="contentKeys"/> returns the key for a header, or for <see langword="null"/>
+  /// when a fragment is read that no header covers; a filtered tag is decrypted with the key of the
+  /// header whose <c>startTimestamp</c> is the latest one not after the tag's timestamp.
+  /// </summary>
+  public static HdsContainer FromFile(FileInfo file, Func<HdsDrmHeader?, byte[]> contentKeys) {
+    ArgumentNullException.ThrowIfNull(file);
+    ArgumentNullException.ThrowIfNull(contentKeys);
+    return new(File.ReadAllBytes(file.FullName), ManifestResources.BaseOf(file), new() { Keys = header => _CheckKey(contentKeys(header)) });
+  }
+
+  /// <summary>
+  /// The DRM additional headers (F4M 3.0 §11.8) the renditions refer to, in manifest order, each with
+  /// its set and start time. Reading a protected presentation without keys keeps its filtered tags as
+  /// opaque packets; these headers are what a Flash Access client would ask its licence server about.
+  /// </summary>
+  public static IReadOnlyList<HdsDrmHeader> DrmHeaders(HdsContainer container) {
+    ArgumentNullException.ThrowIfNull(container);
+    _ = container._opened.Value;
+    return container._context.Headers;
   }
 
   /// <summary>Opens a protected standalone F4F fragment or self-contained manifest with its AES-128 content key.</summary>
   public static HdsContainer FromBytes(byte[] data, ReadOnlySpan<byte> contentKey) {
     ArgumentNullException.ThrowIfNull(data);
-    return new(data, null, new() { Key = _CheckKey(contentKey) });
+    var key = _CheckKey(contentKey);
+    return new(data, null, new() { Keys = _ => key });
   }
+
+  private static byte[] _CheckKey(byte[]? key) => key != null ? _CheckKey(key.AsSpan()) : throw new ArgumentNullException(nameof(key), "No Adobe Access content key for this DRM header.");
 
   private static byte[] _CheckKey(ReadOnlySpan<byte> key) => key.Length == HdsEncryption.KEY_LENGTH
     ? key.ToArray()
@@ -225,7 +259,8 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
   public static byte[] ReconstructFlv(ReadOnlySpan<byte> fragment, ReadOnlySpan<byte> contentKey) {
     using var output = new MemoryStream();
     _Header(output);
-    _AppendFragment(output, fragment, _CheckKey(contentKey));
+    var key = _CheckKey(contentKey);
+    _AppendFragment(output, fragment, _ => key);
     return _FinishFlv(output);
   }
 
@@ -241,10 +276,11 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
       var locations = new List<_FragmentLocation> { new(0, 9) };
       var ranges = new List<_MediaRange>();
       var global = new List<_GlobalAccess>();
-      _AppendFragment(output, bytes, context.Key, locations, ranges, global);
+      var keys = context.Keys;
+      _AppendFragment(output, bytes, keys == null ? null : _ => keys(null), locations, ranges, global);
       var flv = _FinishFlv(output);
       _ResolveGlobal(flv, global, locations, ranges, null);
-      renditions.Add(new(FlvReader.FromHdsBytes(flv), locations, null));
+      renditions.Add(new(FlvReader.FromHdsBytesWithOpaqueFilteredTags(flv), locations, null));
     }
 
     var streams = new List<MediaStreamInfo>();
@@ -320,8 +356,7 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
     var root = _Manifest(data);
     var ns = root.Name.Namespace;
     var basis = _Base(root, location);
-    if (context.Key == null && root.Descendants().Any(e => e.Name.Namespace == ns && e.Name.LocalName.StartsWith("drm", StringComparison.OrdinalIgnoreCase)))
-      throw new NotSupportedException("F4M DRM-protected presentation; open it with its Adobe Access content key.");
+    var drm = _DrmHeaders(root, ns, basis);
     var progressive = (string?)root.Element(ns + "deliveryType") is "progressive";
 
     var media = root.Descendants(ns + "media").ToArray();
@@ -352,7 +387,25 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
       var bootstrapBytes = (string?)bootstrap.Attribute("url") is { } bootstrapUrl
         ? ManifestResources.Fetch(ManifestResources.Resolve(bootstrapUrl, basis))
         : _Base64(bootstrap.Value, "bootstrapInfo");
-      var table = HdsBootstrap.ForMedia(bootstrapBytes, url, allowDrm: context.Key != null);
+      var table = HdsBootstrap.ForMedia(bootstrapBytes, url, allowDrm: true);
+      var schedule = _DrmSchedule(item, drm);
+      foreach (var header in schedule)
+        if (!context.Headers.Contains(header))
+          context.Headers.Add(header);
+      Func<uint, byte[]>? keyAt = null;
+      if (context.Keys is { } keys) {
+        var cache = new Dictionary<int, byte[]>();
+        keyAt = timestamp => {
+          // F4M 3.0 §11.8: a header applies from its startTimestamp; before the first one, the first.
+          var chosen = 0;
+          for (var i = 1; i < schedule.Length; ++i)
+            if ((schedule[i].StartTimestamp ?? 0) * 1000 <= timestamp)
+              chosen = i;
+          if (!cache.TryGetValue(chosen, out var key))
+            cache.Add(chosen, key = keys(schedule.Length == 0 ? null : schedule[chosen]));
+          return key;
+        };
+      }
       var prefix = ManifestResources.Resolve(url, basis);
       IEnumerable<HdsFragment> wanted = table.Fragments;
       if (context.Live is { } live) {
@@ -420,7 +473,7 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
         // FLV's scanner starts at the preceding PreviousTagSize, not at the tag header.
         locations.Add(new((double)fragment.Timestamp / table.TimeScale, checked((int)output.Position - 4)));
         var mediaRanges = new List<_MediaRange>();
-        _AppendFragment(output, bytes, context.Key, locations, mediaRanges, global);
+        _AppendFragment(output, bytes, keyAt, locations, mediaRanges, global);
         ranges.Add((fragment.Segment, fragment.Number), mediaRanges);
         context.Live?._Delivered(prefix, fragment);
         ++loaded;
@@ -436,7 +489,7 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
         durationSeconds = value;
       var duration = durationSeconds >= 0 && durationSeconds < TimeSpan.MaxValue.TotalSeconds
         ? TimeSpan.FromSeconds(durationSeconds) : (TimeSpan?)null;
-      renditions.Add(new(FlvReader.FromHdsBytes(flv), locations, duration));
+      renditions.Add(new(FlvReader.FromHdsBytesWithOpaqueFilteredTags(flv), locations, duration));
     }
   }
 
@@ -580,7 +633,7 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
       var kind = bytes[offset] & 31;
       if (kind == 8) flags |= 4;
       if (kind == 9) flags |= 1;
-      offset += _TagLength(bytes.AsSpan(offset));
+      offset += _TagLength(bytes.AsSpan(offset), allowFiltered: true);
     }
     bytes[4] = flags;
     return bytes;
@@ -596,7 +649,64 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
     WriteUInt32BigEndian(output, (uint)metadata.Length + 11);
   }
 
-  private static void _AppendFragment(Stream output, ReadOnlySpan<byte> data, byte[]? key, List<_FragmentLocation>? locations = null,
+  /// <summary>Every <c>drmAdditionalHeader</c> of a manifest with the set it belongs to (F4M 3.0 §11.8, §11.9).</summary>
+  private static List<(XElement Element, HdsDrmHeader Header)> _DrmHeaders(XElement root, XNamespace ns, string? basis) {
+    var result = new List<(XElement, HdsDrmHeader)>();
+    foreach (var element in root.Descendants(ns + "drmAdditionalHeader")) {
+      var parent = element.Parent!;
+      if (parent != root && parent.Name != ns + "drmAdditionalHeaderSet")
+        throw new InvalidDataException("F4M drmAdditionalHeader must belong to the manifest or a drmAdditionalHeaderSet.");
+      var inSet = parent != root;
+      var start = _Seconds(element, "startTimestamp");
+      var deadline = _Seconds(element, "prefetchDeadline");
+      if (inSet && start == null && deadline == null)
+        throw new InvalidDataException("F4M drmAdditionalHeader in a set needs startTimestamp or prefetchDeadline.");
+      var url = (string?)element.Attribute("url");
+      var text = element.Value.Trim();
+      if (url != null && text.Length != 0)
+        throw new InvalidDataException("F4M drmAdditionalHeader has both a URL and inline data.");
+      var data = url != null ? ManifestResources.Fetch(ManifestResources.Resolve(url, basis)) : _Base64(text, "drmAdditionalHeader");
+      result.Add((element, new((string?)element.Attribute("id"), inSet ? (string?)parent.Attribute("id") : null, inSet, start, deadline, data)));
+    }
+    return result;
+  }
+
+  private static double? _Seconds(XElement element, string attribute) {
+    if ((string?)element.Attribute(attribute) is not { } text)
+      return null;
+    return double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) && double.IsFinite(value) && value >= 0
+      ? value
+      : throw new InvalidDataException($"F4M drmAdditionalHeader {attribute} is not a time in seconds.");
+  }
+
+  /// <summary>
+  /// The headers that apply to one media element, ordered by start time: the set it names
+  /// (<c>drmAdditionalHeaderSetId</c>), the header it names (<c>drmAdditionalHeaderId</c>), or else the
+  /// set or header without an ID, which applies to every media element that names none (§11.8, §11.9).
+  /// </summary>
+  private static HdsDrmHeader[] _DrmSchedule(XElement media, List<(XElement Element, HdsDrmHeader Header)> headers) {
+    var setId = (string?)media.Attribute("drmAdditionalHeaderSetId");
+    var headerId = (string?)media.Attribute("drmAdditionalHeaderId");
+    if (setId != null && headerId != null)
+      throw new InvalidDataException("F4M media names both a drmAdditionalHeader and a drmAdditionalHeaderSet.");
+    IEnumerable<HdsDrmHeader> chosen;
+    if (setId != null)
+      chosen = headers.Where(h => h.Header.InSet && h.Header.SetId == setId).Select(h => h.Header);
+    else if (headerId != null)
+      chosen = headers.Where(h => !h.Header.InSet && h.Header.Id == headerId).Select(h => h.Header);
+    else {
+      var defaultSet = headers.Where(h => h.Header.InSet && h.Header.SetId == null).Select(h => h.Header).ToArray();
+      chosen = defaultSet.Length != 0 ? defaultSet : headers.Where(h => !h.Header.InSet && h.Header.Id == null).Select(h => h.Header);
+    }
+    var result = chosen.OrderBy(h => h.StartTimestamp ?? 0).ToArray();
+    if ((setId != null || headerId != null) && result.Length == 0)
+      throw new InvalidDataException("F4M media names a DRM header or set the manifest does not have.");
+    if (headerId != null && result.Length != 1)
+      throw new InvalidDataException("F4M drmAdditionalHeader ID is not unique.");
+    return result;
+  }
+
+  private static void _AppendFragment(Stream output, ReadOnlySpan<byte> data, Func<uint, byte[]>? key, List<_FragmentLocation>? locations = null,
     List<_MediaRange>? ranges = null, List<_GlobalAccess>? global = null) {
     var cursor = new HdsCursor(data);
     var access = new List<(double Seconds, ulong Offset)>();
@@ -695,7 +805,7 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
 
   private static void _ValidateTags(ReadOnlySpan<byte> data) {
     while (!data.IsEmpty)
-      data = data[_TagLength(data)..];
+      data = data[_TagLength(data, allowFiltered: true)..];
   }
 
   private static bool _HasFilteredTags(ReadOnlySpan<byte> data) {
@@ -708,12 +818,13 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
     return filtered;
   }
 
-  private static byte[] _Decrypt(ReadOnlySpan<byte> data, byte[] key) {
+  private static byte[] _Decrypt(ReadOnlySpan<byte> data, Func<uint, byte[]> key) {
     using var output = new MemoryStream(data.Length);
     while (!data.IsEmpty) {
       var length = _TagLength(data, allowFiltered: true);
       var tag = data[..length];
-      output.Write((tag[0] & 0x20) != 0 ? HdsEncryption.DecryptTag(tag, key) : tag);
+      var timestamp = (uint)tag[7] << 24 | (uint)tag[4] << 16 | (uint)tag[5] << 8 | tag[6];
+      output.Write((tag[0] & 0x20) != 0 ? HdsEncryption.DecryptTag(tag, key(timestamp)) : tag);
       data = data[length..];
     }
     return output.ToArray();
@@ -810,7 +921,7 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
     access.Sort(static (a, b) => a.Offset.CompareTo(b.Offset));
     var point = 0;
     for (var at = 0; at < tags.Length && point < access.Count;) {
-      var length = _TagLength(tags[at..]);
+      var length = _TagLength(tags[at..], allowFiltered: true);
       var tag = tags.Slice(at, length);
       var start = (ulong)payloadOffset + (uint)at;
       var end = start + (uint)length - 4;
