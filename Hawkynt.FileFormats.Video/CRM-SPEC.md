@@ -8,11 +8,11 @@ below are not claims of conformance.
 
 CRM is an ISO base media movie containing Canon RAW video, PCM sound, timecode
 and timed metadata. RMF is the earlier frame-per-file format, not a CRM movie
-with a different extension. The issue's explicit read-only restriction takes
-precedence over the generic muxing checklist: do not advertise a CRM/RMF writer
-without a compatible specification and an independent reader of its output.
-Canon DPP can save a segment of an existing RAW movie, which is not evidence
-that arbitrary new CRM files can be constructed from public documentation.
+with a different extension. Canon DPP can save a segment of an existing RAW
+movie, which is not evidence that arbitrary new CRM files can be constructed
+from public documentation. CRM is therefore written only as a packet copy of
+an original movie (see "Packet-copy writer" below); a new CRM and any RMF
+output are refused.
 
 Sourcing ladder: rung 1 for the container, using the existing managed MP4
 sample-table implementation and the following compatible references. No
@@ -139,8 +139,10 @@ its duration with the 270-frame trace.
 | Truncated or malicious boxes, out-of-range sample offsets, oversized counts and inconsistent indexes | open or enumerate | refuse with a named bounded failure, or recover only explicitly documented safe cases |
 | Legacy RMF clip with sibling frames and associated files | open the clip | identify the correct variant and order from verified layout; preserve metadata and audio or refuse specific unsupported structures |
 | Valid CRM with CRAW decoder unavailable | enumerate and request decode | demux succeeds; decoder request names the missing codec |
-| CRM or RMF output requested | registry checks writability | refuse explicitly while no verified writer exists |
-| Existing CRM and decoder once #1557 is available | viewer opens, steps and converts | decoded frames and timing match the SDK export; CRM saving remains unavailable until verified |
+| Streams and packets read from a CRM, with its metadata | muxed as CRM | a movie our reader and ffprobe read back with the same tracks, sample entries, Canon UUID and sample bytes |
+| Streams without the original Canon metadata UUID, or without a CRAW track | muxed as CRM | refuse by name; Canon metadata is not synthesised |
+| RMF output requested | registry checks writability | refuse: no RMF layout is established |
+| Existing CRM and decoder once #1557 is available | viewer opens, steps and converts | decoded frames and timing match the SDK export |
 
 Implement the executable NUnit cases before the corresponding production
 change. The synthetic box fixtures should independently construct table
@@ -233,3 +235,24 @@ status from stss. Do not enumerate or read preceding media payloads. Out-of-rang
 indexes throw ArgumentOutOfRangeException; malformed sample ranges and
 unrepresentable offsets or timestamps throw InvalidDataException. Memory and
 file-backed readers have the same behavior.
+
+## Packet-copy writer
+
+`CrmWriter` remuxes the streams and packets of an existing CRM. `CrmContainer.Metadata` carries the
+whole Canon metadata UUID as the container entry `CRM` / `Canon metadata UUID`; the writer requires it,
+with its CNCV `CanonCRM` box, and a CRAW video track, and refuses otherwise. It writes the layout of
+the C200 capture where that is known: `ftyp` major brand `crx `, minor version 1, compatible `crx ` and
+`isom`; a `moov` that opens with the Canon UUID, copied byte for byte; every track's sample entry
+copied verbatim (CRAW with CMP1/CDI1/IAD1, `twos`, `tmcd`, `CTMD`); the timecode track with QuickTime's
+`tmcd` handler, the others `vide`, `soun` and `meta`. The sample tables are the shared MP4 writer's: one
+sample per chunk, `stsz` with each sample's byte length (so PCM is no longer written with the legacy
+stsz=1 table; the reader takes both), 32-bit `stco`, `mdat` before `moov`, under 4 GiB.
+
+Verified: the structural fixture remuxes to a movie our reader reads back with identical tracks,
+sample entries, timestamps, durations, flags, sample bytes and Canon UUID, and ffprobe (FFmpeg's
+QuickTime demuxer) reports the same tracks, codec tags and sample bytes for the original and the
+remux. Not established: whether Canon's software reads the remux. The Canon UUID's `CTBO` table
+records box offsets of the original file and is copied unchanged, so after a remux it points into
+the original layout; other top-level UUID boxes of the original (XMP, previews) are not carried. No
+Canon tool was available to check either.
+

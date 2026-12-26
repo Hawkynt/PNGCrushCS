@@ -114,7 +114,30 @@ public sealed class CrmContainer : IVideoContainerReader<CrmContainer> {
 
   public static IReadOnlyList<MediaStreamInfo> Streams(CrmContainer container) => Mp4Container.Streams(container._movie);
 
-  public static VideoMetadata Metadata(CrmContainer container) => Mp4Container.Metadata(container._movie);
+  /// <summary>The name under which <see cref="Metadata"/> carries the whole Canon metadata UUID box for a remux.</summary>
+  internal const string CanonMetadataEntry = "Canon metadata UUID";
+
+  public static VideoMetadata Metadata(CrmContainer container) {
+    var movie = Mp4Container.Metadata(container._movie);
+    return new() {
+      Title = movie.Title, Artist = movie.Artist, Album = movie.Album, EncodedBy = movie.EncodedBy,
+      CreationTime = movie.CreationTime, Duration = movie.Duration, Streams = movie.Streams,
+      CoverArt = movie.CoverArt, TextEntries = movie.TextEntries,
+      ContainerEntries = [.. movie.ContainerEntries, new("CRM", CanonMetadataEntry, 0, container.CanonMetadataBox)],
+    };
+  }
+
+  internal static bool IsCanonMetadataBox(ReadOnlySpan<byte> box) {
+    if (box.Length < 24 || BinaryPrimitives.ReadUInt32BigEndian(box) != box.Length || !box.Slice(4, 4).SequenceEqual("uuid"u8)
+        || !box.Slice(8, 16).SequenceEqual(_CanonUuid))
+      return false;
+    var memory = box.ToArray();
+    foreach (var uuid in BoxScanner.Walk(memory, 0, memory.Length))
+      foreach (var tag in BoxScanner.Children(memory, uuid, 16))
+        if (tag.Type == _CNCV && tag.Body.Span.StartsWith("CanonCRM"u8))
+          return true;
+    return false;
+  }
 
   /// <summary>Reads one zero-based track sample directly through the chunk and timing tables.</summary>
   /// <remarks>No preceding media payload is read; the packet's timing and flags match sequential enumeration.</remarks>

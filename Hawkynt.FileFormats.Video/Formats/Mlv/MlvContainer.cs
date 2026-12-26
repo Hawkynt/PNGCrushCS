@@ -311,6 +311,9 @@ public sealed class MlvContainer : IVideoContainerReader<MlvContainer> {
           _Number("focalLength", U16(span, 16));
           _Number("focalDist", U16(span, 18));
           _Number("aperture", U16(span, 20));
+          _Number("stabilizerMode", span[22]);
+          _Number("autofocusMode", span[23]);
+          _Number("flags", U32(span, 24));
           _Number("lensID", U32(span, 28));
           _Text("lensName", span.Slice(32, 32));
           if (span.Length >= 96) _Text("lensSerial", span.Slice(64, 32));
@@ -339,6 +342,40 @@ public sealed class MlvContainer : IVideoContainerReader<MlvContainer> {
         case "DARK" when span.Length >= 20:
           _Number("samplesAveraged", U32(span, 16));
           break;
+        case "STYL" when span.Length >= 52:
+          _Number("picStyleId", U32(span, 16));
+          _Signed("contrast", I32(span, 20));
+          _Signed("sharpness", I32(span, 24));
+          _Signed("saturation", I32(span, 28));
+          _Signed("colortone", I32(span, 32));
+          _Text("picStyleName", span.Slice(36, 16));
+          break;
+        case "VERS" when span.Length >= 20:
+          _Text("version", span.Slice(20, (int)Math.Min(U32(span, 16), (uint)(span.Length - 20))));
+          break;
+        case "RAWC" when span.Length >= 32:
+          _Number("sensorResX", U16(span, 16));
+          _Number("sensorResY", U16(span, 18));
+          _Number("sensorCrop", U16(span, 20));
+          _Number("binningX", span[24]);
+          _Number("skippingX", span[25]);
+          _Number("binningY", span[26]);
+          _Number("skippingY", span[27]);
+          // SHRT_MIN stands for an unknown crop offset.
+          if (I16(span, 28) != short.MinValue) _Signed("offsetX", I16(span, 28));
+          if (I16(span, 30) != short.MinValue) _Signed("offsetY", I16(span, 30));
+          break;
+        case "DISO" when span.Length >= 24:
+          _Number("dualMode", U32(span, 16));
+          _Number("dualIsoValue", U32(span, 20));
+          break;
+        case "ELVL" when span.Length >= 24:
+          _Number("roll", U32(span, 16));
+          _Number("pitch", U32(span, 20));
+          break;
+        case "MARK" when span.Length >= 20:
+          entries.Add(new("marker", FormattableString.Invariant($"{U32(span, 16)} at {block.Timestamp}")));
+          break;
       }
     }
 
@@ -358,6 +395,7 @@ public sealed class MlvContainer : IVideoContainerReader<MlvContainer> {
     };
 
     void _Number(string key, ulong value) => entries.Add(new(key, value.ToString(CultureInfo.InvariantCulture)));
+    void _Signed(string key, long value) => entries.Add(new(key, value.ToString(CultureInfo.InvariantCulture)));
     void _Text(string key, ReadOnlySpan<byte> bytes) {
       var end = bytes.IndexOf((byte)0);
       if (end >= 0) bytes = bytes[..end];
@@ -403,6 +441,7 @@ public sealed class MlvContainer : IVideoContainerReader<MlvContainer> {
 
   internal static ushort U16(ReadOnlySpan<byte> data, int offset) => BinaryPrimitives.ReadUInt16LittleEndian(data[offset..]);
   internal static uint U32(ReadOnlySpan<byte> data, int offset) => BinaryPrimitives.ReadUInt32LittleEndian(data[offset..]);
+  internal static short I16(ReadOnlySpan<byte> data, int offset) => BinaryPrimitives.ReadInt16LittleEndian(data[offset..]);
   internal static int I32(ReadOnlySpan<byte> data, int offset) => BinaryPrimitives.ReadInt32LittleEndian(data[offset..]);
   internal static ulong U64(ReadOnlySpan<byte> data, int offset) => BinaryPrimitives.ReadUInt64LittleEndian(data[offset..]);
 
