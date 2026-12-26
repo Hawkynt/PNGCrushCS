@@ -216,6 +216,13 @@ public sealed class FlirTests {
       Assert.That(FormatRegistry.DetectFromExtension(".fff"), Is.Not.EqualTo(ImageFormat.Flir));
       Assert.That(FormatRegistry.DetectFromExtension(".csq"), Is.EqualTo(ImageFormat.Flir));
     });
+    var path = Path.Combine(Path.GetTempPath(), "flir-" + Guid.NewGuid().ToString("N") + ".seq");
+    try {
+      File.WriteAllBytes(path, _Fff(false, (1, 2, _RawRecord(3, 2, _Counts))));
+      Assert.That(FormatRegistry.DetectFromFile(new FileInfo(path)), Is.EqualTo(ImageFormat.Flir), "a FLIR sequence is known by its header");
+    } finally {
+      File.Delete(path);
+    }
   }
 
   [Test]

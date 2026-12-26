@@ -26,7 +26,8 @@ public enum FlirContainer {
 public sealed class FlirFile : IImageFormatReader<FlirFile>, IImageToRawImage<FlirFile>, IMultiImageFileFormat<FlirFile>, IImageInfoReader<FlirFile> {
 
   static string IImageFormatMetadata<FlirFile>.PrimaryExtension => ".csq";
-  static string[] IImageFormatMetadata<FlirFile>.FileExtensions => [".csq", ".seq", ".fff"];
+  // .seq stays SeqImage's on extension fallback; a FLIR sequence is known by its FFF header.
+  static string[] IImageFormatMetadata<FlirFile>.FileExtensions => [".csq", ".fff"];
   static FormatCapability IImageFormatMetadata<FlirFile>.Capabilities => FormatCapability.MultiImage;
   static FlirFile IImageFormatReader<FlirFile>.FromSpan(ReadOnlySpan<byte> data) => FlirReader.FromSpan(data);
 
