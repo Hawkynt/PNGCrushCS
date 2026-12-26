@@ -18,7 +18,8 @@ namespace FileFormat.Lytro;
 /// </para>
 /// <para>
 /// The light field itself is not resolved: no lenslet grid, white-image normalisation or refocusing.
-/// H.264 focal stacks (Lytro Desktop 2 and later, <c>-stk.lfp</c>) are counted but not decoded.
+/// H.264 blocks of images (Lytro Desktop 2 and later, <c>-stk.lfp</c>: refocus stacks and parallax
+/// views) come last, one page per picture in output order, as 8-bit 4:2:0 frames.
 /// </para>
 /// </remarks>
 [FormatMagicBytes([0x89, 0x4C, 0x46, 0x50, 0x0D, 0x0A, 0x1A, 0x0A])]
@@ -58,8 +59,13 @@ public sealed class LytroFile :
 
   public IReadOnlyList<LytroDepthMap> DepthMaps { get; init; } = [];
 
-  /// <summary>How many H.264 focal stacks the package holds; they are not decoded.</summary>
+  /// <summary>How many H.264 blocks of images (<c>blockOfImagesRef</c>) the package names.</summary>
   public int H264StackCount { get; init; }
+
+  /// <summary>Lytro Desktop 2 blocks of images: refocus stacks and parallax views coded as H.264.</summary>
+  public IReadOnlyList<LytroImageStack> Stacks { get; init; } = [];
+
+  private readonly Dictionary<int, List<RawImage>> _decodedStacks = [];
 
   public static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header) {
     try {
@@ -78,7 +84,10 @@ public sealed class LytroFile :
 
   public static int ImageCount(LytroFile file) {
     ArgumentNullException.ThrowIfNull(file);
-    return (file.Sensor != null ? 1 : 0) + file.Previews.Count + file.DepthMaps.Count;
+    var count = (file.Sensor != null ? 1 : 0) + file.Previews.Count + file.DepthMaps.Count;
+    foreach (var stack in file.Stacks)
+      count += stack.Images.Count;
+    return count;
   }
 
   public static RawImage ToRawImage(LytroFile file) => ToRawImage(file, 0);
@@ -104,7 +113,28 @@ public sealed class LytroFile :
         : PngFile.ToRawImage(PngReader.FromBytes(picture));
     }
 
-    var map = file.DepthMaps[index - file.Previews.Count];
+    index -= file.Previews.Count;
+    if (index >= file.DepthMaps.Count) {
+      index -= file.DepthMaps.Count;
+      for (var s = 0; s < file.Stacks.Count; ++s) {
+        var stack = file.Stacks[s];
+        if (index >= stack.Images.Count) {
+          index -= stack.Images.Count;
+          continue;
+        }
+        List<RawImage>? frames;
+        lock (file._decodedStacks)
+          if (!file._decodedStacks.TryGetValue(s, out frames)) {
+            frames = LytroReader.DecodeStack(stack.Stream);
+            if (frames.Count != stack.Images.Count)
+              throw new System.IO.InvalidDataException($"Lytro block of images decodes to {frames.Count} pictures; its metadataArray lists {stack.Images.Count}.");
+            file._decodedStacks.Add(s, frames);
+          }
+        return frames[index];
+      }
+    }
+
+    var map = file.DepthMaps[index];
     var pixels = new byte[map.Values.Count * 4];
     for (var i = 0; i < map.Values.Count; ++i)
       BinaryPrimitives.WriteSingleLittleEndian(pixels.AsSpan(i * 4), map.Values[i]);
