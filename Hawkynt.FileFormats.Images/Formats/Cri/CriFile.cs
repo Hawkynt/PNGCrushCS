@@ -14,7 +14,8 @@ public sealed record CriTag(uint Id, byte[] Data);
 
 /// <summary>One Cintel scanner RAW frame with its native Bayer samples and tagged metadata.</summary>
 /// <remarks>
-/// Cintel CRI is a frame-per-file format; sequences are numbered files, not multiple images per file.
+/// Cintel CRI is a frame-per-file format; sequences are numbered files, not multiple images per file. Where frames
+/// were concatenated into one stream, the first is read, as FFmpeg's parser would hand it to the decoder.
 /// Wire layout and decoder semantics follow FFmpeg's LGPL-2.1-or-later CRI decoder.
 /// </remarks>
 [FormatMagicBytes([1, 0, 0, 0, 4, 0, 0, 0, 0x44, 0x56, 0x43, 0x43])]
@@ -229,6 +230,10 @@ public sealed class CriFile : IImageFormatReader<CriFile>, IImageToRawImage<CriF
         throw new InvalidDataException($"CRI tag {id} extends beyond the file.");
       }
       var value = data.Slice(position, (int)length);
+
+      // A second DVCC record starts the next frame, where FFmpeg's CRI parser splits a stream; the first frame is this file's.
+      if (id == 1 && seen.Contains(1))
+        break;
       position += (int)length;
 
       if (id is (1 or 100 or 101 or 102 or 103 or 105 or 106 or 107 or 119) && !seen.Add(id))

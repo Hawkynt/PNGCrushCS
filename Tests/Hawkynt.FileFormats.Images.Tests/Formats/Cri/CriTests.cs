@@ -110,6 +110,12 @@ public sealed class CriTests {
   }
 
   [Test]
+  public void GivenConcatenatedFrames_WhenRead_ThenTheFirstFrameIsTheFile() {
+    var bytes = (byte[])[.. _Frame(1, 1, 91, [0x34, 0x12]), .. _Frame(1, 1, 91, [0x78, 0x56])];
+    Assert.That(FormatIO.Read<CriFile>(bytes).SensorSamples, Is.EqualTo(new ushort[] { 0x1234 }));
+  }
+
+  [Test]
   public void GivenPaddingAfterTheSamples_WhenRead_ThenItIsIgnoredAsFfmpegDoes() {
     Assert.That(FormatIO.Read<CriFile>(_Frame(1, 1, 91, [0x34, 0x12, 0, 0])).SensorSamples, Is.EqualTo(new ushort[] { 0x1234 }));
   }
