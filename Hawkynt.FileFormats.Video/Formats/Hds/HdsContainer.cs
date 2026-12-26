@@ -770,8 +770,8 @@ public sealed class HdsContainer : IVideoContainerReader<HdsContainer> {
       throw new InvalidDataException("F4F FLV tag length or PreviousTagSize is invalid.");
     if ((data[0] & 0x20) != 0 && !allowFiltered)
       throw new NotSupportedException("F4F encrypted (filtered) FLV tag; open the presentation with its Adobe Access content key.");
-    if ((data[0] & 31) is not (8 or 9 or 18))
-      throw new NotSupportedException($"F4F FLV tag type {data[0] & 31}.");
+    // Other tag types (Akamai's 10 and 11) pass through verbatim, as yt-dlp writes them, and the
+    // FLV demux steps over them, as FFmpeg's does.
     return size + 15;
   }
 

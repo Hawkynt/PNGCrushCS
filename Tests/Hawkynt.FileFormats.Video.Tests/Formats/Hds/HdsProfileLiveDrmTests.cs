@@ -489,6 +489,27 @@ public sealed class HdsProfileLiveDrmTests {
   }
 
   /// <summary>
+  /// Tag types the specification does not define (Akamai's 10 and 11 carry its own encrypted
+  /// streams) are kept byte for byte in the reconstructed FLV, as yt-dlp keeps them, and skipped by
+  /// the demux, as FFmpeg's FLV demuxer skips them.
+  /// </summary>
+  [TestCase(10)]
+  [TestCase(11)]
+  [Category("Unit")]
+  public void AkamaiTagTypesPassThroughAndAreSkippedByTheDemux(int type) {
+    byte[] tags = [.. _Tag(9, 0, [0x12, 1, 2, 3]), .. _Tag(type, 0, [0xAA, 0xBB, 0xCC]), .. _Tag(9, 40, [0x22, 4, 5])];
+    var fragment = _Box("mdat", tags);
+    Assert.That(HdsContainer.ReconstructFlv(fragment)[13..], Is.EqualTo(tags));
+
+    var container = HdsContainer.FromBytes(fragment);
+    var packets = HdsContainer.ReadPackets(container).ToArray();
+    Assert.Multiple(() => {
+      Assert.That(HdsContainer.Streams(container).Select(s => s.Kind), Is.EqualTo(new[] { MediaStreamKind.Video }));
+      Assert.That(packets.Select(p => p.Data.ToArray()), Is.EqualTo(new[] { new byte[] { 1, 2, 3 }, [4, 5] }));
+    });
+  }
+
+  /// <summary>
   /// F4M 3.0 license rotation: a drmAdditionalHeaderSet with headers from 0 s and 1 s. Each filtered
   /// tag is decrypted with the key for the header in force at its timestamp. The second ciphertext
   /// is OpenSSL 3 `openssl enc -aes-128-cbc -K 0f0e0d0c0b0a09080706050403020100 -iv 30..3f` of the
