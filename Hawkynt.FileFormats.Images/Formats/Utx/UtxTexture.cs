@@ -35,4 +35,13 @@ public sealed record UtxTexture {
 
   /// <summary>The mip levels as stored, largest first.</summary>
   public IReadOnlyList<UtxMip> Mips { get; init; } = [];
+
+  /// <summary>The UE1 <c>bHasComp</c> property: a second, compressed mip array follows the first.</summary>
+  public bool HasComp { get; init; }
+
+  /// <summary>The UE1 <c>CompFormat</c> property: the format code of <see cref="CompMips"/> (3 = DXT1 in UT's S3TC textures).</summary>
+  public byte CompFormat { get; init; }
+
+  /// <summary>The UE1 compressed mip levels (UT's S3TC textures), largest first; empty without <see cref="HasComp"/>.</summary>
+  public IReadOnlyList<UtxMip> CompMips { get; init; } = [];
 }

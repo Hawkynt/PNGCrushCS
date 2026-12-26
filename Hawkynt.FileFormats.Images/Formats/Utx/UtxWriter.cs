@@ -32,7 +32,7 @@ public static class UtxWriter {
       return index;
     }
 
-    foreach (var fixedName in (string[])["None", "Core", "Engine", "Package", "Class", "Texture", "Palette", "Format", "USize", "VSize", "UBits", "VBits", "bMasked"])
+    foreach (var fixedName in (string[])["None", "Core", "Engine", "Package", "Class", "Texture", "Palette", "Format", "USize", "VSize", "UBits", "VBits", "bMasked", "bHasComp", "CompFormat"])
       Name(fixedName);
 
     // Exports: palettes first (deduplicated by name), then textures.
@@ -170,12 +170,27 @@ public static class UtxWriter {
       output.WriteByte(0x83);
     }
 
+    var compressed = texture.HasComp && version < UtxFile.FirstEngine2Version;
+    if (compressed) {
+      _Index(output, name("bHasComp"));
+      output.WriteByte(0x83);
+      _Index(output, name("CompFormat"));
+      output.WriteByte(0x01);
+      output.WriteByte(texture.CompFormat);
+    }
+
     _Index(output, name("None"));
-    if (texture.Mips.Count > UtxReader.MaxMips)
+    _Mips(output, texture, texture.Mips, version);
+    if (compressed)
+      _Mips(output, texture, texture.CompMips, version);
+  }
+
+  private static void _Mips(MemoryStream output, UtxTexture texture, IReadOnlyList<UtxMip> mips, int version) {
+    if (mips.Count > UtxReader.MaxMips)
       throw new ArgumentException($"Texture '{texture.Name}' has more than {UtxReader.MaxMips} levels.");
 
-    _Index(output, texture.Mips.Count);
-    foreach (var mip in texture.Mips) {
+    _Index(output, mips.Count);
+    foreach (var mip in mips) {
       var skipAt = output.Position;
       if (version > UtxReader.LazySkipVersion)
         _I32(output, 0);
