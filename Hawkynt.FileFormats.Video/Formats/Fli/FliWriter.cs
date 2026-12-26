@@ -17,7 +17,7 @@ public sealed class FliWriter : IVideoContainerWriter<FliWriter> {
   private readonly List<CodedPacket> _packets = [];
   private bool _finished;
 
-  private FliWriter(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata, bool autodesk = false) {
+  private FliWriter(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata, ushort autodeskMagic = 0) {
     ArgumentNullException.ThrowIfNull(streams);
     ArgumentNullException.ThrowIfNull(metadata);
     if (streams.Count != 1 || streams[0].Index != 0 || streams[0].Kind != MediaStreamKind.Video)
@@ -31,12 +31,14 @@ public sealed class FliWriter : IVideoContainerWriter<FliWriter> {
     if (depth is not (8 or 15 or 16 or 24))
       throw new NotSupportedException($"FLIC writer supports 8, 15, 16 and 24 bits per pixel; {depth} was requested.");
 
-    if (autodesk && depth is not (8 or 15))
+    if (autodeskMagic == FliReader.MAGIC_FLI && depth != 8)
+      throw new NotSupportedException("Autodesk AF11 stores indexed pictures.");
+    if (autodeskMagic == FliReader.MAGIC_FLC && depth is not (8 or 15))
       throw new NotSupportedException("Autodesk AF12 stores indexed or RGB555 pictures.");
 
     this._stream = streams[0];
-    this._magic = autodesk || depth == 8 ? FliReader.MAGIC_FLC : FliReader.MAGIC_DTA;
-    this._depth = autodesk && depth == 15 ? (ushort)16 : checked((ushort)depth);
+    this._magic = autodeskMagic != 0 ? autodeskMagic : depth == 8 ? FliReader.MAGIC_FLC : FliReader.MAGIC_DTA;
+    this._depth = autodeskMagic == FliReader.MAGIC_FLC && depth == 15 ? (ushort)16 : checked((ushort)depth);
   }
 
   public static string PrimaryExtension => ".flc";
@@ -44,8 +46,8 @@ public sealed class FliWriter : IVideoContainerWriter<FliWriter> {
 
   public static FliWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata) => new(streams, metadata);
 
-  internal static FliWriter CreateAutodesk(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)
-    => new(streams, metadata, autodesk: true);
+  internal static FliWriter CreateAutodesk(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata,
+    bool originalFli = false) => new(streams, metadata, originalFli ? FliReader.MAGIC_FLI : FliReader.MAGIC_FLC);
 
   public void WritePacket(CodedPacket packet) {
     if (this._finished) throw new InvalidOperationException("FLIC writer has already been finished.");
@@ -60,6 +62,16 @@ public sealed class FliWriter : IVideoContainerWriter<FliWriter> {
     if (this._packets.Count > ushort.MaxValue)
       throw new NotSupportedException("FLIC frame count exceeds its 16-bit header field.");
 
+    var originalFli = this._magic == FliReader.MAGIC_FLI;
+    var ticks = originalFli ? 70 : 1000;
+    var speed = this._stream.FrameRate.IsKnown
+      ? Math.Max(1, (long)Math.Round(ticks / this._stream.FrameRate.ToDouble()))
+      : this._packets.Count != 0 && this._packets[0].Duration is > 0
+        ? ContainerWriterTools.Rescale(this._packets[0].Duration!.Value, this._stream.TimeBase, ticks)
+        : originalFli ? 7 : 100;
+    if (originalFli && speed is < 1 or > ushort.MaxValue)
+      throw new NotSupportedException("Autodesk AF11 frame rate exceeds its unsigned 16-bit delay field.");
+
     using var output = new MemoryStream();
     output.Write(new byte[FliReader.HEADER_SIZE]);
     var firstFrame = checked((uint)output.Position);
@@ -71,9 +83,12 @@ public sealed class FliWriter : IVideoContainerWriter<FliWriter> {
       ContainerWriterTools.WriteUInt16LittleEndian(output, _FRAME_MAGIC);
       ContainerWriterTools.WriteUInt16LittleEndian(output, checked((ushort)_CountSubChunks(payload)));
       var delay = packet.Duration is > 0
-        ? ContainerWriterTools.Rescale(packet.Duration.Value, this._stream.TimeBase, 1000)
+        ? ContainerWriterTools.Rescale(packet.Duration.Value, this._stream.TimeBase, ticks)
         : 0;
-      ContainerWriterTools.WriteUInt16LittleEndian(output, checked((ushort)Math.Clamp(delay, 0, ushort.MaxValue)));
+      if (originalFli && delay > 0 && delay != speed)
+        throw new NotSupportedException("Autodesk AF11 uses one fixed delay for all frames.");
+
+      ContainerWriterTools.WriteUInt16LittleEndian(output, originalFli ? (ushort)0 : checked((ushort)Math.Clamp(delay, 0, ushort.MaxValue)));
       ContainerWriterTools.WriteUInt16LittleEndian(output, 0);
       ContainerWriterTools.WriteUInt16LittleEndian(output, 0);
       ContainerWriterTools.WriteUInt16LittleEndian(output, 0);
@@ -88,13 +103,12 @@ public sealed class FliWriter : IVideoContainerWriter<FliWriter> {
     BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(10, 2), checked((ushort)this._stream.Height));
     BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(12, 2), this._depth);
     BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(14, 2), 3);
-    var speed = this._stream.FrameRate.IsKnown
-      ? Math.Max(1, (long)Math.Round(1000d / this._stream.FrameRate.ToDouble()))
-      : this._packets.Count != 0 && this._packets[0].Duration is > 0
-        ? ContainerWriterTools.Rescale(this._packets[0].Duration!.Value, this._stream.TimeBase, 1000)
-        : 100;
-    BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(16, 4), checked((uint)Math.Clamp(speed, 1, uint.MaxValue)));
-    BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(80, 4), firstFrame);
+    if (originalFli)
+      BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(16, 2), checked((ushort)speed));
+    else {
+      BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(16, 4), checked((uint)Math.Clamp(speed, 1, uint.MaxValue)));
+      BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(80, 4), firstFrame);
+    }
     return result;
   }
 
