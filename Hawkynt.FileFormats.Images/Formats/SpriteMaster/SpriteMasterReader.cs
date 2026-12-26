@@ -118,7 +118,11 @@ public static class SpriteMasterReader {
       pairable = true;
     }
 
+    // The one short stream seen (3D45S) lacks 153 of 9322 bytes. Every literal is a packet boundary, so without a
+    // limit any cut file would read as zero-filled; an eighth of the array is the most taken for an early end.
     missing = size - written;
+    if (written < 4 || missing > size / 8)
+      throw new InvalidDataException($"Sprite Master stream ends {missing} bytes before the {size}-byte array its header states.");
     return array;
   }
 

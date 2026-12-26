@@ -73,6 +73,7 @@ public sealed class SpriteMasterTests {
     var file = SpriteMasterReader.FromSpan(data);
     Assert.That(file.MissingBytes, Is.EqualTo(2));
     Assert.That(SpriteMasterWriter.ToBytes(file), Is.EqualTo(data));
+    Assert.Throws<InvalidDataException>(() => SpriteMasterReader.FromSpan(data.AsSpan(0, 7)), "cut among the pixel literals");
   }
 
   [Test]
