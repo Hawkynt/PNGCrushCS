@@ -119,7 +119,8 @@ internal static class SensorRenderer {
         var sx = left + x;
         var black = sensor.BlackWithDeltasAt(sx, sy);
         var range = Math.Max(1f, white - black);
-        var value = Math.Max(0f, sensor.Samples[row + sx] - black) / range;
+        var signal = sensor.DevelopedSamples is { } developed ? developed[row + sx] : Math.Max(0f, sensor.Samples[row + sx] - black);
+        var value = signal / range;
         result[y * width + x] = value * balance[Math.Clamp(sensor.ColorAt(sx, sy), 0, 2)];
       }
     });
