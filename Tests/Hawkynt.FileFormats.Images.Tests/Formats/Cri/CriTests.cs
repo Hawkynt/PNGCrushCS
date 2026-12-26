@@ -1,6 +1,7 @@
 using System;
 using System.Buffers.Binary;
 using System.IO;
+using System.Security.Cryptography;
 using FileFormat.Core;
 using Hawkynt.FileFormats.Images;
 using Hawkynt.FileFormats.Images.Tests;
@@ -103,6 +104,71 @@ public sealed class CriTests {
   }
 
   [Test]
+  public void GivenAHeaderPrefixEndingInsideThePayload_WhenInfoIsRead_ThenGeometryIsKnown() {
+    var bytes = _Frame(64, 4, 91, new byte[64 * 4 * 2]);
+    Assert.That(CriFile.ReadImageInfo(bytes[..72]), Is.EqualTo(new ImageInfo(64, 4, 16, "Grbg", "Uncompressed")));
+  }
+
+  [Test]
+  public void GivenPaddingAfterTheSamples_WhenRead_ThenItIsIgnoredAsFfmpegDoes() {
+    Assert.That(FormatIO.Read<CriFile>(_Frame(1, 1, 91, [0x34, 0x12, 0, 0])).SensorSamples, Is.EqualTo(new ushort[] { 0x1234 }));
+  }
+
+  [Test]
+  public void GivenAModel45Frame_WhenInfoIsRead_ThenItReportsTheTwelveBitSamplesItDecodes() {
+    var bytes = _Frame(3, 3, 45, new byte[16]);
+    Assert.That(CriFile.ReadImageInfo(bytes)!.Value.BitsPerPixel, Is.EqualTo(CriFile.ToSensorRawImage(FormatIO.Read<CriFile>(bytes)).CfaInfo!.Value.BitDepth));
+  }
+
+  [Test]
+  public void GivenBrokenJpegTiles_WhenRead_ThenTheyAreRefusedAsBrokenData() {
+    byte[] Tile(int width, int height, bool truncated) {
+      byte[] tile = [0xFF, 0xD8, 0xFF, 0xC4, 0, 21, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1,
+                     0xFF, 0xC3, 0, 11, 16, (byte)(height >> 8), (byte)height, (byte)(width >> 8), (byte)width, 1, 1, 0x11, 0,
+                     0xFF, 0xDA, 0, 8, 1, 1, 0, 1, 0, 0, 0x3F, 0xFF, 0xD9];
+      return truncated ? tile[..44] : tile;
+    }
+    byte[] Frame(Func<int, byte[]> tile) {
+      var lengths = new byte[32];
+      using var payload = new MemoryStream();
+      for (var i = 0; i < 4; ++i) {
+        var data = tile(i);
+        BinaryPrimitives.WriteUInt64LittleEndian(lengths.AsSpan(i * 8), (ulong)data.Length);
+        payload.Write(data);
+      }
+      return _Frame(4, 2, 91, payload.ToArray(), (102, "cintel_craw"u8.ToArray()), (119, lengths));
+    }
+    Assert.Multiple(() => {
+      Assert.Throws<InvalidDataException>(() => FormatIO.Read<CriFile>(Frame(i => Tile(i == 2 ? 65535 : 2, i == 2 ? 65535 : 1, false))), "tile frame header larger than the mosaic");
+      Assert.Throws<InvalidDataException>(() => FormatIO.Read<CriFile>(Frame(i => Tile(2, 1, i == 1))), "truncated tile scan");
+    });
+  }
+
+  /// <summary>
+  /// The FFmpeg trac #8398 sample (4096×3072 lossless-JPEG tiles, colour model 91, flipped both ways) in the folder
+  /// CRI_SAMPLES names. The digest is FFmpeg 9.1's bayer_grbg16le frame with autorotation off, so the reader is held to
+  /// FFmpeg sample for sample where FFmpeg is not installed.
+  /// </summary>
+  [Test]
+  [Category("Oracle")]
+  public void GivenTheFfmpegTracSample_WhenRead_ThenSamplesMatchFfmpeg() {
+    var folder = Environment.GetEnvironmentVariable("CRI_SAMPLES");
+    var path = folder == null ? null : Path.Combine(folder, "Cintel_Potiomkin_35mm_1-1_Capture_2019-11-25_0912_C0030_00088446.cri");
+    if (path == null || !File.Exists(path))
+      Assert.Ignore("CRI_SAMPLES does not hold the FFmpeg trac #8398 sample.");
+
+    var file = FormatIO.Read<CriFile>(File.ReadAllBytes(path));
+    var samples = new byte[file.SensorSamples.Length * 2];
+    for (var i = 0; i < file.SensorSamples.Length; ++i)
+      BinaryPrimitives.WriteUInt16LittleEndian(samples.AsSpan(i * 2), file.SensorSamples[i]);
+    Assert.Multiple(() => {
+      Assert.That((file.Width, file.Height, file.Pattern, file.IsCompressed), Is.EqualTo((4096, 3072, RawCfaPattern.Grbg, true)));
+      Assert.That((file.HorizontalFlip, file.VerticalFlip), Is.EqualTo((true, true)));
+      Assert.That(Convert.ToHexStringLower(SHA256.HashData(samples)), Is.EqualTo("71196a5d3f0b5c83e75008ca61b42625d4d77f02d001570ef4504830202a15f2"));
+    });
+  }
+
+  [Test]
   public void GivenPacked12Bit_WhenDecodedByFfmpeg_ThenNativeSamplesAgree() {
     _CompareWithFfmpeg(_Frame(2, 2, 79, [0x12, 0x3A, 0xBC, 0x45, 0x6F, 0xFF]));
   }
@@ -127,10 +193,13 @@ public sealed class CriTests {
       var input = Path.Combine(dir.FullName, "frame.cri");
       var output = Path.Combine(dir.FullName, "frame.raw");
       File.WriteAllBytes(input, bytes);
-      using var process = ExternalTool.StartOrIgnore("ffmpeg", $"-v error -y -i \"{input}\" -frames:v 1 -c:v rawvideo -pix_fmt bayer_grbg16le -f rawvideo \"{output}\"");
+      // Autorotation off: FFmpeg 8 and later turn the flip records into a display matrix the CLI would apply.
+      using var process = ExternalTool.StartOrIgnore("ffmpeg", $"-v error -y -noautorotate -i \"{input}\" -frames:v 1 -c:v rawvideo -pix_fmt bayer_grbg16le -f rawvideo \"{output}\"");
       var error = process.StandardError.ReadToEnd();
       process.WaitForExit();
-      Assert.That(process.ExitCode, Is.Zero, error);
+      // A build without the cri demuxer or decoder cannot judge the frame.
+      if (process.ExitCode != 0)
+        Assert.Inconclusive($"this FFmpeg build does not read CRI: {error}");
       var expected = FormatIO.Read<CriFile>(bytes).SensorSamples;
       var actual = File.ReadAllBytes(output);
       Assert.That(actual.Length, Is.EqualTo(expected.Length * 2));

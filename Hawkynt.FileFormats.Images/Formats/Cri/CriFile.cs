@@ -45,7 +45,8 @@ public sealed class CriFile : IImageFormatReader<CriFile>, IImageToRawImage<CriF
       var parsed = _ParseTags(header, requirePayload: false);
       if (parsed.Width == 0)
         return null;
-      return new(parsed.Width, parsed.Height, parsed.BitDepth,
+      // Model 45 is labelled 10-bit, but its unpacker yields 12-bit samples, as ToSensorRawImage reports them.
+      return new(parsed.Width, parsed.Height, parsed.BitDepth == 10 ? 12 : parsed.BitDepth,
         parsed.Pattern.ToString(), parsed.Compressed ? "JPEG tiles" : "Uncompressed");
     } catch (InvalidDataException) {
       return null;
@@ -221,8 +222,12 @@ public sealed class CriFile : IImageFormatReader<CriFile>, IImageToRawImage<CriF
       var id = BinaryPrimitives.ReadUInt32LittleEndian(data[position..]);
       var length = BinaryPrimitives.ReadUInt32LittleEndian(data[(position + 4)..]);
       position += 8;
-      if (length > data.Length - position)
+      if (length > data.Length - position) {
+        // A header prefix (thumbnails, info) ends inside the sensor payload; what came before it is all that is asked.
+        if (!requirePayload && seen.Contains(1) && seen.Contains(100))
+          break;
         throw new InvalidDataException($"CRI tag {id} extends beyond the file.");
+      }
       var value = data.Slice(position, (int)length);
       position += (int)length;
 
@@ -312,7 +317,8 @@ public sealed class CriFile : IImageFormatReader<CriFile>, IImageToRawImage<CriF
     var pixels = new ushort[count];
     if (model == 45) {
       var groups = (count + 8L) / 9;
-      if (payload.Length != groups * 16)
+      // FFmpeg reads only what the frame needs; padding after it is not an error.
+      if (payload.Length < groups * 16)
         throw new InvalidDataException("CRI model 45 requires complete 16-byte nine-sample groups.");
       for (var i = 0; i < count; ++i) {
         var group = payload.Slice((i / 9) * 16, 16);
@@ -335,8 +341,8 @@ public sealed class CriFile : IImageFormatReader<CriFile>, IImageToRawImage<CriF
       }
     } else {
       var bits = (long)count * depth;
-      if (payload.Length != (bits + 7) / 8)
-        throw new InvalidDataException("CRI packed sensor payload is truncated or oversized.");
+      if (payload.Length < (bits + 7) / 8)
+        throw new InvalidDataException("CRI packed sensor payload is truncated.");
       long bitPosition = 0;
       for (var i = 0; i < count; ++i) {
         uint sample = 0;
@@ -363,8 +369,17 @@ public sealed class CriFile : IImageFormatReader<CriFile>, IImageToRawImage<CriF
     var pos = 0;
     for (var tile = 0; tile < 4; ++tile) {
       var length = (int)sizes[tile];
-      var jpeg = LosslessJpegDecoder.Decode(data.Slice(pos, length).ToArray());
+      var stream = data.Slice(pos, length).ToArray();
       pos += length;
+      // The tile's own frame header is checked before decoding, so it cannot size the decoder's buffers itself.
+      if (_TileFrame(stream) is not var (tileWidth, tileHeight, tileComponents) || tileWidth != width / 2 || tileHeight != height / 2 || tileComponents != 1)
+        throw new InvalidDataException("CRI JPEG tile must be a half-size monochrome SOF3 JPEG.");
+      LosslessJpegDecoder.DecodedImage jpeg;
+      try {
+        jpeg = LosslessJpegDecoder.Decode(stream);
+      } catch (Exception ex) when (ex is not InvalidDataException and not NotSupportedException and not OutOfMemoryException) {
+        throw new InvalidDataException($"CRI JPEG tile {tile} is broken: {ex.Message}", ex);
+      }
       if (jpeg.ComponentCount != 1 || jpeg.Width != width / 2 || jpeg.Height != height / 2 || jpeg.Precision is < 9 or > 16)
         throw new NotSupportedException("CRI JPEG tile must be a half-size 9–16-bit monochrome SOF3 JPEG.");
       var shift = 16 - jpeg.Precision;
@@ -381,5 +396,31 @@ public sealed class CriFile : IImageFormatReader<CriFile>, IImageToRawImage<CriF
       }
     }
     return pixels;
+  }
+
+  /// <summary>Width, height and component count of a lossless JPEG's SOF3, or null where none precedes the scan.</summary>
+  private static (int Width, int Height, int Components)? _TileFrame(ReadOnlySpan<byte> jpeg) {
+    if (jpeg.Length < 4 || jpeg[0] != 0xFF || jpeg[1] != 0xD8)
+      return null;
+    var at = 2;
+    while (at + 4 <= jpeg.Length) {
+      if (jpeg[at] != 0xFF)
+        return null;
+      var marker = jpeg[at + 1];
+      if (marker == 0xFF) {
+        ++at;
+        continue;
+      }
+      var length = BinaryPrimitives.ReadUInt16BigEndian(jpeg[(at + 2)..]);
+      if (length < 2 || at + 2 + length > jpeg.Length)
+        return null;
+      if (marker == 0xC3)
+        return length < 8 ? null : (BinaryPrimitives.ReadUInt16BigEndian(jpeg[(at + 7)..]), BinaryPrimitives.ReadUInt16BigEndian(jpeg[(at + 5)..]), jpeg[at + 9]);
+      if (marker is 0xDA or (>= 0xC0 and <= 0xCF and not 0xC4 and not 0xC8 and not 0xCC))
+        return null;
+      at += 2 + length;
+    }
+
+    return null;
   }
 }
