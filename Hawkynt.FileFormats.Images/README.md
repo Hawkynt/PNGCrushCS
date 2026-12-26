@@ -876,6 +876,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | SpookySpritesFalcon | `.tre` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | SpotImage | `.dat` | ✅ | ✅ | — | — | — | none |
 | Sprite64 | `.s64`, `.spr64` | ✅ | ✅ | — | — | — | none |
+| SpriteMaster | `.spr` | ✅ | ✅ | ✅ | — | — | none |
 | SpritePad | `.spd` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | SriSun | `.ssi` | ✅ | ✅ | — | — | — | XnView |
 | Stad | `.pac` | ✅ | ✅ | — | — | — | recoil2png, XnView |

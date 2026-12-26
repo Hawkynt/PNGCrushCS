@@ -330,7 +330,6 @@ GPU/console texture containers, game sprites and engine assets. Tracked in [#517
 | Sinclair QL screen dump | Image | `.scr` | read + write | missing | low | [#864](https://github.com/Hawkynt/PNGCrushCS/issues/864) |
 | Spectrum 512 Anispec (Atari ST animation) | Image | `.sps` | read + write | missing | low | [#866](https://github.com/Hawkynt/PNGCrushCS/issues/866) |
 | SprEd sprite (Atari 8-bit .spr) | Image | `.spr` | read + write | missing | low | [#867](https://github.com/Hawkynt/PNGCrushCS/issues/867) |
-| Sprite Master (SPR + ARY) | Image | `.spr`, `.ary` | read + write | missing | low | [#868](https://github.com/Hawkynt/PNGCrushCS/issues/868) |
 | STOS memory banks and Picture Packer (Atari ST) | Image | `.mbk`, `.mbs`, `.pp1`, `.pp2`, `.pp3`, `.daj` | read + write | missing | low | [#869](https://github.com/Hawkynt/PNGCrushCS/issues/869) |
 | Tandyvision image (.vga) | Image | `.vga` | read + write | missing | low | [#870](https://github.com/Hawkynt/PNGCrushCS/issues/870) |
 | TelePaint / Splash graphics (.ss, .st) | Image | `.ss`, `.st` | read + write | missing | low | [#872](https://github.com/Hawkynt/PNGCrushCS/issues/872) |
