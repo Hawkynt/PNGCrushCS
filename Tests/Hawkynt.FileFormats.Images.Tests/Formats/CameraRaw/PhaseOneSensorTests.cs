@@ -30,13 +30,27 @@ public sealed class PhaseOneSensorTests {
     Assert.Multiple(() => {
       Assert.That(sensor.Samples, Is.EqualTo(Expected(format)));
       Assert.That(sensor.Crop, Is.EqualTo((1, 0, 9, 2)));
-      Assert.That(sensor.BitsPerSample, Is.EqualTo(format is 3 or 5 or 6 ? 14 : 16));
+      // LibRaw scales IIQ L, S and Sv2 samples by four, so every codec spans sixteen bits.
+      Assert.That(sensor.BitsPerSample, Is.EqualTo(16));
       Assert.That(sensor.BlackLevels, Is.EqualTo(new[] { 64 }));
       Assert.That(sensor.WhiteBalance, Is.EqualTo(new[] { 2f, 1f, 1.5f }));
       Assert.That(FormatRegistry.DetectFromBytes(file), Is.EqualTo(ImageFormat.PhaseOne));
       Assert.That(PhaseOneFile.ReadImageInfo(file), Is.Not.Null);
     });
   }
+
+  // Expected phases are the filters LibRaw 0.22 reports for the corpus backs, shifted from the active area to the sensor.
+  [TestCase("P 25+", 5488, 26, 22, new byte[] { 1, 2, 0, 1 })]
+  [TestCase("P20+", 4128, 26, 22, new byte[] { 1, 2, 0, 1 })]
+  [TestCase("", 5488, 26, 22, new byte[] { 1, 2, 0, 1 })]
+  [TestCase("P45+", 5494, 42, 22, new byte[] { 1, 0, 2, 1 })]
+  [TestCase("P 45+", 5494, 43, 22, new byte[] { 0, 1, 1, 2 })]
+  [TestCase("IQ180", 7816, 36, 8, new byte[] { 0, 1, 1, 2 })]
+  [TestCase("IQ3 100MP", 8852, 148, 121, new byte[] { 1, 2, 0, 1 })]
+  [TestCase("IQ3 100MP Achromatic", 8852, 148, 120, new byte[0])]
+  [Category("Unit")]
+  public void CfaPhase_FollowsLibRawForTheBackAndMargins(string model, int rawHeight, int left, int top, byte[] expected)
+    => Assert.That(PhaseOneSensorDecoder.Pattern(model, rawHeight, left, top), Is.EqualTo(expected));
 
   [Test]
   [Category("Unit")]
@@ -46,7 +60,9 @@ public sealed class PhaseOneSensorTests {
     Assert.That(FormatRegistry.DetectFromBytes(package), Is.EqualTo(ImageFormat.PhaseOne));
     Assert.That(CameraRawReader.ReadSensor(package).Samples, Is.EqualTo(CameraRawReader.ReadSensor(file).Samples));
     Assert.That(FormatRegistry.Read(package)!.Width, Is.EqualTo(9));
-    Assert.Throws<InvalidDataException>(() => CameraRawReader.ReadSensor(Package(file, true)));
+    // An archive without one unique raw member is not claimed as Phase One at all, like any other ZIP.
+    Assert.That(PhaseOneFile.MatchesSignature(Package(file, true)), Is.Not.True);
+    Assert.Throws<NotSupportedException>(() => CameraRawReader.ReadSensor(Package(file, true)));
   }
 
   [Test]
@@ -65,8 +81,9 @@ public sealed class PhaseOneSensorTests {
   public void CorruptRaw_IsRefused() {
     var file = Fixture(3);
     Assert.Throws<InvalidDataException>(() => CameraRawReader.ReadSensor(file[..^1]));
-    var duplicate = Fixture(3, duplicateRows: true);
-    Assert.Throws<InvalidDataException>(() => CameraRawReader.ReadSensor(duplicate));
+    // Two rows naming one offset both read from it, as LibRaw reads each row from its own offset.
+    var duplicate = CameraRawReader.ReadSensor(Fixture(3, duplicateRows: true)).Samples;
+    Assert.That(duplicate.AsSpan(_Width, _Width).ToArray(), Is.EqualTo(duplicate.AsSpan(0, _Width).ToArray()));
     Assert.Throws<NotSupportedException>(() => CameraRawReader.ReadSensor(Fixture(99)));
     var oversized = Fixture(3);
     BinaryPrimitives.WriteUInt32LittleEndian(oversized.AsSpan(_Base + 12 + 8 + 12), uint.MaxValue);
@@ -195,6 +212,29 @@ public sealed class PhaseOneSensorTests {
     for (var i = 0; i < bits.Count; ++i)
       words[i / 32] = (words[i / 32] << 1) | (uint)bits[i];
     return Words(words);
+  }
+
+  [Test]
+  [Explicit("Reads real Phase One files from CAMERA_RAW_CORPUS.")]
+  public void Corpus_PhaseOneRawsAreDetectedAndDeveloped() {
+    var files = LibRawOracle.CorpusFiles(".iiq").ToArray();
+    if (files.Length == 0)
+      Assert.Inconclusive("Set CAMERA_RAW_CORPUS to a folder containing Phase One raw files.");
+    Assert.Multiple(() => {
+      foreach (var path in files) {
+        var file = new FileInfo(path);
+        var detected = FormatRegistry.DetectFromFile(file);
+        RawImage? picture = null;
+        try {
+          picture = FormatRegistry.Read(file);
+        } catch (Exception ex) {
+          Assert.That(ex.Message, Is.Null, path);
+        }
+        TestContext.Out.WriteLine($"{file.Name} {detected} {picture?.Width}x{picture?.Height}");
+        Assert.That(detected, Is.EqualTo(ImageFormat.PhaseOne), path);
+        Assert.That(picture, Is.Not.Null, path);
+      }
+    });
   }
 
   [Test]

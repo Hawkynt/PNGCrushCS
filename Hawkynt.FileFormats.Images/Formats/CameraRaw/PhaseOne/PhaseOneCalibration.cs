@@ -7,7 +7,10 @@ namespace FileFormat.CameraRaw;
 
 /// <summary>Developing corrections from the embedded Phase One sensor calibration directory.</summary>
 /// <remarks>Rung 1: LibRaw phase_one_correct/phase_one_flat_field and RawSpeed IiqDecoder.
-/// Unprocessed CFA samples are never modified. The calibrated copy is black-subtracted.</remarks>
+/// Unprocessed CFA samples are never modified. The calibrated copy is black-subtracted. Entries are located from the
+/// calibration header as LibRaw does: relative to its start and possibly past the length the raw directory gives it;
+/// an entry outside the file is skipped. The defect repair is an approximation (a same-colour 5×5 average), not
+/// LibRaw's gradient and DNG SDK column repair, so developed output can differ from LibRaw's at defect positions.</remarks>
 internal static class PhaseOneCalibration {
   internal static ushort[]? Apply(ReadOnlySpan<byte> block, ushort[] samples, int width, int height, byte[] pattern,
     int splitColumn, int splitRow, int black, short[]? rowBlack, short[]? columnBlack) {
@@ -24,15 +27,23 @@ internal static class PhaseOneCalibration {
       throw new InvalidDataException("Truncated Phase One calibration directory.");
 
     ushort[]? result = null;
+    var quadrantApplied = false;
     for (var i = 0; i < count; ++i) {
       var entry = block[((int)at + 8 + i * 12)..];
       var tag = _U32(entry, little);
       var length = _U32(entry[4..], little);
       var offset = _U32(entry[8..], little);
-      if ((long)offset + length > block.Length)
-        throw new InvalidDataException("Phase One calibration block lies outside the directory.");
       if (tag is not (0x400 or 0x401 or 0x40b or 0x410 or 0x416 or 0x41a or 0x41e or 0x431))
         continue;
+      if ((long)offset + length > block.Length)
+        continue;
+      // LibRaw applies the first quadrant multipliers only, and the combined quadrant curve only without them.
+      if (tag == 0x41e && quadrantApplied)
+        continue;
+      if (tag == 0x431 && (quadrantApplied || splitColumn <= 0 || splitColumn >= width || splitRow <= 0 || splitRow >= height))
+        continue;
+      if (tag is 0x41e or 0x431)
+        quadrantApplied = true;
 
       if (result == null) {
         result = new ushort[samples.Length];
@@ -61,6 +72,7 @@ internal static class PhaseOneCalibration {
         case 0x41a:
           if (payload.Length < 16)
             throw new InvalidDataException("Truncated Phase One polynomial calibration.");
+          // LibRaw evaluates num = num * i + poly[j] for j = 3..0: the fourth float is the cubic term.
           var a = _Float(payload, little);
           var b = _Float(payload[4..], little);
           var c = _Float(payload[8..], little);
@@ -74,7 +86,7 @@ internal static class PhaseOneCalibration {
           if (payload.Length < 76)
             throw new InvalidDataException("Truncated Phase One quadrant gains.");
           float[] gains = [1 + _Float(payload[16..], little), 1 + _Float(payload[40..], little),
-            1 + _Float(payload[52..], little), 1 + _Float(payload[72..], little)];
+            1 + _Float(payload[56..], little), 1 + _Float(payload[72..], little)];
           for (var y = 0; y < height; ++y)
             for (var x = 0; x < width; ++x)
               result[y * width + x] = _Clamp(result[y * width + x] * gains[(y >= splitRow ? 2 : 0) + (x >= splitColumn ? 1 : 0)]);

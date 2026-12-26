@@ -8,6 +8,9 @@ https://github.com/LibRaw/LibRaw/blob/master/src/metadata/mediumformat.cpp
 https://github.com/LibRaw/LibRaw/blob/master/src/decoders/load_mfbacks.cpp
 https://github.com/LibRaw/LibRaw/blob/master/src/decoders/decoders_libraw.cpp
 https://github.com/LibRaw/LibRaw/blob/master/src/utils/phaseone_processing.cpp
+https://github.com/LibRaw/LibRaw/blob/master/src/metadata/normalize_model.cpp (Phase One model aliases)
+Sample arithmetic of phase_one_load_raw_c and decode_S_type converted from LibRaw 0.22; CFA phases taken
+from the filters LibRaw 0.22 reports for each back.
 LibRaw offers the GNU Lesser General Public License version 2.1 or CDDL 1.0.
 https://github.com/LibRaw/LibRaw/blob/master/LICENSE.LGPL
 
