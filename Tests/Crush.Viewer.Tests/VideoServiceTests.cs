@@ -598,8 +598,8 @@ public sealed class VideoServiceTests {
     var opened = VideoService.Open(file);
     Assert.That(opened, Is.Not.Null);
     var video = opened!;
-    var red = Enumerable.Range(0, width * height).SelectMany(_ => new byte[] { 252, 0, 0 }).ToArray();
-    var green = Enumerable.Range(0, width * height).SelectMany(_ => new byte[] { 0, 252, 0 }).ToArray();
+    var red = Enumerable.Range(0, width * height).SelectMany(_ => new byte[] { 255, 0, 0 }).ToArray();
+    var green = Enumerable.Range(0, width * height).SelectMany(_ => new byte[] { 0, 255, 0 }).ToArray();
     Assert.That(video.FramesPerSecond, Is.EqualTo(12.5));
     Assert.That(video.Frame(1)!.ToRgb24(), Is.EqualTo(green));
     Assert.That(video.Frame(0)!.ToRgb24(), Is.EqualTo(red));
