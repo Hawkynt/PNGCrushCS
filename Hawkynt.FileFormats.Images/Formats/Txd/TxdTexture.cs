@@ -28,7 +28,7 @@ public sealed record TxdTexture {
   /// <summary>The raster format: a <c>C*</c> pixel layout in bits 8–11 plus the PAL8/PAL4/MIPMAP/AUTOMIPMAP flags.</summary>
   public uint RasterFormat { get; init; }
 
-  /// <summary>D3D9: the D3D format code (a FOURCC for DXT). D3D8 and Xbox: the has-alpha flag.</summary>
+  /// <summary>D3D9: the D3D format code (a FOURCC for DXT). D3D8, Xbox and GameCube: the has-alpha flag.</summary>
   public uint FormatOrAlpha { get; init; }
 
   /// <summary>Xbox only: the 16-bit flag librw takes for the cube-map flag.</summary>
@@ -45,7 +45,7 @@ public sealed record TxdTexture {
   /// <summary>The raster type; 4 for a texture.</summary>
   public int RasterType { get; init; } = 4;
 
-  /// <summary>D3D9: flags (1 has alpha, 2 cube, 4 auto-mipmap, 8 compressed). D3D8: DXT number. Xbox: DXT format code.</summary>
+  /// <summary>D3D9: flags (1 has alpha, 2 cube, 4 auto-mipmap, 8 compressed). D3D8: DXT number. Xbox: DXT format code. GameCube: the GX texture format (read only; the struct body is kept).</summary>
   public byte Compression { get; init; }
 
   /// <summary>32 or 256 palette entries of four bytes (RGBA on D3D, BGRA on the Xbox), or null.</summary>
