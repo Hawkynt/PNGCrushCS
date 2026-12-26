@@ -203,7 +203,8 @@ public static class FlirReader {
         continue;
       var entry = new Entry(type, U16(e, 2), U32(e, 4), U32(e, 8), U32(e, 0x0C), U32(e, 0x10), U32(e, 0x14), U32(e, 0x18), U32(e, 0x1C));
       var overrun = frame + entry.Offset + entry.Length - data.Length;
-      if (entry.Offset < _HeaderSize || overrun > _TailSlack)
+      // A record must start inside the data; only its end may reach into the slack.
+      if (entry.Offset < _HeaderSize || frame + entry.Offset > data.Length || overrun > _TailSlack)
         throw new InvalidDataException($"FLIR record {i} (type 0x{type:X2}) runs past the end of the file.");
       end = Math.Max(end, entry.Offset + entry.Length);
       if (overrun > 0)
@@ -290,7 +291,12 @@ public static class FlirReader {
           raw = _Counts(bytes, big);
           break;
         case FlirRecord.CameraInfo when camera is null && bytes.Length > 0:
-          camera = FlirCameraInfo.FromRecord(bytes);
+          // A short or broken calibration record leaves the counts readable, only without temperatures.
+          try {
+            camera = FlirCameraInfo.FromRecord(bytes);
+          } catch (InvalidDataException) {
+            camera = null;
+          }
           break;
         case FlirRecord.EmbeddedImage when bytes.Length > _RecordHeaderSize:
           var picture = bytes.AsSpan(_RecordHeaderSize);
@@ -320,11 +326,11 @@ public static class FlirReader {
     var (width, height, little) = _RawHeader(record, bigDirectory);
     var body = record.AsSpan(_RecordHeaderSize);
     var count = width * height;
-    var counts = new ushort[count];
     if (body.Length >= 8 && body[..8].SequenceEqual(_PngSignature)) {
-      var png = PngFile.ToRawImage(PngReader.FromSpan(body));
+      var png = _Embedded("PNG", body, static b => PngFile.ToRawImage(PngReader.FromSpan(b)));
       _CheckGeometry(png, width, height, "PNG");
       var grey = png.Format == PixelFormat.Gray16 ? png.PixelData : throw new InvalidDataException($"FLIR raw PNG is {png.Format}, not sixteen-bit grey.");
+      var counts = new ushort[count];
       // FLIR writes the PNG's sixteen-bit samples byte-swapped: the PNG's big-endian word holds a little-endian count.
       for (var i = 0; i < count; ++i)
         counts[i] = BinaryPrimitives.ReadUInt16LittleEndian(grey.AsSpan(i * 2));
@@ -332,20 +338,33 @@ public static class FlirReader {
     }
 
     if (body.Length >= 3 && body[0] == 0xFF && body[1] == 0xD8 && body[2] == 0xFF) {
-      var jls = JpegLsFile.ToRawImage(JpegLsReader.FromSpan(body));
+      var jls = _Embedded("JPEG-LS", body, static b => JpegLsFile.ToRawImage(JpegLsReader.FromSpan(b)));
       _CheckGeometry(jls, width, height, "JPEG-LS");
       if (jls.Format != PixelFormat.Gray16)
         throw new InvalidDataException($"FLIR raw JPEG-LS is {jls.Format}, not sixteen-bit grey.");
+      var counts = new ushort[count];
       for (var i = 0; i < count; ++i)
         counts[i] = BinaryPrimitives.ReadUInt16BigEndian(jls.PixelData.AsSpan(i * 2));
       return (width, height, counts, FlirRawEncoding.JpegLs);
     }
 
+    // Checked before allocating: a short record cannot make the reader reserve room for a full sensor.
     if (body.Length < count * 2L)
       throw new InvalidDataException($"FLIR raw data holds {body.Length} bytes for {width}×{height} sixteen-bit counts.");
+    var samples = new ushort[count];
     for (var i = 0; i < count; ++i)
-      counts[i] = little ? BinaryPrimitives.ReadUInt16LittleEndian(body[(i * 2)..]) : BinaryPrimitives.ReadUInt16BigEndian(body[(i * 2)..]);
-    return (width, height, counts, FlirRawEncoding.Uncompressed);
+      samples[i] = little ? BinaryPrimitives.ReadUInt16LittleEndian(body[(i * 2)..]) : BinaryPrimitives.ReadUInt16BigEndian(body[(i * 2)..]);
+    return (width, height, samples, FlirRawEncoding.Uncompressed);
+  }
+
+  /// <summary>Decodes a picture embedded in a record; whatever a broken stream makes the codec throw becomes the reader's own error.</summary>
+  internal static RawImage _Embedded(string codec, ReadOnlySpan<byte> stream, Func<byte[], RawImage> decode) {
+    var bytes = stream.ToArray();
+    try {
+      return decode(bytes);
+    } catch (Exception ex) when (ex is not InvalidDataException and not OutOfMemoryException) {
+      throw new InvalidDataException($"FLIR embedded {codec} stream is broken: {ex.Message}", ex);
+    }
   }
 
   private static void _CheckGeometry(RawImage image, int width, int height, string codec) {

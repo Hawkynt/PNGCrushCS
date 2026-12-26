@@ -25,14 +25,16 @@ public enum FlirContainer {
 [VerifiedBy(ConformanceOracle.None)] // Reader only; no writer oracle.
 public sealed class FlirFile : IImageFormatReader<FlirFile>, IImageToRawImage<FlirFile>, IMultiImageFileFormat<FlirFile>, IImageInfoReader<FlirFile> {
 
-  static string IImageFormatMetadata<FlirFile>.PrimaryExtension => ".seq";
-  static string[] IImageFormatMetadata<FlirFile>.FileExtensions => [".seq", ".csq", ".fff"];
+  static string IImageFormatMetadata<FlirFile>.PrimaryExtension => ".csq";
+  static string[] IImageFormatMetadata<FlirFile>.FileExtensions => [".csq", ".seq", ".fff"];
   static FormatCapability IImageFormatMetadata<FlirFile>.Capabilities => FormatCapability.MultiImage;
   static FlirFile IImageFormatReader<FlirFile>.FromSpan(ReadOnlySpan<byte> data) => FlirReader.FromSpan(data);
 
-  /// <summary>An FFF header, or a JPEG whose APP1 segments include a "FLIR" one; nothing else is decided here.</summary>
+  /// <summary>An FFF header; nothing else is decided here.</summary>
+  /// <remarks>A radiometric JPEG is not claimed: it is first of all a photo, which the JPEG reader shows and the JPEG
+  /// optimizer keeps lossless. <see cref="FlirReader"/> reads its thermal frame when asked.</remarks>
   public static bool? MatchesSignature(ReadOnlySpan<byte> header)
-    => FlirReader.IsFff(header) || FlirReader.IsRadiometricJpeg(header) ? true : null;
+    => FlirReader.IsFff(header) ? true : null;
 
   public static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header) => FlirReader.ReadImageInfo(header);
 
@@ -53,8 +55,8 @@ public sealed class FlirFile : IImageFormatReader<FlirFile>, IImageToRawImage<Fl
     if (entry.Picture is not { } picture)
       return Counts(entry.Frame);
     return picture.Length >= 2 && picture[0] == 0xFF && picture[1] == 0xD8
-      ? JpegFile.ToRawImage(JpegReader.FromSpan(picture))
-      : PngFile.ToRawImage(PngReader.FromSpan(picture));
+      ? FlirReader._Embedded("JPEG", picture, static b => JpegFile.ToRawImage(JpegReader.FromSpan(b)))
+      : FlirReader._Embedded("PNG", picture, static b => PngFile.ToRawImage(PngReader.FromSpan(b)));
   }
 
   /// <summary>A frame's counts as sixteen-bit grey (big-endian samples), unscaled.</summary>

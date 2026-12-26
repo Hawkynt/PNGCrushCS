@@ -379,12 +379,11 @@ public static class FormatRegistry {
 
   /// <summary>
   /// Formats that share another format's magic and are told apart only by structures past the 64-byte prefix: a
-  /// camera raw built on TIFF is known by its directories, a radiometric JPEG by its APP1 "FLIR" segment. Where the prefix names the first format, the window is
+  /// camera raw built on TIFF is known by its directories. Where the prefix names the first format, the window is
   /// consulted as reading the whole file would be, and only the second format may come out of it.
   /// </summary>
   private static readonly (ImageFormat Magic, int Window, ImageFormat Refined)[] _prefixRefinements = [
     (ImageFormat.Tiff, 1 << 20, ImageFormat.CameraRaw),
-    (ImageFormat.Jpeg, 1 << 17, ImageFormat.Flir),
   ];
 
   private static ImageFormat _Refine(ImageFormat detected, Stream stream) {

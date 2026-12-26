@@ -206,7 +206,9 @@ Source: https://github.com/LibRaw/LibRaw (Copyright 2008-2024 LibRaw LLC; based 
 
 ## FLIR temperature compensation (flirpy)
 
-`FlirCameraInfo.ToKelvinCompensated` in `Formats/Flir/FlirCameraInfo.cs` is converted from `raw2temp` in `src/flirpy/util/raw.py` of flirpy (commit `62433290d03ff286766e89a5aef5849a385e9e7a`): the reflected-temperature, two-pass atmospheric and external-window model with its constants. The FFF layout itself was derived from ExifTool's FLIR tag tables and flirpy as a specification; no other code is taken.
+`FlirCameraInfo.ToKelvinCompensated` in `Formats/Flir/FlirCameraInfo.cs` is converted from `raw2temp` in `src/flirpy/util/raw.py` of flirpy (commit `62433290d03ff286766e89a5aef5849a385e9e7a`): the reflected-temperature, two-pass atmospheric and external-window model with its constants. flirpy's own comment calls `raw2temp` "roughly ported from ThermImage" (`R/raw2temp.R` of Thermimage, GPL-3); the model itself is the one Minkina and Dudzik published in *Infrared Thermography: Errors and Uncertainties*, and nothing was taken from Thermimage. The FFF layout itself was derived from ExifTool's FLIR tag tables and flirpy as a specification; no other code is taken.
+
+flirpy's licence file follows verbatim; its closing part is about the ExifTool program flirpy runs, nothing of which is used here.
 
 Copyright 2019-Present Josh Veitch-Michaelis
 

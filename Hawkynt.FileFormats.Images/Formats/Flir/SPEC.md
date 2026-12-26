@@ -23,10 +23,11 @@ JPEGs) and `FlirFpf` (`.fpf`).
 - Radiometric JPEG images, in order: the thermal counts, the JPEG photo itself, then any JPEG
   or PNG pictures embedded in the frame. Sequences: each frame's counts, then its embedded
   pictures. Counts are Gray16 (big-endian), unscaled.
-- Detection: `FFF\0` with a version 100–199 in either byte order; a JPEG whose marker
-  segments before the scan include APP1 `FLIR\0` (eight bytes of it suffice). DetectFromFile
-  re-reads the first 128 KiB of a JPEG-magic file to find it. MAGGI `.fff` (signature at
-  0x1C4) and Hasselblad `.fff` (TIFF) are unaffected.
+- Detection: `FFF\0` with a version 100–199 in either byte order. MAGGI `.fff` (signature at
+  0x1C4) and Hasselblad `.fff` (TIFF) are unaffected. A radiometric JPEG stays a JPEG for the
+  registry, so the optimizer and the viewer keep treating it as the photo it is;
+  `FlirReader.IsRadiometricJpeg` (APP1 `FLIR\0` among the marker segments before the scan,
+  eight bytes of it suffice) tells it apart, and `FlirReader` reads its thermal frame.
 - Temperatures: `ToKelvin` is the direct inversion B / ln(R1 / (R2 (S + O)) + F);
   `ToKelvinCompensated` follows flirpy's raw2temp (reflected, two-pass atmosphere, window).
   Either is null without usable calibration (R1, R2, B zero or not finite; emissivity or
@@ -111,9 +112,13 @@ and synthetic files.
 
 ## Sources and scope
 
-Rung 1: [flirpy FFF and SEQ](https://github.com/LJMUAstroecology/flirpy/tree/main/src/flirpy/io)
-(MIT); [tkimg FPF reader](https://github.com/Starlink/tkimg/blob/master/flir/flir.c)
-(Tcl/Tk permissive license). Rung 2: [ExifTool FLIR record definitions](https://github.com/exiftool/exiftool/blob/master/lib/Image/ExifTool/FLIR.pm)
+Rung 1, for the temperature compensation only: flirpy's
+[`raw2temp`](https://github.com/LJMUAstroecology/flirpy/blob/main/src/flirpy/util/raw.py) (MIT), converted.
+flirpy describes it as roughly ported from Thermimage's `raw2temp.R` (GPL-3); what it carries is the published
+Minkina and Dudzik model and its constants, recorded in THIRD_PARTY_NOTICES for the owner's judgement.
+Layout references, no code taken: [flirpy FFF and SEQ](https://github.com/LJMUAstroecology/flirpy/tree/main/src/flirpy/io)
+(MIT) and the [tkimg FPF reader](https://github.com/Starlink/tkimg/blob/master/flir/flir.c)
+(Tcl/Tk licence). Rung 2: [ExifTool FLIR record definitions](https://github.com/exiftool/exiftool/blob/master/lib/Image/ExifTool/FLIR.pm)
 (Perl Artistic/GPL) and [JPEG fragment layout](https://github.com/exiftool/exiftool/blob/master/lib/Image/ExifTool.pm):
 facts only, not implementation code. Atmospheric coefficients/formulas are
 published in Minkina and Dudzik, *Infrared Thermography: Errors and Uncertainties*,

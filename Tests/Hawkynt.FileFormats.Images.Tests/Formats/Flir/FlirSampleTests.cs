@@ -99,12 +99,14 @@ public sealed class FlirSampleTests {
       foreach (var (name, _, width, height, frames) in _Samples) {
         var path = Path.Combine(folder, name);
         var bytes = File.ReadAllBytes(path);
-        Assert.That(FormatRegistry.DetectFromFile(new FileInfo(path)), Is.EqualTo(ImageFormat.Flir), name);
-        Assert.That(FormatRegistry.DetectFromBytes(bytes), Is.EqualTo(ImageFormat.Flir), name);
+        // A radiometric JPEG stays the photo for the registry; FlirReader reads its thermal frame.
+        var expected = FlirReader.IsRadiometricJpeg(bytes) ? ImageFormat.Jpeg : ImageFormat.Flir;
+        Assert.That(FormatRegistry.DetectFromFile(new FileInfo(path)), Is.EqualTo(expected), name);
+        Assert.That(FormatRegistry.DetectFromBytes(bytes), Is.EqualTo(expected), name);
         var info = FlirFile.ReadImageInfo(bytes);
         Assert.That((info?.Width, info?.Height, info?.FrameCount), Is.EqualTo(((int?)width, (int?)height, (int?)frames.Length)), name);
-        var picture = FormatRegistry.Read(new FileInfo(path));
-        Assert.That((picture?.Width, picture?.Height), Is.EqualTo(((int?)width, (int?)height)), name);
+        var picture = FlirFile.ToRawImage(FlirReader.FromBytes(bytes));
+        Assert.That((picture.Width, picture.Height), Is.EqualTo((width, height)), name);
       }
     });
   }

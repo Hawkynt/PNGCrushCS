@@ -176,7 +176,8 @@ public sealed class FlirTests {
     Assert.Multiple(() => {
       Assert.That(file.Container, Is.EqualTo(FlirContainer.RadiometricJpeg));
       Assert.That(file.Frames[0].Counts, Is.EqualTo(_Counts));
-      Assert.That(FormatRegistry.DetectFromBytes(jpeg), Is.EqualTo(ImageFormat.Flir));
+      Assert.That(FlirReader.IsRadiometricJpeg(jpeg), Is.True);
+      Assert.That(FormatRegistry.DetectFromBytes(jpeg), Is.EqualTo(ImageFormat.Jpeg), "the photo stays a JPEG for the registry");
       Assert.That(FlirFile.ImageCount(file), Is.EqualTo(2));
       Assert.That(FlirFile.ToRawImage(file, 1).Width, Is.EqualTo(8));
     });
@@ -205,6 +206,53 @@ public sealed class FlirTests {
       BinaryPrimitives.WriteUInt32LittleEndian(badVersion.AsSpan(0x14), 7);
       Assert.Throws<InvalidDataException>(() => FlirReader.FromBytes(badVersion));
       Assert.That(FlirFile.ReadImageInfo(badGeometry), Is.Null);
+    });
+  }
+
+  [Test]
+  public void SharedExtensions_KeepTheirEarlierOwners() {
+    Assert.Multiple(() => {
+      Assert.That(FormatRegistry.DetectFromExtension(".seq"), Is.EqualTo(ImageFormat.SeqImage));
+      Assert.That(FormatRegistry.DetectFromExtension(".fff"), Is.Not.EqualTo(ImageFormat.Flir));
+      Assert.That(FormatRegistry.DetectFromExtension(".csq"), Is.EqualTo(ImageFormat.Flir));
+    });
+  }
+
+  [Test]
+  public void RecordStartingInsideTheTailSlack_IsRefusedAsBrokenData() {
+    var good = _Fff(false, (1, 2, _RawRecord(3, 2, _Counts)));
+    var entry = 0x40 + 32;
+    var past = good.ToArray();
+    BinaryPrimitives.WriteUInt32LittleEndian(past.AsSpan(entry + 12), (uint)good.Length + 3);
+    BinaryPrimitives.WriteUInt32LittleEndian(past.AsSpan(entry + 16), 0);
+    Assert.Multiple(() => {
+      Assert.Throws<InvalidDataException>(() => FlirReader.FromBytes(past));
+      Assert.That(FlirFile.ReadImageInfo(past), Is.Null);
+    });
+  }
+
+  [Test]
+  public void TruncatedPngCounts_AreRefusedAsBrokenData() {
+    var swapped = new byte[_Counts.Length * 2];
+    var png = FormatRegistry.Write(new RawImage { Width = 3, Height = 2, Format = PixelFormat.Gray16, PixelData = swapped }, ImageFormat.Png)!;
+    var record = _RawRecord(3, 2, [])[..32].Concat(png[..(png.Length / 2)]).ToArray();
+    Assert.Throws<InvalidDataException>(() => FlirReader.FromBytes(_Fff(true, (1, 3, record))));
+  }
+
+  [Test]
+  public void RawRecordClaimingAFullSensor_IsRefusedBeforeItIsAllocated() {
+    var record = _RawRecord(3, 2, _Counts);
+    BinaryPrimitives.WriteUInt16LittleEndian(record.AsSpan(2), 8000);
+    BinaryPrimitives.WriteUInt16LittleEndian(record.AsSpan(4), 8000);
+    Assert.Throws<InvalidDataException>(() => FlirReader.FromBytes(_Fff(false, (1, 2, record))));
+  }
+
+  [Test]
+  public void ShortCameraInfo_LeavesTheCountsReadableWithoutCalibration() {
+    var frame = FlirReader.FromBytes(_Fff(false, (0x20, 1, _CameraInfo()[..0x100]), (1, 2, _RawRecord(3, 2, _Counts)))).Frames[0];
+    Assert.Multiple(() => {
+      Assert.That(frame.Counts, Is.EqualTo(_Counts));
+      Assert.That(frame.CameraInfo, Is.Null);
     });
   }
 
