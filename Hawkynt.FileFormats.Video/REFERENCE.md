@@ -18692,7 +18692,7 @@ Implements `IVideoContainerWriter<OggWriter>`, `IVideoFormatMetadata<OggWriter>`
 
 ### Namespace `FileFormat.OriginFlic`
 
-[`OriginFlicContainer`](#originfliccontainer)
+[`OriginFlicContainer`](#originfliccontainer) · [`OriginFlicObject`](#originflicobject) · [`OriginFlicWriter`](#originflicwriter)
 
 #### `OriginFlicContainer`
 
@@ -18703,6 +18703,8 @@ Implements `IVideoContainerReader<OriginFlicContainer>`, `IVideoFormatMetadata<O
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `FileExtensions` | `static string[] FileExtensions { get; }` | Recognised filename extensions. |
+| `FormType` | `CodecTag FormType { get; }` | The archive's four-byte form type, INTR or ENDG. |
+| `Objects` | `IReadOnlyList<OriginFlicObject> Objects { get; }` | The complete named objects in archive order, including their original bytes. |
 | `PrimaryExtension` | `static string PrimaryExtension { get; }` | Extension of the game's intro and ending archives. |
 | `FromBytes` | `static OriginFlicContainer FromBytes(byte[] data)` | Opens a named animation archive without copying the input. |
 | `FromFile` | `static OriginFlicContainer FromFile(FileInfo file)` | Opens a named animation archive from a file. |
@@ -18712,6 +18714,36 @@ Implements `IVideoContainerReader<OriginFlicContainer>`, `IVideoFormatMetadata<O
 | `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(OriginFlicContainer container)` | Walks each object's packets in archive order. |
 | `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(OriginFlicContainer container, int streamIndex)` | Walks just the selected object's packets. |
 | `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(OriginFlicContainer container)` | Returns the named objects as separate streams in archive order. |
+
+#### `OriginFlicObject`
+
+A complete named animation or resource in an Origin FORM archive.
+
+Implements `IEquatable<OriginFlicObject>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `OriginFlicObject` | `OriginFlicObject(CodecTag Tag, ReadOnlyMemory<byte> NameBytes, ReadOnlyMemory<byte> Payload, byte AlignmentByte = 0)` | A complete named animation or resource in an Origin FORM archive. |
+| `AlignmentByte` | `byte AlignmentByte { get; init; }` | The byte that follows an odd-length object. |
+| `NameBytes` | `ReadOnlyMemory<byte> NameBytes { get; init; }` | The original eight-byte name field. |
+| `Payload` | `ReadOnlyMemory<byte> Payload { get; init; }` | The complete object data following its name. |
+| `Tag` | `CodecTag Tag { get; init; }` | The four-byte IFF chunk identifier. |
+
+#### `OriginFlicWriter`
+
+Writes named FLIC animations and opaque resources as an Origin INTR or ENDG archive.
+
+Implements `IVideoContainerWriter<OriginFlicWriter>`, `IVideoFormatMetadata<OriginFlicWriter>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` | Recognised filename extensions. |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` | The extension used for the game's introduction and ending archives. |
+| `Create` | `static OriginFlicWriter Create(CodecTag formType, IReadOnlyList<MediaStreamInfo> streams)` | Starts a new archive with the specified INTR or ENDG form type. |
+| `Create` | `static OriginFlicWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` | Starts an archive, using its original form type from metadata or INTR by default. |
+| `Finish` | `byte[] Finish()` | Serializes the named objects in their original stream order. |
+| `Pack` | `static byte[] Pack(CodecTag formType, IReadOnlyList<OriginFlicObject> objects)` | Wraps complete named objects and preserves their bytes, including any alignment byte. |
+| `WritePacket` | `void WritePacket(CodedPacket packet)` | Appends a coded FLIC picture or the single packet of an opaque object. |
 
 ### Namespace `FileFormat.Pdv`
 
@@ -21190,94 +21222,95 @@ Supported video containers, auto-generated from discovered IVideoContainerReader
 | `Ogg` | `270` |  |
 | `OggWriter` | `271` |  |
 | `OriginFlic` | `272` |  |
-| `Pdv` | `273` |  |
-| `PdvWriter` | `274` |  |
-| `Pmp` | `275` |  |
-| `PmpWriter` | `276` |  |
-| `Pmv` | `277` |  |
-| `PmvWriter` | `278` |  |
-| `Pva` | `279` |  |
-| `PvaWriter` | `280` |  |
-| `Q3` | `281` |  |
-| `Q3Writer` | `282` |  |
-| `R3d` | `283` |  |
-| `R3dWriter` | `284` |  |
-| `RealMedia` | `285` |  |
-| `RealMediaWriter` | `286` |  |
-| `Rl2` | `287` |  |
-| `Rl2Writer` | `288` |  |
-| `Roq` | `289` |  |
-| `RoqWriter` | `290` |  |
-| `Rpl` | `291` |  |
-| `RplWriter` | `292` |  |
-| `Rt4` | `293` |  |
-| `Sbv` | `294` |  |
-| `SbvWriter` | `295` |  |
-| `Sdr2` | `296` |  |
-| `Sdr2Writer` | `297` |  |
-| `SegaFilm` | `298` |  |
-| `SegaFilmWriter` | `299` |  |
-| `SerVideo` | `300` |  |
-| `SerVideoWriter` | `301` |  |
-| `Sga` | `302` |  |
-| `SgaWriter` | `303` |  |
-| `Siff` | `304` |  |
-| `SiffWriter` | `305` |  |
-| `Sks` | `306` |  |
-| `SksWriter` | `307` |  |
-| `Sma` | `308` |  |
-| `Smacker` | `309` |  |
-| `SmackerWriter` | `310` |  |
-| `Smjpeg` | `311` |  |
-| `SmjpegWriter` | `312` |  |
-| `SmoothStreaming` | `313` |  |
-| `SmoothStreamingWriter` | `314` |  |
-| `Smush` | `315` |  |
-| `SmushWriter` | `316` |  |
-| `Smv` | `317` |  |
-| `SmvWriter` | `318` |  |
-| `Stargunner` | `319` |  |
-| `StargunnerWriter` | `320` |  |
-| `Str` | `321` |  |
-| `StrWriter` | `322` |  |
-| `Swf` | `323` |  |
-| `SwfWriter` | `324` |  |
-| `Tmv` | `325` |  |
-| `TmvWriter` | `326` |  |
-| `TransportStream` | `327` |  |
-| `TransportStreamWriter` | `328` |  |
-| `Ty` | `329` |  |
-| `Ubb2` | `330` |  |
-| `Ubb2Writer` | `331` |  |
-| `Usm` | `332` |  |
-| `UsmWriter` | `333` |  |
-| `Vas` | `334` |  |
-| `VasWriter` | `335` |  |
-| `Vc1Rcv` | `336` |  |
-| `Vc1RcvWriter` | `337` |  |
-| `Vc1Video` | `338` |  |
-| `Vc1VideoWriter` | `339` |  |
-| `Vgm` | `340` |  |
-| `VgmWriter` | `341` |  |
-| `Vid1` | `342` |  |
-| `Vividas` | `343` |  |
-| `VividasWriter` | `344` |  |
-| `Vivo` | `345` |  |
-| `VivoWriter` | `346` |  |
-| `Vmd` | `347` |  |
-| `VmdWriter` | `348` |  |
-| `Vqa` | `349` |  |
-| `VqaWriter` | `350` |  |
-| `VvcVideo` | `351` |  |
-| `VvcVideoWriter` | `352` |  |
-| `Wtv` | `353` |  |
-| `WtvWriter` | `354` |  |
-| `Xanth` | `355` |  |
-| `XanthWriter` | `356` |  |
-| `Xmv` | `357` |  |
-| `XmvWriter` | `358` |  |
-| `Yuv4Mpeg` | `359` |  |
-| `Yuv4MpegWriter` | `360` |  |
+| `OriginFlicWriter` | `273` |  |
+| `Pdv` | `274` |  |
+| `PdvWriter` | `275` |  |
+| `Pmp` | `276` |  |
+| `PmpWriter` | `277` |  |
+| `Pmv` | `278` |  |
+| `PmvWriter` | `279` |  |
+| `Pva` | `280` |  |
+| `PvaWriter` | `281` |  |
+| `Q3` | `282` |  |
+| `Q3Writer` | `283` |  |
+| `R3d` | `284` |  |
+| `R3dWriter` | `285` |  |
+| `RealMedia` | `286` |  |
+| `RealMediaWriter` | `287` |  |
+| `Rl2` | `288` |  |
+| `Rl2Writer` | `289` |  |
+| `Roq` | `290` |  |
+| `RoqWriter` | `291` |  |
+| `Rpl` | `292` |  |
+| `RplWriter` | `293` |  |
+| `Rt4` | `294` |  |
+| `Sbv` | `295` |  |
+| `SbvWriter` | `296` |  |
+| `Sdr2` | `297` |  |
+| `Sdr2Writer` | `298` |  |
+| `SegaFilm` | `299` |  |
+| `SegaFilmWriter` | `300` |  |
+| `SerVideo` | `301` |  |
+| `SerVideoWriter` | `302` |  |
+| `Sga` | `303` |  |
+| `SgaWriter` | `304` |  |
+| `Siff` | `305` |  |
+| `SiffWriter` | `306` |  |
+| `Sks` | `307` |  |
+| `SksWriter` | `308` |  |
+| `Sma` | `309` |  |
+| `Smacker` | `310` |  |
+| `SmackerWriter` | `311` |  |
+| `Smjpeg` | `312` |  |
+| `SmjpegWriter` | `313` |  |
+| `SmoothStreaming` | `314` |  |
+| `SmoothStreamingWriter` | `315` |  |
+| `Smush` | `316` |  |
+| `SmushWriter` | `317` |  |
+| `Smv` | `318` |  |
+| `SmvWriter` | `319` |  |
+| `Stargunner` | `320` |  |
+| `StargunnerWriter` | `321` |  |
+| `Str` | `322` |  |
+| `StrWriter` | `323` |  |
+| `Swf` | `324` |  |
+| `SwfWriter` | `325` |  |
+| `Tmv` | `326` |  |
+| `TmvWriter` | `327` |  |
+| `TransportStream` | `328` |  |
+| `TransportStreamWriter` | `329` |  |
+| `Ty` | `330` |  |
+| `Ubb2` | `331` |  |
+| `Ubb2Writer` | `332` |  |
+| `Usm` | `333` |  |
+| `UsmWriter` | `334` |  |
+| `Vas` | `335` |  |
+| `VasWriter` | `336` |  |
+| `Vc1Rcv` | `337` |  |
+| `Vc1RcvWriter` | `338` |  |
+| `Vc1Video` | `339` |  |
+| `Vc1VideoWriter` | `340` |  |
+| `Vgm` | `341` |  |
+| `VgmWriter` | `342` |  |
+| `Vid1` | `343` |  |
+| `Vividas` | `344` |  |
+| `VividasWriter` | `345` |  |
+| `Vivo` | `346` |  |
+| `VivoWriter` | `347` |  |
+| `Vmd` | `348` |  |
+| `VmdWriter` | `349` |  |
+| `Vqa` | `350` |  |
+| `VqaWriter` | `351` |  |
+| `VvcVideo` | `352` |  |
+| `VvcVideoWriter` | `353` |  |
+| `Wtv` | `354` |  |
+| `WtvWriter` | `355` |  |
+| `Xanth` | `356` |  |
+| `XanthWriter` | `357` |  |
+| `Xmv` | `358` |  |
+| `XmvWriter` | `359` |  |
+| `Yuv4Mpeg` | `360` |  |
+| `Yuv4MpegWriter` | `361` |  |
 
 #### `VideoFormatEntry`
 

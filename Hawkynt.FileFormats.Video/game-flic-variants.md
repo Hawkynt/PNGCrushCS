@@ -38,9 +38,20 @@ The Exult technical notes (docs/u7tech.txt, Common File Formats, IFF) establish 
 
 Each FLIC object is a separate video stream with its own dimensions, frame count and local timeline; the archive is not a continuous movie. Enumerate objects in storage order, with stream indices matching that order. Delegate standard FLIC packet extraction and timing to FliReader. Actual game playback speed overrides and the external script controlling the sequence are not specified by these sources and are not inferred. Non-FLIC objects (speech, fonts, shapes, or unknown chunks) are preserved as opaque data streams, one packet per object, with their original four-character tags and object names; speech decoding and synchronization are not claimed. A named object shorter than eight bytes, a truncated object, invalid FORM size or missing alignment byte is rejected. An embedded FLIC truncated within its declared object boundary reports the existing lazy frame error.
 
-Given an INTR or ENDG archive with multiple named FLICs and another resource, when demuxed, then each video has independent stream metadata, frame packets and timestamps, and the resource bytes and tag survive unchanged. Given another IFF form type or a changed FLIC signature, the probe must not claim it. No archive muxer is exposed under the issue's read-only policy.
+The archive has two authoring paths. A complete-object packer takes the four-byte form type and the ordered named objects. The first object is FLIC, every FLIC payload carries a valid AF11 or AF12 header, and the original name bytes, payload and odd alignment byte are written verbatim. This is the path for preserving prefixes, ring frames, undocumented fields and opaque resources.
+
+The packet muxer carries one object per stream in stream order. The form type comes from the reader's typed container metadata and defaults to INTR when absent. A video stream writes a FLIC object, and an opaque data stream writes the tag declared by its codec field and requires exactly one packet. The name is its original eight bytes when present, or an ASCII stream name padded with zero bytes. For packet-authored objects the odd alignment byte is zero. A 1/70 second clock selects indexed AF11 with the native fixed 16-bit delay in jiffies. Other clocks select AF12, whose frame delays are expressed in milliseconds and whose supported pixel representations are indexed 8-bit and Autodesk RGB555 FLX. Resource contents are transported without interpreting external game scripts.
+
+### Observable behaviour
+
+- Given INTR or ENDG with complete named objects, when packed, then the form type, object order, name bytes, alignment and full object data survive byte for byte.
+- Given named FLIC packet streams with both native clocks and an interleaved opaque resource, when muxed then demuxed, then frame data, local timing, codec dialect and resource data match.
+- Given an unknown form type, an invalid inner header, or a resource missing its single packet, the writer rejects the input.
+- Given a different IFF form type or a changed FLIC signature, the probe does not claim it.
 
 References: [Exult technical notes](https://github.com/exult/exult/blob/master/docs/u7tech.txt), [Exult FLIC loader](https://github.com/exult/exult/blob/master/flic/playfli.cc), [Exult IFF reader](https://github.com/exult/exult/blob/master/files/IFF.cc). GPL-2.0-or-later implementation, rung 2 behavioural evidence only; no translated code.
+
+NihAV Game Tool 0.6.0 decoded both newly written 320×200 AF11 archives through its `origin-fli` plugin. Each archive contains one red and one green animation and an odd-sized font object. The decoded pixels match the test's expected RGB values. The separately tested object packer preserves the original framing bytes, including names with non-ASCII bytes, an odd resource padding byte and an inner ring frame. The publicly archived 1991 Black Gate demo uses separate shapes, palettes and sound assets, so validation against a retail `INTRO.DAT` or `ENDGAME.DAT` remains open. [Autodesk author Jim Kent's FLIC article](https://jacobfilipp.com/DrDobbs/articles/DDJ/1993/9303/9303a/9303a.htm). [NihAV Origin investigation](https://codecs.multimedia.cx/2025/02/na_game_tool-penultimate-letter/). [Black Gate demo archive](https://archive.org/details/UltimaViiTheBlackGateDemo).
 
 ## Alien Virus ANI (3333)
 
