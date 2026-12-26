@@ -197,6 +197,36 @@ public sealed class PhaseOneSensorTests {
     return Words(words);
   }
 
+  [Test]
+  [Explicit("Reads real Phase One files from CAMERA_RAW_CORPUS using LibRaw.")]
+  public void Corpus_PhaseOneMosaicsMatchLibRaw() {
+    var files = LibRawOracle.CorpusFiles(".iiq", ".cap", ".eip").ToArray();
+    if (files.Length == 0)
+      Assert.Inconclusive("Set CAMERA_RAW_CORPUS to a folder containing Phase One raw files.");
+    var compared = 0;
+    Assert.Multiple(() => {
+      foreach (var path in files) {
+        var bytes = File.ReadAllBytes(path);
+        if (!PhaseOneSensorDecoder.Claims(bytes))
+          continue;
+        var theirs = LibRawOracle.UnprocessedFile(path);
+        if (theirs == null)
+          continue;
+        CameraRawSensor ours;
+        try {
+          ours = CameraRawReader.ReadSensor(bytes);
+        } catch (InvalidDataException ex) {
+          Assert.That(ex.Message, Is.Null, path);
+          continue;
+        }
+        ++compared;
+        TestContext.Out.WriteLine($"{Path.GetFileName(path)} {ours.Codec} {ours.Width}x{ours.Height}");
+        Assert.That(LibRawOracle.FirstDifference(ours, theirs.Value), Is.Null, path);
+      }
+    });
+    Assert.That(compared, Is.GreaterThan(0));
+  }
+
   private static byte[] Words(uint[] values) {
     var result = new byte[values.Length * 4];
     for (var i = 0; i < values.Length; ++i)
