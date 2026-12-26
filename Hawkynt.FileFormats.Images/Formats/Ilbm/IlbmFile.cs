@@ -155,6 +155,7 @@ public readonly record struct IlbmFile : IImageFormatReader<IlbmFile>, IImageToR
         PixelData = file.PixelData[..],
         Palette = expandedPalette,
         PaletteCount = 64,
+        AlphaTable = TransparentColorAlphaTable(file),
       };
     }
 
@@ -169,7 +170,25 @@ public readonly record struct IlbmFile : IImageFormatReader<IlbmFile>, IImageToR
       PixelData = file.PixelData[..],
       Palette = palette,
       PaletteCount = paletteCount,
+      AlphaTable = TransparentColorAlphaTable(file),
     };
+  }
+
+  /// <summary>The alpha table that clears the transparent colour of a masking 2 picture, or null.</summary>
+  /// <remarks>
+  /// Masking 2 (<c>mskHasTransparentColor</c>) names one palette index, the BMHD's transparent
+  /// colour, that is drawn clear. It applies to an indexed picture as Deark applies it: after the
+  /// half-brite palette is expanded, so an index above 31 keys a halved colour, and only for an index
+  /// below 256. HAM and per-line palettes produce colours rather than indices and stay opaque.
+  /// </remarks>
+  internal static byte[]? TransparentColorAlphaTable(IlbmFile file) {
+    if (file.Masking != IlbmMasking.HasTransparentColor || file.TransparentColor is < 0 or > 255)
+      return null;
+
+    var alpha = new byte[256];
+    alpha.AsSpan().Fill(255);
+    alpha[file.TransparentColor] = 0;
+    return alpha;
   }
 
   /// <summary>Creates an <see cref="IlbmFile"/> from a format-independent <see cref="RawImage"/>.</summary>
