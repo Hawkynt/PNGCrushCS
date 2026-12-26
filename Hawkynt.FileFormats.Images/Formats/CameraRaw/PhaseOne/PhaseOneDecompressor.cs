@@ -84,10 +84,13 @@ internal static class PhaseOneDecompressor {
           sample = bits.Read(14);
         else {
           var shift = check - extra;
-          if (shift < 0)
+          var code = bits.Read(take);
+          // The extra bits are shared by both channels, so the narrower one can end up with a negative
+          // shift. Cameras do write that, always with a zero code, which adds nothing at any shift.
+          if (shift < 0 && code != 0)
             throw new InvalidDataException("Invalid Phase One Sv2 prediction shift.");
           var subtract = 65535 >> (17 - baseBits - check);
-          sample = previous[channel] + (bits.Read(take) << shift) - subtract;
+          sample = previous[channel] + (code << Math.Max(shift, 0)) - subtract;
         }
         previous[channel] = sample;
         output[x + i] = (ushort)Math.Clamp((long)sample * 4, 0L, 65535L);

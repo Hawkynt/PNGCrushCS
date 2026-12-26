@@ -29,9 +29,15 @@ internal static class PhaseOneCalibration {
       var tag = _U32(entry, little);
       var length = _U32(entry[4..], little);
       var offset = _U32(entry[8..], little);
+      if (tag is not (0x400 or 0x401 or 0x40b or 0x410 or 0x416 or 0x41a or 0x41e or 0x431))
+        continue;
+
+      // Only now is the last field known to be an offset: 0x402 keeps a time stamp there, with a length of zero.
       if ((long)offset + length > block.Length)
         throw new InvalidDataException("Phase One calibration block lies outside the directory.");
-      if (tag is not (0x400 or 0x401 or 0x40b or 0x410 or 0x416 or 0x41a or 0x41e or 0x431))
+
+      // The combined quadrant curves need a sensor read out in four tiles.
+      if (tag == 0x431 && (splitColumn <= 0 || splitColumn >= width || splitRow <= 0 || splitRow >= height))
         continue;
 
       if (result == null) {

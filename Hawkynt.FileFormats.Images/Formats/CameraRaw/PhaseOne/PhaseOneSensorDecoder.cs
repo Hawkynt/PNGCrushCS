@@ -120,12 +120,13 @@ internal static class PhaseOneSensorDecoder {
       throw new InvalidDataException("Invalid Phase One black level or quadrant split.");
 
     var model = directory.String(0x301);
-    // CFA phase follows the camera model, not the compression. The older CCD back phases
-    // are recorded in RawSpeed's cameras.xml; the later IQ models use RGGB.
-    byte[] pattern = model switch {
-      var name when name.StartsWith("P20", StringComparison.OrdinalIgnoreCase) || name.StartsWith("P25", StringComparison.OrdinalIgnoreCase) => [1, 2, 0, 1],
-      var name when name.StartsWith("P30", StringComparison.OrdinalIgnoreCase) || name.StartsWith("P45", StringComparison.OrdinalIgnoreCase) => [1, 0, 2, 1],
-      _ => [0, 1, 1, 2],
+    // The active area starts on a red filter in every back, so its margins alone decide the phase at the
+    // sensor's origin (LibRaw agrees for the H 25, P20+, P30, P65+, IQ140 and IQ3 100MP).
+    byte[] pattern = ((top & 1) << 1 | left & 1) switch {
+      0 => [0, 1, 1, 2],
+      1 => [1, 0, 2, 1],
+      2 => [1, 2, 0, 1],
+      _ => [2, 1, 1, 0],
     };
     float[]? balance = null;
     if (directory.Has(0x107)) {
