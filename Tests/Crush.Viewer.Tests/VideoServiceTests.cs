@@ -758,6 +758,19 @@ public sealed class VideoServiceTests {
     var converted = VideoService.Convert(file, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), avi, overwrite: false);
     Assert.That(converted.Succeeded, Is.True, converted.Message);
     Assert.That(_Frames(avi), Is.EqualTo(new[] { red, green }));
+
+    // Defcon 5 has no FourCC: the Viewer offers its encoder entry, which names it by codec ID.
+    var defcon5 = VideoService.Encoders.Single(static e => e.CodecName == "Defcon 5 Video");
+    Assert.That(defcon5.Codec, Is.EqualTo(CodecTag.None));
+    Assert.That(defcon5.CodecId, Is.EqualTo("defcon5"));
+    var saved = new FileInfo(Path.Combine(scratch.Directory.FullName, "saved.vid"));
+    var encoded = VideoService.Convert(avi, VideoFormat.Defcon5, defcon5.Codec, saved, overwrite: false, codecId: defcon5.CodecId);
+    Assert.That(encoded.Succeeded, Is.True, encoded.Message);
+    Assert.That(encoded.Message, Does.Contain("re-encoded"));
+    var reopened = VideoService.Open(saved);
+    Assert.That(reopened!.Container.Format, Is.EqualTo(VideoFormat.Defcon5));
+    Assert.That(reopened.Frame(0)!.ToRgb24(), Is.EqualTo(red));
+    Assert.That(reopened.Frame(1)!.ToRgb24(), Is.EqualTo(green));
   }
 
   [Test]

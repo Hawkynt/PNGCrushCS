@@ -62,6 +62,9 @@ public sealed class DnxucVideoEncoder : IVideoCodecEncoder<DnxucVideoEncoder> {
   /// </summary>
   public static CodecTag Codec => CodecTag.None;
 
+  /// <inheritdoc />
+  public static string? CodecId => DnxucVideoDecoder.CodecId;
+
   public static string CodecName => "DNxUncompressed (SMPTE RDD 50)";
 
   /// <summary>
