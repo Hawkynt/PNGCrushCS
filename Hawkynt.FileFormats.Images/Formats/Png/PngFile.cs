@@ -93,6 +93,8 @@ public readonly partial record struct PngFile :
       if (file.Transparency != null)
         alphaTable = file.Transparency[..];
     }
+    else if (_ColourKey(file) is { } key)
+      (format, pixelData) = _ApplyColourKey(format, pixelData, file.BitDepth, key);
 
     return new() {
       Width = file.Width,
@@ -152,6 +154,69 @@ public readonly partial record struct PngFile :
       ChunksBeforePlte = chunksBeforePlte is { Count: > 0 } ? chunksBeforePlte : null,
       ChunksAfterIdat = chunksAfterIdat is { Count: > 0 } ? chunksAfterIdat : null,
     };
+  }
+
+  /// <summary>The colour a greyscale or truecolour picture's tRNS names transparent, if any.</summary>
+  /// <remarks>
+  /// Two bytes for grey, six for truecolour, each sample a big-endian 16-bit value whatever the bit
+  /// depth (PNG specification, 11.3.2.1). A tRNS of any other length is invalid; libpng drops it with
+  /// a warning and decodes the picture opaque, and so does this.
+  /// </remarks>
+  private static ushort[]? _ColourKey(PngFile file) {
+    var trns = file.Transparency;
+    var samples = file.ColorType switch {
+      PngColorType.Grayscale => 1,
+      PngColorType.RGB => 3,
+      _ => 0,
+    };
+    if (samples == 0 || trns == null || trns.Length != samples * 2)
+      return null;
+
+    var key = new ushort[samples];
+    for (var i = 0; i < samples; ++i)
+      key[i] = (ushort)(trns[i * 2] << 8 | trns[i * 2 + 1]);
+
+    return key;
+  }
+
+  /// <summary>Adds an alpha channel that is clear exactly where a pixel equals the colour key.</summary>
+  /// <remarks>
+  /// The key is compared with the sample as stored, at the picture's bit depth. Grey below a byte has
+  /// already been widened by repeating its bits, so its top <paramref name="bitDepth"/> bits are the
+  /// stored sample again. A key outside the depth's range matches nothing. Colour is kept under the
+  /// transparent pixels, as libpng's <c>png_set_tRNS_to_alpha</c> keeps it.
+  /// </remarks>
+  private static (PixelFormat Format, byte[] Pixels) _ApplyColourKey(PixelFormat format, byte[] pixels, int bitDepth, ushort[] key) {
+    var wide = format is PixelFormat.Gray16 or PixelFormat.Rgb48;
+    var samples = key.Length;
+    var sampleBytes = wide ? 2 : 1;
+    var pixelBytes = samples * sampleBytes;
+    var count = pixels.Length / pixelBytes;
+    var result = new byte[count * (pixelBytes + sampleBytes)];
+    var narrowShift = wide ? 0 : 8 - Math.Min(bitDepth, 8);
+
+    for (int p = 0, src = 0, dst = 0; p < count; ++p) {
+      var matches = true;
+      for (var s = 0; s < samples; ++s) {
+        var sample = wide ? pixels[src] << 8 | pixels[src + 1] : pixels[src] >> narrowShift;
+        matches &= sample == key[s];
+        for (var b = 0; b < sampleBytes; ++b)
+          result[dst++] = pixels[src++];
+      }
+
+      var alpha = matches ? (byte)0 : (byte)255;
+      for (var b = 0; b < sampleBytes; ++b)
+        result[dst++] = alpha;
+    }
+
+    var withAlpha = format switch {
+      PixelFormat.Gray8 => PixelFormat.GrayAlpha16,
+      PixelFormat.Gray16 => PixelFormat.GrayAlpha32,
+      PixelFormat.Rgb24 => PixelFormat.Rgba32,
+      PixelFormat.Rgb48 => PixelFormat.Rgba64,
+      _ => throw new ArgumentOutOfRangeException(nameof(format), format, "Not a colour-keyable PNG format."),
+    };
+    return (withAlpha, result);
   }
 
   /// <summary>Spreads packed grey samples to a byte each, widening each to the full range.</summary>
