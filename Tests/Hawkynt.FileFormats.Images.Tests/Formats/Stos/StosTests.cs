@@ -233,6 +233,25 @@ public sealed class StosTests {
   }
 
   [Test]
+  public void GivenManyDescriptorsSharingOneLargeSprite_WhenRead_ThenTheBankIsRefusedBeforeDecodingThemAll() {
+    const int count = 2000, words = 255, height = 255;
+    var spriteAt = 22 + 8 * count + 40;
+    var bank = new byte[spriteAt + words * 2 * height * 5];
+    BinaryPrimitives.WriteUInt32BigEndian(bank, 0x19861987);
+    BinaryPrimitives.WriteUInt32BigEndian(bank.AsSpan(4), 18);
+    BinaryPrimitives.WriteUInt32BigEndian(bank.AsSpan(8), 18 + 8 * count);
+    BinaryPrimitives.WriteUInt32BigEndian(bank.AsSpan(12), 18 + 8 * count);
+    BinaryPrimitives.WriteUInt16BigEndian(bank.AsSpan(16), count);
+    for (var k = 0; k < count; ++k) {
+      var descriptor = 22 + 8 * k;
+      BinaryPrimitives.WriteUInt32BigEndian(bank.AsSpan(descriptor), (uint)(spriteAt - 22));
+      bank[descriptor + 4] = words;
+      bank[descriptor + 5] = height;
+    }
+    Assert.Throws<InvalidDataException>(() => StosBankFile.FromSpan(bank));
+  }
+
+  [Test]
   public void GivenLumpsTimesLinesBeyondAnInt_WhenRead_ThenItIsRefusedAndHasNoInfo() {
     var data = StosPicture.FromRawImage(_Image(64, 8), StosPictureMode.Low).ToBytes();
     BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(12), 0xFFFF);

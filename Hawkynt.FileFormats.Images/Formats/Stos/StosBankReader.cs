@@ -73,6 +73,8 @@ public static class StosBankReader {
 
     var palette = _SpritePalette(bank, 22L + 8L * (counts[0] + counts[1] + counts[2]));
     var sprites = new List<StosSprite>();
+    // Sprite data holds at most four pixels a byte; descriptors may share it, but not to the tune of gigabytes.
+    var pixelBudget = (long)bank.Length * 64;
     for (var r = 0; r < 3; ++r)
     for (var k = 0; k < counts[r]; ++k) {
       var descriptor = blocks[r] + 8L * k;
@@ -93,6 +95,9 @@ public static class StosBankReader {
         throw new InvalidDataException($"STOS sprite {sprites.Count} data lies outside the bank.");
 
       var width = words * 16;
+      pixelBudget -= (long)width * height;
+      if (pixelBudget < 0)
+        throw new InvalidDataException($"STOS sprite bank of {bank.Length} bytes describes more sprite pixels than its data can hold.");
       var indices = AtariStGraphics.UnpackBitplanes(bank, (int)mask + maskSize, words * 2 * planes, planes, width, height);
       var rgba = new byte[width * height * 4];
       for (var y = 0; y < height; ++y)
