@@ -1,0 +1,15 @@
+SonyArqFile.cs converts the ARQ test and sample layout from LibRaw
+(https://www.libraw.org, https://github.com/LibRaw/LibRaw):
+
+  src/metadata/tiff.cpp             apply_tiff: Sony, four samples per pixel,
+                                    strip bytes = width x height x 8 ("Sony ARQ")
+  src/decoders/decoders_libraw.cpp   sony_arq_load_raw (four 16-bit samples per pixel)
+
+Copyright 2019-2026 LibRaw LLC (info@libraw.org).
+LibRaw uses code from dcraw.c, copyright 1997-2018 by Dave Coffin; it does not
+use dcraw's restricted code.
+
+LibRaw offers the GNU Lesser General Public License version 2.1 or the
+Common Development and Distribution License (CDDL) version 1.0.
+This conversion takes the LGPL-2.1 option for use in this LGPL-3.0-or-later
+package.

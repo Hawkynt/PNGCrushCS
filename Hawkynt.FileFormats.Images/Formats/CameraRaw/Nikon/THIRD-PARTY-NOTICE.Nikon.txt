@@ -1,0 +1,24 @@
+Nikon NEF High Efficiency (HE / HE*, TicoRAW) sensor decoding
+==============================================================
+
+The decoder in this folder (NikonHeDecoder.cs, NikonHeCodestream.cs, NikonHeBitReader.cs and the
+tables in NikonHeTables.cs) is a conversion to C# of code from LibRaw, which is distributed under the
+GNU Lesser General Public License version 2.1 (or, at the user's choice, the CDDL 1.0); the LGPL-2.1
+option is the one taken here:
+
+  src/decoders/nikonhe.cpp
+    Copyright (C) 2024 Alexey Danilchenko
+    Copyright (C) 2024-2026 Alex Tutubalin, LibRaw LLC
+    (the JPEG XS / TicoRAW codestream parser, the bitplane-count and coefficient decoding, the
+    inverse 5/3 wavelet, the inverse Bayer colour transform and the raw gamma curves; the unary,
+    uniform-quantiser and vertical-prediction tables are copied exactly)
+
+  src/metadata/tiff.cpp
+    Copyright 2019-2026 LibRaw LLC (info@libraw.org)
+    (the camera models and the strip markers that select the High Efficiency decoder;
+    NefHeSensorDecoder.cs)
+
+  LibRaw: https://www.libraw.org/ - https://github.com/LibRaw/LibRaw
+
+The converted code remains subject to the terms of that licence. The full text of the GNU Lesser
+General Public License version 2.1 is at https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html.

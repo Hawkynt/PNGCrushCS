@@ -22,6 +22,10 @@ public static class DoomWadReader {
   private const int _SCREEN_WIDTH = 320;
   private const int _SCREEN_HEIGHT = 200;
 
+  /// <summary>Heretic's and Hexen's automap background: raw, 320x158.</summary>
+  private const string _AUTOPAGE = "AUTOPAGE";
+  private const int _AUTOPAGE_HEIGHT = 158;
+
   /// <summary>Flat sizes the engines accept: Doom's 64x64, and the larger ones of later ports.</summary>
   private static readonly (int Size, int Width, int Height)[] _FlatSizes = [(4096, 64, 64), (8192, 64, 128), (16384, 128, 128), (65536, 256, 256)];
 
@@ -94,8 +98,9 @@ public static class DoomWadReader {
 
   /// <summary>
   /// The graphics among the lumps: inside a flat section every lump of a flat size; elsewhere every
-  /// lump that is a complete Doom picture, else a 64000-byte raw screen. Markers, tables and level
-  /// lumps are skipped by name.
+  /// lump that is a complete Doom picture, else a 64000-byte raw screen, a 320x158 <c>AUTOPAGE</c> or
+  /// Hexen's planar <c>STARTUP</c>. Markers, tables and level lumps are skipped by name. After them,
+  /// the textures of <c>TEXTURE1</c> and <c>TEXTURE2</c>, then <c>PLAYPAL</c>, <c>COLORMAP</c> and <c>FOGMAP</c>.
   /// </summary>
   public static IReadOnlyList<DoomWadImage> FindImages(IReadOnlyList<WadLump> lumps) {
     ArgumentNullException.ThrowIfNull(lumps);
@@ -132,6 +137,20 @@ public static class DoomWadReader {
         images.Add(new(i, name, DoomWadImageKind.Picture, info.Width, info.Height));
       } else if (data.Length == _SCREEN_WIDTH * _SCREEN_HEIGHT)
         images.Add(new(i, name, DoomWadImageKind.Fullscreen, _SCREEN_WIDTH, _SCREEN_HEIGHT));
+      else if (data.Length == _SCREEN_WIDTH * _AUTOPAGE_HEIGHT && name.Equals(_AUTOPAGE, StringComparison.OrdinalIgnoreCase))
+        images.Add(new(i, name, DoomWadImageKind.Fullscreen, _SCREEN_WIDTH, _AUTOPAGE_HEIGHT));
+      else if (DoomWadScreens.IsPlanar(name, data))
+        images.Add(new(i, name, DoomWadImageKind.PlanarScreen, DoomWadScreens.PlanarWidth, DoomWadScreens.PlanarHeight));
+    }
+
+    images.AddRange(DoomWadTextures.Find(lumps));
+    for (var i = 0; i < lumps.Count; ++i) {
+      var name = lumps[i].Name;
+      var length = lumps[i].Data.Length;
+      if (name.Equals("PLAYPAL", StringComparison.OrdinalIgnoreCase) && length >= DoomPlaypal.PaletteSize)
+        images.Add(new(i, name, DoomWadImageKind.Palette, 256, length / DoomPlaypal.PaletteSize));
+      else if ((name.Equals("COLORMAP", StringComparison.OrdinalIgnoreCase) || name.Equals("FOGMAP", StringComparison.OrdinalIgnoreCase)) && length >= 256)
+        images.Add(new(i, name, DoomWadImageKind.Colormap, 256, length / 256));
     }
 
     return images;

@@ -124,6 +124,15 @@ internal static class TiffImageCodecs {
     if (raw.Length < 2 || raw[0] != 0xFF || raw[1] != 0x4F)
       throw new InvalidDataException("A JPEG 2000 TIFF strip does not start with a JPEG 2000 codestream.");
 
+    // The TIFF states the strip's or tile's size; a codestream claiming more than that is broken, and
+    // decoding it at its own word allocated gigabytes for a tile of a few kilobytes.
+    if (raw.Length >= 24 && raw[2] == 0xFF && raw[3] == 0x51) {
+      var extentWidth = (long)BinaryPrimitives.ReadUInt32BigEndian(raw.AsSpan(8)) - BinaryPrimitives.ReadUInt32BigEndian(raw.AsSpan(16));
+      var extentHeight = (long)BinaryPrimitives.ReadUInt32BigEndian(raw.AsSpan(12)) - BinaryPrimitives.ReadUInt32BigEndian(raw.AsSpan(20));
+      if (extentWidth > width || extentHeight > rows)
+        throw new InvalidDataException($"A JPEG 2000 strip or tile states {extentWidth} x {extentHeight} pixels where the TIFF holds {width} x {rows}.");
+    }
+
     var image = Jpeg2000Reader.AllComponents(raw);
     if (image.ComponentCount != samples)
       throw new InvalidDataException($"A JPEG 2000 strip holds {image.ComponentCount} components where the TIFF states {samples}.");

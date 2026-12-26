@@ -7,8 +7,9 @@ namespace FileFormat.Txd;
 
 /// <summary>Writes a <see cref="TxdFile"/> back into RenderWare chunks.</summary>
 /// <remarks>
-/// D3D8, D3D9 and Xbox structs are rebuilt from the model's fields; a PS2 or other native texture
-/// keeps the struct body it was read with. Every chunk carries the dictionary's library stamp except
+/// D3D8, D3D9 and Xbox structs are rebuilt from the model's fields; a PS2 texture is rebuilt as
+/// librw's <c>ps2::writeNativeTexture</c> lays it out, from its raster struct and pixel block as read;
+/// any other native texture keeps the struct body it was read with. Every chunk carries the dictionary's library stamp except
 /// the texture structs, which keep their own.
 /// </remarks>
 public static class TxdWriter {
@@ -25,7 +26,11 @@ public static class TxdWriter {
 
     foreach (var texture in file.Textures) {
       using var native = new MemoryStream();
-      _Chunk(native, TxdFile.ChunkStruct, texture.LibraryStamp, _Struct(texture));
+      if (texture.Platform == TxdFile.PlatformPs2FourCc)
+        _Ps2(native, texture);
+      else
+        _Chunk(native, TxdFile.ChunkStruct, texture.LibraryStamp, _Struct(texture));
+
       _Chunk(native, TxdFile.ChunkExtension, file.LibraryStamp, texture.Extension);
       _Chunk(body, TxdFile.ChunkTextureNative, file.LibraryStamp, native.ToArray());
     }
@@ -81,6 +86,32 @@ public static class TxdWriter {
 
     writer.Flush();
     return stream.ToArray();
+  }
+
+  /// <summary>The PS2 struct (FOURCC, filter/addressing), the name and mask strings, then the raster struct and pixel block in one struct.</summary>
+  private static void _Ps2(Stream native, TxdTexture texture) {
+    if (texture.Ps2RasterHeader is not { Length: TxdFile.Ps2RasterHeaderSize } header || texture.Levels.Count != 1)
+      throw new ArgumentException($"PS2 texture '{texture.Name}' needs its 64-byte raster struct and one pixel block.");
+
+    var head = new byte[8];
+    BinaryPrimitives.WriteUInt32LittleEndian(head, TxdFile.PlatformPs2FourCc);
+    BinaryPrimitives.WriteUInt32LittleEndian(head.AsSpan(4), texture.FilterAddressing);
+    _Chunk(native, TxdFile.ChunkStruct, texture.LibraryStamp, head);
+    _Chunk(native, TxdFile.ChunkString, texture.LibraryStamp, _String(texture.Name));
+    _Chunk(native, TxdFile.ChunkString, texture.LibraryStamp, _String(texture.Mask));
+
+    using var raster = new MemoryStream();
+    _Chunk(raster, TxdFile.ChunkStruct, texture.Ps2RasterStamp, header);
+    _Chunk(raster, TxdFile.ChunkStruct, texture.Ps2RasterStamp, texture.Levels[0]);
+    _Chunk(native, TxdFile.ChunkStruct, texture.Ps2RasterStamp, raster.ToArray());
+  }
+
+  /// <summary>A string chunk: ASCII, zero-terminated, padded with zeros to four bytes.</summary>
+  private static byte[] _String(string text) {
+    var bytes = Encoding.ASCII.GetBytes(text);
+    var field = new byte[(bytes.Length + 4) & ~3];
+    bytes.CopyTo(field, 0);
+    return field;
   }
 
   /// <summary>A name field: 32 bytes of ASCII, zero-padded, always terminated.</summary>
