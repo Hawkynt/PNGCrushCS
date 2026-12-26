@@ -78,6 +78,8 @@ public static class TitleMakerWriter {
     var colors = raster.PaletteCount > 0 ? raster.PaletteCount : raster.Palette.Length / 3;
     if (colors < 1 || colors > display.MaximumColors())
       throw new InvalidDataException($"The {display} display shows at most {display.MaximumColors()} colours, not {colors}.");
+    if (colors * 3 > raster.Palette.Length)
+      throw new InvalidDataException($"The {display} display raster names {colors} colours but its palette holds {raster.Palette.Length / 3}.");
     foreach (var pixel in raster.PixelData)
       if (pixel >= colors)
         throw new InvalidDataException($"The {display} display raster uses colour {pixel} of a {colors}-colour palette.");

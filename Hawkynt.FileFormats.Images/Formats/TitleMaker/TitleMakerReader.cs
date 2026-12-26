@@ -65,7 +65,8 @@ public static class TitleMakerReader {
     for (var i = 0; i < found.Length; ++i) {
       var start = found[i];
       var end = _End(found, i, data.Length);
-      if (start < 2 || end > limit || start + 13 > end)
+      // Compared as long: an offset near uint.MaxValue would otherwise wrap past the end check.
+      if (start < 2 || end > limit || (long)start + 13 > end)
         return false;
       if (!data.Slice((int)start, 4).SequenceEqual("GIF8"u8) || data[(int)end - 1] != 0x3B)
         return false;

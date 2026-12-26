@@ -150,6 +150,7 @@ public sealed class TitleMakerTests {
     yield return Case("OffsetIntoTheStub", _File(_Prefix(), d, o => [o[0] - 100, o[1], o[2], o[3]]));
     yield return Case("OffsetPastTheEnd", _File(_Prefix(), d, o => [o[0], o[1], o[2], uint.MaxValue]));
     yield return Case("DescendingOffsets", _File(_Prefix(), d, o => [o[1], o[0], o[2], o[3]]));
+    yield return Case("OffsetThatWrapsTheEndCheck", _File(_Prefix(), d, o => [0xFFFFFFF8, o[1], o[2], o[3]]));
     var truncated = d.Select(g => g.ToArray()).ToArray();
     truncated[2] = [.. truncated[2][..^40], 0x3B];
     yield return Case("TruncatedLzwData", _File(_Prefix(), truncated));
