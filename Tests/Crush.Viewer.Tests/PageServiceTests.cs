@@ -75,6 +75,45 @@ public sealed class PageServiceTests {
   }
 
   [Test]
+  public void ExtractPages_ATitleMakerExecutable_WritesItsFourDisplaysInOrder() {
+    using var scratch = new ScratchFolder("titlemaker-extract");
+    FileFormat.TitleMaker.TitleMakerDisplay[] displays = [
+      FileFormat.TitleMaker.TitleMakerDisplay.Vga, FileFormat.TitleMaker.TitleMakerDisplay.Ega,
+      FileFormat.TitleMaker.TitleMakerDisplay.Cga, FileFormat.TitleMaker.TitleMakerDisplay.EgaMonochrome,
+    ];
+    var rasters = displays.Select(static (d, n) => {
+      var colors = FileFormat.TitleMaker.TitleMakerDisplays.MaximumColors(d);
+      var width = FileFormat.TitleMaker.TitleMakerDisplays.Width(d);
+      var height = FileFormat.TitleMaker.TitleMakerDisplays.Height(d);
+      var pixels = new byte[width * height];
+      for (var i = 0; i < pixels.Length; ++i)
+        pixels[i] = (byte)((i / 7 + n) % colors);
+      var palette = new byte[colors * 3];
+      for (var i = 0; i < palette.Length; ++i)
+        palette[i] = (byte)(i * 15 + n * 40);
+      return new RawImage { Width = width, Height = height, Format = PixelFormat.Indexed8, PixelData = pixels, Palette = palette, PaletteCount = colors };
+    }).ToArray();
+    var stub = new byte[256];
+    stub[0] = (byte)'M';
+    stub[1] = (byte)'Z';
+    var title = new FileInfo(Path.Combine(scratch.Directory.FullName, "title.exe"));
+    File.WriteAllBytes(title.FullName, FileFormat.TitleMaker.TitleMakerWriter.Create(stub, rasters));
+    var entry = FormatRegistry.GetEntry(FormatRegistry.DetectFromFile(title));
+    var destination = scratch.Sub("pages");
+
+    Assert.That(entry?.Format, Is.EqualTo(ImageFormat.TitleMaker));
+    Assert.That(PageService.PageCount(title, entry), Is.EqualTo(4));
+    var results = PageService.ExtractPages(title, entry, FormatRegistry.GetEntry(ImageFormat.Png)!, destination, overwrite: true);
+
+    Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
+    destination.Refresh();
+    var written = destination.GetFiles().OrderBy(f => f.Name).ToArray();
+    Assert.That(written.Select(f => f.Name), Is.EqualTo(new[] { "title.01.png", "title.02.png", "title.03.png", "title.04.png" }));
+    for (var i = 0; i < 4; ++i)
+      Assert.That(FormatRegistry.Read(written[i])!.ToRgba32(), Is.EqualTo(rasters[i].ToRgba32()), displays[i].ToString());
+  }
+
+  [Test]
   public void ExtractPages_WhenAPageFileIsAlreadyThereAndOverwritingIsOff_RefusesThatPageOnly() {
     using var scratch = new ScratchFolder("ico-extract-refuse");
     var icon = _TwoPageIcon(scratch);

@@ -335,7 +335,6 @@ GPU/console texture containers, game sprites and engine assets. Tracked in [#517
 | Tandyvision image (.vga) | Image | `.vga` | read + write | missing | low | [#870](https://github.com/Hawkynt/PNGCrushCS/issues/870) |
 | TealPaint (Palm OS) | Image | `.pdb` | read + write | missing | low | [#871](https://github.com/Hawkynt/PNGCrushCS/issues/871) |
 | TelePaint / Splash graphics (.ss, .st) | Image | `.ss`, `.st` | read + write | missing | low | [#872](https://github.com/Hawkynt/PNGCrushCS/issues/872) |
-| Title-Maker self-displaying EXE | Image | `.exe` | read + write | missing | low | [#874](https://github.com/Hawkynt/PNGCrushCS/issues/874) |
 | True Colour Sprites (Atari Falcon .trs) | Image | `.trs` | read + write | missing | low | [#875](https://github.com/Hawkynt/PNGCrushCS/issues/875) |
 | VEGX | Image | `.vegx` | read + write | missing | low | [#876](https://github.com/Hawkynt/PNGCrushCS/issues/876) |
 | VGAPaint 386 animation (VAN) and self-displaying COM/PCX programs | Image | `.van`, `.com`, `.exe` | read + write | missing | low | [#877](https://github.com/Hawkynt/PNGCrushCS/issues/877) |
