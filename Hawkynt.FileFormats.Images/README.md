@@ -266,6 +266,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | CranachPaint | `.esm` | ✅ | ✅ | — | — | — | recoil2png, XnView, IrfanView |
 | Crd | `.crd` | ✅ | ✅ | — | — | — | XnView, IrfanView, ffmpeg |
 | CreateWithGarfield | `.cwg` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
+| Cri | `.cri`, `.dvcc` | ✅ | ✅ | ✅ | — | — | none |
 | Crunch | `.crn` | ✅ | ✅ | ✅ | ✅ | — | none |
 | Crw | `.crw` | ✅ | ✅ | — | — | — | none |
 | CsvImage | `.csv` | ✅ | ✅ | — | — | — | none |
