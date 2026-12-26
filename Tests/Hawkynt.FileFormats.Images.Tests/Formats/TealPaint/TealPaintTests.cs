@@ -150,6 +150,11 @@ public sealed class TealPaintTests {
     yield return Case("BodyPastTheRecord", _Patched("d16.pdb", static (d, r) => BinaryPrimitives.WriteUInt32BigEndian(d.AsSpan(r + 12), 0x7FFFFF)));
     yield return Case("RawBodyShort", _Patched("d16.pdb", static (d, r) => BinaryPrimitives.WriteUInt32BigEndian(d.AsSpan(r + 12), 1000)));
     yield return Case("RleStreamShort", _Patched("d8.pdb", static (d, r) => BinaryPrimitives.WriteUInt32BigEndian(d.AsSpan(r + 12), 40)));
+    yield return Case("RleRecordFarLargerThanItsBody", _Patched("d8.pdb", static (d, r) => {
+      BinaryPrimitives.WriteUInt16BigEndian(d.AsSpan(r + 22), 32767);
+      BinaryPrimitives.WriteUInt16BigEndian(d.AsSpan(r + 24), 32767);
+    }));
+    yield return Case("RecordWiderThanTheWriterAllows", _Patched("d16.pdb", static (d, r) => BinaryPrimitives.WriteUInt16BigEndian(d.AsSpan(r + 22), 40000)));
     var tiles = Fixture("tiles8.pdb");
     var missing = new byte[tiles.Length];
     tiles.CopyTo(missing, 0);

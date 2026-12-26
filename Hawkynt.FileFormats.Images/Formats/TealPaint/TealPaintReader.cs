@@ -77,12 +77,24 @@ public static partial class TealPaintReader {
       throw new InvalidDataException($"TealPaint record {index} has depth {record.Depth}.");
     if (record.Compression > 1)
       throw new InvalidDataException($"TealPaint record {index} compression {record.Compression} is not known.");
-    if (record.Width == 0 || record.Height == 0)
+    if (record.Width is 0 or > _MaximumSide || record.Height is 0 or > _MaximumSide)
       throw new InvalidDataException($"TealPaint record {index} is {record.Width}×{record.Height}.");
+    if ((long)record.Width * record.Height * 3 > Array.MaxLength)
+      throw new InvalidDataException($"TealPaint record {index} of {record.Width}×{record.Height} is larger than one picture can be.");
+
+    // One two-byte RLE packet expands to at most 128 bytes, so a short body cannot describe a huge record.
+    if (record.Compression == 1 && (long)TealPaintCodec.RowBytes(record.Width, record.Depth) * record.Height > (long)record.BodySize * 64)
+      throw new InvalidDataException($"TealPaint record {index} is {record.Width}×{record.Height}; its {record.BodySize}-byte RLE body cannot hold that.");
   }
+
+  /// <summary>The largest side the writer produces; a record or a tile name claiming more is not a TealPaint picture.</summary>
+  private const int _MaximumSide = 32767;
 
   [GeneratedRegex(@"^#\((\d+),(\d+)\) - (\d+)x(\d+) (?:\{(\d+)/(\d+)\} )?(.*)$", RegexOptions.Singleline)]
   private static partial Regex _TileName();
+
+  /// <summary>A tile name's picture side: a positive number no larger than the writer's limit.</summary>
+  private static bool _Side(string digits, out int side) => int.TryParse(digits, out side) && side is > 0 and <= _MaximumSide;
 
   /// <summary>Groups records into pictures as paintlib does: a picture starts at tile (0, 0) of its first layer.</summary>
   private static TealPaintImage[] _Group(TealPaintRecord[] records) {
@@ -90,23 +102,24 @@ public static partial class TealPaintReader {
     for (var i = 0; i < records.Length; ++i) {
       var name = records[i].Name;
       var match = _TileName().Match(name);
-      if (!match.Success || int.Parse(match.Groups[3].Value) == 0 || int.Parse(match.Groups[4].Value) == 0) {
+      if (!match.Success || !_Side(match.Groups[3].Value, out var width) || !_Side(match.Groups[4].Value, out var height)) {
         images.Add(new(name, records[i].Width, records[i].Height, records[i].Depth, i, 1, 1, 1, false));
         continue;
       }
 
-      var column = int.Parse(match.Groups[1].Value);
-      var row = int.Parse(match.Groups[2].Value);
-      var layer = match.Groups[5].Success ? int.Parse(match.Groups[5].Value) : 0;
-      if (column != 0 || row != 0 || layer > 1)
+      // Digits past an int are not tile (0, 0) of layer one either.
+      if (!int.TryParse(match.Groups[1].Value, out var column) || !int.TryParse(match.Groups[2].Value, out var row) || column != 0 || row != 0)
+        continue;
+      var layer = 0;
+      if (match.Groups[5].Success && (!int.TryParse(match.Groups[5].Value, out layer) || layer > 1))
         continue;
 
-      var width = int.Parse(match.Groups[3].Value);
-      var height = int.Parse(match.Groups[4].Value);
-      var layers = match.Groups[6].Success && int.Parse(match.Groups[6].Value) > 0 ? int.Parse(match.Groups[6].Value) : 1;
+      if ((long)width * height * 3 > Array.MaxLength)
+        throw new InvalidDataException($"TealPaint picture of {width}×{height} is larger than one picture can be.");
+      var layers = match.Groups[6].Success && int.TryParse(match.Groups[6].Value, out var stated) && stated > 0 ? stated : 1;
       var image = new TealPaintImage(match.Groups[7].Value, width, height, records[i].Depth, i,
         (width + TealPaintImage.TileSize - 1) / TealPaintImage.TileSize, (height + TealPaintImage.TileSize - 1) / TealPaintImage.TileSize, layers, true);
-      if (i + (long)image.RecordCount > records.Length)
+      if (i + (long)image.Columns * image.Rows * image.Layers > records.Length)
         throw new InvalidDataException($"TealPaint picture '{image.Title}' needs {image.RecordCount} records from {i}; the database has {records.Length}.");
 
       images.Add(image);
