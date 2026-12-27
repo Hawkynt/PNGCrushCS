@@ -99,6 +99,14 @@
     </None>
   </ItemGroup>
 
+  <!-- SPIDER files from Pillow and laid out after SPIDER's documentation, with what Pillow and Bio-Formats read. -->
+  <ItemGroup>
+    <None Include="Formats\Spider\Fixtures\*.*" Exclude="Formats\Spider\Fixtures\*.py">
+      <Link>SpiderFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- FreeSurfer volumes, with what nibabel reads from them and from the volumes the tests write. -->
   <ItemGroup>
     <None Include="Formats\FreeSurferMgh\Fixtures\*.*" Exclude="Formats\FreeSurferMgh\Fixtures\*.py">

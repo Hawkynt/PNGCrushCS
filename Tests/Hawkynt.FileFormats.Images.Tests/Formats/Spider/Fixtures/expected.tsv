@@ -1,0 +1,14 @@
+hopper.spider	128	128	1	1	1	little	d46d62964a5a9c3045716c00a55766d8636904e0af41c9db2268f36790892be6	pillow,bioformats-irec
+fourier-2d-odd.spi	8	5	1	1	-11	little	ee9ce5bbee225489a1fcd5e72179eda22816ce58325c635555fcd3f5353acf77	bioformats-irec
+fourier-3d-even.spi	8	4	2	1	-22	little	068020894d0a496e9756c80538493c519a45d3141c747bfce41b00307d9a2e6d	bioformats-irec
+one-pixel.spi	1	1	1	1	1	little	d1ee66cfef3186b736ab765972a0c0b5c59943027a64a352b9041bf7e3483182	pillow,bioformats-irec
+pillow-written.spi	13	7	1	1	1	little	86b147a423f787ec40be88492063c89f1c08ed9b61347480e22230f568bb6cfe	bioformats,pillow,bioformats-irec
+stack-of-5.spi	6	4	1	5	1	little	39b392ab9cc51c75b1a5eda56c011b91d6d7f15acee313f5f6828c77809c436d	bioformats,pillow
+stack-of-volumes-be.spi	4	3	2	2	3	big	a0a6fcc1ec729582bfc8fb42be38a25e6bac71dff9a4259ca19f87bc19935256	none
+volume-be.spi	9	5	3	1	3	big	dfe5b137f544eb4acbb64ae05658bd55d8ada16765e13f92b6b603c3c78e2019	bioformats-irec
+wide.spi	300	2	1	1	1	little	dc8625bb0cee645b635a733d275d224ba7e92e6255139f790958d4d1a6deb929	pillow,bioformats-irec
+written-floats.spi	6	5	1	1	1	little	d457a6c771a09334f0727ee5abe04c143398fd8b2aa0640e47e3fb52e24a46b9	pillow,bioformats-irec
+written-gray16.spi	5	6	1	1	1	little	22ae6497095e906e13b12e87360146226ca3db8f1d0dbbaab4265b8738175e92	pillow,bioformats-irec
+written-gray8.spi	13	9	1	1	1	little	06472c4a8a60582e07330cf340b1e8915848d674fc119e105d1d3c4db94b98f1	pillow,bioformats-irec
+written-stack-be.spi	4	3	1	3	1	big	0d3f8496cfd31bc92e938343dff01923da744cf7de4431848387cf334343e00a	bioformats,pillow
+written-volume.spi	5	4	3	1	3	little	4bbb43b6b68fff5446e8ade1b24c69605eee5ab38e76bf33c85f0700ec2443e2	bioformats-irec

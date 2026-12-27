@@ -82,3 +82,7 @@ Tests/Hawkynt.FileFormats.Images.Tests/Formats/WindowsFont/Fixtures/* binary
 # FreeSurfer volumes; a changed byte breaks them.
 *.mgh binary
 *.mgz binary
+
+# Electron-microscope and camera stacks; a changed byte breaks them.
+*.spi binary
+*.spider binary
