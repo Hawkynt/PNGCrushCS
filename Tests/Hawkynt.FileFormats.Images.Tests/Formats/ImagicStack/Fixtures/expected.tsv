@@ -1,0 +1,14 @@
+one-pixel	1	1	1	1	PACK	little	7c5bd2d144fdde498406edcb9fe60ce65b0dfa5f2dd7a7617f505e3d46d68bdb	generator,bioformats
+stack-comp	4	4	2	1	COMP	little	07e536d50466be59f25debfb120f70bdc586d54aa259b196f8c6751c4b28ecce	generator
+stack-intg-be	3	8	2	1	INTG	big	435ab5dc2ee7cee641d827f5056b78400764ce7511cea1bd563aa34703ec027d	generator
+stack-intg	9	6	3	1	INTG	little	b49b2d7429b047700df5c40b2ca7038a6f73fd83dd163ef8c9e64eb0b74fe3ea	generator,bioformats
+stack-long	5	3	2	1	LONG	little	6775ea79edbb7cb435ed5b8260b5df297a71b80b37a44f1cee5183bd00be24cb	generator
+stack-pack	12	4	2	1	PACK	little	0a4fb5ac3a67d50b9b3fbc7301e20f80933710e8b5e97b0c8669ba4ddcd39411	generator,bioformats
+stack-real-be	7	5	3	1	REAL	big	431bccf125f7cfb495de4507cbaa336cc584ee348759e39a51aea370ef8ccf23	generator
+stack-real	7	5	4	1	REAL	little	21fc5e5ebd4ff490e757731b59944103cf8787e26b51e2a6fbf5b050402e542c	generator,bioformats
+two-blocks	4	3	2	1	REAL	little	e2768e33c7abfb17b8fa3bad83660d11de1dfd44b45acf6144fb180cc214f439	generator
+volume-real	6	6	8	4	REAL	little	89281afc4973a059487c7f669376bcd645cc45e8bf9703caa10227f021f07d80	generator,bioformats
+written-floats	6	5	1	1	REAL	little	d457a6c771a09334f0727ee5abe04c143398fd8b2aa0640e47e3fb52e24a46b9	bioformats
+written-gray16	5	6	1	1	REAL	little	22ae6497095e906e13b12e87360146226ca3db8f1d0dbbaab4265b8738175e92	bioformats
+written-gray8	13	9	1	1	PACK	little	e217c62aed3c1762f0250eb8449303e4c9669fae4eae741af9e0462ea6572661	bioformats
+written-volume	3	2	6	3	REAL	little	cf9968517eb85b9edbde71dae89fdd702a079d293e51059f2cbaa7ad17966075	bioformats

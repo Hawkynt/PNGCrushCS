@@ -118,13 +118,17 @@ internal static partial class FormatRegistration {
       (raw, target) => FormatIO.WriteToFile<T, TPixel>(RawImage<TPixel>.FromUntyped(raw), target)
     );
 
+  /// <remarks>
+  /// Pages are read through the read that names a file, as <see cref="FormatIO.Decode{T}(System.IO.FileInfo)"/> reads the
+  /// first: a format whose pixels or palette live beside the file finds them only that way.
+  /// </remarks>
   private static void _RegisterMultiImageReader<T>(ImageFormat format)
     where T : IImageFormatReader<T>, IImageToRawImage<T>, IMultiImageFileFormat<T> {
     FormatRegistry.AugmentMultiImage(
       format,
-      file => { try { return T.ImageCount(FormatIO.Read<T>(file)); } catch { return 0; } },
-      (file, index) => { try { return T.ToRawImage(FormatIO.Read<T>(file), index); } catch { return null; } },
-      file => { try { return T.ToRawImages(FormatIO.Read<T>(file)); } catch { return null; } });
+      file => { try { return T.ImageCount(T.FromFile(file)); } catch { return 0; } },
+      (file, index) => { try { return T.ToRawImage(T.FromFile(file), index); } catch { return null; } },
+      file => { try { return T.ToRawImages(T.FromFile(file)); } catch { return null; } });
   }
 
   private static void _AugmentInfoReader<T>(ImageFormat format) where T : IImageInfoReader<T> {
