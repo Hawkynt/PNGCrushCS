@@ -115,6 +115,14 @@
     </None>
   </ItemGroup>
 
+  <!-- SPE files laid out after the SPE 3.0 manual, with what imageio, spexread and Bio-Formats read. -->
+  <ItemGroup>
+    <None Include="Formats\PrincetonSpe\Fixtures\*.*" Exclude="Formats\PrincetonSpe\Fixtures\*.py">
+      <Link>PrincetonSpeFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- FreeSurfer volumes, with what nibabel reads from them and from the volumes the tests write. -->
   <ItemGroup>
     <None Include="Formats\FreeSurferMgh\Fixtures\*.*" Exclude="Formats\FreeSurferMgh\Fixtures\*.py">

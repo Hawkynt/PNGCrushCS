@@ -87,3 +87,5 @@ Tests/Hawkynt.FileFormats.Images.Tests/Formats/WindowsFont/Fixtures/* binary
 *.spi binary
 *.spider binary
 *.dv binary
+*.spe binary
+*.SPE binary
