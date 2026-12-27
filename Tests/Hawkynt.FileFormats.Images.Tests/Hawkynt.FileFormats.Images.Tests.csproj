@@ -43,6 +43,14 @@
     </None>
   </ItemGroup>
 
+  <!-- Arc/Info ASCII grids from GDAL's tests and from this package's writer, with what GDAL decodes from each. -->
+  <ItemGroup>
+    <None Include="Formats\ArcInfoAsciiGrid\Fixtures\*.*" Exclude="Formats\ArcInfoAsciiGrid\Fixtures\*.py">
+      <Link>ArcInfoAsciiGridFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- BPG files libbpg's bpgenc wrote; the tests hold the hash of what libbpg decodes each to. -->
   <ItemGroup>
     <None Include="Formats\Bpg\Fixtures\*.bpg">

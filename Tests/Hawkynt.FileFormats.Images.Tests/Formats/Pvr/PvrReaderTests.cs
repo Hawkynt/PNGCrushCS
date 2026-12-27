@@ -105,4 +105,27 @@ public sealed class PvrReaderTests {
 
     return data;
   }
+
+  [TestCase(PvrPixelFormat.ETC1, 8, 4, 4)]
+  [TestCase(PvrPixelFormat.ETC2_RGB, 8, 4, 4)]
+  [TestCase(PvrPixelFormat.ETC2_RGBA, 16, 4, 4)]
+  [TestCase(PvrPixelFormat.ASTC_4x4, 16, 4, 4)]
+  [TestCase(PvrPixelFormat.PVRTC_4BPP_RGB, 32, 8, 8)]
+  [TestCase(PvrPixelFormat.PVRTC_2BPP_RGBA, 32, 16, 8)]
+  [Category("Unit")]
+  public void ToRawImage_MorePixelsThanTheDataHolds_IsRefusedBeforeAllocating(PvrPixelFormat format, int bytes, int width, int height) {
+    var data = new byte[bytes];
+    if (format == PvrPixelFormat.ASTC_4x4)
+      new byte[] { 0xFC, 0xFD, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF }.CopyTo(data, 0); // one flat colour
+
+    var file = new PvrFile { Width = width, Height = height, PixelFormat = format, CompressedData = data };
+    Assert.That(PvrFile.ToRawImage(file).PixelData, Has.Length.EqualTo(width * height * 4));
+
+    // One flipped bit in the width or the height.
+    foreach (var broken in new[] { file with { Width = width | 1 << 22 }, file with { Height = height | 1 << 22 }, file with { Width = width | 1 << 31 } }) {
+      var before = GC.GetAllocatedBytesForCurrentThread();
+      Assert.Throws<InvalidDataException>(() => PvrFile.ToRawImage(broken));
+      Assert.That(GC.GetAllocatedBytesForCurrentThread() - before, Is.LessThan(1 << 20));
+    }
+  }
 }
