@@ -36,6 +36,13 @@
     </None>
   </ItemGroup>
 
+  <!-- An SRTM tile GDAL wrote, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\SrtmHgt\Fixtures\S01E006.hgt.gz" Link="Fixtures\S01E006.hgt.gz">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- A real OpenType/CFF font, built with fontTools for the format tests and shared from there. -->
   <ItemGroup>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\OpenTypeCff\Fixtures\hints-flex-seac.otf" Link="Fixtures\hints-flex-seac.otf">

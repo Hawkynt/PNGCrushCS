@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using FileFormat.Core;
+using FileFormat.SrtmHgt;
 
 namespace Hawkynt.FileFormats.Images;
 
@@ -361,6 +362,7 @@ public static class FormatRegistry {
   /// </remarks>
   public static ImageFormat DetectFromFile(FileInfo file) {
     if (file == null || !file.Exists) return ImageFormat.Unknown;
+    if (SrtmHgtReader.IsBareTile(file)) return ImageFormat.SrtmHgt;
     using var fs = file.OpenRead();
     var extension = _ExtensionOf(file);
     var candidates = _SharedCandidates(extension);
@@ -477,8 +479,8 @@ public static class FormatRegistry {
       return null;
 
     // An extension several formats share is settled by the content first, so the format a caller
-    // was told by DetectFromFile is the one that decodes the file.
-    if (_SharedCandidates(_ExtensionOf(file)) != null
+    // was told by DetectFromFile is the one that decodes the file. A tile without a header is too.
+    if ((_SharedCandidates(_ExtensionOf(file)) != null || SrtmHgtReader.IsBareTile(file))
         && GetEntry(DetectFromFile(file))?.LoadRawImage(file) is { } resolved && resolved.HasEnoughPixelData)
       return resolved;
 
