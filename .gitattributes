@@ -93,3 +93,15 @@ Tests/Hawkynt.FileFormats.Images.Tests/Formats/ImagicStack/Fixtures/*.hed binary
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/ImagicStack/Fixtures/*.img binary
 *.ser binary
 *.emi binary
+
+# Scientific volume fixtures: text headers in front of raw voxels, and PAR files whose CR LF the
+# tests compare byte for byte. A checkout that converts line endings would rewrite them.
+*.gipl binary
+*.mif binary
+*.mih binary
+*.vtk binary
+*.vti binary
+*.PAR binary
+*.REC binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/MrTrix/Fixtures/*.dat binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/Ecat/Fixtures/*.v binary

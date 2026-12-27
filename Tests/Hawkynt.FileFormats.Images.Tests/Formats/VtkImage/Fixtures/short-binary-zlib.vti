@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<VTKFile type="ImageData" version="0.1" byte_order="LittleEndian" header_type="UInt32" compressor="vtkZLibDataCompressor">
+  <ImageData WholeExtent="0 6 0 4 0 2" Origin="-10 20.5 3.25" Spacing="0.5 0.75 2" Direction="1 0 0 0 1 0 0 0 1">
+  <Piece Extent="0 6 0 4 0 2">
+    <PointData Scalars="density">
+      <DataArray type="Int16" Name="density" format="binary" RangeMin="-32663" RangeMax="31896">
+        BAAAAEAAAAASAAAASwAAAEsAAABLAAAAGgAAAA==eF4BQAC//2jFOckKzdvQrNR92E7cH+Dw48Hnkutj7zTzBffW+qf+eAJJBhoK6w28EY0VXhkvHQAh0SSiKHMsRDAVNOY3tzuRMR70eF4BQAC//4g/WUMqR/tKzE6dUm5WP1oQXuFhsmWDaVRtJXH2dMd4mHxpgDqEC4jci62PfpNPlyCb8Z7CopOmZKo1rgay17WvbR83eF4BQAC//6i5eb1KwRvF7Mi9zI7QX9Qw2AHc0t+j43TnResW7+fyuPaJ+lr+KwL8Bc0Jng1vEUAVERniHLMghCRVKCYs9y/ZEiF7eF47YTzTPMva2p7H+a7bOq96v4AgAEGVBsQ=
+      </DataArray>
+    </PointData>
+    <CellData>
+    </CellData>
+  </Piece>
+  </ImageData>
+</VTKFile>

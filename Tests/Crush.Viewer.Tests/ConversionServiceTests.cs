@@ -730,6 +730,46 @@ public sealed class ConversionServiceTests {
     }
   }
 
+  [TestCase("short.gipl", ImageFormat.Gipl, ".gipl", 7, 5, 3)]
+  [TestCase("uint16le-negative.mif", ImageFormat.MrTrix, ".mif", 7, 5, 3)]
+  [TestCase("short-binary.vtk", ImageFormat.VtkImage, ".vti", 7, 5, 3)]
+  [TestCase("short-neurological.v", ImageFormat.Ecat, ".v", 4, 3, 4)]
+  [TestCase("phantom_EPI_asc_CLEAR_2_1.PAR", ImageFormat.ParRec, ".par", 64, 64, 27)]
+  public void ConvertBatch_ScientificVolumeToAndFromPngTiffAndJpeg(string name, ImageFormat volumeFormat, string extension, int width, int height, int slices) {
+    using var scratch = new ScratchFolder("batch-" + volumeFormat);
+    var volumeEntry = FormatRegistry.GetEntry(volumeFormat)!;
+    Assert.That(FormatRegistry.SupportedWriteFormats, Does.Contain(volumeEntry));
+
+    // Given a volume of several slices.
+    var volume = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", name));
+    Assert.That(FormatRegistry.DetectFromFile(volume), Is.EqualTo(volumeFormat));
+    Assert.That(volumeEntry.GetImageCount!(volume), Is.EqualTo(slices));
+    Assert.That(ThumbnailDecoder.Decode(volume, 96), Is.Not.Null);
+    var slice = FormatRegistry.Read(volume)!;
+    Assert.That((slice.Width, slice.Height), Is.EqualTo((width, height)));
+
+    foreach (var format in new[] { ImageFormat.Png, ImageFormat.Tiff, ImageFormat.Jpeg }) {
+      // When it is converted to a picture, then the picture shows its first slice.
+      var target = scratch.Sub("to-" + format);
+      var results = ConversionService.ConvertBatch([volume], FormatRegistry.GetEntry(format)!, target, overwrite: true);
+      Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var picture = target.GetFiles().OrderBy(f => f.Name, StringComparer.Ordinal).First();
+      var shown = FormatRegistry.Read(picture)!;
+      Assert.That((shown.Width, shown.Height), Is.EqualTo((width, height)), format.ToString());
+      if (format != ImageFormat.Jpeg)
+        Assert.That(shown.ToRgb24(), Is.EqualTo(slice.ToRgb24()), format.ToString());
+
+      // And when that picture is converted to a volume, then the volume opens at the same size.
+      var volumes = scratch.Sub("from-" + format);
+      var back = ConversionService.ConvertBatch([picture], volumeEntry, volumes, overwrite: true);
+      Assert.That(back.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var written = volumes.GetFiles("*" + extension).Single();
+      Assert.That(FormatRegistry.DetectFromFile(written), Is.EqualTo(volumeFormat), format.ToString());
+      var again = FormatRegistry.Read(written)!;
+      Assert.That((again.Width, again.Height), Is.EqualTo((width, height)), format.ToString());
+    }
+  }
+
   [Test]
   public void SrtmTileThatOpensLikeAJpeg_StillGetsAThumbnail() {
     using var scratch = new ScratchFolder("srtm-thumb");

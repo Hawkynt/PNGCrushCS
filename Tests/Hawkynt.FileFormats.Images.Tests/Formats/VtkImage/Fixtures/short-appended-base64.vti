@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<VTKFile type="ImageData" version="0.1" byte_order="LittleEndian" header_type="UInt32">
+  <ImageData WholeExtent="0 6 0 4 0 2" Origin="-10 20.5 3.25" Spacing="0.5 0.75 2" Direction="1 0 0 0 1 0 0 0 1">
+    <Piece Extent="0 6 0 4 0 2"                                                       >
+      <PointData Scalars="density">
+        <DataArray type="Int16" Name="density" format="appended" RangeMin="-32663"               RangeMax="31896"                offset="0"                   >
+        </DataArray>
+      </PointData>
+      <CellData>
+      </CellData>
+    </Piece>
+  </ImageData>
+  <AppendedData encoding="base64">
+   _0gAAAGjFOckKzdvQrNR92E7cH+Dw48Hnkutj7zTzBffW+qf+eAJJBhoK6w28EY0VXhkvHQAh0SSiKHMsRDAVNOY3tzuIP1lDKkf7SsxOnVJuVj9aEF7hYbJlg2lUbSVx9nTHeJh8aYA6hAuI3Iutj36TT5cgm/GewqKTpmSqNa4Gste1qLl5vUrBG8XsyL3MjtBf1DDYAdzS36PjdOdF6xbv5/K49on6Wv4rAvwFzQmeDW8RQBURGeIcsyCEJFUoJiz3L8gzmTdqOzs/DEPdRq5Kf05QUg==
+  </AppendedData>
+</VTKFile>
