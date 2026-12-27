@@ -28,7 +28,7 @@ public static class PcScreenFontWriter {
           _WriteVersion2Entry(output, entry);
 
     output.Write(file.TrailingData ?? []);
-    return file.IsCompressed ? _Pack(output) : output.ToArray();
+    return file.IsCompressed ? Pack(output) : output.ToArray();
   }
 
   private static void _Validate(PcScreenFontFile file) {
@@ -123,7 +123,8 @@ public static class PcScreenFontWriter {
     }
   }
 
-  private static byte[] _Pack(MemoryStream font) {
+  /// <summary>Puts a font under gzip.</summary>
+  internal static byte[] Pack(MemoryStream font) {
     using var packed = new MemoryStream();
     using (var gzip = new GZipStream(packed, CompressionLevel.SmallestSize, true)) {
       font.Position = 0;
