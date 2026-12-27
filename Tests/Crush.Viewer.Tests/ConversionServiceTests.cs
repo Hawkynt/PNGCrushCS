@@ -397,6 +397,52 @@ public sealed class ConversionServiceTests {
     Assert.That(FormatRegistry.Read(destination.GetFiles("*.png").Single())!.ToRgb24(), Is.EqualTo(expected));
   }
 
+  [Test]
+  public void ConvertBatch_SrtmTileToAndFromPngTiffAndJpeg() {
+    using var scratch = new ScratchFolder("batch-srtm");
+    var tileEntry = FormatRegistry.GetEntry(ImageFormat.SrtmHgt)!;
+    Assert.That(FormatRegistry.SupportedWriteFormats, Does.Contain(tileEntry));
+
+    // Given a tile with heights below the sea and posts without data.
+    var tile = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", "S01E006.hgt.gz"));
+    var heights = FormatRegistry.Read(tile)!;
+    Assert.That((heights.Width, heights.Height, heights.HasAlpha), Is.EqualTo((1201, 1201, true)));
+
+    foreach (var format in new[] { ImageFormat.Png, ImageFormat.Tiff, ImageFormat.Jpeg }) {
+      // When it is converted to a picture, then the picture shows the tile.
+      var target = scratch.Sub("to-" + format);
+      var results = ConversionService.ConvertBatch([tile], FormatRegistry.GetEntry(format)!, target, overwrite: true);
+      Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var picture = target.GetFiles().Single();
+      if (format != ImageFormat.Jpeg)
+        Assert.That(FormatRegistry.Read(picture)!.ToRgb24().AsSpan().SequenceEqual(heights.ToRgb24()), Is.True, format.ToString());
+
+      // And when that picture is converted to a tile, then the tile opens at the same size.
+      var tiles = scratch.Sub("from-" + format);
+      var back = ConversionService.ConvertBatch([picture], tileEntry, tiles, overwrite: true);
+      Assert.That(back.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var written = tiles.GetFiles("*.hgt").Single();
+      Assert.That(FormatRegistry.DetectFromFile(written), Is.EqualTo(ImageFormat.SrtmHgt));
+      var again = FormatRegistry.Read(written)!;
+      Assert.That((again.Width, again.Height), Is.EqualTo((1201, 1201)));
+
+      // A PNG carries the range of the heights along, so nothing is lost on the way.
+      if (format == ImageFormat.Png)
+        Assert.That(again.PixelData.AsSpan().SequenceEqual(heights.PixelData), Is.True);
+    }
+  }
+
+  [Test]
+  public void SrtmTileThatOpensLikeAJpeg_StillGetsAThumbnail() {
+    using var scratch = new ScratchFolder("srtm-thumb");
+    var posts = Enumerable.Range(0, 1201 * 1201).Select(static i => (short)(i % 1201)).ToArray();
+    ((short[])[-40, -40, -39, -39]).CopyTo(posts, 0);
+    var file = new FileInfo(Path.Combine(scratch.Sub("tile").FullName, "N01E001.hgt"));
+    file.Directory!.Create();
+    File.WriteAllBytes(file.FullName, FileFormat.SrtmHgt.SrtmHgtWriter.ToBytes(FileFormat.SrtmHgt.SrtmHgtFile.Create(1201, 1201, posts)));
+    Assert.That(ThumbnailDecoder.Decode(file, 96), Is.Not.Null);
+  }
+
   [TestCase(false)]
   [TestCase(true)]
   public void ConvertBatch_PngToKroAndBackThroughPngAndTiff_KeepsEveryPixel(bool alpha) {

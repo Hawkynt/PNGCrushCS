@@ -161,7 +161,7 @@ public sealed class WriterOracleTests {
     try {
       foreach (var (width, height, mode) in OracleProbePicture.CasesFor(entry))
       foreach (var extension in _ExtensionsOf(entry)) {
-        var path = Path.Combine(directory.FullName, "sample" + extension);
+        var path = Path.Combine(directory.FullName, _StemFor(entry) + extension);
         var source = OracleProbePicture.Sample(width, height, mode);
 
         try {
@@ -188,6 +188,9 @@ public sealed class WriterOracleTests {
       try { directory.Delete(recursive: true); } catch { /* best effort */ }
     }
   }
+
+  /// <summary>What to call the file: GDAL takes an SRTM tile only under the name of the place it lies at.</summary>
+  private static string _StemFor(FormatEntry entry) => entry.Format == ImageFormat.SrtmHgt ? "N00E000" : "sample";
 
   private static IEnumerable<string> _ExtensionsOf(FormatEntry entry) {
     yield return entry.PrimaryExtension;
