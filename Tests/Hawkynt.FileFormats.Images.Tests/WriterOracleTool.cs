@@ -66,6 +66,7 @@ internal static class WriterOracleTool {
     ConformanceOracle.FontTools,
     ConformanceOracle.Gdal,
     ConformanceOracle.Basisu,
+    ConformanceOracle.Nibabel,
   ];
 
   /// <summary>Where <c>i_view64.exe</c> is, in the shape the platform running it wants.</summary>
@@ -154,6 +155,37 @@ internal static class WriterOracleTool {
                   + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
     """;
 
+  /// <summary>The Python program nibabel is driven by: it reads a volume and draws its first slice as a PNG.</summary>
+  /// <remarks>Bytes and unsigned words are the samples as they are, which is what the probe pictures become.</remarks>
+  internal const string NibabelRenderer = """
+    import struct, sys, zlib
+    import nibabel, numpy
+    voxels = numpy.asanyarray(nibabel.load(sys.argv[1]).dataobj)
+    if voxels.dtype.newbyteorder("=") not in ("uint8", "uint16"):
+        sys.exit("no picture of %s" % voxels.dtype)
+    slice = voxels.reshape(voxels.shape[:2] + (-1,), order="F")[..., 0].T
+    height, width = slice.shape
+    rows = b"".join(b"\x00" + row.astype(row.dtype.newbyteorder(">")).tobytes() for row in slice)
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+    with open(sys.argv[2], "wb") as out:
+        out.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, slice.itemsize * 8, 0, 0, 0, 0))
+                  + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+    """;
+
+  /// <summary>A Python that can import nibabel, or null; <c>NIBABEL_PYTHON</c> names one off the path.</summary>
+  private static readonly Lazy<string?> _nibabelPython = new(static () => {
+    var configured = Environment.GetEnvironmentVariable("NIBABEL_PYTHON");
+    var python = !string.IsNullOrWhiteSpace(configured) && File.Exists(configured)
+      ? configured
+      : _OnPath("python3") ?? _OnPath("python");
+    if (python == null)
+      return null;
+
+    var (exitCode, _) = _Run(python, ["-I", "-c", "import nibabel"], ConformanceOracle.Nibabel);
+    return exitCode == 0 ? python : null;
+  });
+
   /// <summary>Whether this machine's Python can import pyembroidery, asked once.</summary>
   private static readonly Lazy<bool> _pyEmbroideryImportable = new(static () => {
     var python = _OnPath(OperatingSystem.IsWindows() ? "python" : "python3");
@@ -193,6 +225,8 @@ internal static class WriterOracleTool {
     ConformanceOracle.AvifDec => new[] { ".avif", ".avifs" },
     ConformanceOracle.FontTools => new[] { ".otf", ".ttf" },
     ConformanceOracle.Basisu => new[] { ".basis" },
+    // nibabel has readers for more; the renderer draws what these two hold.
+    ConformanceOracle.Nibabel => new[] { ".mgh", ".mgz" },
     ConformanceOracle.Ghostscript => new[] {
       ".ps", ".ps1", ".ps2", ".ps3", ".prn", ".pdx",
       ".eps", ".epsf", ".epsi", ".epi", ".ept",
@@ -473,6 +507,7 @@ internal static class WriterOracleTool {
       : [_IrfanView!, _AsWindowsPath(input), "/convert=" + _AsWindowsPath(output), "/silent"],
 
     ConformanceOracle.PyEmbroidery => ["-c", PyEmbroideryRenderer, input, output],
+    ConformanceOracle.Nibabel => ["-I", "-c", NibabelRenderer, input, output],
     ConformanceOracle.Ghostscript => [
       "-dQUIET", "-dBATCH", "-dNOPAUSE", "-dSAFER",
       "-sDEVICE=png16m",
@@ -534,6 +569,9 @@ internal static class WriterOracleTool {
 
     if (oracle == ConformanceOracle.FontTools)
       return _FontToolsPython.Value;
+
+    if (oracle == ConformanceOracle.Nibabel)
+      return _nibabelPython.Value;
 
     var (variable, name) = oracle switch {
       ConformanceOracle.Recoil2Png => ("RECOIL2PNG", "recoil2png"),

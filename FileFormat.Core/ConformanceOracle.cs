@@ -260,6 +260,9 @@ public enum ConformanceOracle {
   /// Windows codec under Wine in a small ICDecompress host, or the vendor's Java player classes in a
   /// small harness. The vendor binaries are never committed.</summary>
   VendorCodec,
+
+  /// <summary>nibabel, the Python library for neuroimaging formats.</summary>
+  Nibabel,
 }
 
 /// <summary>Display names and home pages for <see cref="ConformanceOracle"/>.</summary>
@@ -354,6 +357,7 @@ public static class ConformanceOracles {
     ConformanceOracle.NaGameTool => "na_game_tool",
     ConformanceOracle.ScummVm => "ScummVM",
     ConformanceOracle.VendorCodec => "vendor decoder (black box)",
+    ConformanceOracle.Nibabel => "nibabel",
     _ => oracle.ToString(),
   };
 
@@ -442,6 +446,7 @@ public static class ConformanceOracles {
     ConformanceOracle.NaGameTool => "https://nihav.org/game_tool.html",
     ConformanceOracle.ScummVm => "https://github.com/scummvm/scummvm/blob/master/video/coktel_decoder.cpp",
     ConformanceOracle.VendorCodec => "https://www.winehq.org/",
+    ConformanceOracle.Nibabel => "https://nipy.org/nibabel/",
     _ => null,
   };
 }

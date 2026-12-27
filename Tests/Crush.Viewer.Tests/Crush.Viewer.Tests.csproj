@@ -57,6 +57,13 @@
     </None>
   </ItemGroup>
 
+  <!-- A FreeSurfer volume nibabel wrote, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\FreeSurferMgh\Fixtures\short.mgz" Link="Fixtures\short.mgz">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- A real OpenType/CFF font, built with fontTools for the format tests and shared from there. -->
   <ItemGroup>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\OpenTypeCff\Fixtures\hints-flex-seac.otf" Link="Fixtures\hints-flex-seac.otf">
