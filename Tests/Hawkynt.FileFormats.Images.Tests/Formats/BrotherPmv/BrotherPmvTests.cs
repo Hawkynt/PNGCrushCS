@@ -4,7 +4,7 @@ using System.Linq;
 using FileFormat.Core;
 using FileFormat.Dst;
 using Hawkynt.FileFormats.Images;
-using Hawkynt.FileFormats.Images.Tests.Embroidery;
+using Hawkynt.FileFormats.Images.Tests.DstModelStitch;
 
 namespace FileFormat.BrotherPmv.Tests;
 
@@ -19,18 +19,18 @@ public sealed class BrotherPmvTests {
   private const string _Folder = "BrotherPmv";
   private const double _Scale = 2.5;
 
-  private static BrotherPmvFile _Read(string name) => BrotherPmvReader.FromBytes(EmbroideryFixtures.Bytes(_Folder, name));
+  private static BrotherPmvFile _Read(string name) => BrotherPmvReader.FromBytes(DstModelFixtures.Bytes(_Folder, name));
 
   [Test]
   [Category("Unit")]
   public void TheStitchListIsTheOnePyEmbroideryRead()
-    => Assert.That(EmbroideryFixtures.Lines(_Read("random1.pmv").Stitches, _Scale), Is.EqualTo(EmbroideryFixtures.StitchLines(_Folder, "random1.pmv")));
+    => Assert.That(DstModelFixtures.Lines(_Read("random1.pmv").Stitches, _Scale), Is.EqualTo(DstModelFixtures.StitchLines(_Folder, "random1.pmv")));
 
   [Test]
   [Category("Conformance")]
   public void PyEmbroideryLive_ReadsTheSampleAsTheReaderDoes()
-    => Assert.That(EmbroideryFixtures.PyEmbroideryRead(EmbroideryFixtures.PathOf(_Folder, "random1.pmv")),
-      Is.EqualTo(EmbroideryFixtures.Lines(_Read("random1.pmv").Stitches, _Scale)));
+    => Assert.That(DstModelFixtures.PyEmbroideryRead(DstModelFixtures.PathOf(_Folder, "random1.pmv")),
+      Is.EqualTo(DstModelFixtures.Lines(_Read("random1.pmv").Stitches, _Scale)));
 
   [Test]
   [Category("Unit")]
@@ -48,7 +48,7 @@ public sealed class BrotherPmvTests {
   public void APatternIsWrittenAndReadBack(int points, int width) {
     var file = _Zigzag(points, width);
     var again = BrotherPmvReader.FromBytes(BrotherPmvWriter.ToBytes(file));
-    Assert.That(EmbroideryFixtures.Lines(again.Stitches.Where(static s => s.Command != DstCommand.End)), Is.EqualTo(EmbroideryFixtures.Lines(file.Stitches)));
+    Assert.That(DstModelFixtures.Lines(again.Stitches.Where(static s => s.Command != DstCommand.End)), Is.EqualTo(DstModelFixtures.Lines(file.Stitches)));
   }
 
   [TestCase(2, 16)]
@@ -56,8 +56,8 @@ public sealed class BrotherPmvTests {
   [Category("Conformance")]
   public void PyEmbroideryLive_ReadsWhatTheWriterWroteAsTheReaderDoes(int points, int width) {
     var written = BrotherPmvWriter.ToBytes(_Zigzag(points, width));
-    Assert.That(EmbroideryFixtures.PyEmbroideryReadBytes(written, "written.pmv"),
-      Is.EqualTo(EmbroideryFixtures.Lines(BrotherPmvReader.FromBytes(written).Stitches, _Scale)));
+    Assert.That(DstModelFixtures.PyEmbroideryReadBytes(written, "written.pmv"),
+      Is.EqualTo(DstModelFixtures.Lines(BrotherPmvReader.FromBytes(written).Stitches, _Scale)));
   }
 
   [Test]
@@ -89,19 +89,19 @@ public sealed class BrotherPmvTests {
   [Test]
   [Category("Unit")]
   public void TheSampleIsDetectedByItsMagic()
-    => Assert.That(EmbroideryFixtures.Detect(EmbroideryFixtures.Bytes(_Folder, "random1.pmv"), "random1.pmv"), Is.EqualTo(ImageFormat.BrotherPmv));
+    => Assert.That(DstModelFixtures.Detect(DstModelFixtures.Bytes(_Folder, "random1.pmv"), "random1.pmv"), Is.EqualTo(ImageFormat.BrotherPmv));
 
   [Test]
   [Category("Unit")]
   public void PointsRunningPastTheEndAreRefused() {
-    var bytes = EmbroideryFixtures.Bytes(_Folder, "random1.pmv");
+    var bytes = DstModelFixtures.Bytes(_Folder, "random1.pmv");
     Assert.Throws<InvalidDataException>(() => BrotherPmvReader.FromBytes(bytes[..0x80]));
   }
 
-  [TestCaseSource(typeof(EmbroideryFixtures), nameof(EmbroideryFixtures.Foreign))]
+  [TestCaseSource(typeof(DstModelFixtures), nameof(DstModelFixtures.Foreign))]
   [Category("Unit")]
   public void RefusalAudit_AnotherFormatUnderTheNameIsRefused(byte[] foreign) {
     Assert.Throws<InvalidDataException>(() => BrotherPmvReader.FromBytes(foreign));
-    Assert.That(EmbroideryFixtures.Detect(foreign, "x.pmv"), Is.Not.EqualTo(ImageFormat.BrotherPmv));
+    Assert.That(DstModelFixtures.Detect(foreign, "x.pmv"), Is.Not.EqualTo(ImageFormat.BrotherPmv));
   }
 }

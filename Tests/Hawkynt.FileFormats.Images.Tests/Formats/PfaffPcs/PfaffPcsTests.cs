@@ -5,7 +5,7 @@ using System.Linq;
 using FileFormat.Core;
 using FileFormat.Dst;
 using Hawkynt.FileFormats.Images;
-using Hawkynt.FileFormats.Images.Tests.Embroidery;
+using Hawkynt.FileFormats.Images.Tests.DstModelStitch;
 
 namespace FileFormat.PfaffPcs.Tests;
 
@@ -22,37 +22,37 @@ public sealed class PfaffPcsTests {
   private static readonly string[] _PcsSamples = ["random1-wilcom.PCS", "random1-me.pcs", "random1-premier.pcs", "spiralbox-wilcom-b.PCD", "spiralbox-wilcom-a.PCQ"];
   private static readonly string[] _PcmSamples = ["random1-me.pcm", "scene-wilcom.PCM"];
 
-  private static PfaffPcsFile _Pcs(string name) => PfaffPcsReader.FromBytes(EmbroideryFixtures.Bytes(_Folder, name));
-  private static PfaffPcmFile _Pcm(string name) => PfaffPcmReader.FromBytes(EmbroideryFixtures.Bytes(_Folder, name));
+  private static PfaffPcsFile _Pcs(string name) => PfaffPcsReader.FromBytes(DstModelFixtures.Bytes(_Folder, name));
+  private static PfaffPcmFile _Pcm(string name) => PfaffPcmReader.FromBytes(DstModelFixtures.Bytes(_Folder, name));
 
   [TestCaseSource(nameof(_PcsSamples))]
   [Category("Unit")]
   public void Pcs_TheStitchListIsTheOnePyEmbroideryRead(string name)
-    => Assert.That(EmbroideryFixtures.Lines(_Pcs(name).Stitches, _Scale), Is.EqualTo(EmbroideryFixtures.StitchLines(_Folder, name)));
+    => Assert.That(DstModelFixtures.Lines(_Pcs(name).Stitches, _Scale), Is.EqualTo(DstModelFixtures.StitchLines(_Folder, name)));
 
   [TestCaseSource(nameof(_PcsSamples))]
   [Category("Unit")]
   public void Pcs_ThePaletteIsTheThreadListPyEmbroideryRead(string name)
-    => Assert.That(_Pcs(name).Palette.Select(static c => $"#{c:x6}"), Is.EqualTo(EmbroideryFixtures.ThreadLines(_Folder, name).Select(static l => l.Split(',')[0])));
+    => Assert.That(_Pcs(name).Palette.Select(static c => $"#{c:x6}"), Is.EqualTo(DstModelFixtures.ThreadLines(_Folder, name).Select(static l => l.Split(',')[0])));
 
   [TestCaseSource(nameof(_PcmSamples))]
   [Category("Unit")]
   public void Pcm_TheStitchListIsTheOnePyEmbroideryRead(string name)
-    => Assert.That(EmbroideryFixtures.Lines(_Pcm(name).Stitches, _Scale), Is.EqualTo(EmbroideryFixtures.StitchLines(_Folder, name)));
+    => Assert.That(DstModelFixtures.Lines(_Pcm(name).Stitches, _Scale), Is.EqualTo(DstModelFixtures.StitchLines(_Folder, name)));
 
   [TestCaseSource(nameof(_PcmSamples))]
   [Category("Unit")]
   public void Pcm_TheColourIndicesNameTheThreadsPyEmbroideryRead(string name)
-    => Assert.That(_Pcm(name).ColorIndices.Select(static i => $"#{PfaffPcmFile.Table[i]:x6}"), Is.EqualTo(EmbroideryFixtures.ThreadLines(_Folder, name).Select(static l => l.Split(',')[0])));
+    => Assert.That(_Pcm(name).ColorIndices.Select(static i => $"#{PfaffPcmFile.Table[i]:x6}"), Is.EqualTo(DstModelFixtures.ThreadLines(_Folder, name).Select(static l => l.Split(',')[0])));
 
   [TestCaseSource(nameof(_PcsSamples))]
   [TestCaseSource(nameof(_PcmSamples))]
   [Category("Conformance")]
   public void PyEmbroideryLive_ReadsTheStitchesAsTheReaderDoes(string name) {
-    var path = EmbroideryFixtures.PathOf(_Folder, name);
+    var path = DstModelFixtures.PathOf(_Folder, name);
     var stitches = name.EndsWith("pcm", StringComparison.OrdinalIgnoreCase) ? _Pcm(name).Stitches : _Pcs(name).Stitches;
-    var theirs = EmbroideryFixtures.PyEmbroideryRead(path).Where(static l => !l.StartsWith("THREAD ", StringComparison.Ordinal));
-    Assert.That(theirs, Is.EqualTo(EmbroideryFixtures.Lines(stitches, _Scale)));
+    var theirs = DstModelFixtures.PyEmbroideryRead(path).Where(static l => !l.StartsWith("THREAD ", StringComparison.Ordinal));
+    Assert.That(theirs, Is.EqualTo(DstModelFixtures.Lines(stitches, _Scale)));
   }
 
   [TestCase("random1-wilcom.PCS")]
@@ -61,34 +61,34 @@ public sealed class PfaffPcsTests {
   [TestCase("spiralbox-wilcom-a.PCQ")]
   [Category("Unit")]
   public void Pcs_ASampleIsDetectedByContent(string name) {
-    var bytes = EmbroideryFixtures.Bytes(_Folder, name);
-    Assert.That(EmbroideryFixtures.Detect(bytes, name), Is.EqualTo(ImageFormat.PfaffPcs));
+    var bytes = DstModelFixtures.Bytes(_Folder, name);
+    Assert.That(DstModelFixtures.Detect(bytes, name), Is.EqualTo(ImageFormat.PfaffPcs));
   }
 
   [TestCase("random1-me.pcm")]
   [TestCase("scene-wilcom.PCM")]
   [Category("Unit")]
   public void Pcm_ASampleIsDetectedByContent(string name)
-    => Assert.That(EmbroideryFixtures.Detect(EmbroideryFixtures.Bytes(_Folder, name), name), Is.EqualTo(ImageFormat.PfaffPcm));
+    => Assert.That(DstModelFixtures.Detect(DstModelFixtures.Bytes(_Folder, name), name), Is.EqualTo(ImageFormat.PfaffPcm));
 
   private static IEnumerable<TestCaseData> _Pictures() {
-    yield return new TestCaseData(EmbroideryFixtures.Blocks(1, 1, [0x123456])).SetArgDisplayNames("1x1");
-    yield return new TestCaseData(EmbroideryFixtures.Blocks(7, 3, [0x102030, 0xA0B0C0, 0xFF8000])).SetArgDisplayNames("7x3");
-    yield return new TestCaseData(EmbroideryFixtures.Blocks(64, 48, [0xFF0000, 0x00FF00, 0x0000FF, 0xFFFF00, 0x00FFFF, 0xFF00FF])).SetArgDisplayNames("64x48");
-    yield return new TestCaseData(EmbroideryFixtures.TransparentEdges(0x334455, 0xCC2211)).SetArgDisplayNames("transparent edges");
+    yield return new TestCaseData(DstModelFixtures.Blocks(1, 1, [0x123456])).SetArgDisplayNames("1x1");
+    yield return new TestCaseData(DstModelFixtures.Blocks(7, 3, [0x102030, 0xA0B0C0, 0xFF8000])).SetArgDisplayNames("7x3");
+    yield return new TestCaseData(DstModelFixtures.Blocks(64, 48, [0xFF0000, 0x00FF00, 0x0000FF, 0xFFFF00, 0x00FFFF, 0xFF00FF])).SetArgDisplayNames("64x48");
+    yield return new TestCaseData(DstModelFixtures.TransparentEdges(0x334455, 0xCC2211)).SetArgDisplayNames("transparent edges");
   }
 
   [TestCaseSource(nameof(_Pictures))]
   [Category("Unit")]
   public void Pcs_RoundTrip_IsLosslessInAnyColours(RawImage picture) {
     var written = PfaffPcsWriter.ToBytes(PfaffPcsFile.FromRawImage(picture));
-    EmbroideryFixtures.AssertSamePicture(PfaffPcsFile.ToRawImage(PfaffPcsReader.FromBytes(written)), picture);
+    DstModelFixtures.AssertSamePicture(PfaffPcsFile.ToRawImage(PfaffPcsReader.FromBytes(written)), picture);
   }
 
   [Test]
   [Category("Unit")]
   public void Pcs_APictureInManyColoursIsFoldedIntoSixteen() {
-    var file = PfaffPcsFile.FromRawImage(EmbroideryFixtures.Gradient(40, 30));
+    var file = PfaffPcsFile.FromRawImage(DstModelFixtures.Gradient(40, 30));
     var again = PfaffPcsReader.FromBytes(PfaffPcsWriter.ToBytes(file));
     Assert.That(again.Threads.Select(static t => t.Color).Distinct().Count(), Is.LessThanOrEqualTo(PfaffPcsFile.ColorSlots));
   }
@@ -100,7 +100,7 @@ public sealed class PfaffPcsTests {
     var again = PfaffPcmReader.FromBytes(PfaffPcmWriter.ToBytes(file));
     Assert.Multiple(() => {
       // Read back, the opening colour change the writer adds is an entry of its own, with its thread.
-      Assert.That(EmbroideryFixtures.Lines(again.Stitches), Is.EqualTo(EmbroideryFixtures.Lines(file.Stitches).Prepend("0,0,COLOR_CHANGE")));
+      Assert.That(DstModelFixtures.Lines(again.Stitches), Is.EqualTo(DstModelFixtures.Lines(file.Stitches).Prepend("0,0,COLOR_CHANGE")));
       Assert.That(again.Threads.Skip(1).Select(static t => t.Color), Is.EqualTo(file.Threads.Select(static t => t.Color)));
       Assert.That(file.Threads.Select(static t => t.Color), Is.SubsetOf(PfaffPcmFile.Table));
     });
@@ -112,7 +112,7 @@ public sealed class PfaffPcsTests {
     var file = _Pcs(name);
     var again = PfaffPcsReader.FromBytes(PfaffPcsWriter.ToBytes(file));
     Assert.Multiple(() => {
-      Assert.That(EmbroideryFixtures.Lines(again.Stitches), Is.EqualTo(EmbroideryFixtures.Lines(file.Stitches)));
+      Assert.That(DstModelFixtures.Lines(again.Stitches), Is.EqualTo(DstModelFixtures.Lines(file.Stitches)));
       Assert.That(again.Threads.Select(static t => t.Color), Is.EqualTo(file.Threads.Select(static t => t.Color)));
     });
   }
@@ -123,28 +123,28 @@ public sealed class PfaffPcsTests {
     var pcs = PfaffPcsWriter.ToBytes(PfaffPcsFile.FromRawImage(picture));
     var pcm = PfaffPcmWriter.ToBytes(PfaffPcmFile.FromRawImage(picture));
     Assert.Multiple(() => {
-      Assert.That(EmbroideryFixtures.PyEmbroideryReadBytes(pcs, "written.pcs").Where(static l => !l.StartsWith("THREAD ", StringComparison.Ordinal)),
-        Is.EqualTo(EmbroideryFixtures.Lines(PfaffPcsReader.FromBytes(pcs).Stitches, _Scale)));
-      Assert.That(EmbroideryFixtures.PyEmbroideryReadBytes(pcm, "written.pcm").Where(static l => !l.StartsWith("THREAD ", StringComparison.Ordinal)),
-        Is.EqualTo(EmbroideryFixtures.Lines(PfaffPcmReader.FromBytes(pcm).Stitches, _Scale)));
+      Assert.That(DstModelFixtures.PyEmbroideryReadBytes(pcs, "written.pcs").Where(static l => !l.StartsWith("THREAD ", StringComparison.Ordinal)),
+        Is.EqualTo(DstModelFixtures.Lines(PfaffPcsReader.FromBytes(pcs).Stitches, _Scale)));
+      Assert.That(DstModelFixtures.PyEmbroideryReadBytes(pcm, "written.pcm").Where(static l => !l.StartsWith("THREAD ", StringComparison.Ordinal)),
+        Is.EqualTo(DstModelFixtures.Lines(PfaffPcmReader.FromBytes(pcm).Stitches, _Scale)));
     });
   }
 
-  [TestCaseSource(typeof(EmbroideryFixtures), nameof(EmbroideryFixtures.Foreign))]
+  [TestCaseSource(typeof(DstModelFixtures), nameof(DstModelFixtures.Foreign))]
   [Category("Unit")]
   public void RefusalAudit_AnotherFormatUnderTheNameIsRefused(byte[] foreign) {
     Assert.Multiple(() => {
       Assert.Throws<InvalidDataException>(() => PfaffPcsReader.FromBytes(foreign));
       Assert.Throws<InvalidDataException>(() => PfaffPcmReader.FromBytes(foreign));
-      Assert.That(EmbroideryFixtures.Detect(foreign, "x.pcs"), Is.Not.EqualTo(ImageFormat.PfaffPcs));
-      Assert.That(EmbroideryFixtures.Detect(foreign, "x.pcm"), Is.Not.EqualTo(ImageFormat.PfaffPcm));
+      Assert.That(DstModelFixtures.Detect(foreign, "x.pcs"), Is.Not.EqualTo(ImageFormat.PfaffPcs));
+      Assert.That(DstModelFixtures.Detect(foreign, "x.pcm"), Is.Not.EqualTo(ImageFormat.PfaffPcm));
     });
   }
 
   [Test]
   [Category("Unit")]
   public void AFileCutInsideItsColourTableIsRefused() {
-    var bytes = EmbroideryFixtures.Bytes(_Folder, "random1-wilcom.PCS");
+    var bytes = DstModelFixtures.Bytes(_Folder, "random1-wilcom.PCS");
     Assert.Throws<InvalidDataException>(() => PfaffPcsReader.FromBytes(bytes[..30]));
   }
 
@@ -152,11 +152,11 @@ public sealed class PfaffPcsTests {
   [Test]
   [Category("Unit")]
   public void ARecordCutShortEndsTheStitches() {
-    var bytes = EmbroideryFixtures.Bytes(_Folder, "random1-wilcom.PCS");
+    var bytes = DstModelFixtures.Bytes(_Folder, "random1-wilcom.PCS");
     var whole = PfaffPcsReader.FromBytes(bytes).Stitches;
     const int recordsAt = 4 + 16 * 4 + 2;
     var cut = PfaffPcsReader.FromBytes(bytes[..(recordsAt + 10 * 9 + 4)]).Stitches;
-    Assert.That(EmbroideryFixtures.Lines(cut.Take(10)), Is.EqualTo(EmbroideryFixtures.Lines(whole.Take(10))));
+    Assert.That(DstModelFixtures.Lines(cut.Take(10)), Is.EqualTo(DstModelFixtures.Lines(whole.Take(10))));
     Assert.That(cut.Select(static s => s.Command), Is.EqualTo(whole.Take(10).Select(static s => s.Command).Append(DstCommand.End)));
   }
 

@@ -2,7 +2,7 @@ using System.IO;
 using System.Linq;
 using FileFormat.Core;
 using Hawkynt.FileFormats.Images;
-using Hawkynt.FileFormats.Images.Tests.Embroidery;
+using Hawkynt.FileFormats.Images.Tests.DstModelStitch;
 
 namespace FileFormat.Csd.Tests;
 
@@ -16,7 +16,7 @@ public sealed class CsdTests {
   private const string _Folder = "Csd";
   private static readonly string[] _Samples = ["random1-wilcom.CSD", "scene-wilcom.CSD", "spiralbox-wilcom-b.CSD"];
 
-  private static CsdFile _Read(string name) => CsdReader.FromBytes(EmbroideryFixtures.Bytes(_Folder, name));
+  private static CsdFile _Read(string name) => CsdReader.FromBytes(DstModelFixtures.Bytes(_Folder, name));
 
   /// <summary>
   /// libembroidery writes a move without sewing as TRIM where this, as for HUS, writes it JUMP, and
@@ -25,7 +25,7 @@ public sealed class CsdTests {
   [TestCaseSource(nameof(_Samples))]
   [Category("Unit")]
   public void TheStitchListIsTheOneLibEmbroideryRead(string name)
-    => Assert.That(EmbroideryFixtures.Lines(_Read(name).Stitches), Is.EqualTo(EmbroideryFixtures.StitchLines(_Folder, name)));
+    => Assert.That(DstModelFixtures.Lines(_Read(name).Stitches), Is.EqualTo(DstModelFixtures.StitchLines(_Folder, name)));
 
   /// <summary>
   /// The CSD repeats the stitch at every colour change, which HUS does not: with those repeats
@@ -36,8 +36,8 @@ public sealed class CsdTests {
   [Category("Unit")]
   public void TheDesignIsTheHusOfTheSameDesign(string csd, string hus) {
     var stitches = _Read(csd).Stitches;
-    var lines = EmbroideryFixtures.Lines(stitches.Where((s, i) => !(i > 0 && stitches[i - 1].Command == FileFormat.Dst.DstCommand.ColorChange && s == stitches[i - 1] with { Command = s.Command })));
-    var expected = EmbroideryFixtures.StitchLines("Hus", hus);
+    var lines = DstModelFixtures.Lines(stitches.Where((s, i) => !(i > 0 && stitches[i - 1].Command == FileFormat.Dst.DstCommand.ColorChange && s == stitches[i - 1] with { Command = s.Command })));
+    var expected = DstModelFixtures.StitchLines("Hus", hus);
     Assert.That(lines.Where(static l => !l.EndsWith(",END")), Is.EqualTo(expected.Where(static l => !l.EndsWith(",END")).Take(lines.Count - 1)));
   }
 
@@ -55,9 +55,9 @@ public sealed class CsdTests {
   [TestCaseSource(nameof(_Samples))]
   [Category("Unit")]
   public void ASampleIsDetectedByItsMagic(string name)
-    => Assert.That(FormatRegistry.DetectFromBytes(EmbroideryFixtures.Bytes(_Folder, name)), Is.EqualTo(ImageFormat.Csd));
+    => Assert.That(FormatRegistry.DetectFromBytes(DstModelFixtures.Bytes(_Folder, name)), Is.EqualTo(ImageFormat.Csd));
 
-  [TestCaseSource(typeof(EmbroideryFixtures), nameof(EmbroideryFixtures.Foreign))]
+  [TestCaseSource(typeof(DstModelFixtures), nameof(DstModelFixtures.Foreign))]
   [Category("Unit")]
   public void RefusalAudit_AnotherFormatUnderTheNameIsRefused(byte[] foreign) {
     Assert.Throws<InvalidDataException>(() => CsdReader.FromBytes(foreign));
@@ -67,5 +67,5 @@ public sealed class CsdTests {
   [Test]
   [Category("Unit")]
   public void AFileCutInsideItsHeaderIsRefused()
-    => Assert.Throws<InvalidDataException>(() => CsdReader.FromBytes(EmbroideryFixtures.Bytes(_Folder, "scene-wilcom.CSD")[..40]));
+    => Assert.Throws<InvalidDataException>(() => CsdReader.FromBytes(DstModelFixtures.Bytes(_Folder, "scene-wilcom.CSD")[..40]));
 }

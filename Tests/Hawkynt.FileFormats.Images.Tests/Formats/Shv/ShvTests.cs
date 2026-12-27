@@ -2,7 +2,7 @@ using System.IO;
 using System.Linq;
 using FileFormat.Core;
 using Hawkynt.FileFormats.Images;
-using Hawkynt.FileFormats.Images.Tests.Embroidery;
+using Hawkynt.FileFormats.Images.Tests.DstModelStitch;
 
 namespace FileFormat.Shv.Tests;
 
@@ -13,39 +13,39 @@ public sealed class ShvTests {
   private const string _Folder = "Shv";
   private static readonly string[] _Samples = ["spiralbox-me.shv", "spiralbox-wilcom.SHV", "random1-wilcom.SHV"];
 
-  private static ShvFile _Read(string name) => ShvReader.FromBytes(EmbroideryFixtures.Bytes(_Folder, name));
+  private static ShvFile _Read(string name) => ShvReader.FromBytes(DstModelFixtures.Bytes(_Folder, name));
 
   [TestCaseSource(nameof(_Samples))]
   [Category("Unit")]
   public void TheStitchListIsTheOnePyEmbroideryRead(string name)
-    => Assert.That(EmbroideryFixtures.Lines(_Read(name).Stitches), Is.EqualTo(EmbroideryFixtures.StitchLines(_Folder, name)));
+    => Assert.That(DstModelFixtures.Lines(_Read(name).Stitches), Is.EqualTo(DstModelFixtures.StitchLines(_Folder, name)));
 
   [TestCaseSource(nameof(_Samples))]
   [Category("Unit")]
   public void TheThreadsAreTheOnesPyEmbroideryNamed(string name)
-    => Assert.That(EmbroideryFixtures.ThreadLines(_Read(name).Threads), Is.EqualTo(EmbroideryFixtures.ThreadLines(_Folder, name)));
+    => Assert.That(DstModelFixtures.ThreadLines(_Read(name).Threads), Is.EqualTo(DstModelFixtures.ThreadLines(_Folder, name)));
 
   [TestCaseSource(nameof(_Samples))]
   [Category("Conformance")]
   public void PyEmbroideryLive_ReadsTheSamplesAsTheReaderDoes(string name) {
     var file = _Read(name);
-    var expected = EmbroideryFixtures.Lines(file.Stitches).Concat(EmbroideryFixtures.ThreadLines(file.Threads).Select(static t => "THREAD " + t));
-    Assert.That(EmbroideryFixtures.PyEmbroideryRead(EmbroideryFixtures.PathOf(_Folder, name)), Is.EqualTo(expected));
+    var expected = DstModelFixtures.Lines(file.Stitches).Concat(DstModelFixtures.ThreadLines(file.Threads).Select(static t => "THREAD " + t));
+    Assert.That(DstModelFixtures.PyEmbroideryRead(DstModelFixtures.PathOf(_Folder, name)), Is.EqualTo(expected));
   }
 
   [TestCaseSource(nameof(_Samples))]
   [Category("Unit")]
   public void ASampleIsDetectedByItsBanner(string name)
-    => Assert.That(FormatRegistry.DetectFromBytes(EmbroideryFixtures.Bytes(_Folder, name)), Is.EqualTo(ImageFormat.Shv));
+    => Assert.That(FormatRegistry.DetectFromBytes(DstModelFixtures.Bytes(_Folder, name)), Is.EqualTo(ImageFormat.Shv));
 
   [TestCaseSource(nameof(_Samples))]
   [Category("Unit")]
   public void ASampleDecodesToAPicture(string name) {
     var image = ShvFile.ToRawImage(_Read(name));
-    Assert.That(EmbroideryFixtures.Marked(image).Count(static m => m), Is.GreaterThan(0));
+    Assert.That(DstModelFixtures.Marked(image).Count(static m => m), Is.GreaterThan(0));
   }
 
-  [TestCaseSource(typeof(EmbroideryFixtures), nameof(EmbroideryFixtures.Foreign))]
+  [TestCaseSource(typeof(DstModelFixtures), nameof(DstModelFixtures.Foreign))]
   [Category("Unit")]
   public void RefusalAudit_AnotherFormatUnderTheNameIsRefused(byte[] foreign) {
     Assert.Throws<InvalidDataException>(() => ShvReader.FromBytes(foreign));
@@ -55,5 +55,5 @@ public sealed class ShvTests {
   [Test]
   [Category("Unit")]
   public void AFileCutInsideItsThreadTableIsRefused()
-    => Assert.Throws<InvalidDataException>(() => ShvReader.FromBytes(EmbroideryFixtures.Bytes(_Folder, "random1-wilcom.SHV")[..100]));
+    => Assert.Throws<InvalidDataException>(() => ShvReader.FromBytes(DstModelFixtures.Bytes(_Folder, "random1-wilcom.SHV")[..100]));
 }

@@ -3,7 +3,7 @@ using System.Linq;
 using FileFormat.Core;
 using FileFormat.Phc;
 using Hawkynt.FileFormats.Images;
-using Hawkynt.FileFormats.Images.Tests.Embroidery;
+using Hawkynt.FileFormats.Images.Tests.DstModelStitch;
 
 namespace FileFormat.Phb.Tests;
 
@@ -19,16 +19,16 @@ namespace FileFormat.Phb.Tests;
 [TestFixture]
 public sealed class PhbTests {
 
-  private static PhbFile _Phb() => PhbReader.FromBytes(EmbroideryFixtures.Bytes("Phb", "Star.phb"));
-  private static PhcFile _Phc() => PhcReader.FromBytes(EmbroideryFixtures.Bytes("Phc", "synthetic.phc"));
+  private static PhbFile _Phb() => PhbReader.FromBytes(DstModelFixtures.Bytes("Phb", "Star.phb"));
+  private static PhcFile _Phc() => PhcReader.FromBytes(DstModelFixtures.Bytes("Phc", "synthetic.phc"));
 
   private static string[] _Catalogs(string folder, string name)
-    => EmbroideryFixtures.ThreadLines(folder, name).Select(static l => l.Split(',')[2]).ToArray();
+    => DstModelFixtures.ThreadLines(folder, name).Select(static l => l.Split(',')[2]).ToArray();
 
   [Test]
   [Category("Unit")]
   public void Phb_TheStitchListIsTheOnePyEmbroideryRead()
-    => Assert.That(EmbroideryFixtures.Lines(_Phb().Stitches), Is.EqualTo(EmbroideryFixtures.StitchLines("Phb", "Star.phb")));
+    => Assert.That(DstModelFixtures.Lines(_Phb().Stitches), Is.EqualTo(DstModelFixtures.StitchLines("Phb", "Star.phb")));
 
   [Test]
   [Category("Unit")]
@@ -38,7 +38,7 @@ public sealed class PhbTests {
   [Test]
   [Category("Unit")]
   public void Phc_TheStitchListIsTheOnePyEmbroideryRead()
-    => Assert.That(EmbroideryFixtures.Lines(_Phc().Stitches), Is.EqualTo(EmbroideryFixtures.StitchLines("Phc", "synthetic.phc")));
+    => Assert.That(DstModelFixtures.Lines(_Phc().Stitches), Is.EqualTo(DstModelFixtures.StitchLines("Phc", "synthetic.phc")));
 
   [Test]
   [Category("Unit")]
@@ -50,40 +50,40 @@ public sealed class PhbTests {
   [Category("Conformance")]
   public void PyEmbroideryLive_ReadsTheStitchesAsTheReaderDoes(string folder, string name) {
     var stitches = folder == "Phb" ? _Phb().Stitches : _Phc().Stitches;
-    var theirs = EmbroideryFixtures.PyEmbroideryRead(EmbroideryFixtures.PathOf(folder, name)).Where(static l => !l.StartsWith("THREAD "));
-    Assert.That(theirs, Is.EqualTo(EmbroideryFixtures.Lines(stitches)));
+    var theirs = DstModelFixtures.PyEmbroideryRead(DstModelFixtures.PathOf(folder, name)).Where(static l => !l.StartsWith("THREAD "));
+    Assert.That(theirs, Is.EqualTo(DstModelFixtures.Lines(stitches)));
   }
 
   [Test]
   [Category("Unit")]
   public void Phb_IsDetectedByItsMagic()
-    => Assert.That(EmbroideryFixtures.Detect(EmbroideryFixtures.Bytes("Phb", "Star.phb"), "Star.phb"), Is.EqualTo(ImageFormat.Phb));
+    => Assert.That(DstModelFixtures.Detect(DstModelFixtures.Bytes("Phb", "Star.phb"), "Star.phb"), Is.EqualTo(ImageFormat.Phb));
 
   [Test]
   [Category("Unit")]
   public void Phc_IsDetectedByItsMagicThoughPhotoChromeSharesTheExtension()
-    => Assert.That(EmbroideryFixtures.Detect(EmbroideryFixtures.Bytes("Phc", "synthetic.phc"), "synthetic.phc"), Is.EqualTo(ImageFormat.Phc));
+    => Assert.That(DstModelFixtures.Detect(DstModelFixtures.Bytes("Phc", "synthetic.phc"), "synthetic.phc"), Is.EqualTo(ImageFormat.Phc));
 
   [Test]
   [Category("Unit")]
   public void Phb_DecodesToAPicture()
-    => Assert.That(EmbroideryFixtures.Marked(PhbFile.ToRawImage(_Phb())).Count(static m => m), Is.GreaterThan(0));
+    => Assert.That(DstModelFixtures.Marked(PhbFile.ToRawImage(_Phb())).Count(static m => m), Is.GreaterThan(0));
 
-  [TestCaseSource(typeof(EmbroideryFixtures), nameof(EmbroideryFixtures.Foreign))]
+  [TestCaseSource(typeof(DstModelFixtures), nameof(DstModelFixtures.Foreign))]
   [Category("Unit")]
   public void RefusalAudit_AnotherFormatUnderTheNameIsRefused(byte[] foreign) {
     Assert.Multiple(() => {
       Assert.Throws<InvalidDataException>(() => PhbReader.FromBytes(foreign));
       Assert.Throws<InvalidDataException>(() => PhcReader.FromBytes(foreign));
-      Assert.That(EmbroideryFixtures.Detect(foreign, "x.phb"), Is.Not.EqualTo(ImageFormat.Phb));
-      Assert.That(EmbroideryFixtures.Detect(foreign, "x.phc"), Is.Not.EqualTo(ImageFormat.Phc));
+      Assert.That(DstModelFixtures.Detect(foreign, "x.phb"), Is.Not.EqualTo(ImageFormat.Phb));
+      Assert.That(DstModelFixtures.Detect(foreign, "x.phc"), Is.Not.EqualTo(ImageFormat.Phc));
     });
   }
 
   [Test]
   [Category("Unit")]
   public void Phb_ASectionChainLeadingPastTheEndIsRefused() {
-    var bytes = EmbroideryFixtures.Bytes("Phb", "Star.phb");
+    var bytes = DstModelFixtures.Bytes("Phb", "Star.phb");
     System.BitConverter.GetBytes(0x7FFF0000).CopyTo(bytes, 0x54);
     Assert.Throws<InvalidDataException>(() => PhbReader.FromBytes(bytes));
   }
@@ -92,14 +92,14 @@ public sealed class PhbTests {
   [Category("Unit")]
   public void Phc_StitchesCutShortEndWhereTheDataDoes() {
     var whole = _Phc().Stitches;
-    var cut = PhcReader.FromBytes(EmbroideryFixtures.Bytes("Phc", "synthetic.phc")[..^4]).Stitches;
-    Assert.That(EmbroideryFixtures.Lines(cut)[..^1], Is.EqualTo(EmbroideryFixtures.Lines(whole)[..(cut.Count - 1)]));
+    var cut = PhcReader.FromBytes(DstModelFixtures.Bytes("Phc", "synthetic.phc")[..^4]).Stitches;
+    Assert.That(DstModelFixtures.Lines(cut)[..^1], Is.EqualTo(DstModelFixtures.Lines(whole)[..(cut.Count - 1)]));
   }
 
   [Test]
   [Category("Unit")]
   public void Phc_AnOffsetLeadingPastTheEndIsRefused() {
-    var bytes = EmbroideryFixtures.Bytes("Phc", "synthetic.phc");
+    var bytes = DstModelFixtures.Bytes("Phc", "synthetic.phc");
     bytes[0x30] = 0xFF;
     bytes[0x31] = 0xFF;
     Assert.Throws<InvalidDataException>(() => PhcReader.FromBytes(bytes));

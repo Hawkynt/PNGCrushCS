@@ -11,14 +11,16 @@ using FileFormat.Jpeg;
 using FileFormat.Png;
 using Hawkynt.FileFormats.Images;
 
-namespace Hawkynt.FileFormats.Images.Tests.Embroidery;
+namespace Hawkynt.FileFormats.Images.Tests.DstModelStitch;
 
 /// <summary>
-/// What the tests of the embroidery formats that share the DST stitch model have in common: the
-/// captured pyembroidery or libembroidery reads under <c>Fixtures/&lt;Format&gt;</c>, the line form
-/// they are written in, pyembroidery asked live, and the foreign files of the refusal audit.
+/// What the tests of the stitch formats held in the DST stitch model (HUS, VIP, SHV, CSD, Pfaff,
+/// PHB, PHC, PMV) have in common: the captured pyembroidery or libembroidery reads under
+/// <c>Fixtures/&lt;Format&gt;</c>, the line form they are written in, pyembroidery asked live, and the
+/// foreign files of the refusal audit. Kept apart from the shared <c>FileFormat.Embroidery</c> test
+/// helpers so that moving these formats onto that model is a swap of this file.
 /// </summary>
-internal static class EmbroideryFixtures {
+internal static class DstModelFixtures {
 
   public static string Directory(string format) => Path.Combine(TestContext.CurrentContext.TestDirectory, "Fixtures", format);
 

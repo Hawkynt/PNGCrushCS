@@ -3,7 +3,7 @@ using System.IO;
 using System.Linq;
 using FileFormat.Core;
 using Hawkynt.FileFormats.Images;
-using Hawkynt.FileFormats.Images.Tests.Embroidery;
+using Hawkynt.FileFormats.Images.Tests.DstModelStitch;
 
 namespace FileFormat.PfaffMax.Tests;
 
@@ -17,34 +17,34 @@ public sealed class PfaffMaxTests {
   private const string _Folder = "PfaffMax";
   private const double _Scale = 1.235;
 
-  private static PfaffMaxFile _Read(string name) => PfaffMaxReader.FromBytes(EmbroideryFixtures.Bytes(_Folder, name));
+  private static PfaffMaxFile _Read(string name) => PfaffMaxReader.FromBytes(DstModelFixtures.Bytes(_Folder, name));
 
   [Test]
   [Category("Unit")]
   public void TheStitchListIsTheOnePyEmbroideryRead()
-    => Assert.That(EmbroideryFixtures.Lines(_Read("synthetic.max").Stitches, _Scale), Is.EqualTo(EmbroideryFixtures.StitchLines(_Folder, "synthetic.max")));
+    => Assert.That(DstModelFixtures.Lines(_Read("synthetic.max").Stitches, _Scale), Is.EqualTo(DstModelFixtures.StitchLines(_Folder, "synthetic.max")));
 
   [Test]
   [Category("Conformance")]
   public void PyEmbroideryLive_ReadsTheFileAsTheReaderDoes()
-    => Assert.That(EmbroideryFixtures.PyEmbroideryRead(EmbroideryFixtures.PathOf(_Folder, "synthetic.max")),
-      Is.EqualTo(EmbroideryFixtures.Lines(_Read("synthetic.max").Stitches, _Scale)));
+    => Assert.That(DstModelFixtures.PyEmbroideryRead(DstModelFixtures.PathOf(_Folder, "synthetic.max")),
+      Is.EqualTo(DstModelFixtures.Lines(_Read("synthetic.max").Stitches, _Scale)));
 
   [Test]
   [Category("Unit")]
   public void TheFileIsDetectedByItsMagic()
-    => Assert.That(EmbroideryFixtures.Detect(EmbroideryFixtures.Bytes(_Folder, "synthetic.max"), "synthetic.max"), Is.EqualTo(ImageFormat.PfaffMax));
+    => Assert.That(DstModelFixtures.Detect(DstModelFixtures.Bytes(_Folder, "synthetic.max"), "synthetic.max"), Is.EqualTo(ImageFormat.PfaffMax));
 
   [Test]
   [Category("Unit")]
   public void AFileWithFewerRecordsThanItCountsIsRefused()
-    => Assert.Throws<InvalidDataException>(() => PfaffMaxReader.FromBytes(EmbroideryFixtures.Bytes(_Folder, "synthetic.max")[..0xE5]));
+    => Assert.Throws<InvalidDataException>(() => PfaffMaxReader.FromBytes(DstModelFixtures.Bytes(_Folder, "synthetic.max")[..0xE5]));
 
-  [TestCaseSource(typeof(EmbroideryFixtures), nameof(EmbroideryFixtures.Foreign))]
+  [TestCaseSource(typeof(DstModelFixtures), nameof(DstModelFixtures.Foreign))]
   [Category("Unit")]
   public void RefusalAudit_AnotherFormatUnderTheNameIsRefused(byte[] foreign) {
     Assert.Throws<InvalidDataException>(() => PfaffMaxReader.FromBytes(foreign));
-    Assert.That(EmbroideryFixtures.Detect(foreign, "x.max"), Is.Not.EqualTo(ImageFormat.PfaffMax));
+    Assert.That(DstModelFixtures.Detect(foreign, "x.max"), Is.Not.EqualTo(ImageFormat.PfaffMax));
   }
 
   [Test]
@@ -57,7 +57,7 @@ public sealed class PfaffMaxTests {
       Assert.Ignore("set EMBROIDERY_CORPUS to a directory holding shamrockin.max");
 
     var file = PfaffMaxReader.FromBytes(File.ReadAllBytes(path!));
-    Assert.That(EmbroideryFixtures.PyEmbroideryRead(path!).Where(static l => !l.StartsWith("THREAD ", StringComparison.Ordinal)),
-      Is.EqualTo(EmbroideryFixtures.Lines(file.Stitches, _Scale)));
+    Assert.That(DstModelFixtures.PyEmbroideryRead(path!).Where(static l => !l.StartsWith("THREAD ", StringComparison.Ordinal)),
+      Is.EqualTo(DstModelFixtures.Lines(file.Stitches, _Scale)));
   }
 }
