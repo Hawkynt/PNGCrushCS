@@ -23,9 +23,11 @@ public static class EmbroideryCanvas {
 
   /// <summary>
   /// The largest canvas, in pixels, a stitch list may need before drawing it is refused rather
-  /// than attempted. Sixteen times the area of a 400 mm square hoop at 0.1 mm per pixel.
+  /// than attempted. Eight times the area of a 400 mm square hoop at 0.1 mm per pixel, a square
+  /// of 1.16 m; the RGB24 picture stays under 400 MB, so a few flipped bits in a small file cannot
+  /// make a decode take more memory than a viewer grants one.
   /// </summary>
-  public const long MaximumCanvasPixels = 1L << 28;
+  public const long MaximumCanvasPixels = 1L << 27;
 
   /// <summary>
   /// Colours for threads a file does not name: the named Brother chart without its first entry,
