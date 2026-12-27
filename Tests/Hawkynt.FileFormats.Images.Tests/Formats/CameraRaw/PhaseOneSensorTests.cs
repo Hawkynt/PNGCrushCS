@@ -117,10 +117,81 @@ public sealed class PhaseOneSensorTests {
     Assert.Throws<InvalidDataException>(() => CameraRawReader.ReadSensor(empty[..(_Base + 12 + 8)]));
   }
 
+  /// <summary>
+  /// An IQ140 writes Sv2 clusters whose indicator is smaller than the extra bits. The code is zero there,
+  /// and LibRaw takes the bias off the predictor as usual.
+  /// </summary>
+  [Test]
+  [Category("Unit")]
+  public void Sv2_NegativeShiftWithZeroCode_OnlyTakesTheBiasOff() {
+    var samples = new ushort[16];
+    PhaseOneDecompressor.Decode(_Sv2NegativeShiftRow(0), samples, 6, true);
+    Assert.That(samples.Select(static x => x >> 2), Is.EqualTo(new[] { 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 997, 997, 994, 994, 991, 991, 988, 988 }));
+  }
+
+  /// <summary>
+  /// LibRaw does not refuse a non-zero code at a negative shift either: its unsigned shift wraps, and the
+  /// sample is whatever that arithmetic gives, so the row still decodes.
+  /// </summary>
+  [Test]
+  [Category("Unit")]
+  public void Sv2_NegativeShiftWithNonZeroCode_DecodesAsLibRawDoes()
+    => Assert.DoesNotThrow(() => PhaseOneDecompressor.Decode(_Sv2NegativeShiftRow(1), new ushort[16], 6, true));
+
+  private static byte[] _Sv2NegativeShiftRow(int code) {
+    // Three base bits; a literal cluster; then a cluster with indicator 0 for both channels and one extra bit.
+    var bits = "0000000000000011" + "0000000" + "0000000" + "1" + string.Concat(Enumerable.Repeat(Convert.ToString(1000, 2).PadLeft(14, '0'), 8))
+      + "0000010" + "0000010" + "000" + string.Concat(Enumerable.Repeat(Convert.ToString(code, 2).PadLeft(4, '0'), 8));
+    bits = bits.PadRight((bits.Length + 31) / 32 * 32, '0');
+    return Words(Enumerable.Range(0, bits.Length / 32).Select(i => Convert.ToUInt32(bits.Substring(i * 32, 32), 2)).ToArray());
+  }
+
+  /// <summary>
+  /// Tag 0x402 of every real calibration directory holds a value, not an offset: its length is zero
+  /// and the offset slot carries a time stamp, which points far outside the block.
+  /// </summary>
+  [Test]
+  [Category("Unit")]
+  public void CalibrationEntryHoldingAValue_IsNotTakenForAnOffset() {
+    var file = Fixture(0, calibration: Words([0x49494949, 1, 12, 1, 0, 0x402, 0, 0x4448_7E11]));
+    Assert.That(CameraRawReader.ReadSensor(file).Samples, Is.EqualTo(Expected(0)));
+  }
+
+  /// <summary>
+  /// A development entry reaching past its block is skipped, as LibRaw's bounded reads skip it: the stored
+  /// samples are still returned and nothing outside the block is applied.
+  /// </summary>
+  [Test]
+  [Category("Unit")]
+  public void CalibrationEntryOutsideItsBlock_IsSkipped() {
+    var file = Fixture(0, calibration: Words([0x49494949, 1, 12, 1, 0, 0x41a, 16, 0x4448_7E11]));
+    var sensor = CameraRawReader.ReadSensor(file);
+    Assert.That(sensor.Samples, Is.EqualTo(Expected(0)));
+    Assert.That(sensor.DevelopedSamples, Is.Null);
+  }
+
+  /// <summary>For a back LibRaw reports as RGGB the active area starts on red, so odd margins move the phase at the sensor's origin.</summary>
+  [TestCase(0, 0, new byte[] { 0, 1, 1, 2 })]
+  [TestCase(1, 0, new byte[] { 1, 0, 2, 1 })]
+  [TestCase(0, 1, new byte[] { 1, 2, 0, 1 })]
+  [TestCase(1, 1, new byte[] { 2, 1, 1, 0 })]
+  [Category("Unit")]
+  public void CfaPhase_FollowsTheActiveArea(int left, int top, byte[] pattern) {
+    var file = Fixture(0);
+    void Entry(int index, int value) => BinaryPrimitives.WriteInt32LittleEndian(file.AsSpan(_Base + 20 + index * 16 + 12), value);
+    Entry(2, left);
+    Entry(3, top);
+    Entry(4, _Width - left);
+    Entry(5, _Height - top);
+    var sensor = CameraRawReader.ReadSensor(file);
+    Assert.That(sensor.CfaPattern, Is.EqualTo(pattern));
+    Assert.That(sensor.ColorAt(left, top), Is.Zero);
+  }
+
   // IEEE fixture words are written independently of the reader, with the rows deliberately reversed.
-  private static byte[] Fixture(int format, bool duplicateRows = false) {
+  private static byte[] Fixture(int format, bool duplicateRows = false, byte[]? calibration = null) {
     var tags = new List<(uint Tag, uint Length, uint Value)>();
-    const int count = 11;
+    var count = calibration == null ? 11 : 12;
     var payload = new List<byte>();
     uint Append(byte[] bytes) {
       var offset = (uint)(12 + 8 + count * 16 + payload.Count);
@@ -140,6 +211,8 @@ public sealed class PhaseOneSensorTests {
     Tag(0x21d, 64);
     Block(0x107, Words([0x40000000, 0x3f800000, 0x3fc00000]));
     Tag(0x112, 0x56781234);
+    if (calibration != null)
+      Block(0x110, calibration);
 
     // Keep a fixed number of directory entries for every encoding.
     byte[] data;
@@ -165,7 +238,7 @@ public sealed class PhaseOneSensorTests {
       payload.AddRange(table);
       // All previous out-of-line tags move by the extra directory entry.
       for (var i = 0; i < tags.Count; ++i)
-        if (tags[i].Tag == 0x107)
+        if (tags[i].Tag is 0x107 or 0x110)
           tags[i] = (tags[i].Tag, tags[i].Length, tags[i].Value + 16);
     }
 
