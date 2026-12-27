@@ -63,7 +63,7 @@ public static class ImageFormatDetector {
   /// <summary>Detects image format from file extension via the format registry, with overrides for TIFF-based raw formats.</summary>
   public static ImageFormat DetectFromExtension(FileInfo file) {
     ArgumentNullException.ThrowIfNull(file);
-    var ext = file.Extension.ToLowerInvariant();
+    var ext = _ExtensionOf(file).ToLowerInvariant();
 
     // DNG and CameraRaw share TIFF magic bytes — must be resolved by extension
     return ext switch {
