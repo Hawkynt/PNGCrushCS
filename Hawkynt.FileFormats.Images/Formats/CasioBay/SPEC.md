@@ -1,8 +1,9 @@
 # Casio BAY / headerless Casio raw sensor dumps
 
-Issue #607. This is a read-only format: a raw Bayer capture is not an RGB
-picture and creating a purported camera capture from arbitrary pixels is outside
-the issue's explicit scope. The native `.cam` container is a different format.
+Issue #607. A BAY file holds a native Bayer mosaic. The structured writer
+packs photosite samples for any of the 21 supported layouts. Raster export
+creates a synthetic mosaic in the layout whose active image size matches the
+source. The native `.cam` container is a different format.
 
 ## Provenance
 
@@ -32,7 +33,13 @@ LibRaw. No user-supplied dimensions or arbitrary strides are inferred.
   even-byte stride prescribed by LibRaw. In an EX-ZR100 row the bytes inside
   each three-byte word are reversed before extracting 12-bit samples, and the
   adjacent samples are exchanged. The stored row boundaries are retained.
-- QV-4000: 16-bit big-endian words, six low bits discarded, leaving 10 bits.
+- QV-4000: 16-bit big-endian words with six low bits outside the 10-bit mosaic.
+- Writing an unpacked original retains the unused word bits and the part of
+  each packed row after its last sample. Fresh mosaics use zero in those bits.
+- Raster export applies the inverse sRGB transfer curve, samples each pixel
+  at the color of its CFA site and scales to the model's nominal white point.
+  The masked margins of a synthesized image are zero. Size matching uses
+  the active rectangle and accepts only known camera sizes.
 - The raw sensor contains the entire stored mosaic (including masked margins);
   the developed RGB24 picture uses the table's active rectangle and the shared
   SensorRenderer. The CFA pattern is relative to the stored mosaic; crop parity
@@ -54,15 +61,26 @@ LibRaw. No user-supplied dimensions or arbitrary strides are inferred.
   when read as BAY, then the reader refuses the input before allocating samples.
 - Given a supported capture, when read through the registry and converted
   to PNG, then its developed pixels and active dimensions survive conversion.
-- Given an arbitrary RGB image, when a writer is requested, then BAY is absent
-  from the supported writer list.
+- Given any supported original layout, when decoded and written, then the
+  complete bytes match, including any unused bits. Editing a photosite changes
+  just its bits.
+- Given an RGB input at a known active size, when encoded through the registry,
+  then the byte count, stored dimensions, CFA phase and precision match its
+  native layout. Unsupported image sizes and out-of-range mosaic samples are
+  rejected.
 
 Size-only recognition is necessarily heuristic: an unrelated file of exactly
 the same length may look like a Casio dump, and a damaged sample byte cannot
-be detected. Recognized foreign image signatures take precedence. There is no
+be detected. Recognized foreign image signatures take precedence during
+registry detection. `FromSensorBytes` uses the size table even if the opening
+samples coincide with a foreign signature. There is no
 meaningful one-pixel geometry, multiple frames or metadata round trip.
 
-Synthetic full-size fixtures with nonzero sample patterns will be compared
-against `unprocessed_raw -T` when LibRaw is installed. No real BAY corpus has
+Conformance checks compare the complete sample planes from authored full-size
+fixtures against `unprocessed_raw -T` when LibRaw is installed. LibRaw 0.22.3
+also recovered all stored samples from registry output in all 21 layouts. The
+RGB input was a gradient at each model's active size. Channel values were
+`(13x + 17y + 71) mod 256`, `(3x + 11y + 37) mod 256` and
+`(5x + 23y + 11) mod 256` in red, green and blue order. No real BAY corpus has
 been located; authentic camera output and the extension of every later model
-remain unverified. No writer oracle is claimed.
+remain unverified.

@@ -1,24 +1,30 @@
 # Writer gaps in the image and video registries
 
-Snapshot at commit `6e447eafede136655e851a97daf44c2e5c7dc880`. A probe against
-the compiled registries counted 987 image readers, 263 video decoders and 189
-container demuxers. The lists below account for subsequent GTX, ILDA, NCER and NXV
-registrations. Image and container comparisons use `SupportsWrite` and
-`WritableFormats`. The codec comparison also checks tags and mode constraints
-where decoder and encoder names differ.
+Compiled registry snapshot at `b2757a66` with Casio BAY encoding enabled.
+The probe counted 1016 image readers, 278 video decoder entries and 200
+container demuxers. Image and container comparisons use `SupportsWrite`
+and `WritableFormats`. The codec comparison also checks tags and mode
+constraints where decoder and encoder names differ.
 
-## Image readers without writers (8)
+## Image readers without raster writers (15)
 
 | Registry key | Input needed for equivalent writing |
 | --- | --- |
-| `CasioBay` | Casio Bayer samples and camera layout |
 | `EmbeddedDibPreview` | The enclosing document and its preview resource |
+| `Flir` | Radiometric samples with calibration and capture metadata |
+| `FlirFpf` | Radiometric samples and the camera response profile |
+| `FotomanPixtura` | Original Kodak RADC capture data and an equivalent RADC encoder |
 | `HasselbladFff` | Hasselblad sensor data and calibration |
 | `Ipg` | A collection of source tiles and their file types |
 | `Lytro` | Light-field planes and capture calibration |
+| `MinoltaRd175` | Original three-CCD sensor rows and interpolation metadata |
 | `MrSid` | The raster and the applicable MrSID generation |
+| `PhaseOne` | Sensor samples, calibration blocks and the IIQ or EIP container layout |
 | `QuickTake` | Apple QuickTake sensor data and model-specific coding |
+| `SinarSti` | Original CaptureShop exposures and per-shot data |
+| `SonyArq` | Four-component Sony pixel-shift samples and capture calibration |
 | `Source2Texture` | Source 2 texture resource and its mip levels |
+| `TitleMaker` | The title elements, text and associated image assets |
 
 ## Video codecs with outstanding encoder gaps
 
@@ -40,18 +46,23 @@ where decoder and encoder names differ.
 | Highlander FMV Video | Infocom/Activision PMV |
 | Interspective animation | |
 
-## Demuxers without muxers (39)
+## Demuxers without muxers (38)
 
-The compiled registry on `f481a960` with the Origin FORM/FLIC writer has 200 demuxers.
+The compiled registry has 200 demuxers.
 
 `AlienVirusAni`, `Avx`, `Braw`, `Cfast`, `Cfdf`, `Cfo`, `Clpi`, `CreativeCmv`,
-`Crm`, `Dhav`, `DkAnimation`, `Egg`, `Emblaze`, `Eva`, `Gng15`, `GngAni`, `Hvqm`,
+`Dhav`, `DkAnimation`, `Egg`, `Emblaze`, `Eva`, `Gng15`, `GngAni`, `Hvqm`,
 `Hxvs`, `Ifv`, `IkarionMvi`, `Imv`, `Ingenient`, `Iv8`, `Ksv`, `Kux`, `Lfd`,
 `Lmlm4`, `LuoDat`, `Lvf`, `MagicLanternDiff`, `MgsVp3`, `Mpls`, `MsnwcTcp`, `Mvr`, `Mxg`,
 `Rt4`, `Sma`, `Ty`, `Vid1`.
 
 ## Writer oracle checks
 
+- **Casio BAY.** The writer packs all 21 known native sensor layouts. Repacking
+  preserves masked margins and unused bits. LibRaw recovered every sample from
+  authored examples in all 21 layouts. Raster export selects the model by its
+  active image size.
+  [Casio BAY specification](../Hawkynt.FileFormats.Images/Formats/CasioBay/SPEC.md).
 - **GTX.** The registry writes RGBA8, and the structured writer preserves
   GX2 texture surfaces and mip data. GTX Extractor 5.4 recovered all pixels
   from a generated RGBA8 file. Nine reference files serialize byte-for-byte.

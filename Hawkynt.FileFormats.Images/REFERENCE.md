@@ -7319,7 +7319,7 @@ Implements `IEquatable<CartesMichelinFile>`, `IImageFormatMetadata<CartesMicheli
 
 #### `CasioBayFile`
 
-Implements `IEquatable<CasioBayFile>`, `IImageFormatMetadata<CasioBayFile>`, `IImageFormatReader<CasioBayFile>`, `IImageInfoReader<CasioBayFile>`, `IImageToRawImage<CasioBayFile>`.
+Implements `IEquatable<CasioBayFile>`, `IImageFormatMetadata<CasioBayFile>`, `IImageFormatReader<CasioBayFile>`, `IImageFormatWriter<CasioBayFile>`, `IImageFromRawImage<CasioBayFile>`, `IImageInfoReader<CasioBayFile>`, `IImageToRawImage<CasioBayFile>`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
@@ -7327,9 +7327,12 @@ Implements `IEquatable<CasioBayFile>`, `IImageFormatMetadata<CasioBayFile>`, `II
 | `Model` | `string Model { get; init; }` |  |
 | `Sensor` | `CameraRawSensor Sensor { get; init; }` |  |
 | `Width` | `int Width { get; }` |  |
+| `FromRawImage` | `static CasioBayFile FromRawImage(RawImage image)` |  |
+| `FromSensorBytes` | `static CasioBayFile FromSensorBytes(ReadOnlySpan<byte> data)` |  |
 | `FromSpan` | `static CasioBayFile FromSpan(ReadOnlySpan<byte> data)` |  |
 | `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
 | `ReadImageInfo` | `static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header)` |  |
+| `ToBytes` | `byte[] ToBytes()` |  |
 | `ToRawImage` | `static RawImage ToRawImage(CasioBayFile file)` |  |
 
 ### Namespace `FileFormat.CasioQv`
