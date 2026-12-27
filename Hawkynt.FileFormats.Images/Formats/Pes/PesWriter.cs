@@ -1,6 +1,7 @@
 using System;
 using System.Buffers.Binary;
 using System.IO;
+using FileFormat.Pec;
 
 namespace FileFormat.Pes;
 
@@ -14,12 +15,8 @@ namespace FileFormat.Pes;
 public static class PesWriter {
 
   private const int _PesHeaderSize = 22;
-  private const int _PecHeaderSize = 512;
-  private const int _PecStitchHeaderSize = 16;
-  private const int _PecGraphicSize = 6 * 38;
   private const int _MinimumStep = -2048;
   private const int _MaximumStep = 2047;
-  private const int _MaximumStitchBlockLength = 0x00FF_FFFF;
 
   /// <summary>Writes a canonical minimal PES v1 file.</summary>
   public static byte[] ToBytes(PesFile file) {
@@ -70,12 +67,8 @@ public static class PesWriter {
     stitches.WriteByte(0xFF);
     stitches.WriteByte(0x00);
 
-    var stitchBlockLength = checked(_PecStitchHeaderSize + (int)stitches.Length);
-    if (stitchBlockLength > _MaximumStitchBlockLength)
-      throw new ArgumentException("PES stitch data exceeds the 24-bit PEC block length.", nameof(file));
-
     using var output = new MemoryStream(
-      checked(_PesHeaderSize + _PecHeaderSize + stitchBlockLength + _PecGraphicSize * (file.Blocks.Count + 1)));
+      checked(_PesHeaderSize + PecSection.HeaderSize + PecSection.StitchHeaderSize + (int)stitches.Length + PecSection.IconSize * (file.Blocks.Count + 1)));
 
     output.Write("#PES0001"u8);
 
@@ -84,66 +77,18 @@ public static class PesWriter {
     BinaryPrimitives.WriteUInt32LittleEndian(pesHeaderTail, _PesHeaderSize);
     output.Write(pesHeaderTail);
 
-    var pecHeader = new byte[_PecHeaderSize];
-    pecHeader.AsSpan().Fill(0x20);
-    "LA:Untitled        \r"u8.CopyTo(pecHeader);
-    pecHeader[32] = 0xFF;
-    pecHeader[33] = 0x00;
-    pecHeader[34] = 0x06;
-    pecHeader[35] = 0x26;
-    pecHeader[48] = (byte)(file.Blocks.Count - 1);
-    for (var i = 0; i < file.Blocks.Count; ++i)
-      pecHeader[49 + i] = (byte)file.Blocks[i].ThreadIndex;
-    output.Write(pecHeader);
+    var indices = new byte[file.Blocks.Count];
+    for (var i = 0; i < indices.Length; ++i)
+      indices[i] = (byte)file.Blocks[i].ThreadIndex;
 
-    Span<byte> stitchHeader = stackalloc byte[_PecStitchHeaderSize];
-    stitchHeader.Clear();
-    _WriteUInt24LittleEndian(stitchHeader[2..5], stitchBlockLength);
-    stitchHeader[5] = 0x31;
-    stitchHeader[6] = 0xFF;
-    stitchHeader[7] = 0xF0;
-    BinaryPrimitives.WriteUInt16LittleEndian(stitchHeader[8..10], (ushort)width);
-    BinaryPrimitives.WriteUInt16LittleEndian(stitchHeader[10..12], (ushort)height);
-    BinaryPrimitives.WriteUInt16LittleEndian(stitchHeader[12..14], 0x01E0);
-    BinaryPrimitives.WriteUInt16LittleEndian(stitchHeader[14..16], 0x01B0);
-    output.Write(stitchHeader);
+    // The previews are advisory: the conventional blank PEC icon, once for the design and once per
+    // colour block.
+    var icons = new byte[file.Blocks.Count + 1][];
+    for (var i = 0; i < icons.Length; ++i)
+      icons[i] = PecSection.BlankIcon();
 
-    stitches.Position = 0;
-    stitches.CopyTo(output);
-
-    // The previews are advisory. The conventional blank PEC preview is a rounded rectangular
-    // frame; repeat it once for the design and once per colour block.
-    var blankGraphic = _CreateBlankGraphic();
-    for (var i = 0; i <= file.Blocks.Count; ++i)
-      output.Write(blankGraphic);
-
+    PecSection.Write(output, "Untitled", indices, stitches.ToArray(), (int)width, (int)height, icons);
     return output.ToArray();
-  }
-
-  private static byte[] _CreateBlankGraphic() {
-    const int stride = 6;
-    const int height = 38;
-    var result = new byte[stride * height];
-
-    void Mark(byte[] graphic, int x, int y)
-      => graphic[y * stride + (x >> 3)] |= (byte)(1 << (x & 7));
-
-    for (var x = 4; x <= 43; ++x) {
-      Mark(result, x, 1);
-      Mark(result, x, 36);
-    }
-
-    foreach (var (y, left, right) in new[] { (2, 3, 44), (3, 2, 45), (34, 2, 45), (35, 3, 44) }) {
-      Mark(result, left, y);
-      Mark(result, right, y);
-    }
-
-    for (var y = 4; y <= 33; ++y) {
-      Mark(result, 1, y);
-      Mark(result, 46, y);
-    }
-
-    return result;
   }
 
   private static void _WriteMove(Stream stream, ref int currentX, ref int currentY, int targetX, int targetY, bool jump) {
@@ -173,12 +118,6 @@ public static class PesWriter {
     var encoded = value & 0x0FFF;
     stream.WriteByte((byte)(0x80 | (jump ? 0x10 : 0x00) | ((encoded >> 8) & 0x0F)));
     stream.WriteByte((byte)encoded);
-  }
-
-  private static void _WriteUInt24LittleEndian(Span<byte> destination, int value) {
-    destination[0] = (byte)value;
-    destination[1] = (byte)(value >> 8);
-    destination[2] = (byte)(value >> 16);
   }
 
   private static (int MinX, int MinY, int MaxX, int MaxY) _Bounds(PesFile file) {
