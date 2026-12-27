@@ -88,4 +88,20 @@ public sealed class QoiReaderTests {
 
     return QoiWriter.ToBytes(file);
   }
+
+  [Test]
+  [Category("Unit")]
+  public void FromBytes_MorePixelsThanTheStreamCanHold_IsRefusedBeforeAllocating() {
+    // Two bytes of data: 124 pixels at most, which one flipped bit in the width turns into millions.
+    byte[] data = [
+      (byte)'q', (byte)'o', (byte)'i', (byte)'f', 0, 0, 0, 62, 0, 0, 0, 2, 4, 0,
+      0xFD, 0xFD, 0, 0, 0, 0, 0, 0, 0, 1,
+    ];
+    Assert.That(QoiReader.FromBytes(data).PixelData, Has.Length.EqualTo(62 * 2 * 4));
+
+    data[4] = 0x02;
+    var before = GC.GetAllocatedBytesForCurrentThread();
+    Assert.Throws<InvalidDataException>(() => QoiReader.FromBytes(data));
+    Assert.That(GC.GetAllocatedBytesForCurrentThread() - before, Is.LessThan(1 << 20));
+  }
 }

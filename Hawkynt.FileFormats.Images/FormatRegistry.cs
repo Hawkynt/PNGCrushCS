@@ -370,7 +370,7 @@ public static class FormatRegistry {
     }
     if (candidates == null) {
       var byMagic = DetectFromStream(fs);
-      return byMagic != ImageFormat.Unknown ? _Refine(byMagic, fs) : DetectFromExtension(file.Extension);
+      return byMagic != ImageFormat.Unknown ? _Refine(byMagic, fs) : DetectFromExtension(extension);
     }
 
     var byContent = SharedExtensionDetection.Detect(fs, candidates, 64, _MagicMatch, ImageFormat.Unknown);

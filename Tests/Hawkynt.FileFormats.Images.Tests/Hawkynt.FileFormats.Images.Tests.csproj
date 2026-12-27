@@ -35,6 +35,14 @@
     <ProjectReference Include="..\..\Compression.Core\Compression.Core.csproj" />
   </ItemGroup>
 
+  <!-- Real console fonts from monobit's tests, and what Deark draws of fonts named by content hash. -->
+  <ItemGroup>
+    <None Include="Formats\PcScreenFont\Fixtures\*.*">
+      <Link>PcScreenFontFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- BPG files libbpg's bpgenc wrote; the tests hold the hash of what libbpg decodes each to. -->
   <ItemGroup>
     <None Include="Formats\Bpg\Fixtures\*.bpg">
