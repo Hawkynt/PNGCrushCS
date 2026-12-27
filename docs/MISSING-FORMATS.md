@@ -36,11 +36,11 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 | Category | Tracking issue | Images | Codecs | Containers | Encoders | Total |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | [Modern & standard still-image codecs](#modern--standard-still-image-codecs) | [#513](https://github.com/Hawkynt/PNGCrushCS/issues/513) | 32 | 0 | 0 | 0 | 32 |
-| [Camera RAW & sensor data](#camera-raw--sensor-data) | [#514](https://github.com/Hawkynt/PNGCrushCS/issues/514) | 9 | 0 | 0 | 0 | 9 |
+| [Camera RAW & sensor data](#camera-raw--sensor-data) | [#514](https://github.com/Hawkynt/PNGCrushCS/issues/514) | 5 | 0 | 0 | 0 | 5 |
 | [Geospatial & remote sensing](#geospatial--remote-sensing) | [#515](https://github.com/Hawkynt/PNGCrushCS/issues/515) | 82 | 0 | 0 | 0 | 82 |
 | [Medical & scientific imaging](#medical--scientific-imaging) | [#516](https://github.com/Hawkynt/PNGCrushCS/issues/516) | 34 | 0 | 0 | 0 | 34 |
 | [GPU textures & game assets](#gpu-textures--game-assets) | [#517](https://github.com/Hawkynt/PNGCrushCS/issues/517) | 2 | 0 | 0 | 0 | 2 |
-| [Retro computer & legacy platforms](#retro-computer--legacy-platforms) | [#518](https://github.com/Hawkynt/PNGCrushCS/issues/518) | 86 | 0 | 0 | 0 | 86 |
+| [Retro computer & legacy platforms](#retro-computer--legacy-platforms) | [#518](https://github.com/Hawkynt/PNGCrushCS/issues/518) | 83 | 0 | 0 | 0 | 83 |
 | [Vector, document & print](#vector-document--print) | [#519](https://github.com/Hawkynt/PNGCrushCS/issues/519) | 89 | 0 | 0 | 0 | 89 |
 | [Fonts, text-mode & teletext](#fonts-text-mode--teletext) | [#520](https://github.com/Hawkynt/PNGCrushCS/issues/520) | 59 | 0 | 0 | 0 | 59 |
 | [Editor & application native](#editor--application-native) | [#521](https://github.com/Hawkynt/PNGCrushCS/issues/521) | 49 | 0 | 0 | 0 | 49 |
@@ -52,7 +52,7 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 2 | 0 | 0 | 2 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 4 | 5 | 0 | 9 |
 | [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 1 | 0 | 1 |
-| **All** | | **461** | **74** | **185** | **0** | **720** |
+| **All** | | **454** | **74** | **185** | **0** | **713** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -102,9 +102,6 @@ Digital still/cinema camera raw, scanner raw, thermal and light-field captures. 
 | Format | Kind | Extensions / ids | Needs | Status | Priority | Issue |
 | --- | --- | --- | --- | --- | --- | --- |
 | GoPro GPR (VC-5 raw) | Image | `.gpr` | read + write | partial, [GoPro SDK verifies aligned and padded RGGB and GBRG output](../Hawkynt.FileFormats.Images/Formats/Gpr/SPEC.md#gopro-reference-comparison) | medium | [#598](https://github.com/Hawkynt/PNGCrushCS/issues/598) |
-| Cintel RAW (CRI) | Image | `.cri` | read + write | missing | low | [#608](https://github.com/Hawkynt/PNGCrushCS/issues/608) |
-| FLIR radiometric thermal images (FFF records, radiometric JPEG, FPF) | Image | `.jpg`, `.fff`, `.fpf`, `.seq`, `.csq` | read + write | missing | low | [#609](https://github.com/Hawkynt/PNGCrushCS/issues/609) |
-| KOLOR Raw (KRO) | Image | `.kro` | read + write | missing | low | [#611](https://github.com/Hawkynt/PNGCrushCS/issues/611) |
 | Logitech Fotoman PXN | Image | `.pxn` | read + write | partial | low | [#612](https://github.com/Hawkynt/PNGCrushCS/issues/612) |
 | Lytro light field (LFP/LFR) | Image | `.lfp`, `.lfr` | read | partial | low | [#613](https://github.com/Hawkynt/PNGCrushCS/issues/613) |
 | Rawzor compressed raw (RWZ) | Image | `.rwz` | read + write | missing, [SDK-verified header and metadata](RAWZOR-SPEC.md) | low | [#615](https://github.com/Hawkynt/PNGCrushCS/issues/615) |
@@ -329,12 +326,9 @@ GPU/console texture containers, game sprites and engine assets. Tracked in [#517
 | Sinclair QL screen dump | Image | `.scr` | read + write | missing | low | [#864](https://github.com/Hawkynt/PNGCrushCS/issues/864) |
 | Spectrum 512 Anispec (Atari ST animation) | Image | `.sps` | read + write | missing | low | [#866](https://github.com/Hawkynt/PNGCrushCS/issues/866) |
 | SprEd sprite (Atari 8-bit .spr) | Image | `.spr` | read + write | missing | low | [#867](https://github.com/Hawkynt/PNGCrushCS/issues/867) |
-| Sprite Master (SPR + ARY) | Image | `.spr`, `.ary` | read + write | missing | low | [#868](https://github.com/Hawkynt/PNGCrushCS/issues/868) |
-| STOS memory banks and Picture Packer (Atari ST) | Image | `.mbk`, `.mbs`, `.pp1`, `.pp2`, `.pp3`, `.daj` | read + write | missing | low | [#869](https://github.com/Hawkynt/PNGCrushCS/issues/869) |
+| STOS memory banks and Picture Packer (Atari ST) | Image | `.mbk`, `.mbs`, `.pp1`, `.pp2`, `.pp3`, `.daj` | read + write | partial (.mbs bank sets refused) | low | [#869](https://github.com/Hawkynt/PNGCrushCS/issues/869) |
 | Tandyvision image (.vga) | Image | `.vga` | read + write | missing | low | [#870](https://github.com/Hawkynt/PNGCrushCS/issues/870) |
-| TealPaint (Palm OS) | Image | `.pdb` | read + write | missing | low | [#871](https://github.com/Hawkynt/PNGCrushCS/issues/871) |
 | TelePaint / Splash graphics (.ss, .st) | Image | `.ss`, `.st` | read + write | missing | low | [#872](https://github.com/Hawkynt/PNGCrushCS/issues/872) |
-| Title-Maker self-displaying EXE | Image | `.exe` | read + write | missing | low | [#874](https://github.com/Hawkynt/PNGCrushCS/issues/874) |
 | True Colour Sprites (Atari Falcon .trs) | Image | `.trs` | read + write | missing | low | [#875](https://github.com/Hawkynt/PNGCrushCS/issues/875) |
 | VEGX | Image | `.vegx` | read + write | missing | low | [#876](https://github.com/Hawkynt/PNGCrushCS/issues/876) |
 | VGAPaint 386 animation (VAN) and self-displaying COM/PCX programs | Image | `.van`, `.com`, `.exe` | read + write | missing | low | [#877](https://github.com/Hawkynt/PNGCrushCS/issues/877) |

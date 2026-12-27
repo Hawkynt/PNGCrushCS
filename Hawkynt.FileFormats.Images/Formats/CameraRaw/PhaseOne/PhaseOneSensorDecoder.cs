@@ -120,14 +120,7 @@ internal static class PhaseOneSensorDecoder {
       throw new InvalidDataException("Invalid Phase One black level or quadrant split.");
 
     var model = directory.String(0x301);
-    // The active area starts on a red filter in every back, so its margins alone decide the phase at the
-    // sensor's origin (LibRaw agrees for the H 25, P20+, P30, P65+, IQ140 and IQ3 100MP).
-    byte[] pattern = ((top & 1) << 1 | left & 1) switch {
-      0 => [0, 1, 1, 2],
-      1 => [1, 0, 2, 1],
-      2 => [1, 2, 0, 1],
-      _ => [2, 1, 1, 0],
-    };
+    var pattern = Pattern(model, height, left, top);
     float[]? balance = null;
     if (directory.Has(0x107)) {
       var wb = directory.Block(0x107);
@@ -179,21 +172,26 @@ internal static class PhaseOneSensorDecoder {
         samples = new ushort[pixels];
         for (var i = 0; i < height; ++i) {
           var (offset, row) = rows[i];
-          var end = i + 1 == height ? raw.Length : rows[i + 1].Offset;
-          if (end <= offset)
-            throw new InvalidDataException("Duplicate Phase One row offset.");
-          PhaseOneDecompressor.Decode(raw.Slice(offset, end - offset), samples.AsSpan(row * width, width), format, directory.LittleEndian);
+          // LibRaw reads IIQ L, S and L16 rows on from their offset as far as the bits go; Sv2 rows end where the next starts.
+          var bytes = format == 6 ? raw[offset..(i + 1 == height ? raw.Length : rows[i + 1].Offset)] : raw[offset..];
+          PhaseOneDecompressor.Decode(bytes, samples.AsSpan(row * width, width), format, directory.LittleEndian);
         }
       }
       rowBlack = directory.BlackTable(0x223, height);
       columnBlack = directory.BlackTable(0x225, width);
-      if (directory.Has(0x110))
-        calibrated = PhaseOneCalibration.Apply(directory.Block(0x110), samples, width, height, pattern, splitColumn, splitRow, black, rowBlack, columnBlack);
+      // The calibration only develops the picture: a block this reader cannot follow leaves the samples as decoded.
+      if (directory.Has(0x110) && directory.Offset(0x110) is { } meta)
+        try {
+          calibrated = PhaseOneCalibration.Apply(data.AsSpan(meta), samples, width, height, pattern.Length == 0 ? [0, 0, 0, 0] : pattern, splitColumn, splitRow, black, rowBlack, columnBlack);
+        } catch (Exception ex) when (ex is InvalidDataException or IndexOutOfRangeException or ArgumentOutOfRangeException or OverflowException) {
+          calibrated = null;
+        }
     }
 
     return (new() {
-      Width = width, Height = height, BitsPerSample = format is 3 or 5 or 6 ? 14 : 16,
-      Samples = samples, CfaWidth = 2, CfaHeight = 2, CfaPattern = pattern,
+      // IIQ L, S and Sv2 store fourteen bits but LibRaw scales them by four, so the samples span sixteen.
+      Width = width, Height = height, BitsPerSample = 16,
+      Samples = samples, CfaWidth = pattern.Length == 0 ? 0 : 2, CfaHeight = pattern.Length == 0 ? 0 : 2, CfaPattern = pattern,
       CropLeft = left, CropTop = top, CropWidth = cropWidth, CropHeight = cropHeight,
       BlackLevels = [black], WhiteLevel = format is 3 or 5 or 6 ? 65532 : 65535,
       WhiteBalance = balance, Codec = codec, DevelopedSamples = calibrated,
@@ -201,6 +199,32 @@ internal static class PhaseOneSensorDecoder {
       PhaseOneColumnBlack = columnBlack,
       PhaseOneSplitColumn = splitColumn, PhaseOneSplitRow = splitRow,
     }, model);
+  }
+
+  /// <summary>
+  /// The filter colours over absolute sensor positions. LibRaw 0.22 reports GBRG for the P 20, P 25, H 20 and H 25 backs,
+  /// GRBG for the P 30 and P 45 and RGGB for every other back, all relative to the active area, so the phase moves with
+  /// an odd margin. Without a model tag LibRaw names the back by its raw height (4128 H 20, 5488 H 25). A model tag
+  /// mentioning Achromatic marks a back without a filter, as in LibRaw's normalize_model.
+  /// </summary>
+  internal static byte[] Pattern(string model, int rawHeight, int left, int top) {
+    static bool Is(string model, string series) {
+      var compact = model.Replace(" ", string.Empty, StringComparison.Ordinal);
+      return compact.StartsWith(series, StringComparison.OrdinalIgnoreCase);
+    }
+
+    if (model.Contains("Achromatic", StringComparison.Ordinal))
+      return [];
+    if (model.Length == 0)
+      model = rawHeight switch { 4128 => "H 20", 5488 => "H 25", _ => model };
+    byte[] visible = Is(model, "P20") || Is(model, "P25") || Is(model, "H20") || Is(model, "H25") ? [1, 2, 0, 1]
+      : Is(model, "P30") || Is(model, "P45") ? [1, 0, 2, 1]
+      : [0, 1, 1, 2];
+    var result = new byte[4];
+    for (var y = 0; y < 2; ++y)
+      for (var x = 0; x < 2; ++x)
+        result[y * 2 + x] = visible[((y + top) & 1) * 2 + ((x + left) & 1)];
+    return result;
   }
 
   private sealed class Directory {
@@ -253,6 +277,14 @@ internal static class PhaseOneSensorDecoder {
       if (!this._tags.TryGetValue(tag, out var item) || item.Length == 0)
         throw new InvalidDataException($"Missing Phase One block {tag:X}.");
       return this._data.AsSpan(this._Range(item.Value, item.Length), (int)item.Length);
+    }
+
+    /// <summary>The file offset a block tag points at, or null where it lies outside the file.</summary>
+    public int? Offset(uint tag) {
+      if (!this._tags.TryGetValue(tag, out var item))
+        return null;
+      var at = this._base + (long)item.Value;
+      return at < this._data.Length ? (int)at : null;
     }
 
     public ReadOnlySpan<byte> Inline(uint tag) => this._tags.TryGetValue(tag, out var item)

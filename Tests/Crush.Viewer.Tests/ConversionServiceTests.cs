@@ -364,6 +364,46 @@ public sealed class ConversionServiceTests {
     Assert.That(FormatRegistry.Read(destination.GetFiles("*.png").Single())!.ToRgb24(), Is.EqualTo(expected));
   }
 
+  [TestCase(false)]
+  [TestCase(true)]
+  public void ConvertBatch_PngToKroAndBackThroughPngAndTiff_KeepsEveryPixel(bool alpha) {
+    using var scratch = new ScratchFolder("batch-kro");
+    var source = scratch.Sub("in");
+    var middle = scratch.Sub("kro");
+    var destination = scratch.Sub("out");
+
+    var picture = ViewerTestPictures.Flat(37, 23, 0, 0, 0);
+    for (var y = 0; y < picture.Height; ++y)
+    for (var x = 0; x < picture.Width; ++x) {
+      var at = (y * picture.Width + x) * 4;
+      picture.PixelData[at] = (byte)(x * 7);
+      picture.PixelData[at + 1] = (byte)(y * 11);
+      picture.PixelData[at + 2] = (byte)(x ^ y);
+      picture.PixelData[at + 3] = alpha ? (byte)(255 - x - y) : (byte)255;
+    }
+
+    var png = new FileInfo(Path.Combine(source.FullName, "scene.png"));
+    Assert.That(FormatRegistry.Write(picture, ImageFormat.Png, png), Is.True);
+
+    var toKro = ConversionService.ConvertBatch([png], FormatRegistry.GetEntry(ImageFormat.Kro)!, middle, overwrite: true);
+    Assert.That(toKro.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
+    var kro = middle.GetFiles("*.kro").Single();
+    Assert.That(FormatRegistry.DetectFromFile(kro), Is.EqualTo(ImageFormat.Kro));
+
+    foreach (var target in new[] { ImageFormat.Png, ImageFormat.Tiff }) {
+      var results = ConversionService.ConvertBatch([kro], FormatRegistry.GetEntry(target)!, destination, overwrite: true);
+      Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
+    }
+
+    var expected = picture.ToRgba32();
+    Assert.That(FormatRegistry.Read(kro)!.ToRgba32(), Is.EqualTo(expected));
+    Assert.That(FormatRegistry.Read(destination.GetFiles("*.png").Single())!.ToRgba32(), Is.EqualTo(expected));
+
+    // The registry's TIFF writer keeps no alpha, so TIFF is held to what it keeps of the original picture.
+    var direct = FormatRegistry.Read(FormatRegistry.Write(picture, ImageFormat.Tiff)!)!.ToRgba32();
+    Assert.That(FormatRegistry.Read(destination.GetFiles("*.tif*").Single())!.ToRgba32(), Is.EqualTo(direct));
+  }
+
   [Test]
   public void ConvertBatch_KodakDcsTiffToPng_DevelopsTheSensorNotTheTiff() {
     using var scratch = new ScratchFolder("batch-kodak");
@@ -414,6 +454,174 @@ public sealed class ConversionServiceTests {
     var png = FormatRegistry.Read(destination.GetFiles("*.png").Single())!;
     Assert.That((png.Width, png.Height), Is.EqualTo((width - 4, height)));
     Assert.That(png.ToRgb24(), Is.EqualTo(developed.ToRgb24()));
+  }
+
+  [Test]
+  public void ConvertBatch_PngToTealPaintAndBack_KeepsEveryPaletteColour() {
+    using var scratch = new ScratchFolder("batch-tealpaint");
+    var source = scratch.Sub("in");
+    var middle = scratch.Sub("pdb");
+    var destination = scratch.Sub("out");
+
+    // Colours of the Palm 256-colour palette TealPaint stores, over more than one 160 × 160 tile.
+    var picture = ViewerTestPictures.Flat(203, 171, 0, 0, 0);
+    var palette = FileFormat.TealPaint.TealPaintPalette.Rgb;
+    for (var p = 0; p < picture.Width * picture.Height; ++p) {
+      var index = (p * 7 + p / picture.Width) % 230;
+      picture.PixelData[p * 4] = palette[index * 3 + 2];
+      picture.PixelData[p * 4 + 1] = palette[index * 3 + 1];
+      picture.PixelData[p * 4 + 2] = palette[index * 3];
+    }
+
+    var png = new FileInfo(Path.Combine(source.FullName, "scene.png"));
+    Assert.That(FormatRegistry.Write(picture, ImageFormat.Png, png), Is.True);
+
+    var toPdb = ConversionService.ConvertBatch([png], FormatRegistry.GetEntry(ImageFormat.TealPaint)!, middle, overwrite: true);
+    Assert.That(toPdb.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
+    var pdb = middle.GetFiles("*.pdb").Single();
+    Assert.That(FormatRegistry.DetectFromFile(pdb), Is.EqualTo(ImageFormat.TealPaint));
+
+    var toPng = ConversionService.ConvertBatch([pdb], FormatRegistry.GetEntry(ImageFormat.Png)!, destination, overwrite: true);
+    Assert.That(toPng.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
+    Assert.That(FormatRegistry.Read(destination.GetFiles("*.png").Single())!.ToRgb24(), Is.EqualTo(picture.ToRgb24()));
+  }
+
+  [Test]
+  public void ConvertBatch_PngToSpriteMasterAndBack_KeepsEveryColourThroughItsPalette() {
+    using var scratch = new ScratchFolder("batch-spritemaster");
+    var source = scratch.Sub("in");
+    var middle = scratch.Sub("spr");
+    var destination = scratch.Sub("out");
+
+    // Bands of six-bit VGA colours, so the run-length coding has runs to find and the .ARY palette has to carry them.
+    var picture = ViewerTestPictures.Flat(97, 43, 0, 0, 0);
+    for (var p = 0; p < picture.Width * picture.Height; ++p) {
+      var band = p / picture.Width / 4 + p % picture.Width / 20;
+      picture.PixelData[p * 4] = (byte)(band * 4 % 64 * 4);
+      picture.PixelData[p * 4 + 1] = (byte)(band * 9 % 64 * 4);
+      picture.PixelData[p * 4 + 2] = (byte)(252 - band * 4);
+    }
+
+    var png = new FileInfo(Path.Combine(source.FullName, "sprite.png"));
+    Assert.That(FormatRegistry.Write(picture, ImageFormat.Png, png), Is.True);
+
+    var toSpr = ConversionService.ConvertBatch([png], FormatRegistry.GetEntry(ImageFormat.SpriteMaster)!, middle, overwrite: true);
+    Assert.That(toSpr.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
+    var spr = middle.GetFiles("*.spr").Single();
+    Assert.That(middle.GetFiles("*.ary"), Has.Length.EqualTo(1));
+    Assert.That(FormatRegistry.DetectFromFile(spr), Is.EqualTo(ImageFormat.SpriteMaster));
+    Assert.That(File.ReadAllBytes(spr.FullName)[0], Is.Not.Zero, "banded art is written compressed");
+
+    var toPng = ConversionService.ConvertBatch([spr], FormatRegistry.GetEntry(ImageFormat.Png)!, destination, overwrite: true);
+    Assert.That(toPng.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
+    var restored = FormatRegistry.Read(destination.GetFiles("*.png").Single())!.ToRgb24();
+    var expected = picture.ToRgb24();
+    for (var i = 0; i < expected.Length; ++i)
+      expected[i] = (byte)((expected[i] & 0xFC) | (expected[i] >> 6));
+    Assert.That(restored, Is.EqualTo(expected));
+  }
+
+  [TestCase(ImageFormat.StosPp1, "*.pp1", 16)]
+  [TestCase(ImageFormat.StosPp3, "*.pp3", 2)]
+  [TestCase(ImageFormat.StosDaj, "*.daj", 4)]
+  public void ConvertBatch_PngToPicturePackerAndBack_KeepsEveryPixel(ImageFormat format, string pattern, int colors) {
+    using var scratch = new ScratchFolder("batch-stos-pp");
+    var source = scratch.Sub("in");
+    var middle = scratch.Sub("pp");
+    var destination = scratch.Sub("out");
+
+    // Colours on the ST's 512-colour grid, as many as the layout holds, over a full 320 × 200 screen.
+    ReadOnlySpan<byte> levels = [0, 36, 73, 109, 146, 182, 219, 255];
+    var picture = ViewerTestPictures.Flat(320, 200, 0, 0, 0);
+    for (var p = 0; p < 320 * 200; ++p) {
+      var c = (p % 320 / 9 + p / 320 / 7) % colors;
+      var grey = colors == 2;
+      picture.PixelData[p * 4] = grey ? (byte)(c * 255) : levels[c * 5 % 8];
+      picture.PixelData[p * 4 + 1] = grey ? (byte)(c * 255) : levels[c * 3 % 8];
+      picture.PixelData[p * 4 + 2] = grey ? (byte)(c * 255) : levels[c / 2 % 8];
+    }
+
+    var png = new FileInfo(Path.Combine(source.FullName, "screen.png"));
+    Assert.That(FormatRegistry.Write(picture, ImageFormat.Png, png), Is.True);
+
+    var toPp = ConversionService.ConvertBatch([png], FormatRegistry.GetEntry(format)!, middle, overwrite: true);
+    Assert.That(toPp.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
+    var packed = middle.GetFiles(pattern).Single();
+    Assert.That(FormatRegistry.DetectFromFile(packed), Is.EqualTo(format));
+
+    var toPng = ConversionService.ConvertBatch([packed], FormatRegistry.GetEntry(ImageFormat.Png)!, destination, overwrite: true);
+    Assert.That(toPng.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
+    Assert.That(FormatRegistry.Read(destination.GetFiles("*.png").Single())!.ToRgb24(), Is.EqualTo(picture.ToRgb24()));
+  }
+
+  [Test]
+  public void ConvertBatch_PngToStosSpriteBankAndBack_KeepsColoursAndTransparency() {
+    using var scratch = new ScratchFolder("batch-stos-mbk");
+    var source = scratch.Sub("in");
+    var middle = scratch.Sub("mbk");
+    var destination = scratch.Sub("out");
+
+    ReadOnlySpan<byte> levels = [0, 36, 73, 109, 146, 182, 219, 255];
+    var picture = ViewerTestPictures.Flat(48, 30, 0, 0, 0);
+    for (var p = 0; p < 48 * 30; ++p) {
+      // Four reds by four greens: the sixteen colours a low-resolution sprite bank holds.
+      picture.PixelData[p * 4] = levels[p % 48 / 12 * 2];
+      picture.PixelData[p * 4 + 1] = levels[p / 48 / 8 * 2 + 1];
+      picture.PixelData[p * 4 + 3] = (byte)((p % 48 + p / 48) % 5 == 0 ? 0 : 255);
+    }
+
+    var png = new FileInfo(Path.Combine(source.FullName, "sprite.png"));
+    Assert.That(FormatRegistry.Write(picture, ImageFormat.Png, png), Is.True);
+
+    var toMbk = ConversionService.ConvertBatch([png], FormatRegistry.GetEntry(ImageFormat.StosBank)!, middle, overwrite: true);
+    Assert.That(toMbk.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
+    var mbk = middle.GetFiles("*.mbk").Single();
+    Assert.That(FormatRegistry.DetectFromFile(mbk), Is.EqualTo(ImageFormat.StosBank));
+
+    var toPng = ConversionService.ConvertBatch([mbk], FormatRegistry.GetEntry(ImageFormat.Png)!, destination, overwrite: true);
+    Assert.That(toPng.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
+    var restored = FormatRegistry.Read(destination.GetFiles("*.png").Single())!.ToRgba32();
+    var expected = picture.ToRgba32();
+    for (var p = 0; p < 48 * 30; ++p) {
+      Assert.That(restored[p * 4 + 3], Is.EqualTo(expected[p * 4 + 3]), $"alpha of pixel {p}");
+      if (expected[p * 4 + 3] != 0)
+        Assert.That(restored.AsSpan(p * 4, 3).ToArray(), Is.EqualTo(expected.AsSpan(p * 4, 3).ToArray()), $"colour of pixel {p}");
+    }
+  }
+
+  [Test]
+  public void ConvertBatch_FlirThermalFrameToPng_KeepsTheSensorCounts() {
+    using var scratch = new ScratchFolder("batch-flir");
+    var source = scratch.Sub("in");
+    var destination = scratch.Sub("out");
+
+    // One FFF frame: header, a directory of one raw data record, the record (byte-order mark 2, 5×3, counts).
+    const int width = 5, height = 3;
+    var file = new byte[0x40 + 0x20 + 0x20 + width * height * 2];
+    "FFF\0"u8.CopyTo(file);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(0x14), 100);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(0x18), 0x40);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(0x1C), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(0x40), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(0x42), 2);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(0x4C), 0x60);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(0x50), 0x20 + width * height * 2);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(0x60), 2);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(0x62), width);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(0x64), height);
+    for (var i = 0; i < width * height; ++i)
+      System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(0x80 + 2 * i), (ushort)(15000 + 97 * i));
+    var thermal = new FileInfo(Path.Combine(source.FullName, "frame.fff"));
+    File.WriteAllBytes(thermal.FullName, file);
+
+    Assert.That(FormatRegistry.DetectFromFile(thermal), Is.EqualTo(ImageFormat.Flir));
+    var results = ConversionService.ConvertBatch([thermal], FormatRegistry.GetEntry(ImageFormat.Png)!, destination, overwrite: true);
+    Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
+
+    var png = FormatRegistry.Read(destination.GetFiles("*.png").Single())!;
+    Assert.That((png.Width, png.Height, png.Format), Is.EqualTo((width, height, FileFormat.Core.PixelFormat.Gray16)));
+    var counts = Enumerable.Range(0, width * height).Select(i => (png.PixelData[2 * i] << 8) | png.PixelData[2 * i + 1]);
+    Assert.That(counts, Is.EqualTo(Enumerable.Range(0, width * height).Select(i => 15000 + 97 * i)));
   }
 
   [Test]
