@@ -365,6 +365,39 @@ public sealed class ConversionServiceTests {
   }
 
   [Test]
+  public void ConvertBatch_DtedToAndFromPngTiffAndJpeg() {
+    using var scratch = new ScratchFolder("batch-dted");
+    var cellEntry = FormatRegistry.GetEntry(ImageFormat.Dted)!;
+    Assert.That(FormatRegistry.SupportedWriteFormats, Does.Contain(cellEntry));
+
+    // Given a real cell, which opens as a grey picture of its heights.
+    var cell = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", "n43.dt0"));
+    var heights = FormatRegistry.Read(cell)!;
+    Assert.That((heights.Width, heights.Height), Is.EqualTo((121, 121)));
+
+    foreach (var format in new[] { ImageFormat.Png, ImageFormat.Tiff, ImageFormat.Jpeg }) {
+      // When it is converted to a picture, then the picture shows the cell.
+      var target = scratch.Sub("to-" + format);
+      var results = ConversionService.ConvertBatch([cell], FormatRegistry.GetEntry(format)!, target, overwrite: true);
+      Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var picture = target.GetFiles().Single();
+      if (format != ImageFormat.Jpeg)
+        Assert.That(FormatRegistry.Read(picture)!.ToRgb24(), Is.EqualTo(heights.ToRgb24()), format.ToString());
+
+      // And when that picture is converted to a cell, then the cell draws the same picture.
+      var cells = scratch.Sub("from-" + format);
+      var back = ConversionService.ConvertBatch([picture], cellEntry, cells, overwrite: true);
+      Assert.That(back.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var written = cells.GetFiles("*.dt0").Single();
+      Assert.That(FormatRegistry.DetectFromFile(written), Is.EqualTo(ImageFormat.Dted));
+      var again = FormatRegistry.Read(written)!;
+      Assert.That((again.Width, again.Height), Is.EqualTo((121, 121)));
+      if (format != ImageFormat.Jpeg)
+        Assert.That(again.ToRgb24(), Is.EqualTo(heights.ToRgb24()), format.ToString());
+    }
+  }
+
+  [Test]
   public void ConvertBatch_ArcInfoAsciiGridToAndFromPngTiffAndJpeg() {
     using var scratch = new ScratchFolder("batch-aaigrid");
     var gridEntry = FormatRegistry.GetEntry(ImageFormat.ArcInfoAsciiGrid)!;

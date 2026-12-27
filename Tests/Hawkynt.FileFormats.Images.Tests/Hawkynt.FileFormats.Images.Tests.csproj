@@ -51,6 +51,14 @@
     </None>
   </ItemGroup>
 
+  <!-- DTED cells from GDAL's tests, from GDAL and from this package's writer, with what GDAL decodes from each. -->
+  <ItemGroup>
+    <None Include="Formats\Dted\Fixtures\*.*" Exclude="Formats\Dted\Fixtures\*.py">
+      <Link>DtedFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- Arc/Info ASCII grids from GDAL's tests and from this package's writer, with what GDAL decodes from each. -->
   <ItemGroup>
     <None Include="Formats\ArcInfoAsciiGrid\Fixtures\*.*" Exclude="Formats\ArcInfoAsciiGrid\Fixtures\*.py">
