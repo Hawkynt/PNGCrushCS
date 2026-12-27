@@ -22,6 +22,20 @@
     <ProjectReference Include="..\..\Hawkynt.ColorProcessing.Adapter\Hawkynt.ColorProcessing.Adapter.csproj" />
   </ItemGroup>
 
+  <!-- A real BDF font with glyphs at negative offsets, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\BdfFont\Fixtures\symb08.bdf" Link="Fixtures\symb08.bdf">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- The same font compiled for X11, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\PcfFont\Fixtures\symb08.pcf" Link="Fixtures\symb08.pcf">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- A real Linux console font with a Unicode table, shared from the format tests. -->
   <ItemGroup>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\PcScreenFont\Fixtures\4x6.psfu" Link="Fixtures\4x6.psfu">

@@ -35,6 +35,22 @@
     <ProjectReference Include="..\..\Compression.Core\Compression.Core.csproj" />
   </ItemGroup>
 
+  <!-- Real BDF fonts, and what Pillow and FreeType draw of fonts named by content hash. -->
+  <ItemGroup>
+    <None Include="Formats\BdfFont\Fixtures\*.*">
+      <Link>BdfFontFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- Compiled X11 fonts, what FreeType draws of fonts named by content hash, and what bdftopcf writes. -->
+  <ItemGroup>
+    <None Include="Formats\PcfFont\Fixtures\*.*">
+      <Link>PcfFontFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- Real console fonts from monobit's tests, and what Deark draws of fonts named by content hash. -->
   <ItemGroup>
     <None Include="Formats\PcScreenFont\Fixtures\*.*">
