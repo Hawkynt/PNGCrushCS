@@ -1106,4 +1106,35 @@ public sealed class ConversionServiceTests {
       Assert.That(actual.ToRgb24(), Is.EqualTo(expected!.ToRgb24()));
   }
 
+  [TestCase(ImageFormat.LabEyeIm, "*.im")]
+  [TestCase(ImageFormat.Gould, "*.gould")]
+  [TestCase(ImageFormat.Hips, "*.hips")]
+  [TestCase(ImageFormat.Vista, "*.v")]
+  [TestCase(ImageFormat.Kontron, "*.img")]
+  public void ConvertBatch_PngToScientificGreyFormatAndBack_KeepsEveryPixel(ImageFormat format, string pattern) {
+    using var scratch = new ScratchFolder("batch-" + format);
+    var source = scratch.Sub("in");
+    var middle = scratch.Sub("middle");
+    var destination = scratch.Sub("out");
+
+    var picture = ViewerTestPictures.Flat(23, 17, 0, 0, 0);
+    for (var i = 0; i < picture.Width * picture.Height; ++i)
+      picture.PixelData[i * 4] = picture.PixelData[i * 4 + 1] = picture.PixelData[i * 4 + 2] = (byte)(i * 7);
+
+    var png = new FileInfo(Path.Combine(source.FullName, "scan.png"));
+    Assert.That(FormatRegistry.Write(picture, ImageFormat.Png, png), Is.True);
+
+    var there = ConversionService.ConvertBatch([png], FormatRegistry.GetEntry(format)!, middle, overwrite: true);
+    Assert.That(there.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
+    var written = middle.GetFiles(pattern).Single();
+    Assert.That(FormatRegistry.DetectFromFile(written), Is.EqualTo(format));
+
+    var back = ConversionService.ConvertBatch([written], FormatRegistry.GetEntry(ImageFormat.Png)!, destination, overwrite: true);
+    Assert.That(back.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
+
+    var expected = picture.ToRgb24();
+    Assert.That(FormatRegistry.Read(written)!.ToRgb24(), Is.EqualTo(expected));
+    Assert.That(FormatRegistry.Read(destination.GetFiles("*.png").Single())!.ToRgb24(), Is.EqualTo(expected));
+  }
+
 }
