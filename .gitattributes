@@ -91,3 +91,5 @@ Tests/Hawkynt.FileFormats.Images.Tests/Formats/WindowsFont/Fixtures/* binary
 *.SPE binary
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/ImagicStack/Fixtures/*.hed binary
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/ImagicStack/Fixtures/*.img binary
+*.ser binary
+*.emi binary

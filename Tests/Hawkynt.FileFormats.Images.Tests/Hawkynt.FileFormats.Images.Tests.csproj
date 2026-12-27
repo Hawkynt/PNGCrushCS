@@ -131,6 +131,14 @@
     </None>
   </ItemGroup>
 
+  <!-- TIA series laid out after the Emispec series format, with what ncempy and RosettaSciIO read. -->
+  <ItemGroup>
+    <None Include="Formats\TiaSeries\Fixtures\*.*" Exclude="Formats\TiaSeries\Fixtures\*.py">
+      <Link>TiaSeriesFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- FreeSurfer volumes, with what nibabel reads from them and from the volumes the tests write. -->
   <ItemGroup>
     <None Include="Formats\FreeSurferMgh\Fixtures\*.*" Exclude="Formats\FreeSurferMgh\Fixtures\*.py">
