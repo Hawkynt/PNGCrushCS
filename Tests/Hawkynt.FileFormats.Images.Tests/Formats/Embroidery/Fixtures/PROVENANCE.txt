@@ -1,0 +1,26 @@
+Embroidery fixtures and where they came from
+============================================
+
+Every file here was produced by pyembroidery 1.5.1 (https://github.com/EmbroidePy/pyembroidery,
+MIT) running generate.py beside this file. The designs are built from code in that script; none
+is taken from anyone's embroidery.
+
+<name>.<ext>        (ext: pec, exp, jef, vp3)
+  pyembroidery's writer output for the design. The JEF date is fixed to 20261227120000; threads
+  missing from a design are filled by pyembroidery with random ones, seeded so that a rerun gives
+  the same files.
+
+<name>.<ext>.txt
+  What pyembroidery's reader read back from <name>.<ext>, printed by dump.py (the same script as
+  EmbroideryOracle.DumpScript): one "x,y,COMMAND" line per stitch list entry, Y pointing down,
+  numbers to three decimals, then one "THREAD #rrggbb,description,catalog,brand" line per thread.
+  The format tests hold the readers to these line for line, so the comparison runs on machines
+  without pyembroidery.
+
+<name>.<ext>.pes
+  pyembroidery's PesWriter output, without re-encoding, for the design it read from
+  <name>.<ext>. The tests draw both with this package's readers and require the same picture.
+
+Real-world samples (CC BY 4.0 Thingiverse sets on archive.org, see issues #1088 to #1096) are not
+committed: they show third-party characters. The corpus tests read them from the directory
+EMBROIDERY_CORPUS names and ask pyembroidery live.
