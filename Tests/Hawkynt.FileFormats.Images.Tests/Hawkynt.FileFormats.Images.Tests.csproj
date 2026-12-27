@@ -107,6 +107,14 @@
     </None>
   </ItemGroup>
 
+  <!-- DeltaVision stacks the mrc package wrote, with what mrc and Bio-Formats read. -->
+  <ItemGroup>
+    <None Include="Formats\DeltaVision\Fixtures\*.*" Exclude="Formats\DeltaVision\Fixtures\*.py">
+      <Link>DeltaVisionFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- FreeSurfer volumes, with what nibabel reads from them and from the volumes the tests write. -->
   <ItemGroup>
     <None Include="Formats\FreeSurferMgh\Fixtures\*.*" Exclude="Formats\FreeSurferMgh\Fixtures\*.py">
