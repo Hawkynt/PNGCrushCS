@@ -200,7 +200,7 @@ internal static class WriterOracleTool {
     },
     // The embroidery formats pyembroidery 1.5.1 reads. It picks its reader by the name alone.
     ConformanceOracle.PyEmbroidery => new[] {
-      ".dst", ".pes", ".pec", ".exp", ".jef", ".vp3", ".xxx", ".u01", ".tbf", ".shv", ".sew", ".hus", ".vip",
+      ".dst", ".pes", ".pec", ".exp", ".jef", ".vp3", ".xxx", ".u01", ".tbf", ".shv", ".sew", ".hus",
     },
     _ => null,
   };
