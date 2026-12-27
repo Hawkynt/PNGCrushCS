@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<VTKFile type="ImageData" version="0.1" byte_order="LittleEndian" header_type="UInt32">
+  <ImageData WholeExtent="0 3 0 2 0 1" Origin="0 0 0" Spacing="2 2 2" Direction="1 0 0 0 1 0 0 0 1">
+    <Piece Extent="0 3 0 2 0 1"                                                       >
+      <PointData Scalars="words">
+        <DataArray type="UInt16" Name="words" format="appended" RangeMin="0"                    RangeMax="63043"                offset="0"                   />
+        <DataArray type="Float64" Name="flow" NumberOfComponents="3" format="appended" RangeMin="0.27950849719"        RangeMax="9.9608609066"         offset="72"                  />
+        <DataArray type="Int32" Name="labels" format="appended" RangeMin="-1000000"             RangeMax="1839511"              offset="848"                 />
+        <DataArray type="Int8" Name="classes" format="appended" RangeMin="0"                    RangeMax="2"                    offset="984"                 />
+        <DataArray type="UInt64" Name="big" format="appended" RangeMin="0"                    RangeMax="2299999977"           offset="1024"                />
+      </PointData>
+      <CellData>
+      </CellData>
+    </Piece>
+  </ImageData>
+  <AppendedData encoding="base64">
+   _MAAAAAAAtQpqFR8g1CqJNT5A80qoVV1gEmvHdXyAMYvmlZugUKsFtrrAb8sk1tngjutD9g==QAIAAAAAAAAAAAjAAAAAAAAAB8AAAAAAAAAGwAAAAAAAAAXAAAAAAAAABMAAAAAAAAADwAAAAAAAAALAAAAAAAAAAcAAAAAAAAAAwAAAAAAAAP6/AAAAAAAA/L8AAAAAAAD6vwAAAAAAAPi/AAAAAAAA9r8AAAAAAAD0vwAAAAAAAPK/AAAAAAAA8L8AAAAAAADsvwAAAAAAAOi/AAAAAAAA5L8AAAAAAADgvwAAAAAAANi/AAAAAAAA0L8AAAAAAADAvwAAAAAAAAAAAAAAAAAAwD8AAAAAAADQPwAAAAAAANg/AAAAAAAA4D8AAAAAAADkPwAAAAAAAOg/AAAAAAAA7D8AAAAAAADwPwAAAAAAAPI/AAAAAAAA9D8AAAAAAAD2PwAAAAAAAPg/AAAAAAAA+j8AAAAAAAD8PwAAAAAAAP4/AAAAAAAAAEAAAAAAAAABQAAAAAAAAAJAAAAAAAAAA0AAAAAAAAAEQAAAAAAAAAVAAAAAAAAABkAAAAAAAAAHQAAAAAAAAAhAAAAAAAAACUAAAAAAAAAKQAAAAAAAAAtAAAAAAAAADEAAAAAAAAANQAAAAAAAAA5AAAAAAAAAD0AAAAAAAAAQQAAAAAAAgBBAAAAAAAAAEUAAAAAAAIARQAAAAAAAABJAAAAAAACAEkAAAAAAAAATQAAAAAAAgBNAAAAAAAAAFEAAAAAAAIAUQAAAAAAAABVAAAAAAACAFUAAAAAAAAAWQAAAAAAAgBZAAAAAAAAAF0AAAAAAAIAXQA==YAAAAMC98P8BoPL/QoL0/4Nk9v/ERvj/BSn6/0YL/P+H7f3/yM///wmyAQBKlAMAi3YFAMxYBwANOwkATh0LAI//DADQ4Q4AEcQQAFKmEgCTiBQA1GoWABVNGABWLxoAlxEcAA==GAAAAAABAgABAgABAgABAgABAgABAgABAgABAg==wAAAAAAAAAAAAAAA/+D1BQAAAAD+wesLAAAAAP2i4REAAAAA/IPXFwAAAAD7ZM0dAAAAAPpFwyMAAAAA+Sa5KQAAAAD4B68vAAAAAPfopDUAAAAA9smaOwAAAAD1qpBBAAAAAPSLhkcAAAAA82x8TQAAAADyTXJTAAAAAPEuaFkAAAAA8A9eXwAAAADv8FNlAAAAAO7RSWsAAAAA7bI/cQAAAADskzV3AAAAAOt0K30AAAAA6lUhgwAAAADpNheJAAAAAA==
+  </AppendedData>
+</VTKFile>

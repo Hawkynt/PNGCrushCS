@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<VTKFile type="ImageData" version="0.1" byte_order="LittleEndian" header_type="UInt32" compressor="vtkZLibDataCompressor">
+  <ImageData WholeExtent="0 2 0 1 0 1" Origin="0 0 0" Spacing="1 1 1" Direction="1 0 0 0 1 0 0 0 1">
+  <Piece Extent="0 2 0 1 0 1">
+    <PointData Scalars="rgba">
+      <DataArray type="UInt8" Name="rgba" NumberOfComponents="4" format="binary" RangeMin="108.5080642164443" RangeMax="412.1334735252646">
+        AQAAAEAAAAAwAAAAOwAAAA==eF4BMADP/wAdOld0ka7L6AUiP1x5lrPQ7QonRGF+m7jV8g8sSWaDoL3a9xQxTmuIpcLf/Bk2Uw9mFsk=
+        <InformationKey name="L2_NORM_RANGE" location="vtkDataArray" length="2">
+          <Value index="0">
+            108.50806422
+          </Value>
+          <Value index="1">
+            412.13347353
+          </Value>
+        </InformationKey>
+      </DataArray>
+    </PointData>
+    <CellData>
+    </CellData>
+  </Piece>
+  </ImageData>
+</VTKFile>
