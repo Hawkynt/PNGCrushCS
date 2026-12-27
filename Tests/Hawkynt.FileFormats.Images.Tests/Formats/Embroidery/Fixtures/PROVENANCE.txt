@@ -1,0 +1,42 @@
+Embroidery fixtures and where they came from
+===========================================
+
+Samples from EmbroidePy/samples (https://github.com/EmbroidePy/samples), MIT licence,
+Copyright (c) 2019 EmbroidePy, committed unchanged:
+
+  random1-wilcom.10O  spiralbox-premier.10o  spiralbox-me.101
+  random1-wilcom-a.BRO  scene-wilcom.BRO  spiralbox-wilcom.EMD  spiralbox-wilcom.INB
+  spiralbox-wilcom.STX  random1-wilcom.TAP  spiralbox-me.tap
+  SPIRALBOX-WILCOM.TBF  spiralbox-me.TBF  spiralbox-wilcom.DSZ  random1-me.dsz
+  spiralbox-wilcom.DSB  random1-wilcom.DSB  random1-me.dsb  spiralbox-wilcom.Z01
+  random1-wilcom-e1.EMB  random1-wilcom-e2006.EMB
+
+Samples from Embroidermodder/Embroidermodder test/ (https://github.com/Embroidermodder/Embroidermodder),
+zlib/libpng licence, Copyright (c) 2011-2026 Embroidermodder, Jonathan Greig, Josh Varga and all
+other contributors, committed unchanged:
+
+  Star.100  Star.Z01
+
+crafted-*.{exy,fxy,gt,mit,new,stc,zhs,jpx,spx}
+  The only public samples of these formats are the Embroidermodder website's, CC BY-NC-SA 4.0,
+  which may not be committed. generate.py encodes one small design (a square, a jump, a colour or
+  needle change, a zigzag) byte for byte to the layout pyembroidery's reader for each format
+  decodes, and checks the reading. None is taken from anyone's embroidery.
+
+<file>.stitches.txt
+  What pyembroidery 1.5.1's reader module for the extension read from <file>: one "x,y,COMMAND"
+  line per stitch list entry, Y pointing down (NEEDLE_SET carries its needle as NEEDLE_SET:n),
+  then META key=value lines and THREAD #rrggbb,description,catalog,chart lines. The JPX threads
+  have random colours, as pyembroidery assigns them.
+
+<file>.blocks-skipped.stitches.txt (ZXY only)
+  pyembroidery's ZXY record decoder (ZxyReader.read_zxy_stitches) run from after the last 0xF0
+  block, the reading ZskZxyReader documents.
+
+<file>.previews.txt (EMB only)
+  Length and SHA-256 of each preview stream after its 4-byte length and zlib inflate, extracted
+  with olefile 0.47.
+
+MinorEmbroideryFormatTests holds the readers to these line for line, so the comparisons run on
+machines without pyembroidery. The Embroidermodder website samples (all formats, CC BY-NC-SA)
+are read by MinorEmbroideryFormatTests.TheSampleCorpus from the directory EMBROIDERY_CORPUS names.

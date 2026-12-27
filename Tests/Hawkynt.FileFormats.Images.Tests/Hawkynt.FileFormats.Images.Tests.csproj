@@ -367,6 +367,16 @@
     </None>
   </ItemGroup>
 
+  <!-- Embroidery samples from EmbroidePy (MIT) and Embroidermodder (zlib), designs crafted for the
+       formats without a committable sample, and what pyembroidery read from each. See
+       Formats\Embroidery\Fixtures\PROVENANCE.txt. -->
+  <ItemGroup>
+    <None Include="Formats\Embroidery\Fixtures\*" Exclude="Formats\Embroidery\Fixtures\*.py">
+      <Link>Fixtures\Embroidery\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- OpenType/CFF fonts built with fontTools, what fontTools reads out of them, and the script that
        draws a font's glyph sheet through fontTools for the writer oracle. See
        Formats\OpenTypeCff\Fixtures\PROVENANCE.txt. -->

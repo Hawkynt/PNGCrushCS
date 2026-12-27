@@ -109,7 +109,7 @@ internal static class WriterOracleTool {
     pattern = p.read(sys.argv[1])
     if pattern is None:
         sys.exit("pyembroidery has no reader for " + sys.argv[1])
-    entries = [(int(round(x)), int(round(y)), c & p.COMMAND_MASK) for x, y, c in pattern.stitches]
+    entries = [(int(round(x)), int(round(y)), c & p.COMMAND_MASK, ((c & p.NEEDLE_MASK) >> 16) - 1) for x, y, c in pattern.stitches]
     xs = [e[0] for e in entries] + [0]
     ys = [e[1] for e in entries] + [0]
     left, top = min(xs), min(ys)
@@ -140,11 +140,13 @@ internal static class WriterOracleTool {
                 error += dx
                 y0 += sy
     thread, x, y = 0, 0, 0
-    for nx, ny, command in entries:
+    for nx, ny, command, needle in entries:
         if command in (p.STITCH, p.SEQUIN_EJECT):
             line(x - left, y - top, nx - left, ny - top, colour(thread))
         elif command in (p.COLOR_CHANGE, p.STOP):
             thread += 1
+        elif command == p.NEEDLE_SET:
+            thread = needle - 1 if needle >= 1 else thread + 1
         x, y = nx, ny
     rows = b"".join(b"\x00" + bytes(canvas[r * width * 3:(r + 1) * width * 3]) for r in range(height))
     def chunk(kind, data):
@@ -200,7 +202,7 @@ internal static class WriterOracleTool {
     },
     // The embroidery formats pyembroidery 1.5.1 reads. It picks its reader by the name alone.
     ConformanceOracle.PyEmbroidery => new[] {
-      ".dst", ".pes", ".pec", ".exp", ".jef", ".vp3", ".xxx", ".u01", ".tbf", ".shv", ".sew", ".hus", ".vip",
+      ".dst", ".pes", ".pec", ".exp", ".jef", ".vp3", ".xxx", ".u01", ".tbf", ".tap", ".shv", ".sew", ".hus", ".vip",
     },
     _ => null,
   };
