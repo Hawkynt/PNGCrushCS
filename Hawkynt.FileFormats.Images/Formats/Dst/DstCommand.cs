@@ -17,6 +17,10 @@ public enum DstCommand {
   /// <summary>Cut the thread here. Stored as a run of three jumps that returns to where it started.</summary>
   Trim = 2,
 
+  /// <summary>Stop the machine without naming a new thread; formats that tell a stop from a colour change say it so.</summary>
+  /// <remarks>DST itself never produces it. Readers of other formats that share this model do.</remarks>
+  Stop = 3,
+
   /// <summary>The end of the design.</summary>
   End = 4,
 
@@ -28,4 +32,8 @@ public enum DstCommand {
 
   /// <summary>Drop a sequin here; a jump record while sequin mode is on.</summary>
   SequinEject = 7,
+
+  /// <summary>Switch to another needle of a multi-needle machine, which carries the next thread.</summary>
+  /// <remarks>DST itself never produces it. Readers of other formats that share this model do.</remarks>
+  NeedleSet = 9,
 }
