@@ -543,4 +543,12 @@
     </None>
   </ItemGroup>
 
+  <!-- WinMiPS / IRIS pictures laid out byte by byte and written here, with what NConvert shows of each. -->
+  <ItemGroup>
+    <None Include="Formats\WinMips\Fixtures\*.*" Exclude="Formats\WinMips\Fixtures\*.py;Formats\WinMips\Fixtures\*.sh">
+      <Link>WinMipsFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
 </Project>
