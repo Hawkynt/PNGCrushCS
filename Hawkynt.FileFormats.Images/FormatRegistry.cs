@@ -381,7 +381,7 @@ public static class FormatRegistry {
 
   /// <summary>
   /// Formats that share another format's magic and are told apart only by structures past the 64-byte prefix: a
-  /// camera raw built on TIFF is known by its directories, a ZSK DSZ or DSB by the records after its DST header.
+  /// camera raw built on TIFF is known by its directories, a ZSK DSZ or DSB by the records after its DST header, a Wilcom EMB by the streams of its compound file.
   /// Where the prefix names the first format, the window is consulted as reading the whole file would be, and only
   /// one of the formats refining it may come out of it.
   /// </summary>
@@ -389,6 +389,7 @@ public static class FormatRegistry {
     (ImageFormat.Tiff, 1 << 20, ImageFormat.CameraRaw),
     (ImageFormat.Dst, 1 << 16, ImageFormat.ZskDsz),
     (ImageFormat.Dst, 1 << 16, ImageFormat.ZskDsb),
+    (ImageFormat.Fpx, 1 << 20, ImageFormat.WilcomEmb),
   ];
 
   private static ImageFormat _Refine(ImageFormat detected, Stream stream) {
