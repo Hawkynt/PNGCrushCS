@@ -55,6 +55,9 @@ public static class CameraRawReader {
     // Internal APIs require byte[], so materialize once
     var bytes = data.ToArray();
 
+    if (PhaseOneSensorDecoder.Claims(bytes) || PhaseOneSensorDecoder.IsZip(bytes))
+      return PhaseOneSensorDecoder.ReadImage(bytes);
+
     if (PefSensorDecoder.Claims(bytes)) {
       var header = PefSensorDecoder.ReadHeader(bytes);
       var sensor = PefSensorDecoder.Decode(bytes, header, 0);
@@ -107,6 +110,12 @@ public static class CameraRawReader {
   /// <summary>Decodes an individual sensor exposure, without rendering it or loading the other frames.</summary>
   public static CameraRawSensor ReadSensor(ReadOnlySpan<byte> data, int index) {
     var bytes = data.ToArray();
+    if (PhaseOneSensorDecoder.Claims(bytes) || PhaseOneSensorDecoder.IsZip(bytes)) {
+      if (index != 0)
+        throw new ArgumentOutOfRangeException(nameof(index));
+      return PhaseOneSensorDecoder.Decode(bytes);
+    }
+
     if (PefSensorDecoder.Claims(bytes)) {
       var header = PefSensorDecoder.ReadHeader(bytes);
       if ((uint)index >= (uint)header.Frames.Length)
@@ -126,6 +135,9 @@ public static class CameraRawReader {
   /// <returns>Null where the file is not one whose sensor encoding is decoded here, or its headers do not hold.</returns>
   internal static ImageInfo? ReadSensorInfo(ReadOnlySpan<byte> data) {
     var bytes = data.ToArray();
+    if (PhaseOneSensorDecoder.Claims(bytes) || PhaseOneSensorDecoder.IsZip(bytes))
+      return PhaseOneFile.ReadImageInfo(bytes);
+
     if (PefSensorDecoder.Claims(bytes)) {
       try {
         var header = PefSensorDecoder.ReadHeader(bytes);
