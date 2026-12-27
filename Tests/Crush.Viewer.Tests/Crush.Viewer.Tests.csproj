@@ -22,6 +22,13 @@
     <ProjectReference Include="..\..\Hawkynt.ColorProcessing.Adapter\Hawkynt.ColorProcessing.Adapter.csproj" />
   </ItemGroup>
 
+  <!-- A real Linux console font with a Unicode table, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\PcScreenFont\Fixtures\4x6.psfu" Link="Fixtures\4x6.psfu">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- A real Arc/Info ASCII grid from GDAL's tests, shared from the format tests. -->
   <ItemGroup>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\ArcInfoAsciiGrid\Fixtures\byte.tif.grd" Link="Fixtures\byte.tif.grd">

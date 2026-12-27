@@ -35,6 +35,14 @@
     <ProjectReference Include="..\..\Compression.Core\Compression.Core.csproj" />
   </ItemGroup>
 
+  <!-- Real console fonts from monobit's tests, and what Deark draws of fonts named by content hash. -->
+  <ItemGroup>
+    <None Include="Formats\PcScreenFont\Fixtures\*.*">
+      <Link>PcScreenFontFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- Arc/Info ASCII grids from GDAL's tests and from this package's writer, with what GDAL decodes from each. -->
   <ItemGroup>
     <None Include="Formats\ArcInfoAsciiGrid\Fixtures\*.*" Exclude="Formats\ArcInfoAsciiGrid\Fixtures\*.py">
