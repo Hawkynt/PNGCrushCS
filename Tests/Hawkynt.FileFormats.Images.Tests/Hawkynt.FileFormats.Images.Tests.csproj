@@ -59,6 +59,14 @@
     </None>
   </ItemGroup>
 
+  <!-- SRTM tiles from GDAL, with what GDAL decodes from them and from the tiles the tests write. -->
+  <ItemGroup>
+    <None Include="Formats\SrtmHgt\Fixtures\*.*" Exclude="Formats\SrtmHgt\Fixtures\*.py">
+      <Link>SrtmHgtFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- BPG files libbpg's bpgenc wrote; the tests hold the hash of what libbpg decodes each to. -->
   <ItemGroup>
     <None Include="Formats\Bpg\Fixtures\*.bpg">

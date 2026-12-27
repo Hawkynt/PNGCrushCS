@@ -57,3 +57,8 @@ Tests/Hawkynt.FileFormats.Images.Tests/Formats/Dst/Fixtures/*.pes binary
 *.dt0 binary
 *.dt1 binary
 *.dt2 binary
+
+# SRTM fixtures are archives; a changed byte breaks them.
+*.hgt.gz binary
+*.hgt.zip binary
+*.raw.zip binary
