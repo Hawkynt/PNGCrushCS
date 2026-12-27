@@ -25,6 +25,6 @@ public sealed class ElnaEmdFile : IImageFormatReader<ElnaEmdFile>, IImageToRawIm
 
   public static RawImage ToRawImage(ElnaEmdFile file) {
     ArgumentNullException.ThrowIfNull(file);
-    return EmbroideryRenderer.ToRawImage(file.Pattern, "Elna EMD");
+    return file.Pattern.ToRawImage("Elna EMD");
   }
 }

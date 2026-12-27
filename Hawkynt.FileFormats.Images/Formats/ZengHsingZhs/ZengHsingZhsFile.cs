@@ -26,6 +26,6 @@ public sealed class ZengHsingZhsFile : IImageFormatReader<ZengHsingZhsFile>, IIm
 
   public static RawImage ToRawImage(ZengHsingZhsFile file) {
     ArgumentNullException.ThrowIfNull(file);
-    return EmbroideryRenderer.ToRawImage(file.Pattern, "Zeng Hsing ZHS");
+    return file.Pattern.ToRawImage("Zeng Hsing ZHS");
   }
 }

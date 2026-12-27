@@ -32,7 +32,7 @@ public sealed class TajimaTbfFile :
 
   public static RawImage ToRawImage(TajimaTbfFile file) {
     ArgumentNullException.ThrowIfNull(file);
-    return EmbroideryRenderer.ToRawImage(file.Pattern, "Tajima TBF");
+    return file.Pattern.ToRawImage("Tajima TBF");
   }
 
   public static TajimaTbfFile FromRawImage(RawImage image) => new() { Pattern = EmbroideryDigitizer.FromRawImage(image, needles: true) };

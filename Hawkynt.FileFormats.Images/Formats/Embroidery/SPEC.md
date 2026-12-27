@@ -1,16 +1,17 @@
 # Minor embroidery machine formats
 
 The stitch-list formats in the folders named below share one model, `EmbroideryPattern` in this
-folder: absolute positions in 0.1 mm, Y pointing down, commands numbered as pyembroidery numbers
+folder (the package's shared `EmbroideryStitch`/`EmbroideryThread` list with a label): absolute positions in 0.1 mm, Y pointing down, commands numbered as pyembroidery numbers
 them (STITCH 0, JUMP 1, TRIM 2, STOP 3, END 4, COLOR_CHANGE 5, SEQUIN_MODE 6, SEQUIN_EJECT 7,
 NEEDLE_SET 9). Every reader is a conversion of the pyembroidery 1.5.1 reader of the same name
 (MIT, rung 1; see `THIRD-PARTY-NOTICE.pyembroidery.txt`) and reads the stitch list pyembroidery
 reads from the same bytes, apart from the two deviations marked below. Readers stop at the first
 record they cannot classify, as pyembroidery does, and refuse a file that sews nothing.
 
-Drawing: one-pixel lines on white for every sewn move. COLOR_CHANGE and STOP move to the next
-thread; NEEDLE_SET n selects thread n (1-based) of the file's list. A file without colours is drawn
-from the Brother chart, as DST is. The canvas is the stitch extent together with the start point.
+Drawing: `EmbroideryCanvas` with `EmbroideryRendering.StopAsColorBlock`: one-pixel lines on white
+for every sewn move. COLOR_CHANGE and STOP move to the next thread; NEEDLE_SET n selects thread n
+(1-based) of the file's list. A file without colours is drawn from the Brother chart, as DST is.
+The canvas is the stitch extent together with the start point.
 
 ## Layouts
 
@@ -30,7 +31,7 @@ byte carries. pyembroidery's Y is the negated file Y.
 | Mitsubishi MIT (`MitsubishiMit`) | .mit | none | 2: x, y | 5-bit magnitude in 0.2 mm, sign bit 7, ctrl = (b0 bits 5–6) << 2 \| (b1 bits 5–6): 1100 jump, 1000 colour change after a 0111, 0000 end (reading continues), else stitch. |
 | Ameco NEW (`AmecoNew`) | .new | 2: count | 3: \|x\|, \|y\|, ctrl | &0x40 x<0, &0x20 y<0; low5 0 stitch, 0x11 end, bit 1 colour, bit 0 jump, else skipped. |
 | Gunold STC (`GunoldStc`) | .stc | 0x28, `DESIGN:` | 3: signed x, y, ctrl | 1 stitch, 0 jump, 25 end, else needle ctrl-2. |
-| Data Stitch STX (`DataStitchStx`) | .stx | `STX1.`; stitch offset uint32 at 0x14 | 2: EXP | Melco EXP records (`80` escapes: 80 trim, 02 stitch, 04 jump, 01 colour + optional jump). |
+| Data Stitch STX (`DataStitchStx`) | .stx | `STX1.`; stitch offset uint32 at 0x14 | 2: EXP | Melco EXP records (`80` escapes: 80 trim, 02 stitch, 04 jump, 01 colour + optional jump), decoded by the EXP reader's lenient mode. |
 | Happy TAP (`HappyTap`) | .tap | none | 3: DST | DST records from byte 0; Wilcom's start with all-zero records. |
 | Zeng Hsing ZHS (`ZengHsingZhs`) | .zhs | `HSING11`; stitch offset 0x0F, thread offset 0x13 | 3: ctrl, b1, b2 | x = b1&0x55 \| b2&0xAA, y = b2&0x55 \| b1&0xAA, signed, ±63 and beyond widened by one; ctrl 10 checksum, 02 stitch, 01 jump, 04 colour, 80 end, others accumulate. Threads: count, 24-bit BE colours, uint16 length, text `&$chart&#description&#catalog..`. |
 | Janome JPX (`JanomeJpx`) | .jpx | stitch offset uint32 at 0, colour count at 0x20, indices from 0x3C | 2: signed x, y | `80` then 2 bytes: 02 jump, 01 colour (+ jump only if x and y both non-zero), 10 end. Colours are Janome chart indices. |

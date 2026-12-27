@@ -26,6 +26,6 @@ public sealed class BitsVoltsBroFile : IImageFormatReader<BitsVoltsBroFile>, IIm
 
   public static RawImage ToRawImage(BitsVoltsBroFile file) {
     ArgumentNullException.ThrowIfNull(file);
-    return EmbroideryRenderer.ToRawImage(file.Pattern, "Bits & Volts BRO");
+    return file.Pattern.ToRawImage("Bits & Volts BRO");
   }
 }

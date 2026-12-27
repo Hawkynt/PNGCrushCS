@@ -23,6 +23,6 @@ public sealed class MitsubishiMitFile : IImageFormatReader<MitsubishiMitFile>, I
 
   public static RawImage ToRawImage(MitsubishiMitFile file) {
     ArgumentNullException.ThrowIfNull(file);
-    return EmbroideryRenderer.ToRawImage(file.Pattern, "Mitsubishi MIT");
+    return file.Pattern.ToRawImage("Mitsubishi MIT");
   }
 }

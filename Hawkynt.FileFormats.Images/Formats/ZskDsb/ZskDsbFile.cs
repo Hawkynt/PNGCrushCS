@@ -30,6 +30,6 @@ public sealed class ZskDsbFile : IImageFormatReader<ZskDsbFile>, IImageToRawImag
 
   public static RawImage ToRawImage(ZskDsbFile file) {
     ArgumentNullException.ThrowIfNull(file);
-    return EmbroideryRenderer.ToRawImage(file.Pattern, "ZSK DSB");
+    return file.Pattern.ToRawImage("ZSK DSB");
   }
 }

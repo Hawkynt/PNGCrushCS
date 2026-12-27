@@ -33,7 +33,7 @@ public sealed class HappyTapFile :
 
   public static RawImage ToRawImage(HappyTapFile file) {
     ArgumentNullException.ThrowIfNull(file);
-    return EmbroideryRenderer.ToRawImage(file.Pattern, "Happy TAP");
+    return file.Pattern.ToRawImage("Happy TAP");
   }
 
   public static HappyTapFile FromRawImage(RawImage image) => new() { Pattern = EmbroideryDigitizer.FromRawImage(image, needles: false) };

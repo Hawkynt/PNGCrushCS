@@ -22,6 +22,6 @@ public sealed class Toyota100File : IImageFormatReader<Toyota100File>, IImageToR
 
   public static RawImage ToRawImage(Toyota100File file) {
     ArgumentNullException.ThrowIfNull(file);
-    return EmbroideryRenderer.ToRawImage(file.Pattern, "Toyota 100");
+    return file.Pattern.ToRawImage("Toyota 100");
   }
 }

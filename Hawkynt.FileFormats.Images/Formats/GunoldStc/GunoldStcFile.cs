@@ -26,6 +26,6 @@ public sealed class GunoldStcFile : IImageFormatReader<GunoldStcFile>, IImageToR
 
   public static RawImage ToRawImage(GunoldStcFile file) {
     ArgumentNullException.ThrowIfNull(file);
-    return EmbroideryRenderer.ToRawImage(file.Pattern, "Gunold STC");
+    return file.Pattern.ToRawImage("Gunold STC");
   }
 }

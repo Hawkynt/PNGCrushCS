@@ -26,6 +26,6 @@ public sealed class FortronFxyFile : IImageFormatReader<FortronFxyFile>, IImageT
 
   public static RawImage ToRawImage(FortronFxyFile file) {
     ArgumentNullException.ThrowIfNull(file);
-    return EmbroideryRenderer.ToRawImage(file.Pattern, "Fortron FXY");
+    return file.Pattern.ToRawImage("Fortron FXY");
   }
 }

@@ -30,6 +30,6 @@ public sealed class JanomeJpxFile : IImageFormatReader<JanomeJpxFile>, IImageToR
 
   public static RawImage ToRawImage(JanomeJpxFile file) {
     ArgumentNullException.ThrowIfNull(file);
-    return EmbroideryRenderer.ToRawImage(file.Pattern, "Janome JPX");
+    return file.Pattern.ToRawImage("Janome JPX");
   }
 }

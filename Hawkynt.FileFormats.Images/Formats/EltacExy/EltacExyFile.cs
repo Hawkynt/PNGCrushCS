@@ -26,6 +26,6 @@ public sealed class EltacExyFile : IImageFormatReader<EltacExyFile>, IImageToRaw
 
   public static RawImage ToRawImage(EltacExyFile file) {
     ArgumentNullException.ThrowIfNull(file);
-    return EmbroideryRenderer.ToRawImage(file.Pattern, "Eltac EXY");
+    return file.Pattern.ToRawImage("Eltac EXY");
   }
 }

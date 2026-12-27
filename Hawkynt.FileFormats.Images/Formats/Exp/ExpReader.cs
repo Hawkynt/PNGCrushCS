@@ -69,16 +69,23 @@ public static class ExpReader {
            && System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(data[2..]) == (uint)data.Length;
   }
 
-  internal static List<EmbroideryStitch> ReadStitches(ReadOnlySpan<byte> data) {
-    if ((data.Length & 1) != 0)
+  /// <summary>Decodes Melco expanded records, the stitch block of EXP and of Data Stitch STX.</summary>
+  /// <param name="data">The records.</param>
+  /// <param name="lenient">
+  /// Read as pyembroidery's <c>read_exp_stitches</c> does for a record block inside another
+  /// container: stop without complaint at a cut record or an escape the format does not define,
+  /// and skip the checks that tell a headerless EXP file from other bytes.
+  /// </param>
+  internal static List<EmbroideryStitch> ReadStitches(ReadOnlySpan<byte> data, bool lenient = false) {
+    if (!lenient && (data.Length & 1) != 0)
       throw new InvalidDataException("EXP is cut inside a record: its length is odd.");
-    if (_OpensAsAnotherFormat(data))
+    if (!lenient && _OpensAsAnotherFormat(data))
       throw new InvalidDataException("Not EXP: the file opens with another format's signature.");
 
     var stitches = new List<EmbroideryStitch>(data.Length / 2 + 1);
     var x = 0L;
     var y = 0L;
-    for (var at = 0; at < data.Length; at += 2) {
+    for (var at = 0; at + 1 < data.Length; at += 2) {
       if (data[at] != 0x80) {
         x += (sbyte)data[at];
         y -= (sbyte)data[at + 1];
@@ -88,8 +95,11 @@ public static class ExpReader {
 
       var control = data[at + 1];
       at += 2;
-      if (at >= data.Length)
+      if (at + 1 >= data.Length) {
+        if (lenient)
+          break;
         throw new InvalidDataException($"EXP escape 80 {control:X2} at the end of the file has no move.");
+      }
 
       var dx = (sbyte)data[at];
       var dy = -(sbyte)data[at + 1];
@@ -117,9 +127,13 @@ public static class ExpReader {
 
           break;
         default:
+          if (lenient)
+            goto end;
           throw new InvalidDataException($"EXP escape 80 {control:X2} at byte {at - 2} is not one the format defines.");
       }
     }
+
+  end:
 
     stitches.Add(new(x, y, EmbroideryCommand.End));
     return stitches;

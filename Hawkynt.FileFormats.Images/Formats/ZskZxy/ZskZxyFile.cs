@@ -27,6 +27,6 @@ public sealed class ZskZxyFile : IImageFormatReader<ZskZxyFile>, IImageToRawImag
 
   public static RawImage ToRawImage(ZskZxyFile file) {
     ArgumentNullException.ThrowIfNull(file);
-    return EmbroideryRenderer.ToRawImage(file.Pattern, "ZSK ZXY");
+    return file.Pattern.ToRawImage("ZSK ZXY");
   }
 }

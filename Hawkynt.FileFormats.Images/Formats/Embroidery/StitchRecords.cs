@@ -161,55 +161,6 @@ internal static class StitchRecords {
     return output.Stitches;
   }
 
-  /// <summary>Melco's two-byte "expanded" records with <c>0x80</c> escapes, as in EXP and Data Stitch STX.</summary>
-  public static List<EmbroideryStitch> ReadExpanded(ReadOnlySpan<byte> data) {
-    var output = new StitchListBuilder();
-    var at = 0;
-    while (at + 2 <= data.Length) {
-      var b0 = data[at];
-      var b1 = data[at + 1];
-      at += 2;
-      if (b0 != 0x80) {
-        output.Stitch((sbyte)b0, -(sbyte)b1);
-        continue;
-      }
-
-      var control = b1;
-      if (at + 2 > data.Length)
-        break;
-
-      long x = (sbyte)data[at];
-      long y = -(sbyte)data[at + 1];
-      at += 2;
-      if (control == 0x80) {
-        output.Trim();
-        continue;
-      }
-
-      if (control == 0x02) {
-        output.Stitch(x, y);
-        continue;
-      }
-
-      if (control == 0x04) {
-        output.Move(x, y);
-        continue;
-      }
-
-      if (control == 0x01) {
-        output.ColorChange();
-        if (x != 0 || y != 0)
-          output.Move(x, y);
-        continue;
-      }
-
-      break;
-    }
-
-    output.End();
-    return output.Stitches;
-  }
-
   private static void _CheckRange(long x, long y) {
     if (x is < int.MinValue or > int.MaxValue || y is < int.MinValue or > int.MaxValue)
       throw new System.IO.InvalidDataException("Stitch coordinates overflow the supported integer range.");

@@ -12,9 +12,9 @@ public sealed class EmbroideryPattern {
 
   /// <summary>
   /// The largest canvas, in pixels, a stitch list may need before drawing it is refused rather
-  /// than attempted. The same limit the DST reader draws to.
+  /// than attempted. The same limit the DST reader and <see cref="EmbroideryCanvas"/> draw to.
   /// </summary>
-  public const long MaximumCanvasPixels = FileFormat.Dst.DstFile.MaximumCanvasPixels;
+  public const long MaximumCanvasPixels = EmbroideryCanvas.MaximumCanvasPixels;
 
   /// <summary>The design name, where the file stores one.</summary>
   public string Label { get; init; } = "Untitled";
@@ -54,6 +54,14 @@ public sealed class EmbroideryPattern {
   /// <summary>The canvas height the drawn path needs.</summary>
   public int Height => checked(this.MaxY - this.MinY + 1);
 
+  /// <summary>
+  /// Draws the pattern by <see cref="EmbroideryRendering.StopAsColorBlock"/>: a stop moves on to the
+  /// next thread, as pyembroidery's colour blocks do, and a needle change picks that needle's thread.
+  /// </summary>
+  /// <param name="formatName">The format's name, for the messages.</param>
+  public FileFormat.Core.RawImage ToRawImage(string formatName)
+    => EmbroideryCanvas.Render(this.Stitches, this.Threads, formatName, EmbroideryRendering.StopAsColorBlock);
+
   /// <summary>Refuses a pattern that sews nothing or would need a canvas past <see cref="MaximumCanvasPixels"/>.</summary>
   /// <param name="formatName">The format's name, for the message.</param>
   /// <exception cref="System.IO.InvalidDataException">The pattern cannot be drawn.</exception>
@@ -71,18 +79,7 @@ public sealed class EmbroideryPattern {
     if (this._bounds is { } known && ReferenceEquals(known.Source, this.Stitches))
       return known.Bounds;
 
-    var minX = 0;
-    var minY = 0;
-    var maxX = 0;
-    var maxY = 0;
-    foreach (var stitch in this.Stitches) {
-      minX = Math.Min(minX, stitch.X);
-      minY = Math.Min(minY, stitch.Y);
-      maxX = Math.Max(maxX, stitch.X);
-      maxY = Math.Max(maxY, stitch.Y);
-    }
-
-    var bounds = (minX, minY, maxX, maxY);
+    var bounds = EmbroideryCanvas.Frame(this.Stitches);
     this._bounds = (this.Stitches, bounds);
     return bounds;
   }

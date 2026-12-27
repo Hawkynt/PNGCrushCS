@@ -22,6 +22,6 @@ public sealed class AmecoNewFile : IImageFormatReader<AmecoNewFile>, IImageToRaw
 
   public static RawImage ToRawImage(AmecoNewFile file) {
     ArgumentNullException.ThrowIfNull(file);
-    return EmbroideryRenderer.ToRawImage(file.Pattern, "Ameco NEW");
+    return file.Pattern.ToRawImage("Ameco NEW");
   }
 }

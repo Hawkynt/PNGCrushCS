@@ -26,6 +26,6 @@ public sealed class DataStitchStxFile : IImageFormatReader<DataStitchStxFile>, I
 
   public static RawImage ToRawImage(DataStitchStxFile file) {
     ArgumentNullException.ThrowIfNull(file);
-    return EmbroideryRenderer.ToRawImage(file.Pattern, "Data Stitch STX");
+    return file.Pattern.ToRawImage("Data Stitch STX");
   }
 }

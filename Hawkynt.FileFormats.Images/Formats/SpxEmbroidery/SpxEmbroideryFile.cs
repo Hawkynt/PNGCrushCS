@@ -27,6 +27,6 @@ public sealed class SpxEmbroideryFile : IImageFormatReader<SpxEmbroideryFile>, I
 
   public static RawImage ToRawImage(SpxEmbroideryFile file) {
     ArgumentNullException.ThrowIfNull(file);
-    return EmbroideryRenderer.ToRawImage(file.Pattern, "SPX");
+    return file.Pattern.ToRawImage("SPX");
   }
 }

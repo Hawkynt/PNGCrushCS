@@ -98,25 +98,25 @@ public static class TajimaTbfWriter {
     foreach (var stitch in pattern.Stitches) {
       switch (stitch.Command) {
         case EmbroideryCommand.Stitch or EmbroideryCommand.SequinEject:
-          MoveTo(stitch.X, stitch.Y, _Stitch);
+          MoveTo(EmbroideryCanvas.Round(stitch.X), EmbroideryCanvas.Round(stitch.Y), _Stitch);
           continue;
         case EmbroideryCommand.Jump:
-          MoveTo(stitch.X, stitch.Y, _Jump);
+          MoveTo(EmbroideryCanvas.Round(stitch.X), EmbroideryCanvas.Round(stitch.Y), _Jump);
           continue;
         case EmbroideryCommand.Trim:
-          MoveTo(stitch.X, stitch.Y, _Jump);
+          MoveTo(EmbroideryCanvas.Round(stitch.X), EmbroideryCanvas.Round(stitch.Y), _Jump);
           Record(0, 0, _Trim);
           continue;
         case EmbroideryCommand.Stop:
-          MoveTo(stitch.X, stitch.Y, _Jump);
+          MoveTo(EmbroideryCanvas.Round(stitch.X), EmbroideryCanvas.Round(stitch.Y), _Jump);
           Record(0, 0, _Stop);
           continue;
         case EmbroideryCommand.NeedleSet:
-          MoveTo(stitch.X, stitch.Y, _Jump);
+          MoveTo(EmbroideryCanvas.Round(stitch.X), EmbroideryCanvas.Round(stitch.Y), _Jump);
           Needle(stitch.Needle);
           continue;
         case EmbroideryCommand.ColorChange:
-          MoveTo(stitch.X, stitch.Y, _Jump);
+          MoveTo(EmbroideryCanvas.Round(stitch.X), EmbroideryCanvas.Round(stitch.Y), _Jump);
           Needle(lastNeedle + 1);
           continue;
         case EmbroideryCommand.SequinMode:

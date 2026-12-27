@@ -10,7 +10,8 @@ namespace FileFormat.DataStitchStx;
 /// Converted from pyembroidery 1.5.1's <c>StxReader.py</c> (MIT; see THIRD-PARTY-NOTICE.pyembroidery.txt in
 /// Formats/Embroidery), so the stitch list read here is the one pyembroidery reads from the same bytes.
 /// Control values and bit positions are copied exactly.
-/// Only the stitch block is read, through <see cref="StitchRecords.ReadExpanded"/>; pyembroidery
+/// Only the stitch block is read, through the EXP record decoder (<see cref="FileFormat.Exp.ExpReader"/>,
+/// lenient as pyembroidery's <c>read_exp_stitches</c>); pyembroidery
 /// leaves the colour block unread too.
 /// </remarks>
 public static class DataStitchStxReader {
@@ -40,7 +41,7 @@ public static class DataStitchStxReader {
     if (start > (uint)data.Length)
       throw new InvalidDataException($"STX stitch block offset {start} lies past the end of the {data.Length}-byte file.");
 
-    var stitches = StitchRecords.ReadExpanded(data[(int)start..]);
+    var stitches = FileFormat.Exp.ExpReader.ReadStitches(data[(int)start..], lenient: true);
     return new DataStitchStxFile { Pattern = new EmbroideryPattern { Stitches = stitches }.Validated("Data Stitch STX") };
   }
 }

@@ -22,6 +22,6 @@ public sealed class InbroInbFile : IImageFormatReader<InbroInbFile>, IImageToRaw
 
   public static RawImage ToRawImage(InbroInbFile file) {
     ArgumentNullException.ThrowIfNull(file);
-    return EmbroideryRenderer.ToRawImage(file.Pattern, "Inbro INB");
+    return file.Pattern.ToRawImage("Inbro INB");
   }
 }

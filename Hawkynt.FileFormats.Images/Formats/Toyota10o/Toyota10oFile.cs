@@ -23,6 +23,6 @@ public sealed class Toyota10oFile : IImageFormatReader<Toyota10oFile>, IImageToR
 
   public static RawImage ToRawImage(Toyota10oFile file) {
     ArgumentNullException.ThrowIfNull(file);
-    return EmbroideryRenderer.ToRawImage(file.Pattern, "Toyota 10o");
+    return file.Pattern.ToRawImage("Toyota 10o");
   }
 }
