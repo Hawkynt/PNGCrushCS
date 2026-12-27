@@ -67,6 +67,9 @@ internal static class WriterOracleTool {
     ConformanceOracle.Gdal,
     ConformanceOracle.Basisu,
     ConformanceOracle.Nibabel,
+    ConformanceOracle.SimpleItk,
+    ConformanceOracle.Vtk,
+    ConformanceOracle.MrTrix,
   ];
 
   /// <summary>Where <c>i_view64.exe</c> is, in the shape the platform running it wants.</summary>
@@ -168,11 +171,28 @@ internal static class WriterOracleTool {
     """;
 
   /// <summary>The Python program nibabel is driven by: it reads a volume and draws its first slice as a PNG.</summary>
-  /// <remarks>Bytes and unsigned words are the samples as they are, which is what the probe pictures become.</remarks>
+  /// <remarks>
+  /// Bytes and unsigned words are the samples as they are, which is what the probe pictures become. ECAT files are
+  /// opened with nibabel's ECAT reader, which nibabel.load no longer picks; their scaled numbers, and the stored
+  /// numbers of PAR/REC files, are taken as bytes or words where they are whole numbers that fit.
+  /// </remarks>
   internal const string NibabelRenderer = """
     import struct, sys, zlib
     import nibabel, numpy
-    voxels = numpy.asanyarray(nibabel.load(sys.argv[1]).dataobj)
+    import nibabel.ecat
+    path = sys.argv[1]
+    if path.lower().endswith(".v"):
+        image = nibabel.ecat.load(path)
+        voxels, stored = numpy.asanyarray(image.dataobj), image.get_data_dtype(0)
+    elif path.lower().endswith(".par"):
+        image = nibabel.load(path)
+        voxels = image.dataobj.get_unscaled()
+        stored = voxels.dtype
+    else:
+        voxels = numpy.asanyarray(nibabel.load(path).dataobj)
+        stored = None
+    if stored is not None and voxels.dtype.kind != "u" and voxels.size and numpy.all(voxels == numpy.round(voxels)) and voxels.min() >= 0 and voxels.max() <= 65535:
+        voxels = voxels.astype("uint8" if stored.itemsize == 1 and voxels.max() <= 255 else "uint16")
     if voxels.dtype.newbyteorder("=") not in ("uint8", "uint16"):
         sys.exit("no picture of %s" % voxels.dtype)
     slice = voxels.reshape(voxels.shape[:2] + (-1,), order="F")[..., 0].T
@@ -184,6 +204,102 @@ internal static class WriterOracleTool {
         out.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, slice.itemsize * 8, 0, 0, 0, 0))
                   + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
     """;
+
+  /// <summary>The Python program SimpleITK is driven by: it reads a volume and draws its first slice as a PNG.</summary>
+  internal const string SimpleItkRenderer = """
+    import struct, sys, zlib
+    import numpy, SimpleITK
+    image = SimpleITK.ReadImage(sys.argv[1])
+    voxels = SimpleITK.GetArrayFromImage(image)
+    if image.GetNumberOfComponentsPerPixel() != 1 or voxels.dtype.newbyteorder("=") not in ("uint8", "uint16"):
+        sys.exit("no picture of %s" % voxels.dtype)
+    slice = voxels.reshape((-1,) + voxels.shape[-2:])[0]
+    height, width = slice.shape
+    rows = b"".join(b"\x00" + row.astype(row.dtype.newbyteorder(">")).tobytes() for row in slice)
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+    with open(sys.argv[2], "wb") as out:
+        out.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, slice.itemsize * 8, 0, 0, 0, 0))
+                  + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+    """;
+
+  /// <summary>The Python program VTK is driven by: it reads image data and draws its first slice as a PNG.</summary>
+  /// <remarks>Row 0 is y = 0; one component is grey, three are RGB and four RGBA.</remarks>
+  internal const string VtkRenderer = """
+    import struct, sys, zlib
+    import numpy, vtk
+    from vtk.util import numpy_support
+    path = sys.argv[1]
+    reader = vtk.vtkXMLImageDataReader() if path.lower().endswith(".vti") else vtk.vtkStructuredPointsReader()
+    reader.SetFileName(path)
+    reader.Update()
+    data = reader.GetOutput()
+    scalars = data.GetPointData().GetScalars() or data.GetPointData().GetArray(0)
+    if scalars is None:
+        sys.exit("no point data")
+    width, height, _ = data.GetDimensions()
+    voxels = numpy_support.vtk_to_numpy(scalars)
+    components = scalars.GetNumberOfComponents()
+    if voxels.dtype.newbyteorder("=") not in ("uint8", "uint16") or components not in (1, 3, 4) or (components > 1 and voxels.dtype != numpy.uint8):
+        sys.exit("no picture of %s x %d" % (voxels.dtype, components))
+    slice = voxels.reshape(-1, height, width, components)[0]
+    rows = b"".join(b"\x00" + row.astype(row.dtype.newbyteorder(">")).tobytes() for row in slice)
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+    with open(sys.argv[2], "wb") as out:
+        out.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, slice.itemsize * 8, {1: 0, 3: 2, 4: 6}[components], 0, 0, 0))
+                  + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+    """;
+
+  /// <summary>
+  /// The Python program MRtrix3 is driven by: <c>mrconvert</c> reads the image and writes it as NIfTI in its own
+  /// order, which nibabel only unpacks; the first slice becomes a PNG. Its own PNG export crashes.
+  /// </summary>
+  internal const string MrTrixRenderer = """
+    import os, struct, subprocess, sys, tempfile, zlib
+    import nibabel, numpy
+    with tempfile.TemporaryDirectory() as scratch:
+        converted = os.path.join(scratch, "converted.nii")
+        subprocess.run([sys.argv[3], "-quiet", "-strides", "1,2,3,4", sys.argv[1], converted], check=True)
+        voxels = numpy.asanyarray(nibabel.load(converted).dataobj).copy()
+    if voxels.dtype.newbyteorder("=") not in ("uint8", "uint16"):
+        sys.exit("no picture of %s" % voxels.dtype)
+    if voxels.ndim < 3:
+        voxels = voxels.reshape(voxels.shape + (1,) * (3 - voxels.ndim))
+    slice = voxels.reshape(voxels.shape[:2] + (-1,), order="F")[..., 0].T
+    height, width = slice.shape
+    rows = b"".join(b"\x00" + row.astype(row.dtype.newbyteorder(">")).tobytes() for row in slice)
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+    with open(sys.argv[2], "wb") as out:
+        out.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, slice.itemsize * 8, 0, 0, 0, 0))
+                  + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+    """;
+
+  /// <summary>A Python that can import a module, or null; the variable names one off the path.</summary>
+  private static string? _PythonWith(string variable, string module, ConformanceOracle oracle) {
+    var configured = Environment.GetEnvironmentVariable(variable);
+    var python = !string.IsNullOrWhiteSpace(configured) && File.Exists(configured)
+      ? configured
+      : _OnPath("python3") ?? _OnPath("python");
+    if (python == null)
+      return null;
+
+    var (exitCode, _) = _Run(python, ["-I", "-c", "import " + module], oracle);
+    return exitCode == 0 ? python : null;
+  }
+
+  private static readonly Lazy<string?> _simpleItkPython = new(static () => _PythonWith("SIMPLEITK_PYTHON", "SimpleITK", ConformanceOracle.SimpleItk));
+
+  private static readonly Lazy<string?> _vtkPython = new(static () => _PythonWith("VTK_PYTHON", "vtk", ConformanceOracle.Vtk));
+
+  /// <summary><c>mrconvert</c>, from <c>MRCONVERT</c> or the path, or null.</summary>
+  private static string? _MrConvert {
+    get {
+      var configured = Environment.GetEnvironmentVariable("MRCONVERT");
+      return !string.IsNullOrWhiteSpace(configured) && File.Exists(configured) ? configured : _OnPath("mrconvert");
+    }
+  }
 
   /// <summary>A Python that can import nibabel, or null; <c>NIBABEL_PYTHON</c> names one off the path.</summary>
   private static readonly Lazy<string?> _nibabelPython = new(static () => {
@@ -237,8 +353,11 @@ internal static class WriterOracleTool {
     ConformanceOracle.AvifDec => new[] { ".avif", ".avifs" },
     ConformanceOracle.FontTools => new[] { ".otf", ".ttf" },
     ConformanceOracle.Basisu => new[] { ".basis" },
-    // nibabel has readers for more; the renderer draws what these two hold.
-    ConformanceOracle.Nibabel => new[] { ".mgh", ".mgz" },
+    // nibabel has readers for more; the renderer draws what these hold.
+    ConformanceOracle.Nibabel => new[] { ".mgh", ".mgz", ".v", ".par" },
+    ConformanceOracle.SimpleItk => new[] { ".gipl" },
+    ConformanceOracle.Vtk => new[] { ".vtk", ".vti" },
+    ConformanceOracle.MrTrix => new[] { ".mif", ".mih" },
     ConformanceOracle.Ghostscript => new[] {
       ".ps", ".ps1", ".ps2", ".ps3", ".prn", ".pdx",
       ".eps", ".epsf", ".epsi", ".epi", ".ept",
@@ -520,6 +639,9 @@ internal static class WriterOracleTool {
 
     ConformanceOracle.PyEmbroidery => ["-c", PyEmbroideryRenderer, input, output],
     ConformanceOracle.Nibabel => ["-I", "-c", NibabelRenderer, input, output],
+    ConformanceOracle.SimpleItk => ["-I", "-c", SimpleItkRenderer, input, output],
+    ConformanceOracle.Vtk => ["-I", "-c", VtkRenderer, input, output],
+    ConformanceOracle.MrTrix => ["-I", "-c", MrTrixRenderer, input, output, _MrConvert!],
     ConformanceOracle.Ghostscript => [
       "-dQUIET", "-dBATCH", "-dNOPAUSE", "-dSAFER",
       "-sDEVICE=png16m",
@@ -584,6 +706,15 @@ internal static class WriterOracleTool {
 
     if (oracle == ConformanceOracle.Nibabel)
       return _nibabelPython.Value;
+
+    if (oracle == ConformanceOracle.SimpleItk)
+      return _simpleItkPython.Value;
+
+    if (oracle == ConformanceOracle.Vtk)
+      return _vtkPython.Value;
+
+    if (oracle == ConformanceOracle.MrTrix)
+      return _MrConvert == null ? null : _nibabelPython.Value;
 
     var (variable, name) = oracle switch {
       ConformanceOracle.Recoil2Png => ("RECOIL2PNG", "recoil2png"),

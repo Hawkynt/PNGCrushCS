@@ -122,9 +122,10 @@ internal static partial class FormatRegistration {
     where T : IImageFormatReader<T>, IImageToRawImage<T>, IMultiImageFileFormat<T> {
     FormatRegistry.AugmentMultiImage(
       format,
-      file => { try { return T.ImageCount(FormatIO.Read<T>(file)); } catch { return 0; } },
-      (file, index) => { try { return T.ToRawImage(FormatIO.Read<T>(file), index); } catch { return null; } },
-      file => { try { return T.ToRawImages(FormatIO.Read<T>(file)); } catch { return null; } });
+      // Through the read that names the file, as FormatIO.Decode does, so formats with data beside the file count and draw it.
+      file => { try { return T.ImageCount(T.FromFile(file)); } catch { return 0; } },
+      (file, index) => { try { return T.ToRawImage(T.FromFile(file), index); } catch { return null; } },
+      file => { try { return T.ToRawImages(T.FromFile(file)); } catch { return null; } });
   }
 
   private static void _AugmentInfoReader<T>(ImageFormat format) where T : IImageInfoReader<T> {

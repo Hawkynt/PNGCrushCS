@@ -107,6 +107,30 @@
     </None>
   </ItemGroup>
 
+  <!-- Neuroimaging volumes (GIPL, MRtrix, VTK, ECAT, PAR/REC), with what their oracles read from them. -->
+  <ItemGroup>
+    <None Include="Formats\Gipl\Fixtures\**\*.*" Exclude="Formats\Gipl\Fixtures\**\*.py">
+      <Link>GiplFixtures\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Formats\MrTrix\Fixtures\**\*.*" Exclude="Formats\MrTrix\Fixtures\**\*.py">
+      <Link>MrTrixFixtures\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Formats\VtkImage\Fixtures\**\*.*" Exclude="Formats\VtkImage\Fixtures\**\*.py">
+      <Link>VtkImageFixtures\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Formats\Ecat\Fixtures\**\*.*" Exclude="Formats\Ecat\Fixtures\**\*.py">
+      <Link>EcatFixtures\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Formats\ParRec\Fixtures\**\*.*" Exclude="Formats\ParRec\Fixtures\**\*.py">
+      <Link>ParRecFixtures\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- BPG files libbpg's bpgenc wrote; the tests hold the hash of what libbpg decodes each to. -->
   <ItemGroup>
     <None Include="Formats\Bpg\Fixtures\*.bpg">
