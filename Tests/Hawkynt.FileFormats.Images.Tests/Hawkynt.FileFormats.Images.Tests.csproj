@@ -527,4 +527,12 @@
     </None>
   </ItemGroup>
 
+  <!-- Medical and scientific formats of batch 13 (m13-lab): fixtures with what the oracles read from them. -->
+  <ItemGroup>
+    <None Include="Formats\LabEyeIm\Fixtures\*.*">
+      <Link>LabEyeImFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
 </Project>

@@ -82,3 +82,6 @@ Tests/Hawkynt.FileFormats.Images.Tests/Formats/WindowsFont/Fixtures/* binary
 # FreeSurfer volumes; a changed byte breaks them.
 *.mgh binary
 *.mgz binary
+
+# IM, HIPS, Gould, Vista and KONTRON fixtures: text headers in front of raw samples, where a rewritten line end breaks them.
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/LabEyeIm/Fixtures/*.im binary
