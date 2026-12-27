@@ -43,13 +43,13 @@ public static class PcScreenFontReader {
   }
 
   public static PcScreenFontFile FromSpan(ReadOnlySpan<byte> data)
-    => IsGzip(data) ? _Parse(_Unpack(data)) with { IsCompressed = true } : _Parse(data);
+    => IsGzip(data) ? _Parse(Unpack(data)) with { IsCompressed = true } : _Parse(data);
 
   internal static bool IsGzip(ReadOnlySpan<byte> data) => data.Length >= 3 && data[0] == 0x1F && data[1] == 0x8B && data[2] == 8;
 
   /// <summary>As much of a font's header as a cut-off gzip stream gives up; empty when it gives nothing.</summary>
-  internal static byte[] PeekGzip(ReadOnlySpan<byte> data) {
-    var header = new byte[PcScreenFontHeader.Version2Size];
+  internal static byte[] PeekGzip(ReadOnlySpan<byte> data, int size = PcScreenFontHeader.Version2Size) {
+    var header = new byte[size];
     var length = 0;
     try {
       using var gzip = new GZipStream(new MemoryStream(data.ToArray(), false), CompressionMode.Decompress);
@@ -62,7 +62,8 @@ public static class PcScreenFontReader {
     return header[..length];
   }
 
-  private static byte[] _Unpack(ReadOnlySpan<byte> data) {
+  /// <summary>Takes the gzip off a font, refusing one that would fill memory.</summary>
+  internal static byte[] Unpack(ReadOnlySpan<byte> data) {
     using var gzip = new GZipStream(new MemoryStream(data.ToArray(), false), CompressionMode.Decompress);
     using var unpacked = new MemoryStream();
     var buffer = new byte[16 << 10];

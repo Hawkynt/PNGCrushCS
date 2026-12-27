@@ -65,3 +65,6 @@ Tests/Hawkynt.FileFormats.Images.Tests/Formats/Dst/Fixtures/*.pes binary
 
 # BDF fixtures are compared by content hash, so their line ends must survive checkout.
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/BdfFont/Fixtures/* binary
+
+# PCF fixtures are binary, and the tables beside them are named by content hash.
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/PcfFont/Fixtures/* binary

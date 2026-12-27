@@ -90,13 +90,14 @@ public sealed record BdfFontFile
     get {
       var box = this.BoundingBox;
       foreach (var glyph in this.Glyphs)
-        box = _Union(box, glyph.Box);
+        box = Union(box, glyph.Box);
 
       return box;
     }
   }
 
-  private static BdfFontBox _Union(BdfFontBox a, BdfFontBox b) {
+  /// <summary>The smallest box around two, of which an empty one counts for nothing.</summary>
+  internal static BdfFontBox Union(BdfFontBox a, BdfFontBox b) {
     if (b.IsEmpty)
       return a;
     if (a.IsEmpty)
