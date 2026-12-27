@@ -123,6 +123,14 @@
     </None>
   </ItemGroup>
 
+  <!-- IMAGIC pairs laid out after the Image Science pages, with what Bio-Formats reads. -->
+  <ItemGroup>
+    <None Include="Formats\ImagicStack\Fixtures\*.*" Exclude="Formats\ImagicStack\Fixtures\*.py">
+      <Link>ImagicStackFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- FreeSurfer volumes, with what nibabel reads from them and from the volumes the tests write. -->
   <ItemGroup>
     <None Include="Formats\FreeSurferMgh\Fixtures\*.*" Exclude="Formats\FreeSurferMgh\Fixtures\*.py">
