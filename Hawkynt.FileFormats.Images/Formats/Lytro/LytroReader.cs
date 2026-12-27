@@ -129,6 +129,8 @@ public static class LytroReader {
 
     var references = new List<Reference>();
     _CollectReferences(root, "", null, references, 0);
+    var blocks = new List<(string? Type, string Name, string? Representation, List<LytroStackImage> Images)>();
+    _CollectBlocks(root, null, blocks, 0);
 
     string? metadataJson = null, privateJson = null;
     LytroSection? rawSection = null, whiteSection = null;
@@ -174,12 +176,41 @@ public static class LytroReader {
       }
     }
 
+    var stackList = new List<LytroImageStack>();
+    foreach (var (type, name, representation, images) in blocks) {
+      if (!byName.TryGetValue(name, out var section))
+        continue;
+      if (representation is not ("h264" or "H264")) {
+        if (strict)
+          throw new NotSupportedException($"Lytro block of images in representation '{representation}' is not supported.");
+        continue;
+      }
+      if (images.Count == 0 || images.Count > 4096) {
+        if (strict)
+          throw new InvalidDataException("Lytro block of images has no usable metadataArray.");
+        continue;
+      }
+      stackList.Add(new(type, section.Data, images));
+    }
+
     // Frame metadata can also be inline (Illum's "metadata" object beside the refs).
     metadataJson ??= _InlineFrameMetadata(root);
 
     var depth = new List<LytroDepthMap>();
+    // Desktop 2 names its tables: depthLut (refocus stack), depthMap and confidenceMap (-dm.lfp).
+    foreach (var reference in references) {
+      var role = reference.Path[(reference.Path.LastIndexOf('.') + 1)..];
+      if (reference.Key != "imageRef" || role is not ("depthLut" or "depthMap" or "confidenceMap") || reference.Representation is not "raw"
+          || !byName.TryGetValue(reference.Name, out var section) || claimed.Contains(section.Name))
+        continue;
+      if (_Table(section.Data, role) is { } table) {
+        depth.Add(table);
+        claimed.Add(section.Name);
+      }
+    }
+
     foreach (var section in sections) {
-      if (claimed.Contains(section.Name) || section.Kind != 'C')
+      if (depth.Count != 0 || claimed.Contains(section.Name) || section.Kind != 'C')
         continue;
 
       foreach (var side in _LutSizes)
@@ -206,10 +237,8 @@ public static class LytroReader {
     } else if (rawSection != null && strict)
       throw new InvalidDataException("Lytro raw frame has no frame metadata to give its size and packing.");
 
-    if (strict && sensor == null && previews.Count == 0 && depth.Count == 0)
-      throw stacks > 0
-        ? new NotSupportedException("Lytro package holds only H.264 focal stacks (blockOfImagesRef); H.264 is not decoded here.")
-        : new NotSupportedException("Lytro package holds no raw frame, preview or depth map.");
+    if (strict && sensor == null && previews.Count == 0 && depth.Count == 0 && stackList.Count == 0)
+      throw new NotSupportedException("Lytro package holds no raw frame, preview, depth map or image stack.");
 
     return new() {
       Sections = sections,
@@ -222,7 +251,91 @@ public static class LytroReader {
       Previews = previews,
       DepthMaps = depth,
       H264StackCount = stacks,
+      Stacks = stackList,
     };
+  }
+
+  /// <summary>
+  /// Every <c>blockOfImages</c> object (Lytro Desktop 2, <c>-stk.lfp</c>): its <c>blockOfImagesRef</c>,
+  /// <c>representation</c> and one <c>metadataArray</c> entry per picture, under the <c>type</c> of the
+  /// acceleration entry it belongs to.
+  /// </summary>
+  private static void _CollectBlocks(JsonElement element, string? type, List<(string?, string, string?, List<LytroStackImage>)> result, int depth) {
+    if (depth > 64)
+      return;
+    switch (element.ValueKind) {
+      case JsonValueKind.Object:
+        if (element.TryGetProperty("type", out var t) && t.ValueKind == JsonValueKind.String)
+          type = t.GetString();
+        if (element.TryGetProperty("blockOfImagesRef", out var reference) && reference.ValueKind == JsonValueKind.String) {
+          var representation = element.TryGetProperty("representation", out var r) && r.ValueKind == JsonValueKind.String ? r.GetString() : null;
+          var images = new List<LytroStackImage>();
+          if (element.TryGetProperty("metadataArray", out var array) && array.ValueKind == JsonValueKind.Array)
+            foreach (var item in array.EnumerateArray()) {
+              if (item.ValueKind != JsonValueKind.Object)
+                continue;
+              double? Number(JsonElement o, string name) => o.ValueKind == JsonValueKind.Object && o.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : null;
+              var coord = item.TryGetProperty("coord", out var c) ? c : default;
+              images.Add(new((int)(Number(item, "width") ?? 0), (int)(Number(item, "height") ?? 0), Number(item, "lambda"), Number(coord, "x"), Number(coord, "y")));
+            }
+          result.Add((type, reference.GetString()!, representation, images));
+          return;
+        }
+        foreach (var property in element.EnumerateObject())
+          _CollectBlocks(property.Value, type, result, depth + 1);
+        break;
+      case JsonValueKind.Array:
+        foreach (var item in element.EnumerateArray())
+          _CollectBlocks(item, type, result, depth + 1);
+        break;
+    }
+  }
+
+  /// <summary>
+  /// Decodes an H.264 Annex B block of images into its pictures in output order. Access units are
+  /// cut at an access unit delimiter, a parameter set or SEI after a slice, or a slice whose
+  /// <c>first_mb_in_slice</c> is 0 after a slice (H.264 §7.4.1.2.3).
+  /// </summary>
+  internal static List<RawImage> DecodeStack(byte[] stream) {
+    var decoder = new FileFormat.Codecs.H264.H264StreamDecoder();
+    var frames = new List<RawImage>();
+    var unit = new List<FileFormat.Codecs.H264.H264NalUnit>();
+    var hasSlice = false;
+    void Finish() {
+      if (unit.Count != 0)
+        decoder.DecodeAccessUnit(unit.ToArray());
+      unit.Clear();
+      hasSlice = false;
+      while (decoder.TryTakeFrame(out var frame))
+        frames.Add(frame);
+    }
+    foreach (var nal in FileFormat.Codecs.H264.H264NalReader.SplitAnnexB(stream)) {
+      var slice = nal.Type is FileFormat.Codecs.H264.H264NalUnitType.IdrSlice or FileFormat.Codecs.H264.H264NalUnitType.NonIdrSlice;
+      var starts = nal.Type is FileFormat.Codecs.H264.H264NalUnitType.AccessUnitDelimiter or FileFormat.Codecs.H264.H264NalUnitType.SequenceParameterSet
+        or FileFormat.Codecs.H264.H264NalUnitType.PictureParameterSet or FileFormat.Codecs.H264.H264NalUnitType.SupplementalEnhancementInformation
+        || slice && nal.Payload.Length != 0 && (nal.Payload[0] & 0x80) != 0;
+      if (starts && hasSlice)
+        Finish();
+      unit.Add(nal);
+      hasSlice |= slice;
+    }
+    Finish();
+    decoder.Flush();
+    while (decoder.TryTakeFrame(out var frame))
+      frames.Add(frame);
+    return frames;
+  }
+
+  /// <summary>A square little-endian float table of one of the sizes Lytro Desktop writes.</summary>
+  private static LytroDepthMap? _Table(byte[] data, string? role) {
+    foreach (var side in _LutSizes)
+      if (data.Length == side * side * 4) {
+        var values = new float[side * side];
+        for (var i = 0; i < values.Length; ++i)
+          values[i] = BinaryPrimitives.ReadSingleLittleEndian(data.AsSpan(i * 4, 4));
+        return new(side, side, values, role);
+      }
+    return null;
   }
 
   private static ReadOnlySpan<byte> _JpegMagic => [0xFF, 0xD8, 0xFF];

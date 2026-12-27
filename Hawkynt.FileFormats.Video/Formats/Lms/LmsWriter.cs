@@ -6,13 +6,13 @@ using FileFormat.Core;
 namespace FileFormat.Lms;
 
 /// <summary>Copies complete LMS groups, preserving the opaque framing regions.</summary>
-// No independent decoder has read this writer's output yet.
+// Packet copy only; na_game_tool 0.6.0 reads its output (LmsWriterIsDecodedByNihavWhenInstalled).
 [VerifiedBy(ConformanceOracle.None)]
 public sealed class LmsWriter : IVideoContainerWriter<LmsWriter> {
 
   private readonly MemoryStream _output = new();
   private long _frame;
-  private int _framesRemaining;
+  private int _framesInGroup;
   private bool _finished;
 
   private LmsWriter(IReadOnlyList<MediaStreamInfo> streams) {
@@ -43,24 +43,24 @@ public sealed class LmsWriter : IVideoContainerWriter<LmsWriter> {
   public void WritePacket(CodedPacket packet) {
     if (this._finished)
       throw new InvalidOperationException("The LMS writer is finished.");
-    var expectedStream = this._framesRemaining == 0 ? 1 : 0;
+    var expectedStream = this._framesInGroup == LmsContainer.FramesPerGroup ? 1 : 0;
     var duration = expectedStream == 1 ? LmsContainer.FramesPerGroup : 1;
+    var timestamp = expectedStream == 1 ? this._frame - LmsContainer.FramesPerGroup : this._frame;
     if (packet.StreamIndex != expectedStream
-        || (packet.PresentationTimestamp is { } pts && pts != this._frame)
-        || (packet.DecodeTimestamp is { } dts && dts != this._frame)
+        || (packet.PresentationTimestamp is { } pts && pts != timestamp)
+        || (packet.DecodeTimestamp is { } dts && dts != timestamp)
         || (packet.Duration is { } declared && declared != duration))
-      throw new InvalidDataException("LMS requires one audio packet followed by twelve consecutive video frames per group.");
+      throw new InvalidDataException("LMS requires twelve consecutive video frames followed by one audio packet per group.");
     if (expectedStream == 1) {
       this._WriteAudio(packet);
-      this._framesRemaining = LmsContainer.FramesPerGroup;
+      this._framesInGroup = 0;
       return;
     }
-
     if (packet.Data.Length != LmsContainer.FrameSize || !packet.ContainerPrivateData.IsEmpty)
       throw new InvalidDataException("LMS video packets must contain exactly 8192 tile bytes without private framing.");
     this._output.Write(packet.Data.Span);
     ++this._frame;
-    --this._framesRemaining;
+    ++this._framesInGroup;
   }
 
   private void _WriteAudio(CodedPacket packet) {
@@ -82,7 +82,7 @@ public sealed class LmsWriter : IVideoContainerWriter<LmsWriter> {
   public byte[] Finish() {
     if (this._finished)
       throw new InvalidOperationException("The LMS writer is finished.");
-    if (this._framesRemaining != 0 || this._frame == 0)
+    if (this._framesInGroup != 0 || this._frame == 0)
       throw new InvalidDataException("LMS requires at least one complete group.");
     this._finished = true;
     return this._output.ToArray();

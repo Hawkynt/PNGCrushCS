@@ -172,6 +172,20 @@ public readonly record struct UtxFile :
     return null;
   }
 
+  /// <summary>
+  /// Decodes the first stored level of a UE1 texture's compressed mips (<c>CompMips</c> in
+  /// <c>CompFormat</c>), the S3TC copy UT's renderers use instead of the palettised base mips.
+  /// </summary>
+  public static RawImage DecodeCompressed(UtxFile file, int index) {
+    ArgumentNullException.ThrowIfNull(file);
+    ArgumentOutOfRangeException.ThrowIfNegative(index);
+    ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, file.Textures.Count);
+    var texture = file.Textures[index];
+    if (!texture.HasComp || texture.CompMips.Count == 0)
+      throw new InvalidOperationException($"Texture '{texture.Name}' has no compressed mips.");
+    return Decode(texture with { Format = texture.CompFormat, Mips = texture.CompMips, Palette = null }, file.IsEngine1);
+  }
+
   internal static RawImage Decode(UtxTexture texture, bool engine1) {
     var mip = _FirstMip(texture) ?? throw new InvalidDataException($"Texture '{texture.Name}' stores no texels.");
     int width = mip.Width, height = mip.Height;

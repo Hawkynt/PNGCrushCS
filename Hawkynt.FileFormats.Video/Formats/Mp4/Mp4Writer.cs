@@ -34,6 +34,8 @@ public sealed partial class Mp4Writer : IVideoContainerWriter<Mp4Writer> {
   private readonly TrackState[] _tracks;
   private readonly List<PacketState> _storage = [];
   private Action<Stream>? _prologue;
+  private Action<Stream>? _movieExtras;
+  private Func<MediaStreamInfo, string?>? _handler;
   private bool _finished;
 
   private Mp4Writer(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata) {
@@ -66,6 +68,14 @@ public sealed partial class Mp4Writer : IVideoContainerWriter<Mp4Writer> {
   /// </summary>
   internal static Mp4Writer CreateWithPrologue(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata, Action<Stream> writePrologue)
     => new(streams, metadata) { _prologue = writePrologue };
+
+  /// <summary>
+  /// A writer for a format built on QuickTime that also writes its own boxes first in <c>moov</c> and names
+  /// some tracks' handlers itself — Canon's CRM, with its metadata UUID and a <c>tmcd</c> timecode track.
+  /// </summary>
+  internal static Mp4Writer CreateWithPrologue(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata, Action<Stream> writePrologue,
+    Action<Stream> writeMovieExtras, Func<MediaStreamInfo, string?> handler)
+    => new(streams, metadata) { _prologue = writePrologue, _movieExtras = writeMovieExtras, _handler = handler };
 
   public void WritePacket(CodedPacket packet) {
     if (this._finished)
@@ -118,6 +128,7 @@ public sealed partial class Mp4Writer : IVideoContainerWriter<Mp4Writer> {
       this._PrepareTrack(this._tracks[i], offsets);
 
     ContainerWriterTools.WriteBox(output, "moov", moov => {
+      this._movieExtras?.Invoke(moov);
       this._WriteMovieHeader(moov);
       for (var i = 0; i < this._tracks.Length; ++i)
         this._WriteTrack(moov, this._tracks[i], i + 1);
@@ -220,7 +231,7 @@ public sealed partial class Mp4Writer : IVideoContainerWriter<Mp4Writer> {
         }));
       ContainerWriterTools.WriteBox(trak, "mdia", mdia => {
         this._WriteMediaHeader(mdia, track);
-        _WriteHandler(mdia, track.Info);
+        _WriteHandler(mdia, track.Info, this._handler?.Invoke(track.Info));
         ContainerWriterTools.WriteBox(mdia, "minf", minf => this._WriteMediaInfo(minf, track));
       });
     });
@@ -264,8 +275,8 @@ public sealed partial class Mp4Writer : IVideoContainerWriter<Mp4Writer> {
     });
   }
 
-  private static void _WriteHandler(Stream mdia, MediaStreamInfo info) {
-    var handler = info.Kind switch {
+  private static void _WriteHandler(Stream mdia, MediaStreamInfo info, string? stated = null) {
+    var handler = stated ?? info.Kind switch {
       MediaStreamKind.Video => "vide",
       MediaStreamKind.Audio => "soun",
       MediaStreamKind.Subtitle => "subt",

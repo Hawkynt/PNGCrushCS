@@ -32,8 +32,7 @@ internal sealed class H264PictureOrderCount {
 
   internal Result Derive(H264SliceHeader header) {
     ArgumentNullException.ThrowIfNull(header);
-    if (!header.Sps.FrameMbsOnlyFlag)
-      throw new InvalidOperationException("POC derivation reached a field-coded H.264 picture after field coding was refused.");
+    // Field pictures are refused while the slice header is read, so every picture here is a frame.
 
     return header.Sps.PicOrderCntType switch {
       0 => this._DeriveType0(header),

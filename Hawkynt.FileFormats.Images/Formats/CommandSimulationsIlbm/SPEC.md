@@ -17,8 +17,8 @@ the transparency once the transparent colour of masking 2 is applied (see Decodi
 
 ## Decoding
 
-The standard ILBM decoding of the package. Unlike it, a picture with masking 2 (all known files)
-leaves its transparent colour index clear, as Deark does.
+The standard ILBM decoding of the package. A picture with masking 2 (all known files) leaves its
+transparent colour index clear, as Deark does; the ILBM decoder applies that for every ILBM (#1928).
 
 ## Layout
 

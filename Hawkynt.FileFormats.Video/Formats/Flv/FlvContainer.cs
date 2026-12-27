@@ -68,6 +68,9 @@ public sealed class FlvContainer : IVideoContainerReader<FlvContainer> {
 
   internal bool PreserveAudioHeaders { get; init; }
 
+  /// <summary>Whether filtered audio and video tags are handed out as opaque packets (HDS without a content key).</summary>
+  internal bool OpaqueFilteredTags { get; init; }
+
   // -------- Format identity --------
 
   public static string PrimaryExtension => ".flv";

@@ -83,7 +83,7 @@ public sealed class LotrAvContainerTests {
     var packets = LotrAvContainer.ReadPackets(container, 0).ToArray();
     Assert.That(decoder.TryDecode(packets[0], out var first), Is.True);
     Assert.That(first.PixelData, Is.All.EqualTo(1));
-    Assert.That(first.ToRgb24().Take(3), Is.EqualTo(new byte[] { 252, 0, 0 }));
+    Assert.That(first.ToRgb24().Take(3), Is.EqualTo(new byte[] { 255, 0, 0 }));
     Assert.That(decoder.TryDecode(packets[1], out var second), Is.True);
     Assert.That(second.PixelData, Is.EqualTo(first.PixelData));
 

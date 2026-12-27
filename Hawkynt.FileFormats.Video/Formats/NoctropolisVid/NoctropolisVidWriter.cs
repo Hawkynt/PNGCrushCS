@@ -7,13 +7,14 @@ using FileFormat.Core;
 
 namespace FileFormat.NoctropolisVid;
 
-/// <summary>Muxes Noctropolis VID version-2 picture and palette chunks with optional unsigned mono PCM.</summary>
+/// <summary>Muxes Noctropolis VID picture and palette chunks with optional unsigned mono PCM.</summary>
 /// <remarks>
 /// Video packets are complete typed chunks as the demuxer and the encoder produce them. Audio packets
 /// are PCM payload; a packet from the demuxer keeps its chunk prefix (sync word and time constant), a
 /// packet from elsewhere starts with a 7C chunk whose time constant reproduces the sample rate exactly
 /// and continues with 7D chunks. The header frame count is filled in at the end, the 0x14 end marker
-/// is appended. Without a source header the unidentified header word is written as 12, the value of
+/// is appended. A source header (version 1 or 2) is kept, and its version decides how the picture
+/// chunks are checked. Without a source header the file is version 2 and the final header word is 12, the value of
 /// every original movie with sound; 14 would make the file a Bethesda VID to every prober.
 /// </remarks>
 public sealed class NoctropolisVidWriter : IVideoContainerWriter<NoctropolisVidWriter> {
@@ -24,6 +25,8 @@ public sealed class NoctropolisVidWriter : IVideoContainerWriter<NoctropolisVidW
   private readonly MediaStreamInfo? _audio;
   private readonly int _delay;
   private readonly byte _timeConstant;
+  private readonly int _version = 2;
+  private bool _audioInitialized;
   private int _frames;
   private long _videoTime;
   private long _audioTime;
@@ -46,12 +49,13 @@ public sealed class NoctropolisVidWriter : IVideoContainerWriter<NoctropolisVidW
     var header = new byte[NoctropolisVidContainer.HeaderSize];
     var source = this._video.ContainerPrivateData.Span;
     if (!source.IsEmpty) {
-      if (source.Length != header.Length || !source.StartsWith("VID\0\x02"u8)
+      if (source.Length != header.Length || !source.StartsWith("VID\0"u8) || source[4] is not (1 or 2)
           || BinaryPrimitives.ReadUInt16LittleEndian(source[7..]) != this._video.Width
           || BinaryPrimitives.ReadUInt16LittleEndian(source[9..]) != this._video.Height
           || BinaryPrimitives.ReadUInt16LittleEndian(source[11..]) == 0)
         throw new InvalidDataException("Noctropolis VID source header does not match the stream declaration.");
       source.CopyTo(header);
+      this._version = source[4];
       this._delay = BinaryPrimitives.ReadUInt16LittleEndian(source[11..]);
     } else {
       var rate = this._video.FrameRate;
@@ -107,7 +111,7 @@ public sealed class NoctropolisVidWriter : IVideoContainerWriter<NoctropolisVidW
     var data = packet.Data.Span;
     if (data.IsEmpty || data[0] is not (0 or 1 or 2 or 3 or 4))
       throw new InvalidDataException("Noctropolis VID video packets must be one picture or palette chunk.");
-    if (NoctropolisVidContainer.ReadChunk(data, 0, this._video.Width, this._video.Height).End != data.Length)
+    if (NoctropolisVidContainer.ReadChunk(data, 0, this._video.Width, this._video.Height, this._version).End != data.Length)
       throw new InvalidDataException("Noctropolis VID video packet has bytes after its chunk.");
     if (data[0] == 2) {
       this._output.Write(data);
@@ -133,10 +137,12 @@ public sealed class NoctropolisVidWriter : IVideoContainerWriter<NoctropolisVidW
 
     var prefix = packet.ContainerPrivateData.Span;
     if (!prefix.IsEmpty) {
+      // Original movies may open with continuations (BOOTH3.VID); Finish checks that a 7C follows.
       var valid = prefix[0] == 0x7C ? prefix.Length == 6 && prefix[3] == this._timeConstant
-        : prefix[0] == 0x7D && prefix.Length == 3 && this._audioStarted;
+        : prefix[0] == 0x7D && prefix.Length == 3;
       if (!valid || data.Length > ushort.MaxValue)
         throw new InvalidDataException("Noctropolis VID audio chunk prefix does not match the stream.");
+      this._audioInitialized |= prefix[0] == 0x7C;
       this._output.Write(prefix[..^2]);
       this._WriteUInt16(data.Length);
       this._output.Write(data);
@@ -153,6 +159,7 @@ public sealed class NoctropolisVidWriter : IVideoContainerWriter<NoctropolisVidW
         this._WriteUInt16(length);
         this._output.Write(data.Slice(at, length));
         this._audioStarted = true;
+        this._audioInitialized = true;
       }
 
     this._audioStarted = true;
@@ -168,6 +175,8 @@ public sealed class NoctropolisVidWriter : IVideoContainerWriter<NoctropolisVidW
     if (this._finished)
       throw new InvalidOperationException("The Noctropolis VID writer has already been finished.");
     this._finished = true;
+    if (this._audioStarted && !this._audioInitialized)
+      throw new InvalidDataException("Noctropolis VID audio needs at least one 7C chunk stating its rate.");
     this._output.WriteByte(0x14);
     var result = this._output.ToArray();
     BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(5), (ushort)this._frames);

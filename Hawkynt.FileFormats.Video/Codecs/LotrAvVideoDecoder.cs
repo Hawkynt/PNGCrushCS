@@ -18,7 +18,7 @@ public sealed class LotrAvVideoDecoder : IVideoCodecDecoder<LotrAvVideoDecoder> 
   private LotrAvVideoDecoder(ReadOnlySpan<byte> palette) {
     this._palette = new byte[768];
     for (var i = 0; i < this._palette.Length; ++i)
-      this._palette[i] = unchecked((byte)(palette[i] * 4));
+      this._palette[i] = ChannelScaling.Expand6(palette[i]);
   }
 
   public static string CodecName => "Lord of the Rings AV video";

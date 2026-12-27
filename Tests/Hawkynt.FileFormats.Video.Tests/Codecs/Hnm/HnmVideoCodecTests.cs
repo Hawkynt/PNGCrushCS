@@ -29,6 +29,15 @@ public sealed class HnmVideoCodecTests {
     Assert.That(first.PixelData[..5], Is.EqualTo(new byte[] { 0, 1, 2, 1, 0 }));
   }
 
+  [TestCase("hnm0", new byte[] { 1, 2, 63, 32, 16, 0, 0, 0, 255 }, new byte[] { 3, 0, 1, 0xFE, 1, 0, 0, 0, 1, 2, 1 })]
+  [TestCase("hnm1", new byte[] { 1, 2, 63, 32, 16, 0, 0, 0, 255, 255 }, new byte[] { 2, 0, 1, 0xFE, 1, 0, 1, 0, 2, 2 })]
+  [Category("Unit")]
+  public void SixBitPaletteLevelsAreWidenedByBitReplication(string tag, byte[] palette, byte[] picture) {
+    var decoder = _Decoder(tag, palette);
+    Assert.That(decoder.TryDecode(new(0, picture), out var frame), Is.True);
+    Assert.That(frame.Palette![3..9], Is.EqualTo(new byte[] { 255, 130, 65, 0, 0, 0 }));
+  }
+
   [Test]
   [Category("Unit")]
   public void Hnm0AuxiliaryLzUsesInterleavedBitsAndCoordinates() {

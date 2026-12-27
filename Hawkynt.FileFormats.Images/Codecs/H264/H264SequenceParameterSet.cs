@@ -201,9 +201,11 @@ internal sealed class H264SequenceParameterSet {
     // Scaling matrices are retained and used by both 4x4 and 8x8 inverse quantisation; they are no
     // longer a reason to reject ordinary 8-bit 4:2:0 High-profile streams.
 
-    if (!this.FrameMbsOnlyFlag)
+    // frame_mbs_only_flag 0 only allows field coding; a stream that codes every picture as a frame
+    // (field_pic_flag 0, refused per slice otherwise) without MBAFF decodes like a progressive one.
+    if (this.MbAdaptiveFrameFieldFlag)
       throw new NotSupportedException(
-        "This H.264 stream has frame_mbs_only_flag equal to 0, so it uses field coding or MBAFF. "
+        "This H.264 stream sets mb_adaptive_frame_field_flag, so its frames use MBAFF field/frame macroblock pairs. "
         + "Interlaced reconstruction is not implemented.");
   }
 

@@ -49,6 +49,9 @@ public sealed class Defcon5VideoEncoder : IVideoCodecEncoder<Defcon5VideoEncoder
   public static CodecTag Codec => CodecTag.None;
 
   /// <inheritdoc />
+  public static string? CodecId => "defcon5";
+
+  /// <inheritdoc />
   public static bool Accepts(MediaStreamInfo stream) => Defcon5VideoDecoder.Accepts(stream);
 
   /// <summary>Creates an encoder; optional codec private data is a 768-byte initial VGA palette.</summary>

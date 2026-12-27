@@ -7,7 +7,7 @@ using FileFormat.Core;
 
 namespace FileFormat.Mlv;
 
-/// <summary>Writes MLV v2.0 as a single recording file, preserving original coded packets.</summary>
+/// <summary>Writes MLV v2.0 as one recording file or split into numbered parts, preserving original coded packets.</summary>
 [VerifiedBy(ConformanceOracle.FFmpeg)]
 public sealed class MlvWriter : IVideoContainerWriter<MlvWriter> {
 
@@ -20,6 +20,8 @@ public sealed class MlvWriter : IVideoContainerWriter<MlvWriter> {
   private uint _videoCount;
   private uint _audioCount;
   private bool _finished;
+  private readonly List<(long Offset, int Length, bool Video)> _frames = [];
+  private readonly long _preambleLength;
 
   private MlvWriter(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata) {
     ArgumentNullException.ThrowIfNull(streams);
@@ -107,6 +109,7 @@ public sealed class MlvWriter : IVideoContainerWriter<MlvWriter> {
         this._output.Write(info);
       }
     }
+    this._preambleLength = this._output.Length;
   }
 
   public static string PrimaryExtension => MlvContainer.PrimaryExtension;
@@ -166,6 +169,7 @@ public sealed class MlvWriter : IVideoContainerWriter<MlvWriter> {
       throw new NotSupportedException("MLV output exceeds the single byte-array container API's size limit.");
 
     _U32(prefix, 4, (uint)((long)prefix.Length + packet.Data.Length));
+    this._frames.Add((this._output.Length, prefix.Length + packet.Data.Length, video));
     this._output.Write(prefix);
     this._output.Write(packet.Data.Span);
     if (video)
@@ -178,17 +182,88 @@ public sealed class MlvWriter : IVideoContainerWriter<MlvWriter> {
     if (this._finished)
       throw new InvalidOperationException("The MLV writer has already been finished.");
     this._finished = true;
-    _U16(this._header, 24, 0);
-    _U16(this._header, 26, 1);
-    _U16(this._header, 32, this._videoClass);
-    _U16(this._header, 34, this._audioClass);
-    _U32(this._header, 36, this._videoCount);
-    _U32(this._header, 40, this._audioCount);
-    _U32(this._header, 44, (uint)this._fps.Numerator);
-    _U32(this._header, 48, (uint)this._fps.Denominator);
     this._output.Position = 0;
-    this._output.Write(this._header);
+    this._output.Write(this._PartHeader(0, 1, this._videoCount, this._audioCount));
     return this._output.ToArray();
+  }
+
+  /// <summary>Finishes the recording split the way Magic Lantern splits at the FAT32 file-size limit.</summary>
+  /// <param name="partLimit">The largest size of one file in bytes; Magic Lantern uses 4 GiB - 1.</param>
+  /// <returns>The files in order: the primary <c>.MLV</c>, then <c>.M00</c>, <c>.M01</c> and so on (see <see cref="PartPath"/>).</returns>
+  /// <remarks>
+  /// Every file begins with an MLVI header that carries the recording's GUID, its part number, the
+  /// number of parts and the video and audio frame counts of that file. The format and metadata blocks
+  /// are written once, in the primary file, as Magic Lantern writes them; frames are split at block
+  /// boundaries and never across files.
+  /// </remarks>
+  public IReadOnlyList<byte[]> FinishSpanned(long partLimit) {
+    if (this._finished)
+      throw new InvalidOperationException("The MLV writer has already been finished.");
+    var ranges = new List<(int First, int Count, long Bytes)>();
+    var first = 0;
+    var size = this._preambleLength;
+    for (var i = 0; i < this._frames.Count; ++i) {
+      var length = this._frames[i].Length;
+      if (size + length > partLimit && i > first) {
+        ranges.Add((first, i - first, size));
+        first = i;
+        size = this._header.Length;
+      }
+      if (size + length > partLimit)
+        throw new ArgumentOutOfRangeException(nameof(partLimit), $"An MLV part of {partLimit} bytes cannot hold its headers and one frame.");
+      size += length;
+    }
+    if (size > partLimit)
+      throw new ArgumentOutOfRangeException(nameof(partLimit), $"An MLV part of {partLimit} bytes cannot hold the recording's headers.");
+    ranges.Add((first, this._frames.Count - first, size));
+    if (ranges.Count > 100)
+      throw new NotSupportedException("MLV numbers at most 100 sibling files, .M00 to .M99.");
+    this._finished = true;
+
+    var output = this._output.GetBuffer();
+    var parts = new byte[ranges.Count][];
+    for (var p = 0; p < ranges.Count; ++p) {
+      var (start, count, bytes) = ranges[p];
+      var frames = this._frames.GetRange(start, count);
+      var part = parts[p] = new byte[bytes];
+      var header = this._PartHeader(p, ranges.Count, (uint)frames.Count(f => f.Video), (uint)frames.Count(f => !f.Video));
+      header.CopyTo(part, 0);
+      var at = header.Length;
+      if (p == 0) {
+        output.AsSpan(header.Length, (int)this._preambleLength - header.Length).CopyTo(part.AsSpan(at));
+        at = (int)this._preambleLength;
+      }
+      foreach (var (offset, length, _) in frames) {
+        output.AsSpan((int)offset, length).CopyTo(part.AsSpan(at));
+        at += length;
+      }
+    }
+    return parts;
+  }
+
+  /// <summary>The file name of a recording part: the primary file for part 0, else <c>.M00</c> to <c>.M99</c>.</summary>
+  public static string PartPath(string primaryPath, int part) {
+    ArgumentNullException.ThrowIfNull(primaryPath);
+    if (part is < 0 or > 100)
+      throw new ArgumentOutOfRangeException(nameof(part), "MLV recordings have a primary file and at most 100 siblings.");
+    if (part == 0)
+      return primaryPath;
+    var extension = Path.GetExtension(primaryPath);
+    var letter = extension.Length > 1 && char.IsLower(extension[1]) ? 'm' : 'M';
+    return Path.ChangeExtension(primaryPath, $"{letter}{part - 1:D2}");
+  }
+
+  private byte[] _PartHeader(int number, int count, uint videoFrames, uint audioFrames) {
+    var header = (byte[])this._header.Clone();
+    _U16(header, 24, (ushort)number);
+    _U16(header, 26, (ushort)count);
+    _U16(header, 32, this._videoClass);
+    _U16(header, 34, this._audioClass);
+    _U32(header, 36, videoFrames);
+    _U32(header, 40, audioFrames);
+    _U32(header, 44, (uint)this._fps.Numerator);
+    _U32(header, 48, (uint)this._fps.Denominator);
+    return header;
   }
 
   internal static byte[] _RawInfo(MediaStreamInfo stream) {

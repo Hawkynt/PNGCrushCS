@@ -1037,7 +1037,7 @@ Implements `IVideoContainerWriter<Ca2Writer>`, `IVideoFormatMetadata<Ca2Writer>`
 | `FileExtensions` | `static string[] FileExtensions { get; }` | Extensions understood by this writer. |
 | `PrimaryExtension` | `static string PrimaryExtension { get; }` | The native file extension. |
 | `Create` | `static Ca2Writer Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` | Creates a packet-copy writer for one CA2 video stream. |
-| `Finish` | `byte[] Finish()` | Appends the zero-size terminator and returns the complete file. |
+| `Finish` | `byte[] Finish()` | Appends the zero-size terminator and its padding and returns the complete file. |
 | `WritePacket` | `void WritePacket(CodedPacket packet)` | Copies one frame with its original four-byte record prefix. |
 
 ### Namespace `FileFormat.Caimans22`
@@ -3096,6 +3096,7 @@ Implements `IVideoCodecEncoder<Defcon5VideoEncoder>`, `IVideoPacketEncoder`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
+| `CodecId` | `static string CodecId { get; }` |  |
 | `CodecName` | `static string CodecName { get; }` |  |
 | `Codec` | `static CodecTag Codec { get; }` | Defcon 5 has no four-character code; it is named by the codec ID `defcon5`. |
 | `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
@@ -3284,6 +3285,7 @@ Implements `IVideoCodecEncoder<DnxucVideoEncoder>`, `IVideoPacketEncoder`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
+| `CodecId` | `static string CodecId { get; }` |  |
 | `CodecName` | `static string CodecName { get; }` |  |
 | `Codec` | `static CodecTag Codec { get; }` | The code this codec writes. DNxUncompressed has no four-character code — FFmpeg names it `dnxuc` and an MXF file identifies it by its RDD 50 labels — so the encoder carries `None`, as the label-only codecs this package writes do. |
 | `Accepts` | `static bool Accepts(MediaStreamInfo stream)` | Whether a stream asks for this encoder. DNxUncompressed carries no four-character code, so the default — a stream whose code is zero — would hand every code-less stream to this encoder and steal the raw and v210x ones; instead the stream has to name DNxUncompressed the way the decoder recognises it, by the text marker or by one of the two MXF labels it arrives under. |
@@ -8225,6 +8227,7 @@ Implements `IVideoCodecEncoder<V210XVideoEncoder>`, `IVideoPacketEncoder`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
+| `CodecId` | `static string CodecId { get; }` |  |
 | `CodecName` | `static string CodecName { get; }` |  |
 | `Codec` | `static CodecTag Codec { get; }` | v210x has no interoperable four-character code; FFmpeg identifies it by its codec name instead. |
 | `Accepts` | `static bool Accepts(MediaStreamInfo stream)` |  |
@@ -10508,6 +10511,7 @@ Implements `IVideoPacketEncoder`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
+| `CodecId` | `static string CodecId { get; }` | The textual codec ID that names this codec when `Codec` is `None`, or `null` when the code alone names it. |
 | `CodecName` | `static string CodecName { get; }` | The codec's name as a person would say it. |
 | `Codec` | `static CodecTag Codec { get; }` | The code a container should name this codec by in its stream headers. |
 | `Accepts` | `static bool Accepts(MediaStreamInfo stream)` | Whether this encoder can produce the code a stream description asks for. |
@@ -12874,7 +12878,7 @@ Implements `IVideoContainerWriter<CrhWriter>`, `IVideoFormatMetadata<CrhWriter>`
 
 ### Namespace `FileFormat.Crm`
 
-[`CrmActiveArea`](#crmactivearea) · [`CrmCompressionInfo`](#crmcompressioninfo) · [`CrmContainer`](#crmcontainer) · [`CrmMetadataBlock`](#crmmetadatablock)
+[`CrmActiveArea`](#crmactivearea) · [`CrmCompressionInfo`](#crmcompressioninfo) · [`CrmContainer`](#crmcontainer) · [`CrmMetadataBlock`](#crmmetadatablock) · [`CrmWriter`](#crmwriter)
 
 #### `CrmActiveArea`
 
@@ -12947,6 +12951,20 @@ Implements `IEquatable<CrmMetadataBlock>`.
 | `CrmMetadataBlock` | `CrmMetadataBlock(string Type, ReadOnlyMemory<byte> Data)` | A bounded, uninterpreted child of the Canon metadata UUID. |
 | `Data` | `ReadOnlyMemory<byte> Data { get; init; }` |  |
 | `Type` | `string Type { get; init; }` |  |
+
+#### `CrmWriter`
+
+Writes a Canon Cinema RAW Light movie by copying the coded samples of an existing one.
+
+Implements `IVideoContainerWriter<CrmWriter>`, `IVideoFormatMetadata<CrmWriter>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FileExtensions` | `static string[] FileExtensions { get; }` |  |
+| `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `Create` | `static CrmWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` |  |
+| `Finish` | `byte[] Finish()` |  |
+| `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
 
 ### Namespace `FileFormat.CrusadeFpk`
 
@@ -15005,7 +15023,7 @@ Implements `IVideoContainerWriter<HarrowVdoWriter>`, `IVideoFormatMetadata<Harro
 
 ### Namespace `FileFormat.Hds`
 
-[`HdsBootstrap`](#hdsbootstrap) · [`HdsBootstrapProfile`](#hdsbootstrapprofile) · [`HdsContainer`](#hdscontainer) · [`HdsFragment`](#hdsfragment) · [`HdsFragmentLayout`](#hdsfragmentlayout) · [`HdsLivePoll`](#hdslivepoll) · [`HdsLiveSession`](#hdslivesession) · [`HdsWriter`](#hdswriter) · [`HdsWriterOptions`](#hdswriteroptions)
+[`HdsBootstrap`](#hdsbootstrap) · [`HdsBootstrapProfile`](#hdsbootstrapprofile) · [`HdsContainer`](#hdscontainer) · [`HdsDrmHeader`](#hdsdrmheader) · [`HdsFragment`](#hdsfragment) · [`HdsFragmentLayout`](#hdsfragmentlayout) · [`HdsLivePoll`](#hdslivepoll) · [`HdsLiveSession`](#hdslivesession) · [`HdsWriter`](#hdswriter) · [`HdsWriterOptions`](#hdswriteroptions)
 
 #### `HdsBootstrap`
 
@@ -15047,9 +15065,11 @@ Implements `IVideoContainerReader<HdsContainer>`, `IVideoFormatMetadata<HdsConta
 | --- | --- | --- |
 | `FileExtensions` | `static string[] FileExtensions { get; }` |  |
 | `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `DrmHeaders` | `static IReadOnlyList<HdsDrmHeader> DrmHeaders(HdsContainer container)` | The DRM additional headers (F4M 3.0 §11.8) the renditions refer to, in manifest order, each with its set and start time. Reading a protected presentation without keys keeps its filtered tags as opaque packets; these headers are what a Flash Access client would ask its licence server about. |
 | `FromBytes` | `static HdsContainer FromBytes(byte[] data)` |  |
 | `FromBytes` | `static HdsContainer FromBytes(byte[] data, ReadOnlySpan<byte> contentKey)` | Opens a protected standalone F4F fragment or self-contained manifest with its AES-128 content key. |
 | `FromFile` | `static HdsContainer FromFile(FileInfo file)` |  |
+| `FromFile` | `static HdsContainer FromFile(FileInfo file, Func<HdsDrmHeader, byte[]> contentKeys)` | Opens a presentation that uses license rotation (F4M 3.0 §10, §11.8, §11.9): each `drmAdditionalHeader` a rendition refers to stands for one licence and its AES-128 content key. `contentKeys` returns the key for a header, or for `null` when a fragment is read that no header covers; a filtered tag is decrypted with the key of the header whose `startTimestamp` is the latest one not after the tag's timestamp. |
 | `FromFile` | `static HdsContainer FromFile(FileInfo file, ReadOnlySpan<byte> contentKey)` | Opens an Adobe Access protected presentation with its AES-128 content key. Filtered FLV tags (Adobe FLV 10.1 Annex F, filters `Encryption` and `SE`) are decrypted while the fragments are read; obtaining the key from a Flash Access licence server is the caller's matter. |
 | `FromSpan` | `static HdsContainer FromSpan(ReadOnlySpan<byte> data)` |  |
 | `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
@@ -15060,6 +15080,22 @@ Implements `IVideoContainerReader<HdsContainer>`, `IVideoFormatMetadata<HdsConta
 | `ReconstructFlv` | `static byte[] ReconstructFlv(ReadOnlySpan<byte> fragment)` | Reconstruct an ordinary FLV file from the original tags of one or more F4F boxes. |
 | `ReconstructFlv` | `static byte[] ReconstructFlv(ReadOnlySpan<byte> fragment, ReadOnlySpan<byte> contentKey)` | Reconstruct an ordinary, unfiltered FLV from protected F4F boxes with their AES-128 content key. |
 | `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(HdsContainer container)` |  |
+
+#### `HdsDrmHeader`
+
+One F4M `drmAdditionalHeader` (F4M 3.0 §11.8): the AMF0 `|AdditionalHeader` message a Flash Access client sends for its licence, the set it belongs to (§11.9) and, for license rotation (§10), the presentation time in seconds from which it applies.
+
+Implements `IEquatable<HdsDrmHeader>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `HdsDrmHeader` | `HdsDrmHeader(string Id, string SetId, bool InSet, double? StartTimestamp, double? PrefetchDeadline, byte[] Data)` | One F4M `drmAdditionalHeader` (F4M 3.0 §11.8): the AMF0 `\|AdditionalHeader` message a Flash Access client sends for its licence, the set it belongs to (§11.9) and, for license rotation (§10), the presentation time in seconds from which it applies. |
+| `Data` | `byte[] Data { get; init; }` | The header bytes, decoded from base64 or read from its `url`. |
+| `Id` | `string Id { get; init; }` | The header's `id`, or null for the header that applies to media naming none. |
+| `InSet` | `bool InSet { get; init; }` | Whether the header belongs to a `drmAdditionalHeaderSet`. |
+| `PrefetchDeadline` | `double? PrefetchDeadline { get; init; }` | The `prefetchDeadline` in seconds, if stated. |
+| `SetId` | `string SetId { get; init; }` | The `id` of its `drmAdditionalHeaderSet`, null outside a set or for the set without an ID. |
+| `StartTimestamp` | `double? StartTimestamp { get; init; }` | The `startTimestamp` in seconds, if stated. |
 
 #### `HdsFragment`
 
@@ -15136,6 +15172,7 @@ Implements `IEquatable<HdsWriterOptions>`.
 | --- | --- | --- |
 | `HdsWriterOptions` | `HdsWriterOptions()` |  |
 | `ExtraWindowSize` | `int ExtraWindowSize { get; init; }` | How many fragments before the window are still written as files without being listed (FFmpeg's default is 5). |
+| `FragmentsPerSegment` | `int FragmentsPerSegment { get; init; }` | Writes the fragments into packager segment files instead of named fragment files: each `<name>Seg<N>.f4f` holds this many fragments (the last one possibly fewer) as an Adobe FLV 10.1 Annex C.2 segment, with its HDS 3.0 Annex B.4 index `<name>Seg<N>.f4x` beside it. 0 writes named fragment files. Segment files always hold complete C.3 fragments and cannot be combined with a window or a live presentation. |
 | `Layout` | `HdsFragmentLayout Layout { get; init; }` | What each named fragment contains. |
 | `Live` | `bool Live { get; init; }` | Writes the presentation as a running live stream (F4M `streamType` live, no duration, abst live flag, open-ended segment run, CurrentMediaTime at the last fragment's start), the state FFmpeg's muxer leaves after publishing a fragment; otherwise it is recorded, the state FFmpeg leaves when it closes. |
 | `WindowSize` | `int WindowSize { get; init; }` | How many of the last fragments the bootstrap lists; 0 lists every fragment. |
@@ -17146,7 +17183,7 @@ Implements `IVideoContainerReader<MlvContainer>`, `IVideoFormatMetadata<MlvConta
 
 #### `MlvWriter`
 
-Writes MLV v2.0 as a single recording file, preserving original coded packets.
+Writes MLV v2.0 as one recording file or split into numbered parts, preserving original coded packets.
 
 Implements `IVideoContainerWriter<MlvWriter>`, `IVideoFormatMetadata<MlvWriter>`.
 
@@ -17155,7 +17192,9 @@ Implements `IVideoContainerWriter<MlvWriter>`, `IVideoFormatMetadata<MlvWriter>`
 | `FileExtensions` | `static string[] FileExtensions { get; }` |  |
 | `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
 | `Create` | `static MlvWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` |  |
+| `FinishSpanned` | `IReadOnlyList<byte[]> FinishSpanned(long partLimit)` | Finishes the recording split the way Magic Lantern splits at the FAT32 file-size limit. |
 | `Finish` | `byte[] Finish()` |  |
+| `PartPath` | `static string PartPath(string primaryPath, int part)` | The file name of a recording part: the primary file for part 0, else `.M00` to `.M99`. |
 | `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
 
 ### Namespace `FileFormat.Mods`
@@ -18375,7 +18414,7 @@ Implements `IVideoContainerWriter<NcVideoWriter>`, `IVideoFormatMetadata<NcVideo
 
 #### `NoctropolisVidContainer`
 
-Flashpoint's paletted VID version 2 movie with optional unsigned mono PCM.
+Flashpoint's paletted VID movie (versions 1 and 2) with optional unsigned mono PCM.
 
 Implements `IVideoContainerReader<NoctropolisVidContainer>`, `IVideoFormatMetadata<NoctropolisVidContainer>`.
 
@@ -18389,6 +18428,7 @@ Implements `IVideoContainerReader<NoctropolisVidContainer>`, `IVideoFormatMetada
 | `FrameDelay` | `int FrameDelay { get; init; }` |  |
 | `Height` | `int Height { get; init; }` |  |
 | `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
+| `Version` | `int Version { get; init; }` |  |
 | `Width` | `int Width { get; init; }` |  |
 | `FromBytes` | `static NoctropolisVidContainer FromBytes(byte[] data)` |  |
 | `FromFile` | `static NoctropolisVidContainer FromFile(FileInfo file)` |  |
@@ -18400,7 +18440,7 @@ Implements `IVideoContainerReader<NoctropolisVidContainer>`, `IVideoFormatMetada
 
 #### `NoctropolisVidWriter`
 
-Muxes Noctropolis VID version-2 picture and palette chunks with optional unsigned mono PCM.
+Muxes Noctropolis VID picture and palette chunks with optional unsigned mono PCM.
 
 Implements `IVideoContainerWriter<NoctropolisVidWriter>`, `IVideoFormatMetadata<NoctropolisVidWriter>`.
 
@@ -20917,6 +20957,7 @@ Implements `IEquatable<VideoCodecEncoderEntry>`.
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `VideoCodecEncoderEntry` | `VideoCodecEncoderEntry(string CodecName, CodecTag Codec, Func<MediaStreamInfo, IVideoPacketEncoder> CreateEncoder)` | One registered encoder: what it is called, the code it writes, and how to build an encoder that produces that codec's packets. |
+| `CodecId` | `string CodecId { get; init; }` | The textual codec ID a requested stream needs, besides `Codec`, to select this encoder; `null` when the code alone selects it. |
 | `CodecName` | `string CodecName { get; init; }` | The codec's name as a person would say it, spelt exactly as the decoder of the same codec spells it. |
 | `Codec` | `CodecTag Codec { get; init; }` | The code a container names this codec by in its stream headers. |
 | `CreateEncoder` | `Func<MediaStreamInfo, IVideoPacketEncoder> CreateEncoder { get; init; }` | Builds an encoder producing the stream described; throws `NotSupportedException` for a stream this codec cannot be asked to write. |
@@ -21015,302 +21056,303 @@ Supported video containers, auto-generated from discovered IVideoContainerReader
 | `Crh` | `63` |  |
 | `CrhWriter` | `64` |  |
 | `Crm` | `65` |  |
-| `CrusadeFpk` | `66` |  |
-| `CrusadeFpkWriter` | `67` |  |
-| `Cup` | `68` |  |
-| `CupWriter` | `69` |  |
-| `Cyclemania` | `70` |  |
-| `CyclemaniaWriter` | `71` |  |
-| `CydoniaPaco` | `72` |  |
-| `CydoniaPacoWriter` | `73` |  |
-| `DarkMoonUm` | `74` |  |
-| `DarkMoonUmWriter` | `75` |  |
-| `Dash` | `76` |  |
-| `DashWriter` | `77` |  |
-| `DataEastSegaCd` | `78` |  |
-| `DataEastSegaCdWriter` | `79` |  |
-| `Defcon5` | `80` |  |
-| `Defcon5Writer` | `81` |  |
-| `DeluxePaintAnm` | `82` |  |
-| `DeluxePaintAnmWriter` | `83` |  |
-| `Dfa` | `84` |  |
-| `DfaWriter` | `85` |  |
-| `Dhav` | `86` |  |
-| `DiracVideo` | `87` |  |
-| `DiracVideoWriter` | `88` |  |
-| `DkAnimation` | `89` |  |
-| `Dmv` | `90` |  |
-| `DmvWriter` | `91` |  |
-| `DnxHdVideo` | `92` |  |
-| `DnxHdVideoWriter` | `93` |  |
-| `Dpeg` | `94` |  |
-| `DpegWriter` | `95` |  |
-| `Dpg` | `96` |  |
-| `DpgWriter` | `97` |  |
-| `Dsicin` | `98` |  |
-| `DsicinWriter` | `99` |  |
-| `Dsm` | `100` |  |
-| `DsmWriter` | `101` |  |
-| `Duk` | `102` |  |
-| `DukWriter` | `103` |  |
-| `DvVideo` | `104` |  |
-| `DvVideoWriter` | `105` |  |
-| `DvrMs` | `106` |  |
-| `DvrMsWriter` | `107` |  |
-| `DwarfCmv` | `108` |  |
-| `DwarfCmvWriter` | `109` |  |
-| `Dxa` | `110` |  |
-| `DxaWriter` | `111` |  |
-| `Ea` | `112` |  |
-| `EaWriter` | `113` |  |
-| `Egg` | `114` |  |
-| `EligeFx` | `115` |  |
-| `EligeFxWriter` | `116` |  |
-| `Emblaze` | `117` |  |
-| `Etv` | `118` |  |
-| `EtvWriter` | `119` |  |
-| `Eva` | `120` |  |
-| `EvcVideo` | `121` |  |
-| `EvcVideoWriter` | `122` |  |
-| `Filmstrip` | `123` |  |
-| `FilmstripWriter` | `124` |  |
-| `Fla` | `125` |  |
-| `FlaWriter` | `126` |  |
-| `Fli` | `127` |  |
-| `FliWriter` | `128` |  |
-| `Flv` | `129` |  |
-| `FlvWriter` | `130` |  |
-| `Fst` | `131` |  |
-| `FstWriter` | `132` |  |
-| `Gav` | `133` |  |
-| `GavWriter` | `134` |  |
-| `Gdv` | `135` |  |
-| `GdvWriter` | `136` |  |
-| `Gng15` | `137` |  |
-| `GngAni` | `138` |  |
-| `Gxf` | `139` |  |
-| `GxfWriter` | `140` |  |
-| `H261Video` | `141` |  |
-| `H261VideoWriter` | `142` |  |
-| `H263Video` | `143` |  |
-| `H263VideoWriter` | `144` |  |
-| `H264Video` | `145` |  |
-| `H264VideoWriter` | `146` |  |
-| `H265Video` | `147` |  |
-| `H265VideoWriter` | `148` |  |
-| `Haf` | `149` |  |
-| `HafWriter` | `150` |  |
-| `HarrowVdo` | `151` |  |
-| `HarrowVdoWriter` | `152` |  |
-| `Hds` | `153` |  |
-| `HdsWriter` | `154` |  |
-| `HighlanderFmv` | `155` |  |
-| `HighlanderFmvWriter` | `156` |  |
-| `Hls` | `157` |  |
-| `HlsWriter` | `158` |  |
-| `Hnm` | `159` |  |
-| `Hnm4` | `160` |  |
-| `Hnm4Writer` | `161` |  |
-| `Hnm6` | `162` |  |
-| `Hnm6Writer` | `163` |  |
-| `HnmWriter` | `164` |  |
-| `Hvqm` | `165` |  |
-| `Hxvs` | `166` |  |
-| `Idcin` | `167` |  |
-| `IdcinWriter` | `168` |  |
-| `Ifv` | `169` |  |
-| `IkarionMvi` | `170` |  |
-| `Ilda` | `171` |  |
-| `IldaWriter` | `172` |  |
-| `Imd` | `173` |  |
-| `ImdWriter` | `174` |  |
-| `Imf` | `175` |  |
-| `ImfWriter` | `176` |  |
-| `Imv` | `177` |  |
-| `Ingenient` | `178` |  |
-| `InteractivePicturesVid` | `179` |  |
-| `InteractivePicturesVidWriter` | `180` |  |
-| `Interspective` | `181` |  |
-| `InterspectiveWriter` | `182` |  |
-| `Iv8` | `183` |  |
-| `Ivf` | `184` |  |
-| `IvfWriter` | `185` |  |
-| `Ivr` | `186` |  |
-| `IvrWriter` | `187` |  |
-| `J2v` | `188` |  |
-| `J2vWriter` | `189` |  |
-| `Jam` | `190` |  |
-| `JamWriter` | `191` |  |
-| `Jv` | `192` |  |
-| `JvWriter` | `193` |  |
-| `Ksv` | `194` |  |
-| `Kux` | `195` |  |
-| `LegendQ` | `196` |  |
-| `LegendQWriter` | `197` |  |
-| `Lfd` | `198` |  |
-| `Lmlm4` | `199` |  |
-| `Lms` | `200` |  |
-| `LmsWriter` | `201` |  |
-| `LotrAv` | `202` |  |
-| `LotrAvWriter` | `203` |  |
-| `LuoDat` | `204` |  |
-| `Lvf` | `205` |  |
-| `Lxf` | `206` |  |
-| `LxfWriter` | `207` |  |
-| `Lza` | `208` |  |
-| `LzaWriter` | `209` |  |
-| `M95` | `210` |  |
-| `M95Writer` | `211` |  |
-| `MachineHunterFmv` | `212` |  |
-| `MachineHunterFmvWriter` | `213` |  |
-| `MagicLanternDiff` | `214` |  |
-| `Matroska` | `215` |  |
-| `MatroskaWriter` | `216` |  |
-| `Mcraw` | `217` |  |
-| `McrawWriter` | `218` |  |
-| `Mgif` | `219` |  |
-| `MgifWriter` | `220` |  |
-| `MgsVp3` | `221` |  |
-| `Mj2` | `222` |  |
-| `Mj2Writer` | `223` |  |
-| `Mjpeg` | `224` |  |
-| `MjpegWriter` | `225` |  |
-| `Mlv` | `226` |  |
-| `MlvWriter` | `227` |  |
-| `Mods` | `228` |  |
-| `ModsWriter` | `229` |  |
-| `Moflex` | `230` |  |
-| `MoflexWriter` | `231` |  |
-| `Mp4` | `232` |  |
-| `Mp4Writer` | `233` |  |
-| `MpJpeg` | `234` |  |
-| `MpJpegWriter` | `235` |  |
-| `Mpeg4Video` | `236` |  |
-| `Mpeg4VideoWriter` | `237` |  |
-| `MpegProgramStream` | `238` |  |
-| `MpegProgramStreamWriter` | `239` |  |
-| `MpegVideo` | `240` |  |
-| `MpegVideoWriter` | `241` |  |
-| `Mpls` | `242` |  |
-| `MsnwcTcp` | `243` |  |
-| `MtvVideo` | `244` |  |
-| `MtvVideoWriter` | `245` |  |
-| `Mux` | `246` |  |
-| `MuxWriter` | `247` |  |
-| `Mv` | `248` |  |
-| `MvWriter` | `249` |  |
-| `Mve` | `250` |  |
-| `MveWriter` | `251` |  |
-| `Mvr` | `252` |  |
-| `Mxf` | `253` |  |
-| `MxfWriter` | `254` |  |
-| `Mxg` | `255` |  |
-| `Mxv` | `256` |  |
-| `MxvWriter` | `257` |  |
-| `NcVideo` | `258` |  |
-| `NcVideoWriter` | `259` |  |
-| `NoctropolisVid` | `260` |  |
-| `NoctropolisVidWriter` | `261` |  |
-| `Nsv` | `262` |  |
-| `NsvWriter` | `263` |  |
-| `Nut` | `264` |  |
-| `NutWriter` | `265` |  |
-| `Nuv` | `266` |  |
-| `NuvWriter` | `267` |  |
-| `Nxv` | `268` |  |
-| `NxvWriter` | `269` |  |
-| `Ogg` | `270` |  |
-| `OggWriter` | `271` |  |
-| `OriginFlic` | `272` |  |
-| `OriginFlicWriter` | `273` |  |
-| `Pdv` | `274` |  |
-| `PdvWriter` | `275` |  |
-| `Pmp` | `276` |  |
-| `PmpWriter` | `277` |  |
-| `Pmv` | `278` |  |
-| `PmvWriter` | `279` |  |
-| `Pva` | `280` |  |
-| `PvaWriter` | `281` |  |
-| `Q3` | `282` |  |
-| `Q3Writer` | `283` |  |
-| `R3d` | `284` |  |
-| `R3dWriter` | `285` |  |
-| `RealMedia` | `286` |  |
-| `RealMediaWriter` | `287` |  |
-| `Rl2` | `288` |  |
-| `Rl2Writer` | `289` |  |
-| `Roq` | `290` |  |
-| `RoqWriter` | `291` |  |
-| `Rpl` | `292` |  |
-| `RplWriter` | `293` |  |
-| `Rt4` | `294` |  |
-| `Sbv` | `295` |  |
-| `SbvWriter` | `296` |  |
-| `Sdr2` | `297` |  |
-| `Sdr2Writer` | `298` |  |
-| `SegaFilm` | `299` |  |
-| `SegaFilmWriter` | `300` |  |
-| `SerVideo` | `301` |  |
-| `SerVideoWriter` | `302` |  |
-| `Sga` | `303` |  |
-| `SgaWriter` | `304` |  |
-| `Siff` | `305` |  |
-| `SiffWriter` | `306` |  |
-| `Sks` | `307` |  |
-| `SksWriter` | `308` |  |
-| `Sma` | `309` |  |
-| `Smacker` | `310` |  |
-| `SmackerWriter` | `311` |  |
-| `Smjpeg` | `312` |  |
-| `SmjpegWriter` | `313` |  |
-| `SmoothStreaming` | `314` |  |
-| `SmoothStreamingWriter` | `315` |  |
-| `Smush` | `316` |  |
-| `SmushWriter` | `317` |  |
-| `Smv` | `318` |  |
-| `SmvWriter` | `319` |  |
-| `Stargunner` | `320` |  |
-| `StargunnerWriter` | `321` |  |
-| `Str` | `322` |  |
-| `StrWriter` | `323` |  |
-| `Swf` | `324` |  |
-| `SwfWriter` | `325` |  |
-| `Tmv` | `326` |  |
-| `TmvWriter` | `327` |  |
-| `TransportStream` | `328` |  |
-| `TransportStreamWriter` | `329` |  |
-| `Ty` | `330` |  |
-| `Ubb2` | `331` |  |
-| `Ubb2Writer` | `332` |  |
-| `Usm` | `333` |  |
-| `UsmWriter` | `334` |  |
-| `Vas` | `335` |  |
-| `VasWriter` | `336` |  |
-| `Vc1Rcv` | `337` |  |
-| `Vc1RcvWriter` | `338` |  |
-| `Vc1Video` | `339` |  |
-| `Vc1VideoWriter` | `340` |  |
-| `Vgm` | `341` |  |
-| `VgmWriter` | `342` |  |
-| `Vid1` | `343` |  |
-| `Vividas` | `344` |  |
-| `VividasWriter` | `345` |  |
-| `Vivo` | `346` |  |
-| `VivoWriter` | `347` |  |
-| `Vmd` | `348` |  |
-| `VmdWriter` | `349` |  |
-| `Vqa` | `350` |  |
-| `VqaWriter` | `351` |  |
-| `VvcVideo` | `352` |  |
-| `VvcVideoWriter` | `353` |  |
-| `Wtv` | `354` |  |
-| `WtvWriter` | `355` |  |
-| `Xanth` | `356` |  |
-| `XanthWriter` | `357` |  |
-| `Xmv` | `358` |  |
-| `XmvWriter` | `359` |  |
-| `Yuv4Mpeg` | `360` |  |
-| `Yuv4MpegWriter` | `361` |  |
+| `CrmWriter` | `66` |  |
+| `CrusadeFpk` | `67` |  |
+| `CrusadeFpkWriter` | `68` |  |
+| `Cup` | `69` |  |
+| `CupWriter` | `70` |  |
+| `Cyclemania` | `71` |  |
+| `CyclemaniaWriter` | `72` |  |
+| `CydoniaPaco` | `73` |  |
+| `CydoniaPacoWriter` | `74` |  |
+| `DarkMoonUm` | `75` |  |
+| `DarkMoonUmWriter` | `76` |  |
+| `Dash` | `77` |  |
+| `DashWriter` | `78` |  |
+| `DataEastSegaCd` | `79` |  |
+| `DataEastSegaCdWriter` | `80` |  |
+| `Defcon5` | `81` |  |
+| `Defcon5Writer` | `82` |  |
+| `DeluxePaintAnm` | `83` |  |
+| `DeluxePaintAnmWriter` | `84` |  |
+| `Dfa` | `85` |  |
+| `DfaWriter` | `86` |  |
+| `Dhav` | `87` |  |
+| `DiracVideo` | `88` |  |
+| `DiracVideoWriter` | `89` |  |
+| `DkAnimation` | `90` |  |
+| `Dmv` | `91` |  |
+| `DmvWriter` | `92` |  |
+| `DnxHdVideo` | `93` |  |
+| `DnxHdVideoWriter` | `94` |  |
+| `Dpeg` | `95` |  |
+| `DpegWriter` | `96` |  |
+| `Dpg` | `97` |  |
+| `DpgWriter` | `98` |  |
+| `Dsicin` | `99` |  |
+| `DsicinWriter` | `100` |  |
+| `Dsm` | `101` |  |
+| `DsmWriter` | `102` |  |
+| `Duk` | `103` |  |
+| `DukWriter` | `104` |  |
+| `DvVideo` | `105` |  |
+| `DvVideoWriter` | `106` |  |
+| `DvrMs` | `107` |  |
+| `DvrMsWriter` | `108` |  |
+| `DwarfCmv` | `109` |  |
+| `DwarfCmvWriter` | `110` |  |
+| `Dxa` | `111` |  |
+| `DxaWriter` | `112` |  |
+| `Ea` | `113` |  |
+| `EaWriter` | `114` |  |
+| `Egg` | `115` |  |
+| `EligeFx` | `116` |  |
+| `EligeFxWriter` | `117` |  |
+| `Emblaze` | `118` |  |
+| `Etv` | `119` |  |
+| `EtvWriter` | `120` |  |
+| `Eva` | `121` |  |
+| `EvcVideo` | `122` |  |
+| `EvcVideoWriter` | `123` |  |
+| `Filmstrip` | `124` |  |
+| `FilmstripWriter` | `125` |  |
+| `Fla` | `126` |  |
+| `FlaWriter` | `127` |  |
+| `Fli` | `128` |  |
+| `FliWriter` | `129` |  |
+| `Flv` | `130` |  |
+| `FlvWriter` | `131` |  |
+| `Fst` | `132` |  |
+| `FstWriter` | `133` |  |
+| `Gav` | `134` |  |
+| `GavWriter` | `135` |  |
+| `Gdv` | `136` |  |
+| `GdvWriter` | `137` |  |
+| `Gng15` | `138` |  |
+| `GngAni` | `139` |  |
+| `Gxf` | `140` |  |
+| `GxfWriter` | `141` |  |
+| `H261Video` | `142` |  |
+| `H261VideoWriter` | `143` |  |
+| `H263Video` | `144` |  |
+| `H263VideoWriter` | `145` |  |
+| `H264Video` | `146` |  |
+| `H264VideoWriter` | `147` |  |
+| `H265Video` | `148` |  |
+| `H265VideoWriter` | `149` |  |
+| `Haf` | `150` |  |
+| `HafWriter` | `151` |  |
+| `HarrowVdo` | `152` |  |
+| `HarrowVdoWriter` | `153` |  |
+| `Hds` | `154` |  |
+| `HdsWriter` | `155` |  |
+| `HighlanderFmv` | `156` |  |
+| `HighlanderFmvWriter` | `157` |  |
+| `Hls` | `158` |  |
+| `HlsWriter` | `159` |  |
+| `Hnm` | `160` |  |
+| `Hnm4` | `161` |  |
+| `Hnm4Writer` | `162` |  |
+| `Hnm6` | `163` |  |
+| `Hnm6Writer` | `164` |  |
+| `HnmWriter` | `165` |  |
+| `Hvqm` | `166` |  |
+| `Hxvs` | `167` |  |
+| `Idcin` | `168` |  |
+| `IdcinWriter` | `169` |  |
+| `Ifv` | `170` |  |
+| `IkarionMvi` | `171` |  |
+| `Ilda` | `172` |  |
+| `IldaWriter` | `173` |  |
+| `Imd` | `174` |  |
+| `ImdWriter` | `175` |  |
+| `Imf` | `176` |  |
+| `ImfWriter` | `177` |  |
+| `Imv` | `178` |  |
+| `Ingenient` | `179` |  |
+| `InteractivePicturesVid` | `180` |  |
+| `InteractivePicturesVidWriter` | `181` |  |
+| `Interspective` | `182` |  |
+| `InterspectiveWriter` | `183` |  |
+| `Iv8` | `184` |  |
+| `Ivf` | `185` |  |
+| `IvfWriter` | `186` |  |
+| `Ivr` | `187` |  |
+| `IvrWriter` | `188` |  |
+| `J2v` | `189` |  |
+| `J2vWriter` | `190` |  |
+| `Jam` | `191` |  |
+| `JamWriter` | `192` |  |
+| `Jv` | `193` |  |
+| `JvWriter` | `194` |  |
+| `Ksv` | `195` |  |
+| `Kux` | `196` |  |
+| `LegendQ` | `197` |  |
+| `LegendQWriter` | `198` |  |
+| `Lfd` | `199` |  |
+| `Lmlm4` | `200` |  |
+| `Lms` | `201` |  |
+| `LmsWriter` | `202` |  |
+| `LotrAv` | `203` |  |
+| `LotrAvWriter` | `204` |  |
+| `LuoDat` | `205` |  |
+| `Lvf` | `206` |  |
+| `Lxf` | `207` |  |
+| `LxfWriter` | `208` |  |
+| `Lza` | `209` |  |
+| `LzaWriter` | `210` |  |
+| `M95` | `211` |  |
+| `M95Writer` | `212` |  |
+| `MachineHunterFmv` | `213` |  |
+| `MachineHunterFmvWriter` | `214` |  |
+| `MagicLanternDiff` | `215` |  |
+| `Matroska` | `216` |  |
+| `MatroskaWriter` | `217` |  |
+| `Mcraw` | `218` |  |
+| `McrawWriter` | `219` |  |
+| `Mgif` | `220` |  |
+| `MgifWriter` | `221` |  |
+| `MgsVp3` | `222` |  |
+| `Mj2` | `223` |  |
+| `Mj2Writer` | `224` |  |
+| `Mjpeg` | `225` |  |
+| `MjpegWriter` | `226` |  |
+| `Mlv` | `227` |  |
+| `MlvWriter` | `228` |  |
+| `Mods` | `229` |  |
+| `ModsWriter` | `230` |  |
+| `Moflex` | `231` |  |
+| `MoflexWriter` | `232` |  |
+| `Mp4` | `233` |  |
+| `Mp4Writer` | `234` |  |
+| `MpJpeg` | `235` |  |
+| `MpJpegWriter` | `236` |  |
+| `Mpeg4Video` | `237` |  |
+| `Mpeg4VideoWriter` | `238` |  |
+| `MpegProgramStream` | `239` |  |
+| `MpegProgramStreamWriter` | `240` |  |
+| `MpegVideo` | `241` |  |
+| `MpegVideoWriter` | `242` |  |
+| `Mpls` | `243` |  |
+| `MsnwcTcp` | `244` |  |
+| `MtvVideo` | `245` |  |
+| `MtvVideoWriter` | `246` |  |
+| `Mux` | `247` |  |
+| `MuxWriter` | `248` |  |
+| `Mv` | `249` |  |
+| `MvWriter` | `250` |  |
+| `Mve` | `251` |  |
+| `MveWriter` | `252` |  |
+| `Mvr` | `253` |  |
+| `Mxf` | `254` |  |
+| `MxfWriter` | `255` |  |
+| `Mxg` | `256` |  |
+| `Mxv` | `257` |  |
+| `MxvWriter` | `258` |  |
+| `NcVideo` | `259` |  |
+| `NcVideoWriter` | `260` |  |
+| `NoctropolisVid` | `261` |  |
+| `NoctropolisVidWriter` | `262` |  |
+| `Nsv` | `263` |  |
+| `NsvWriter` | `264` |  |
+| `Nut` | `265` |  |
+| `NutWriter` | `266` |  |
+| `Nuv` | `267` |  |
+| `NuvWriter` | `268` |  |
+| `Nxv` | `269` |  |
+| `NxvWriter` | `270` |  |
+| `Ogg` | `271` |  |
+| `OggWriter` | `272` |  |
+| `OriginFlic` | `273` |  |
+| `OriginFlicWriter` | `274` |  |
+| `Pdv` | `275` |  |
+| `PdvWriter` | `276` |  |
+| `Pmp` | `277` |  |
+| `PmpWriter` | `278` |  |
+| `Pmv` | `279` |  |
+| `PmvWriter` | `280` |  |
+| `Pva` | `281` |  |
+| `PvaWriter` | `282` |  |
+| `Q3` | `283` |  |
+| `Q3Writer` | `284` |  |
+| `R3d` | `285` |  |
+| `R3dWriter` | `286` |  |
+| `RealMedia` | `287` |  |
+| `RealMediaWriter` | `288` |  |
+| `Rl2` | `289` |  |
+| `Rl2Writer` | `290` |  |
+| `Roq` | `291` |  |
+| `RoqWriter` | `292` |  |
+| `Rpl` | `293` |  |
+| `RplWriter` | `294` |  |
+| `Rt4` | `295` |  |
+| `Sbv` | `296` |  |
+| `SbvWriter` | `297` |  |
+| `Sdr2` | `298` |  |
+| `Sdr2Writer` | `299` |  |
+| `SegaFilm` | `300` |  |
+| `SegaFilmWriter` | `301` |  |
+| `SerVideo` | `302` |  |
+| `SerVideoWriter` | `303` |  |
+| `Sga` | `304` |  |
+| `SgaWriter` | `305` |  |
+| `Siff` | `306` |  |
+| `SiffWriter` | `307` |  |
+| `Sks` | `308` |  |
+| `SksWriter` | `309` |  |
+| `Sma` | `310` |  |
+| `Smacker` | `311` |  |
+| `SmackerWriter` | `312` |  |
+| `Smjpeg` | `313` |  |
+| `SmjpegWriter` | `314` |  |
+| `SmoothStreaming` | `315` |  |
+| `SmoothStreamingWriter` | `316` |  |
+| `Smush` | `317` |  |
+| `SmushWriter` | `318` |  |
+| `Smv` | `319` |  |
+| `SmvWriter` | `320` |  |
+| `Stargunner` | `321` |  |
+| `StargunnerWriter` | `322` |  |
+| `Str` | `323` |  |
+| `StrWriter` | `324` |  |
+| `Swf` | `325` |  |
+| `SwfWriter` | `326` |  |
+| `Tmv` | `327` |  |
+| `TmvWriter` | `328` |  |
+| `TransportStream` | `329` |  |
+| `TransportStreamWriter` | `330` |  |
+| `Ty` | `331` |  |
+| `Ubb2` | `332` |  |
+| `Ubb2Writer` | `333` |  |
+| `Usm` | `334` |  |
+| `UsmWriter` | `335` |  |
+| `Vas` | `336` |  |
+| `VasWriter` | `337` |  |
+| `Vc1Rcv` | `338` |  |
+| `Vc1RcvWriter` | `339` |  |
+| `Vc1Video` | `340` |  |
+| `Vc1VideoWriter` | `341` |  |
+| `Vgm` | `342` |  |
+| `VgmWriter` | `343` |  |
+| `Vid1` | `344` |  |
+| `Vividas` | `345` |  |
+| `VividasWriter` | `346` |  |
+| `Vivo` | `347` |  |
+| `VivoWriter` | `348` |  |
+| `Vmd` | `349` |  |
+| `VmdWriter` | `350` |  |
+| `Vqa` | `351` |  |
+| `VqaWriter` | `352` |  |
+| `VvcVideo` | `353` |  |
+| `VvcVideoWriter` | `354` |  |
+| `Wtv` | `355` |  |
+| `WtvWriter` | `356` |  |
+| `Xanth` | `357` |  |
+| `XanthWriter` | `358` |  |
+| `Xmv` | `359` |  |
+| `XmvWriter` | `360` |  |
+| `Yuv4Mpeg` | `361` |  |
+| `Yuv4MpegWriter` | `362` |  |
 
 #### `VideoFormatEntry`
 

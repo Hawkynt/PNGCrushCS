@@ -173,7 +173,7 @@ public sealed class Ubb2ContainerTests {
     var children = Ubb2Container.ReadPackets(container).ToArray();
     Assert.That(children.Select(p => p.ContainerPrivateData.Span[1]), Is.EqualTo(new byte[] { 73, 80 }));
     var frame = VideoFormatRegistry.DecodeFrames(file).Single();
-    Assert.That(frame.Image.Palette!.Skip(3).Take(3), Is.EqualTo(new byte[] { 252, 0, 0 }));
+    Assert.That(frame.Image.Palette!.Skip(3).Take(3), Is.EqualTo(new byte[] { 255, 0, 0 }));
     Assert.That(frame.Image.PixelData[0], Is.EqualTo(1));
     Assert.That(VideoIO.Mux<Ubb2Writer>(Ubb2Container.Streams(container), children), Is.EqualTo(file));
   }

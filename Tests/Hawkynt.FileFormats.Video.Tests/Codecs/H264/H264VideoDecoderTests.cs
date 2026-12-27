@@ -309,13 +309,41 @@ public sealed class H264VideoDecoderTests {
   }
 
   [Test]
-  public void InterlacedCodingIsRefusedByName() {
+  public void MbaffIsRefusedByName() {
+    var stream = new H264TestStream()
+      .InterlacedSequenceParameterSet(mbaff: true)
+      .PictureParameterSet()
+      .BeginIdrSliceHeader(fieldPicFlag: 0).FlatIntra16x16Macroblock().FlatIntra16x16Macroblock().EndNal(5, 3)
+      .ToArray();
+    Assert.That(() => _Decode(stream), Throws.TypeOf<NotSupportedException>().With.Message.Contains("mb_adaptive_frame_field_flag"));
+  }
+
+  [Test]
+  public void FieldPictureIsRefusedByName() {
     var stream = new H264TestStream()
       .InterlacedSequenceParameterSet()
       .PictureParameterSet()
-      .BeginIdrSliceHeader().FlatIntra16x16Macroblock().EndNal(5, 3)
+      .BeginIdrSliceHeader(fieldPicFlag: 1).FlatIntra16x16Macroblock().EndNal(5, 3)
       .ToArray();
-    Assert.That(() => _Decode(stream), Throws.TypeOf<NotSupportedException>().With.Message.Contains("frame_mbs_only_flag"));
+    Assert.That(() => _Decode(stream), Throws.TypeOf<NotSupportedException>().With.Message.Contains("field_pic_flag"));
+  }
+
+  /// <summary>
+  /// frame_mbs_only_flag 0 without MBAFF and with field_pic_flag 0 codes a frame exactly like a
+  /// progressive stream (H.264 §7.4.2.1.1, §7.4.3): two flat macroblocks make a 16x32 frame of the
+  /// one-macroblock picture's colour. Lytro Desktop's H.264 stacks are coded this way.
+  /// </summary>
+  [Test]
+  public void FieldCapableStreamOfFramePicturesDecodes() {
+    var stream = new H264TestStream()
+      .InterlacedSequenceParameterSet()
+      .PictureParameterSet()
+      .BeginIdrSliceHeader(fieldPicFlag: 0).FlatIntra16x16Macroblock().FlatIntra16x16Macroblock().EndNal(5, 3)
+      .ToArray();
+    var frame = _Decode(stream).Single();
+    var reference = _Decode(_OneFlatIntraPicture()).Single();
+    Assert.That((frame.Width, frame.Height), Is.EqualTo((16, 32)));
+    Assert.That(frame.PixelData.Distinct(), Is.EquivalentTo(reference.PixelData.Distinct()));
   }
 
   [Test]

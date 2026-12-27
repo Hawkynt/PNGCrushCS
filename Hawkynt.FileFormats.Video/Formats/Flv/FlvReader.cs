@@ -120,12 +120,20 @@ public static class FlvReader {
     return _Parse(data.ToArray());
   }
 
-  internal static FlvContainer FromHdsBytes(byte[] data) => _Parse(data, includeTimedData: true);
+  internal static FlvContainer FromHdsBytes(byte[] data) => FromEmbeddedFlv(data, 0, includeTimedData: true);
+
+  /// <summary>
+  /// Reads HDS tags where filtered (Adobe Access encrypted) audio and video tags are kept as opaque
+  /// packets: their clear Audio/VideoTagHeader names the codec and timing, and the packet data is
+  /// everything after it — EncryptionTagHeader, filter parameters and ciphertext. Streams carrying
+  /// such packets get an <c>encrypted:</c> codec id, so no decoder is offered them.
+  /// </summary>
+  internal static FlvContainer FromHdsBytesWithOpaqueFilteredTags(byte[] data) => FromEmbeddedFlv(data, 0, includeTimedData: true, opaqueFiltered: true);
 
   private static FlvContainer _Parse(byte[] data, bool includeTimedData = false) => FromEmbeddedFlv(data, 0, includeTimedData);
 
   // KUX stores the FLV header later in the file but keeps the tag offset absolute.
-  internal static FlvContainer FromEmbeddedFlv(byte[] data, int headerOffset, bool includeTimedData = false) {
+  internal static FlvContainer FromEmbeddedFlv(byte[] data, int headerOffset, bool includeTimedData = false, bool opaqueFiltered = false) {
     if (headerOffset < 0 || headerOffset > data.Length - _HEADER_SIZE)
       throw new InvalidDataException("Data is too small to be a valid FLV file.");
 
@@ -147,7 +155,7 @@ public static class FlvReader {
     var file = new ReadOnlyMemory<byte>(data);
     var firstTag = (int)declaredOffset;
     var recover = headerOffset != 0;
-    var (streams, metadata, audio, video, script) = _Describe(file, firstTag, recover, includeTimedData);
+    var (streams, metadata, audio, video, script) = _Describe(file, firstTag, recover, includeTimedData, opaqueFiltered);
 
     return new() {
       File = file,
@@ -159,6 +167,7 @@ public static class FlvReader {
       VideoStream = video,
       DataStream = script,
       PreserveAudioHeaders = includeTimedData,
+      OpaqueFilteredTags = opaqueFiltered,
     };
   }
 
@@ -174,6 +183,7 @@ public static class FlvReader {
     public int Code = -1;
     public ReadOnlyMemory<byte> Configuration;
     public ReadOnlyMemory<byte> AudioHeader;
+    public bool Encrypted;
   }
 
   /// <summary>
@@ -193,7 +203,7 @@ public static class FlvReader {
   /// to a stream nobody declared.
   /// </remarks>
   private static (MediaStreamInfo[] Streams, VideoMetadata Metadata, int Audio, int Video, int Script) _Describe(
-    ReadOnlyMemory<byte> file, int firstTag, bool recover, bool includeTimedData) {
+    ReadOnlyMemory<byte> file, int firstTag, bool recover, bool includeTimedData, bool opaqueFiltered = false) {
     var order = new List<_Draft>();
     _Draft? audio = null, video = null, script = null;
     Amf0Value? announced = null;
@@ -202,8 +212,15 @@ public static class FlvReader {
       // A filtered tag's payload begins with a filter header rather than with the byte naming the
       // codec, so nothing about the stream can be read out of it. It is not refused here — a file may
       // carry one filtered tag among plain ones — but the packet walk refuses by name on reaching it.
-      if (tag.Filtered)
+      if (tag.Filtered) {
+        // HDS keeps them as opaque packets: the clear Audio/VideoTagHeader still names the codec
+        // (Adobe FLV 10.1 Annex F), but a configuration record behind the filter is ciphertext.
+        if (opaqueFiltered && tag.Type == FlvTagType.Video)
+          _NoteVideo(tag, order, ref video, filtered: true);
+        else if (opaqueFiltered && tag.Type == FlvTagType.Audio)
+          _NoteAudio(tag, order, ref audio, filtered: true);
         continue;
+      }
 
       switch (tag.Type) {
         case FlvTagType.Script:
@@ -242,7 +259,7 @@ public static class FlvReader {
     return (streams, _Metadata(announced, streams), audio?.Index ?? -1, video?.Index ?? -1, script?.Index ?? -1);
   }
 
-  private static void _NoteVideo(FlvTag tag, List<_Draft> order, ref _Draft? video) {
+  private static void _NoteVideo(FlvTag tag, List<_Draft> order, ref _Draft? video, bool filtered = false) {
     var payload = tag.Data.Span;
     if (payload.IsEmpty)
       return;
@@ -259,6 +276,10 @@ public static class FlvReader {
 
     if (video.Code < 0)
       video.Code = payload[0] & 0x0F;
+    if (filtered) {
+      video.Encrypted = true;
+      return;
+    }
 
     // The AVC configuration record is codec-private data and not a frame: it describes how the
     // packets after it are coded and holds no picture. ffprobe reports it as this stream's extradata
@@ -271,7 +292,7 @@ public static class FlvReader {
       video.Configuration = tag.Data[_AVC_PREFIX..];
   }
 
-  private static void _NoteAudio(FlvTag tag, List<_Draft> order, ref _Draft? audio) {
+  private static void _NoteAudio(FlvTag tag, List<_Draft> order, ref _Draft? audio, bool filtered = false) {
     var payload = tag.Data.Span;
     if (payload.IsEmpty)
       return;
@@ -284,6 +305,10 @@ public static class FlvReader {
     if (audio.Code < 0) {
       audio.Code = payload[0] >> 4;
       audio.AudioHeader = tag.Data[..1];
+    }
+    if (filtered) {
+      audio.Encrypted = true;
+      return;
     }
 
     // The AAC audio specific config, for the same reason the AVC one is taken: ffprobe reports it as
@@ -303,6 +328,7 @@ public static class FlvReader {
       Index = draft.Index,
       Kind = MediaStreamKind.Video,
       Codec = _VideoCodec(draft.Code),
+      CodecId = draft.Encrypted ? "encrypted:" + _VideoCodec(draft.Code) : null,
       // The container's own numbering, kept beside the code so a refusal can name both. FLV numbers
       // its codecs where every other container here writes four characters, and the number is the
       // only thing that was actually in the file.
@@ -341,6 +367,7 @@ public static class FlvReader {
       Index = draft.Index,
       Kind = MediaStreamKind.Audio,
       Codec = _AudioCodec(draft.Code),
+      CodecId = draft.Encrypted ? "encrypted:" + _AudioCodec(draft.Code) : null,
       Handler = draft.Code < 0 ? CodecTag.None : new((uint)draft.Code),
       TimeBase = _TIME_BASE,
       SampleRate = rate,
@@ -371,7 +398,7 @@ public static class FlvReader {
       // A payload behind a filter header is not the codec's bytes: it is the filter's, and what the
       // filter did to them is stated in a header this reader does not read. Handing it out as a
       // packet would hand out ciphertext as though it were a frame.
-      if (tag.Filtered)
+      if (tag.Filtered && !(container.OpaqueFilteredTags && tag.Type is FlvTagType.Video or FlvTagType.Audio))
         throw new NotSupportedException(
           $"The tag at offset {tag.Offset} is marked as filtered, so its payload is preceded by a filter header and is not the coded bytes. This reader reads unfiltered tags only.");
 
@@ -384,12 +411,12 @@ public static class FlvReader {
       if (index < 0 || (onlyStream != null && index != onlyStream))
         continue;
 
-      if (_TryPacket(tag, index, container.PreserveAudioHeaders, out var packet))
+      if (_TryPacket(tag, index, container.PreserveAudioHeaders, out var packet, tag.Filtered))
         yield return packet;
     }
   }
 
-  private static bool _TryPacket(FlvTag tag, int index, bool preserveAudioHeaders, out CodedPacket packet) {
+  private static bool _TryPacket(FlvTag tag, int index, bool preserveAudioHeaders, out CodedPacket packet, bool filtered = false) {
     packet = default;
 
     var payload = tag.Data.Span;
@@ -431,7 +458,7 @@ public static class FlvReader {
 
         composition = _Signed24(payload, 2);
         start = _AVC_PREFIX;
-      } else if ((payload[0] & 0x0F) is _VP6_CODEC or _VP6_ALPHA_CODEC && payload.Length > 1) {
+      } else if (!filtered && (payload[0] & 0x0F) is _VP6_CODEC or _VP6_ALPHA_CODEC && payload.Length > 1) {
         // VP6 in FLV carries a byte ahead of the coded frame saying how many columns and rows of the
         // coded picture are not shown. It is the container's statement about the frame and not part of
         // the bitstream, so it is handed over beside the packet, as FFmpeg hands it over as extradata.

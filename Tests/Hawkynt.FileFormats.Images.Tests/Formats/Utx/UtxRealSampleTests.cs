@@ -44,4 +44,52 @@ public sealed class UtxRealSampleTests {
       Assert.That(Convert.ToHexString(SHA256.HashData(image.PixelData)), Is.EqualTo(sha256));
     });
   }
+
+  /// <summary>
+  /// UT GOTY CD2's S3TC texture packages (Textures/ArenaTex.utx and Egypt.utx of
+  /// archive.org item ut-goty, UT_GOTY_CD2.iso), saved as S3TC_ArenaTex.utx and S3TC_Egypt.utx in
+  /// UTX_SAMPLES: every texture carries a P8 base chain and a DXT1 (CompFormat 3) chain of the same
+  /// sizes, and each object's data ends exactly after the second chain. UE Viewer skips the
+  /// compressed chain, so no tool decodes it for comparison; both chains are encodings of the same
+  /// artwork, so the DXT1 picture must stay close to the palettised one.
+  /// </summary>
+  [TestCase("S3TC_ArenaTex.utx")]
+  [TestCase("S3TC_Egypt.utx")]
+  [Category("Unit")]
+  public void RealS3tcPackages_CompressedMipsMatchTheBaseArtwork(string name) {
+    var folder = Environment.GetEnvironmentVariable("UTX_SAMPLES");
+    var path = folder == null || !Directory.Exists(folder) ? null : Directory.EnumerateFiles(folder, name, SearchOption.AllDirectories).FirstOrDefault();
+    if (path == null)
+      Assert.Ignore("UTX_SAMPLES does not point at a folder holding " + name + ".");
+
+    var file = UtxReader.FromFile(new FileInfo(path));
+    var compressed = file.Textures.Select((t, i) => (Texture: t, Index: i)).Where(x => x.Texture.HasComp).ToArray();
+    Assert.That(compressed, Is.Not.Empty);
+    var worst = double.PositiveInfinity;
+    foreach (var (texture, index) in compressed) {
+      Assert.That(texture.CompFormat, Is.EqualTo(3), texture.Name);
+      Assert.That(texture.CompMips.Select(m => (m.Width, m.Height)), Is.EqualTo(texture.Mips.Select(m => (m.Width, m.Height))), texture.Name);
+      var base8 = UtxFile.ToRawImage(file, index).PixelData;
+      var dxt = UtxFile.DecodeCompressed(file, index).PixelData;
+      double sum = 0;
+      long count = 0;
+      for (var i = 0; i < base8.Length; i += 4) {
+        if (base8[i + 3] == 0 || dxt[i + 3] == 0)
+          continue;
+        for (var c = 0; c < 3; ++c) {
+          var d = base8[i + c] - dxt[i + c];
+          sum += d * d;
+        }
+        count += 3;
+      }
+      if (count > 0)
+        worst = Math.Min(worst, 10 * Math.Log10(255.0 * 255.0 / Math.Max(sum / count, 1e-9)));
+    }
+    TestContext.Out.WriteLine($"{name}: {compressed.Length} compressed textures, lowest PSNR {worst:F1} dB");
+    Assert.That(worst, Is.GreaterThan(20));
+
+    var again = UtxReader.FromBytes(UtxWriter.ToBytes(file));
+    Assert.That(again.Textures.SelectMany(t => t.CompMips).Select(m => m.Data), Is.EqualTo(file.Textures.SelectMany(t => t.CompMips).Select(m => m.Data)));
+  }
 }
+

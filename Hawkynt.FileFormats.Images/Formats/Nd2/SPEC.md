@@ -53,10 +53,11 @@ consulted here uses.
 
 ## Refused, by name
 
-- JPEG 2000 based ND2 (JP2 signature box first): NIS-Elements before 3.0. Their `LUNK` boxes are
-  JPEG 2000 codestreams (16-bit reversible, Kakadu); this package's JPEG 2000 decoder returned an
-  empty plane for the one sample available (`aryeh_but3_cont200-1.nd2`), so they stay refused
-  rather than decoded wrongly.
+- JPEG 2000 based ND2 (JP2 signature box first): NIS-Elements before 3.0. Their codestreams are
+  16-bit reversible Kakadu ones. The package's JPEG 2000 decoder decodes all ten frames of the one
+  sample available (`aryeh_but3_cont200-1.nd2`) bit for bit as OpenJPEG 2.5.4 does; the empty plane
+  first seen came from clamping the decoder's planes without the DC level shift (they hold values
+  before it). The frame and metadata mapping is not written yet, so these files stay refused.
 - Version 2.x files, whose attributes are XML (`ImageAttributes!`).
 - Lossy (JPEG) compressed frames (`eCompression` 1).
 

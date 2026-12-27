@@ -82,10 +82,10 @@ public sealed class RetroRealSampleReencodeTests {
     var temporary = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".hnm");
     try {
       File.WriteAllBytes(temporary, file);
-      var decoded = RetroClip.DecodeWithGameTool(temporary, "hnm0");
+      var decoded = RetroClip.DecodeWithGameTool(temporary, "hnm0", fullDepth: true);
       Assert.That(decoded, Has.Count.EqualTo(pictures.Count));
       for (var i = 0; i < decoded.Count; ++i)
-        Assert.That(decoded[i], Is.EqualTo(RetroClip.SixBitRgb(pictures[i])), $"picture {i}");
+        Assert.That(decoded[i], Is.EqualTo(pictures[i].ToRgb24()), $"picture {i}");
     } finally {
       File.Delete(temporary);
     }

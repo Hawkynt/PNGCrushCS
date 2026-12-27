@@ -45,11 +45,12 @@ public sealed class McrawWriter : IVideoContainerWriter<McrawWriter> {
         this._hasVideo = true;
         kind = 2;
         camera = stream.ContainerPrivateData;
-      } else if (stream.Kind == MediaStreamKind.Audio && stream.Codec == McrawContainer.AudioCodec && this._audioStream == null) {
+      } else if (stream.Kind == MediaStreamKind.Audio && this._audioStream == null
+                 && (stream.Codec == McrawContainer.AudioCodec || stream.Codec == McrawContainer.FloatAudioCodec)) {
         this._audioStream = stream;
-        kind = 5;
-        if (stream.BitsPerSample != 16 || stream.ContainerPrivateData.Length is not (0 or 8))
-          throw new NotSupportedException("MotionCam PCM requires 16-bit samples and at most eight bytes of audio index metadata.");
+        kind = stream.Codec == McrawContainer.AudioCodec ? 5u : 7u;
+        if (stream.BitsPerSample != (kind == 5 ? 16 : 32) || stream.ContainerPrivateData.Length is not (0 or 8))
+          throw new NotSupportedException("MotionCam PCM requires 16-bit integer or 32-bit float samples and at most eight bytes of audio index metadata.");
       } else if (stream.Kind == MediaStreamKind.Data) {
         kind = stream.Codec == McrawContainer.MotionCodec(9) ? 9u
           : stream.Codec == McrawContainer.MotionCodec(11) ? 11u
@@ -86,6 +87,11 @@ public sealed class McrawWriter : IVideoContainerWriter<McrawWriter> {
     this._writer.Write("MOTION "u8);
     this._writer.Write((byte)3);
     this._Item(3, camera.Span);
+    foreach (var entry in metadata.TextEntries)
+      if (entry.Keyword == McrawContainer.SegmentTableKeyword) {
+        this._Item(McrawContainer.SegmentTableKind, Encoding.UTF8.GetBytes(entry.Text));
+        break;
+      }
   }
 
   public void WritePacket(CodedPacket packet) {
@@ -118,8 +124,8 @@ public sealed class McrawWriter : IVideoContainerWriter<McrawWriter> {
       return;
     }
 
-    if (kind == 5) {
-      if (packet.Data.Length % (2L * Math.Max(1, this._audioStream!.Channels)) != 0)
+    if (kind is 5 or 7) {
+      if (packet.Data.Length % ((kind == 5 ? 2L : 4L) * Math.Max(1, this._audioStream!.Channels)) != 0)
         throw new InvalidDataException("MotionCam PCM data must contain whole interleaved samples.");
 
       var privateData = packet.ContainerPrivateData.Span;
@@ -138,7 +144,7 @@ public sealed class McrawWriter : IVideoContainerWriter<McrawWriter> {
       }
 
       this._audio.Add((this._output.Position, indexTime));
-      this._Item(5, packet.Data.Span);
+      this._Item(kind, packet.Data.Span);
       if (packet.PresentationTimestamp is { } audioTime) {
         this._writer.Write(6u);
         this._writer.Write(8u);

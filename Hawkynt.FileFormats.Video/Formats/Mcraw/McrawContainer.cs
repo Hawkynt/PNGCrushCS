@@ -16,11 +16,17 @@ public sealed class McrawContainer : IVideoContainerReader<McrawContainer> {
 
   internal static readonly CodecTag VideoCodec = CodecTag.FromCharacters("MCRW");
   internal static readonly CodecTag AudioCodec = CodecTag.FromCharacters("sowt");
+  // Little-endian IEEE float PCM, item 7 (AUDIO_DATA_F32).
+  internal static readonly CodecTag FloatAudioCodec = CodecTag.FromCharacters("fl32");
+  // The segment table trimming and joining tools write after the camera JSON (telemetry-parser segment_table.rs).
+  internal const uint SegmentTableKind = 0x4D52544D;
+  internal const string SegmentTableKeyword = "MotionCam segment table (MTRM)";
   internal static readonly Rational Nanoseconds = new(1, 1_000_000_000);
   internal const uint IndexMagic = 0x8A905612;
 
   private readonly ReadOnlyMemory<byte> _data;
   private readonly ReadOnlyMemory<byte> _camera;
+  private readonly ReadOnlyMemory<byte> _segmentTable;
   private readonly MediaStreamInfo[] _streams;
   private readonly List<_Packet> _packets = [];
   private readonly Dictionary<long, int> _frames = new();
@@ -79,7 +85,10 @@ public sealed class McrawContainer : IVideoContainerReader<McrawContainer> {
   public static VideoMetadata Metadata(McrawContainer container)
     => new() {
       Streams = [.. container._streams.Select(s => new MediaStreamMetadata(s.Index, s.Kind, s.Codec))],
-      TextEntries = [new("MotionCam camera JSON", Encoding.UTF8.GetString(container._camera.Span))],
+      TextEntries = container._segmentTable.IsEmpty
+        ? [new("MotionCam camera JSON", Encoding.UTF8.GetString(container._camera.Span))]
+        : [new("MotionCam camera JSON", Encoding.UTF8.GetString(container._camera.Span)),
+          new(SegmentTableKeyword, Encoding.UTF8.GetString(container._segmentTable.Span))],
     };
 
   private CodedPacket _Read(_Packet packet) {
@@ -138,6 +147,7 @@ public sealed class McrawContainer : IVideoContainerReader<McrawContainer> {
     var motionKinds = new HashSet<uint>();
     var motionIndexes = new HashSet<uint>();
     var audioIndexSeen = false;
+    uint audioKind = 0;
     ReadOnlyMemory<byte> audioStart = default;
     var width = 0;
     var height = 0;
@@ -171,8 +181,19 @@ public sealed class McrawContainer : IVideoContainerReader<McrawContainer> {
           at = metadata.End;
           continue;
         }
-        case 5: {
-          if (item.Size == 0 || item.Size % (2L * Math.Max(1, channels)) != 0)
+        case SegmentTableKind when at == camera.End:
+          this._segmentTable = data.Slice(item.Offset, item.Size);
+          break;
+        case 5 or 7: {
+          // Item 7 holds interleaved little-endian float32 samples, read like the int16 chunks of item 5:
+          // telemetry-parser (MIT OR Apache-2.0) sizes it as four bytes per sample and channel and finds the
+          // same trailing item-6 timestamp. The reference decoder indexes but does not play it, and no
+          // recording with it was available, so the layout is a hypothesis resting on that one reader.
+          if (audioKind != 0 && audioKind != item.Kind)
+            throw new NotSupportedException("MotionCam recording mixes int16 and float32 audio chunks.");
+          audioKind = item.Kind;
+          var sampleBytes = item.Kind == 5 ? 2L : 4L;
+          if (item.Size == 0 || item.Size % (sampleBytes * Math.Max(1, channels)) != 0)
             throw new InvalidDataException("MotionCam PCM chunk has invalid sample geometry.");
           var metadata = default(_Item);
           long? timestamp = null;
@@ -204,8 +225,6 @@ public sealed class McrawContainer : IVideoContainerReader<McrawContainer> {
           }
           break;
         }
-        case 7:
-          throw new NotSupportedException("MotionCam float32 audio (item 7) is not supported.");
         case 9 or 11 or 13: {
           var timestamp = MotionTimestamp(item.Kind, span.Slice(item.Offset, item.Size));
           motionKinds.Add(item.Kind);
@@ -256,8 +275,9 @@ public sealed class McrawContainer : IVideoContainerReader<McrawContainer> {
     if (audioIndexSeen || sampleRate > 0 && channels > 0) {
       streamByKind.Add(1, streams.Count);
       streams.Add(new() {
-        Index = streams.Count, Kind = MediaStreamKind.Audio, Codec = AudioCodec, CodecId = "pcm_s16le",
-        SampleRate = sampleRate, Channels = channels, BitsPerSample = 16, TimeBase = Nanoseconds,
+        Index = streams.Count, Kind = MediaStreamKind.Audio,
+        Codec = audioKind == 7 ? FloatAudioCodec : AudioCodec, CodecId = audioKind == 7 ? "pcm_f32le" : "pcm_s16le",
+        SampleRate = sampleRate, Channels = channels, BitsPerSample = audioKind == 7 ? 32 : 16, TimeBase = Nanoseconds,
         ContainerPrivateData = audioStart,
       });
     }

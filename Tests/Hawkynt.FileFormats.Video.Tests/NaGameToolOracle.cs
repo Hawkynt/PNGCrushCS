@@ -22,9 +22,14 @@ internal static class NaGameToolOracle {
   public static string? ExecutablePath { get; } = _Locate();
 
   public static void RequireAvailable() {
+    RequireTool();
+    FFmpegOracle.RequireAvailable();
+  }
+
+  /// <summary>Requires the tool alone: image sequences and WAV output need no FFmpeg.</summary>
+  public static void RequireTool() {
     if (ExecutablePath == null)
       Assert.Inconclusive("Set NA_GAME_TOOL to the NihAV na_game_tool executable.");
-    FFmpegOracle.RequireAvailable();
   }
 
   /// <summary>Decodes a complete movie with the named input plugin and returns its pictures as RGB24.</summary>
@@ -47,7 +52,7 @@ internal static class NaGameToolOracle {
   /// <summary>Decodes the movie at <paramref name="input"/> with the named input plugin into one
   /// binary PPM per picture, which is RGB24 with no conversion in between.</summary>
   public static List<(int Width, int Height, byte[] Rgb)> DecodeImageSequence(string input, string inputFormat) {
-    RequireAvailable();
+    RequireTool();
     var directory = Directory.CreateTempSubdirectory("na-game-tool-");
     try {
       Run("-ifmt", inputFormat, input, "-ofmt", "imgseq", Path.Combine(directory.FullName, "f%05d.ppm"));
@@ -57,6 +62,49 @@ internal static class NaGameToolOracle {
       directory.Delete(recursive: true);
     }
   }
+
+  /// <summary>Writes <paramref name="movie"/> under <paramref name="fileName"/> (some plugins look at
+  /// the name) and decodes it into one RGB24 picture per frame.</summary>
+  public static List<(int Width, int Height, byte[] Rgb)> DecodeImageSequence(byte[] movie, string fileName, string inputFormat) {
+    RequireTool();
+    var directory = Directory.CreateTempSubdirectory("na-game-tool-");
+    try {
+      var input = Path.Combine(directory.FullName, fileName);
+      File.WriteAllBytes(input, movie);
+      return DecodeImageSequence(input, inputFormat);
+    } finally {
+      directory.Delete(recursive: true);
+    }
+  }
+
+  /// <summary>Decodes the audio of <paramref name="movie"/> to WAV and returns the bytes of its data chunk.</summary>
+  public static byte[] DecodeAudio(byte[] movie, string fileName, string inputFormat) {
+    RequireTool();
+    var directory = Directory.CreateTempSubdirectory("na-game-tool-");
+    try {
+      var input = Path.Combine(directory.FullName, fileName);
+      var output = Path.Combine(directory.FullName, "audio.wav");
+      File.WriteAllBytes(input, movie);
+      Run("-ifmt", inputFormat, input, "-ofmt", "wav", output);
+      var wav = File.ReadAllBytes(output);
+      for (var at = 12; at + 8 <= wav.Length;) {
+        var size = (int)System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(wav.AsSpan(at + 4));
+        if (wav.AsSpan(at, 4).SequenceEqual("data"u8))
+          return wav.AsSpan(at + 8, Math.Min(size, wav.Length - at - 8)).ToArray();
+        at += 8 + size + (size & 1);
+      }
+      Assert.Fail("na_game_tool wrote a WAV file without a data chunk.");
+      return [];
+    } finally {
+      directory.Delete(recursive: true);
+    }
+  }
+
+  /// <summary>
+  /// Widens a picture of a 15-bit plugin to full range. na_game_tool's PPM writer shifts a 15-bit
+  /// component left by three (31 becomes 248) where its AVI and BMP writers replicate the top bits.
+  /// </summary>
+  public static byte[] WidenFifteenBitPpm(byte[] rgb) => rgb.Select(static v => (byte)(v | v >> 5)).ToArray();
 
   /// <summary>Asserts that the tool, too, fails to decode a movie this package refuses.</summary>
   public static void AssertRefuses(byte[] movie, string extension, string inputFormat) {
