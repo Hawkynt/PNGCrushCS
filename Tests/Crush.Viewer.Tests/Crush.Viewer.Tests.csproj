@@ -57,6 +57,14 @@
     </None>
   </ItemGroup>
 
+  <!-- An Esri raster with fractions from GDAL's tests, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\EsriRaster\Fixtures\float32.*">
+      <Link>Fixtures\EsriRaster\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- A real Arc/Info ASCII grid from GDAL's tests, shared from the format tests. -->
   <ItemGroup>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\ArcInfoAsciiGrid\Fixtures\byte.tif.grd" Link="Fixtures\byte.tif.grd">

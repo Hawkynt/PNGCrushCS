@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using FileFormat.Core;
+using FileFormat.EsriRaster;
 using FileFormat.SrtmHgt;
 
 namespace Hawkynt.FileFormats.Images;
@@ -362,7 +363,7 @@ public static class FormatRegistry {
   /// </remarks>
   public static ImageFormat DetectFromFile(FileInfo file) {
     if (file == null || !file.Exists) return ImageFormat.Unknown;
-    if (SrtmHgtReader.IsBareTile(file)) return ImageFormat.SrtmHgt;
+    if (_DetectByName(file) is var named and not ImageFormat.Unknown) return named;
     using var fs = file.OpenRead();
     var extension = _ExtensionOf(file);
     var candidates = _SharedCandidates(extension);
@@ -378,6 +379,15 @@ public static class FormatRegistry {
     var byContent = SharedExtensionDetection.Detect(fs, candidates, 64, _MagicMatch, ImageFormat.Unknown);
     return byContent != ImageFormat.Unknown ? _PreferNamedFormat(_Refine(byContent, fs), extension) : DetectFromExtension(extension);
   }
+
+  /// <summary>
+  /// The formats whose files open with bare samples, which can look like any signature: an SRTM tile is known by its
+  /// name and size, an Esri raster by the header beside it.
+  /// </summary>
+  private static ImageFormat _DetectByName(FileInfo file)
+    => SrtmHgtReader.IsBareTile(file) ? ImageFormat.SrtmHgt
+      : EsriRasterReader.IsLabelled(file) ? ImageFormat.EsriRaster
+      : ImageFormat.Unknown;
 
   /// <summary>
   /// Formats recognised by a trait other formats share rather than by a signature of their own: the
@@ -514,8 +524,8 @@ public static class FormatRegistry {
       return null;
 
     // An extension several formats share is settled by the content first, so the format a caller
-    // was told by DetectFromFile is the one that decodes the file. A tile without a header is too.
-    if ((_SharedCandidates(_ExtensionOf(file)) != null || SrtmHgtReader.IsBareTile(file))
+    // was told by DetectFromFile is the one that decodes the file. Bare samples are too.
+    if ((_SharedCandidates(_ExtensionOf(file)) != null || _DetectByName(file) != ImageFormat.Unknown)
         && GetEntry(DetectFromFile(file))?.LoadRawImage(file) is { } resolved && resolved.HasEnoughPixelData)
       return resolved;
 

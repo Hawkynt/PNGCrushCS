@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using FileFormat.Core;
+using FileFormat.EsriRaster;
 using FileFormat.SrtmHgt;
 
 namespace Optimizer.Image;
@@ -16,6 +17,8 @@ public static class ImageFormatDetector {
 
     if (SrtmHgtReader.IsBareTile(file))
       return ImageFormat.SrtmHgt;
+    if (EsriRasterReader.IsLabelled(file))
+      return ImageFormat.EsriRaster;
 
     if (FormatRegistry.SharedCandidates(_ExtensionOf(file)) is { } shared) {
       using var stream = file.OpenRead();
@@ -40,6 +43,8 @@ public static class ImageFormatDetector {
 
     if (SrtmHgtReader.IsBareTile(file))
       return ImageFormat.SrtmHgt;
+    if (EsriRasterReader.IsLabelled(file))
+      return ImageFormat.EsriRaster;
 
     if (FormatRegistry.SharedCandidates(_ExtensionOf(file)) is { } shared)
       return SharedExtensionDetection.Detect(fileBytes, shared, _HEADER_LENGTH, FormatRegistry.MagicMatch, ImageFormat.Unknown);

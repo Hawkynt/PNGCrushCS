@@ -89,6 +89,28 @@ internal static class SharedExtensionCases {
     return null;
   }
 
+  /// <summary>The same, stored as a file, with the companions its writer makes where the bytes alone do not say what they are.</summary>
+  /// <remarks>Raw samples say nothing without the header beside them.</remarks>
+  public static byte[]? Written(ImageFormat format, FileInfo target) {
+    if (Written(format) is not { } bytes)
+      return null;
+
+    File.WriteAllBytes(target.FullName, bytes);
+    if (FormatRegistry.DetectFromFile(target) == format)
+      return bytes;
+
+    foreach (var (width, height, mode) in OracleProbePicture.CasesFor(FormatRegistry.GetEntry(format)!)) {
+      try {
+        if (FormatRegistry.Write(OracleProbePicture.Sample(width, height, mode), format, target))
+          return File.ReadAllBytes(target.FullName);
+      } catch (Exception) {
+        // This size is not one the writer takes; try the next.
+      }
+    }
+
+    return bytes;
+  }
+
   /// <summary>Whether two formats' readers make the same picture of the same bytes.</summary>
   public static bool DecodeAlike(ImageFormat written, ImageFormat detected, byte[] bytes) {
     var a = FormatRegistry.GetEntry(written)?.LoadRawImageFromBytes(bytes);

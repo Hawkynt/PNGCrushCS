@@ -1,0 +1,7 @@
+BYTEORDER      I
+LAYOUT         BSQ
+NROWS          3
+NCOLS          5
+NBANDS         3
+NBITS          16
+PIXELTYPE      UNSIGNEDINT

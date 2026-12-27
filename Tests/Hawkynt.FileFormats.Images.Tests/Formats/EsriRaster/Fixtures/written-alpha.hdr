@@ -1,0 +1,10 @@
+BYTEORDER      I
+LAYOUT         BIL
+NROWS          3
+NCOLS          4
+NBANDS         3
+NBITS          8
+BANDROWBYTES   4
+TOTALROWBYTES  12
+PIXELTYPE      UNSIGNEDINT
+NODATA         255

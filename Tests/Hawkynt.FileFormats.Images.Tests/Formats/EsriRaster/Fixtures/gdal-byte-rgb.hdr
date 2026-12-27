@@ -1,0 +1,13 @@
+BYTEORDER      I
+LAYOUT         BIL
+NROWS          6
+NCOLS          7
+NBANDS         3
+NBITS          8
+BANDROWBYTES   7
+TOTALROWBYTES  21
+PIXELTYPE      UNSIGNEDINT
+ULXMAP         -79.875
+ULYMAP         42.75
+XDIM           0.25
+YDIM           0.5

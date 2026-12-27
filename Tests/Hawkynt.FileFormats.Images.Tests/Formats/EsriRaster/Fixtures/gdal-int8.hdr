@@ -1,0 +1,9 @@
+BYTEORDER      I
+LAYOUT         BIL
+NROWS          3
+NCOLS          5
+NBANDS         1
+NBITS          8
+BANDROWBYTES   5
+TOTALROWBYTES  5
+PIXELTYPE      SIGNEDINT

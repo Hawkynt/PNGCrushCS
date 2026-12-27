@@ -1,0 +1,14 @@
+BYTEORDER      I
+LAYOUT         BIL
+NROWS          2
+NCOLS          3
+NBANDS         1
+NBITS          16
+BANDROWBYTES   6
+TOTALROWBYTES  6
+PIXELTYPE      SIGNEDINT
+NODATA         -9999
+ULXMAP         6.625
+ULYMAP         47.6875
+XDIM           0.25
+YDIM           0.125

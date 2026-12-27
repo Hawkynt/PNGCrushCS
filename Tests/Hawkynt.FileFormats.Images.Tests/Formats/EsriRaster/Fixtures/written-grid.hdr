@@ -1,0 +1,9 @@
+BYTEORDER      I
+LAYOUT         BIL
+NROWS          4
+NCOLS          6
+NBANDS         1
+NBITS          32
+BANDROWBYTES   24
+TOTALROWBYTES  24
+PIXELTYPE      FLOAT

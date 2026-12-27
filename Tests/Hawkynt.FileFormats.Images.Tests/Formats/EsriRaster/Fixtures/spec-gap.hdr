@@ -1,0 +1,7 @@
+nrows 6
+ncols 5
+nbands 2
+nbits 16
+byteorder M
+layout bsq
+bandgapbytes 7

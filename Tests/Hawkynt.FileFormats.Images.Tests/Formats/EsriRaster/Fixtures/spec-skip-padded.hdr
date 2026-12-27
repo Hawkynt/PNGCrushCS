@@ -1,0 +1,7 @@
+nrows 4
+ncols 9
+nbands 3
+nbits 8
+skipbytes 128
+bandrowbytes 12
+totalrowbytes 36

@@ -23,8 +23,10 @@ public sealed class SharedExtensionDetectionTests {
   [OneTimeTearDown]
   public void DeleteScratch() => this._scratch.Delete(recursive: true);
 
+  private FileInfo _Named(string extension) => new(Path.Combine(this._scratch.FullName, Path.GetRandomFileName() + extension));
+
   private FileInfo _Write(byte[] bytes, string extension) {
-    var file = new FileInfo(Path.Combine(this._scratch.FullName, Path.GetRandomFileName() + extension));
+    var file = this._Named(extension);
     File.WriteAllBytes(file.FullName, bytes);
     return file;
   }
@@ -43,11 +45,11 @@ public sealed class SharedExtensionDetectionTests {
 
   [TestCaseSource(nameof(_WriterCases))]
   public void WriterOutputIsDetectedByContent(string extension, ImageFormat format) {
-    var bytes = SharedExtensionCases.Written(format);
+    var file = this._Named(extension);
+    var bytes = SharedExtensionCases.Written(format, file);
     if (bytes == null)
       Assert.Inconclusive($"{format}'s writer takes none of the sizes it declares.");
 
-    var file = this._Write(bytes!, extension);
     var detected = FormatRegistry.DetectFromFile(file);
     if (detected != format) {
       var sameLayout = SharedExtensionCases.SameLayout.Contains((extension, format.ToString(), detected.ToString()));

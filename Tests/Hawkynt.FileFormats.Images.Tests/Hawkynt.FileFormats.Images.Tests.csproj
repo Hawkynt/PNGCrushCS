@@ -75,6 +75,14 @@
     </None>
   </ItemGroup>
 
+  <!-- Esri rasters from GDAL's tests, from GDAL, from Esri's paper and from this package's writer, with what each holds. -->
+  <ItemGroup>
+    <None Include="Formats\EsriRaster\Fixtures\*.*" Exclude="Formats\EsriRaster\Fixtures\*.py">
+      <Link>EsriRasterFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- Arc/Info ASCII grids from GDAL's tests and from this package's writer, with what GDAL decodes from each. -->
   <ItemGroup>
     <None Include="Formats\ArcInfoAsciiGrid\Fixtures\*.*" Exclude="Formats\ArcInfoAsciiGrid\Fixtures\*.py">
