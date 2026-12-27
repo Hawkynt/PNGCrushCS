@@ -551,4 +551,12 @@
     </None>
   </ItemGroup>
 
+  <!-- NASA raster metafiles laid out opcode by opcode from NASA-TM-102588, with the pixels each must hold. -->
+  <ItemGroup>
+    <None Include="Formats\NasaRasterMetafile\Fixtures\*.*" Exclude="Formats\NasaRasterMetafile\Fixtures\*.py">
+      <Link>NasaRasterMetafileFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
 </Project>
