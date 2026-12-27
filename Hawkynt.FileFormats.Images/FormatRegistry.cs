@@ -381,21 +381,37 @@ public static class FormatRegistry {
 
   /// <summary>
   /// Formats that share another format's magic and are told apart only by structures past the 64-byte prefix: a
-  /// camera raw built on TIFF is known by its directories. Where the prefix names the first format, the window is
-  /// consulted as reading the whole file would be, and only the second format may come out of it.
+  /// camera raw built on TIFF is known by its directories, a ZSK DSZ or DSB by the records after its DST header, a Wilcom EMB by the streams of its compound file.
+  /// Where the prefix names the first format, the window is consulted as reading the whole file would be, and only
+  /// one of the formats refining it may come out of it.
   /// </summary>
   private static readonly (ImageFormat Magic, int Window, ImageFormat Refined)[] _prefixRefinements = [
     (ImageFormat.Tiff, 1 << 20, ImageFormat.CameraRaw),
+    (ImageFormat.Dst, 1 << 16, ImageFormat.ZskDsz),
+    (ImageFormat.Dst, 1 << 16, ImageFormat.ZskDsb),
+    (ImageFormat.Fpx, 1 << 20, ImageFormat.WilcomEmb),
   ];
 
   private static ImageFormat _Refine(ImageFormat detected, Stream stream) {
+    if (!stream.CanSeek)
+      return detected;
+
+    byte[]? prefix = null;
+    var found = ImageFormat.Unknown;
     foreach (var (magic, window, refined) in _prefixRefinements) {
-      if (detected != magic || !stream.CanSeek)
+      if (detected != magic)
         continue;
-      stream.Position = 0;
-      var prefix = new byte[(int)Math.Min(stream.Length, window)];
-      stream.ReadExactly(prefix);
-      return DetectFromBytes(prefix) == refined ? refined : detected;
+
+      var length = (int)Math.Min(stream.Length, window);
+      if (prefix == null || prefix.Length != length) {
+        stream.Position = 0;
+        prefix = new byte[length];
+        stream.ReadExactly(prefix);
+        found = DetectFromBytes(prefix);
+      }
+
+      if (found == refined)
+        return refined;
     }
 
     return detected;
