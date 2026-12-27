@@ -1,0 +1,9 @@
+PHC fixtures and where they came from
+=====================================
+
+synthetic.phc is built by generate.py beside this file from the layout pyembroidery's PhcReader
+reads; it is no one's design. The one public PHC, Embroidermodder's test/Star.phc, is broken.
+
+synthetic.phc.stitches.txt
+  What pyembroidery 1.5.1 read from synthetic.phc, written by the same script.
+

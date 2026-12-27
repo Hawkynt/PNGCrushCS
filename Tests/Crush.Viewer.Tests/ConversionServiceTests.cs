@@ -254,6 +254,99 @@ public sealed class ConversionServiceTests {
     Assert.That((again.Width, again.Height), Is.EqualTo((29, 13)));
   }
 
+  [TestCase(ImageFormat.Pec, ".pec", false)]
+  [TestCase(ImageFormat.Jef, ".jef", false)]
+  [TestCase(ImageFormat.Exp, ".exp", false)]
+  [TestCase(ImageFormat.Vp3, ".vp3", true)]
+  public void ConvertBatch_PngToEmbroideryAndBackThroughPngTiffAndJpeg(ImageFormat embroidery, string extension, bool exactColors) {
+    using var scratch = new ScratchFolder("batch-" + extension.TrimStart('.'));
+    var source = scratch.Sub("in");
+    var middle = scratch.Sub("sewn");
+
+    var picture = ViewerTestPictures.Flat(23, 11, 255, 255, 255);
+    for (var y = 0; y < picture.Height; ++y)
+    for (var x = 0; x < picture.Width; ++x) {
+      var at = (y * picture.Width + x) * 4;
+      var shade = (byte)((x / 4 + y / 3) % 5 * 50);
+      picture.PixelData[at] = shade;
+      picture.PixelData[at + 1] = (byte)(200 - shade / 2);
+      picture.PixelData[at + 2] = (byte)(255 - shade);
+    }
+
+    var png = new FileInfo(Path.Combine(source.FullName, "patch.png"));
+    Assert.That(FormatRegistry.Write(picture, ImageFormat.Png, png), Is.True);
+    Assert.That(FormatRegistry.SupportedWriteFormats.Select(e => e.Format), Does.Contain(embroidery));
+
+    var sewn = ConversionService.ConvertBatch([png], FormatRegistry.GetEntry(embroidery)!, middle, overwrite: true);
+    Assert.That(sewn.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
+    var file = middle.GetFiles("*" + extension).Single();
+
+    var folder = new FolderModel();
+    folder.Open(middle);
+    Assert.That(folder.Files.Select(f => f.Name), Is.EqualTo(new[] { "patch" + extension }), "the folder lists the embroidery");
+
+    // A thread chart or a format without threads draws other colours, but always the same picture size.
+    var drawn = FormatRegistry.Read(file)!;
+    Assert.That((drawn.Width, drawn.Height), Is.EqualTo((23, 11)));
+    if (exactColors)
+      Assert.That(drawn.ToRgb24(), Is.EqualTo(picture.ToRgb24()));
+
+    foreach (var format in new[] { ImageFormat.Png, ImageFormat.Tiff, ImageFormat.Jpeg }) {
+      var outFolder = scratch.Sub(format.ToString());
+      var back = ConversionService.ConvertBatch([file], FormatRegistry.GetEntry(format)!, outFolder, overwrite: true);
+      Assert.That(back.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var converted = FormatRegistry.Read(outFolder.GetFiles().Single())!;
+      Assert.That((converted.Width, converted.Height), Is.EqualTo((23, 11)), format.ToString());
+      if (format != ImageFormat.Jpeg)
+        Assert.That(converted.ToRgb24(), Is.EqualTo(drawn.ToRgb24()), format.ToString());
+    }
+  }
+
+  /// <summary>
+  /// Singer XXX names its threads in a palette, so a few-colour picture survives exactly; Barudan U01
+  /// names needles, so its shapes survive and its colours become the needle palette.
+  /// </summary>
+  [TestCase(ImageFormat.Xxx, ".xxx", true)]
+  [TestCase(ImageFormat.U01, ".u01", false)]
+  public void ConvertBatch_PngToStitchFormatAndBackToPngAndTiff(ImageFormat stitchFormat, string extension, bool keepsColours) {
+    using var scratch = new ScratchFolder("batch-" + extension[1..]);
+    var source = scratch.Sub("in");
+    var middle = scratch.Sub("stitches");
+
+    var picture = ViewerTestPictures.Flat(29, 13, 0, 0, 0);
+    for (var y = 0; y < picture.Height; ++y)
+    for (var x = 0; x < picture.Width; ++x) {
+      var at = (y * picture.Width + x) * 4;
+      var shade = (byte)((x / 4 + y / 3) % 6 * 45);
+      picture.PixelData[at] = shade;
+      picture.PixelData[at + 2] = (byte)(255 - shade);
+    }
+
+    var png = new FileInfo(Path.Combine(source.FullName, "patch.png"));
+    Assert.That(FormatRegistry.Write(picture, ImageFormat.Png, png), Is.True);
+    Assert.That(FormatRegistry.SupportedWriteFormats.Select(e => e.Format), Does.Contain(stitchFormat));
+
+    var converted = ConversionService.ConvertBatch([png], FormatRegistry.GetEntry(stitchFormat)!, middle, overwrite: true);
+    Assert.That(converted.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
+    var stitches = middle.GetFiles("*" + extension).Single();
+
+    var folder = new FolderModel();
+    folder.Open(middle);
+    Assert.That(folder.Files.Select(f => f.Name), Is.EqualTo(new[] { "patch" + extension }), "the folder lists the embroidery");
+
+    var drawn = FormatRegistry.Read(stitches)!;
+    Assert.That((drawn.Width, drawn.Height), Is.EqualTo((29, 13)));
+    if (keepsColours)
+      Assert.That(drawn.ToRgb24(), Is.EqualTo(picture.ToRgb24()));
+
+    foreach (var format in new[] { ImageFormat.Png, ImageFormat.Tiff }) {
+      var outFolder = scratch.Sub(format.ToString());
+      var back = ConversionService.ConvertBatch([stitches], FormatRegistry.GetEntry(format)!, outFolder, overwrite: true);
+      Assert.That(back.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
+      Assert.That(FormatRegistry.Read(outFolder.GetFiles().Single())!.ToRgb24(), Is.EqualTo(drawn.ToRgb24()), format.ToString());
+    }
+  }
+
   [Test]
   public void ConvertBatch_OpenTypeCffFontToAndFromPngTiffAndJpeg() {
     using var scratch = new ScratchFolder("batch-otf");
@@ -902,7 +995,7 @@ public sealed class ConversionServiceTests {
   }
 
   [Test]
-  public void ConvertBatch_CasioBayCaptureToPng_DevelopsTheActiveSensorArea() {
+  public void ConvertBatch_CasioBayCaptureToPngAndBack_UsesTheActiveSensorArea() {
     using var scratch = new ScratchFolder("batch-bay");
     var source = scratch.Sub("in");
     var destination = scratch.Sub("out");
@@ -918,14 +1011,23 @@ public sealed class ConversionServiceTests {
     var folder = new FolderModel();
     folder.Open(source);
     Assert.That(folder.Files.Select(f => f.Name), Does.Contain("capture.bay"));
-    Assert.That(FormatRegistry.SupportedWriteFormats.Select(e => e.Format), Does.Not.Contain(ImageFormat.CasioBay));
 
     var expected = FileFormat.CasioBay.CasioBayFile.ToRawImage(FileFormat.CasioBay.CasioBayFile.FromSpan(data));
     var results = ConversionService.ConvertBatch([bay], FormatRegistry.GetEntry(ImageFormat.Png)!, destination, overwrite: true);
     Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
-    var converted = FormatRegistry.Read(destination.GetFiles("*.png").Single())!;
+    var pngFile = destination.GetFiles("*.png").Single();
+    var converted = FormatRegistry.Read(pngFile)!;
     Assert.That((converted.Width, converted.Height), Is.EqualTo((1632, 1208)));
     Assert.That(converted.ToRgb24(), Is.EqualTo(expected.ToRgb24()));
+
+    var reencoded = scratch.Sub("reencoded");
+    var bayResults = ConversionService.ConvertBatch([pngFile], FormatRegistry.GetEntry(ImageFormat.CasioBay)!, reencoded, overwrite: true);
+    Assert.That(bayResults.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
+    var written = reencoded.GetFiles("*.bay").Single();
+    Assert.That(written.Length, Is.EqualTo(data.Length));
+    Assert.That(FormatRegistry.DetectFromFile(written), Is.EqualTo(ImageFormat.CasioBay));
+    var capture = FileFormat.CasioBay.CasioBayFile.FromSpan(File.ReadAllBytes(written.FullName));
+    Assert.That((capture.Model, capture.Width, capture.Height), Is.EqualTo(("QV-2000UX", converted.Width, converted.Height)));
   }
 
   [TestCase(0, 1, ".png", "picture.01.png")]

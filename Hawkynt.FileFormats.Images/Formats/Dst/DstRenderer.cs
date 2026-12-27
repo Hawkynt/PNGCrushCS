@@ -26,32 +26,39 @@ internal static class DstRenderer {
   public static bool Sews(DstFile file) => Sews(file.Stitches);
 
   /// <summary>The colour thread <paramref name="index"/> is drawn in, packed 0xRRGGBB.</summary>
-  public static int ThreadColor(DstFile file, int index)
-    => index < file.Threads.Count
-      ? file.Threads[index].Color & 0xFFFFFF
+  public static int ThreadColor(DstFile file, int index) => ThreadColor(file.Threads, index);
+
+  /// <summary>The colour thread <paramref name="index"/> of <paramref name="threads"/> is drawn in, packed 0xRRGGBB.</summary>
+  public static int ThreadColor(IReadOnlyList<DstThread> threads, int index)
+    => index < threads.Count
+      ? threads[index].Color & 0xFFFFFF
       // The named Brother chart without its first entry, black, which would read as an outline.
       : PesThreadChart.Colors[1 + index % (DstRasterDigitizer.NamedThreadCount - 1)];
 
-  public static byte[] Render(DstFile file) {
-    var width = file.Width;
-    var height = file.Height;
-    var minX = file.MinX;
-    var minY = file.MinY;
+  public static byte[] Render(DstFile file)
+    => Render(file.Stitches, file.Threads, file.MinX, file.MinY, file.Width, file.Height);
+
+  /// <summary>Draws any stitch list in this model on a canvas whose top-left is (<paramref name="minX"/>, <paramref name="minY"/>).</summary>
+  /// <remarks>
+  /// A stop and a needle change move to the next thread just as a colour change does: each is where
+  /// the operator or the machine puts on the next thread of the list.
+  /// </remarks>
+  public static byte[] Render(IReadOnlyList<DstStitch> stitches, IReadOnlyList<DstThread> threads, int minX, int minY, int width, int height) {
     var pixels = new byte[checked(width * height * 3)];
     pixels.AsSpan().Fill(0xFF);
 
     var thread = 0;
-    var color = ThreadColor(file, thread);
+    var color = ThreadColor(threads, thread);
     var x = 0;
     var y = 0;
 
-    foreach (var stitch in file.Stitches) {
+    foreach (var stitch in stitches) {
       switch (stitch.Command) {
         case DstCommand.Stitch or DstCommand.SequinEject:
           _Line(pixels, width, height, x - minX, y - minY, stitch.X - minX, stitch.Y - minY, color);
           break;
-        case DstCommand.ColorChange:
-          color = ThreadColor(file, ++thread);
+        case DstCommand.ColorChange or DstCommand.Stop or DstCommand.NeedleSet:
+          color = ThreadColor(threads, ++thread);
           break;
       }
 

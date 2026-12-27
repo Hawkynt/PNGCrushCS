@@ -398,11 +398,87 @@
     </None>
   </ItemGroup>
 
+  <!-- PEC, EXP, JEF and VP3 designs pyembroidery wrote, its reading of each and the PES it converted
+       each to. See Formats\Embroidery\Fixtures\PROVENANCE.txt. -->
+  <ItemGroup>
+    <None Include="Formats\Embroidery\Fixtures\*" Exclude="Formats\Embroidery\Fixtures\*.py">
+      <Link>Fixtures\Embroidery\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- Embroidery designs pyembroidery wrote, what pyembroidery read back from each, and the PES it
        converted each to. See Formats\Dst\Fixtures\PROVENANCE.txt. -->
   <ItemGroup>
     <None Include="Formats\Dst\Fixtures\*" Exclude="Formats\Dst\Fixtures\*.py">
       <Link>Fixtures\Dst\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- Husqvarna, Pfaff, Singer and Brother embroidery samples (EmbroidePy samples, MIT; Embroidermodder
+       test files, zlib), synthetic files where no sample may be committed, and what pyembroidery or
+       libembroidery read from each. See each folder's Fixtures\PROVENANCE.txt. -->
+  <ItemGroup>
+    <None Include="Formats\Hus\Fixtures\*" Exclude="Formats\Hus\Fixtures\*.py">
+      <Link>Fixtures\Hus\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Formats\Vip\Fixtures\*" Exclude="Formats\Vip\Fixtures\*.py">
+      <Link>Fixtures\Vip\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Formats\Shv\Fixtures\*" Exclude="Formats\Shv\Fixtures\*.py">
+      <Link>Fixtures\Shv\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Formats\Csd\Fixtures\*" Exclude="Formats\Csd\Fixtures\*.py">
+      <Link>Fixtures\Csd\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Formats\PfaffPcs\Fixtures\*" Exclude="Formats\PfaffPcs\Fixtures\*.py">
+      <Link>Fixtures\PfaffPcs\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Formats\Ksm\Fixtures\*" Exclude="Formats\Ksm\Fixtures\*.py">
+      <Link>Fixtures\Ksm\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Formats\PfaffMax\Fixtures\*" Exclude="Formats\PfaffMax\Fixtures\*.py">
+      <Link>Fixtures\PfaffMax\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Formats\Phb\Fixtures\*" Exclude="Formats\Phb\Fixtures\*.py">
+      <Link>Fixtures\Phb\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Formats\Phc\Fixtures\*" Exclude="Formats\Phc\Fixtures\*.py">
+      <Link>Fixtures\Phc\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Formats\BrotherPmv\Fixtures\*" Exclude="Formats\BrotherPmv\Fixtures\*.py">
+      <Link>Fixtures\BrotherPmv\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- U01, DAT, SEW and XXX stitch files: real samples, files pyembroidery wrote, what pyembroidery
+       read from each, and the PES it converted each to. See each Fixtures\PROVENANCE.txt. -->
+  <ItemGroup>
+    <None Include="Formats\U01\Fixtures\*" Exclude="Formats\U01\Fixtures\*.py">
+      <Link>Fixtures\U01\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Formats\EmbroideryDat\Fixtures\*" Exclude="Formats\EmbroideryDat\Fixtures\*.py">
+      <Link>Fixtures\EmbroideryDat\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Formats\Sew\Fixtures\*" Exclude="Formats\Sew\Fixtures\*.py">
+      <Link>Fixtures\Sew\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Formats\Xxx\Fixtures\*" Exclude="Formats\Xxx\Fixtures\*.py">
+      <Link>Fixtures\Xxx\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>

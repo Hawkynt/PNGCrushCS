@@ -153,7 +153,7 @@ the raw export has the stored tile's stride and the actual sensor samples lie
 at their original coordinates. The visible crop must retain its input extent.
 
 The GoPro tool decoded four managed gradient mosaics. All stored samples
-agreed with the managed reader within two units at the GoPro export precision.
+agreed with the managed reader at the GoPro export precision.
 The explicit test uses the same pinned tool as the reader comparison.
 
 | Input geometry and CFA | Stored tile | Active area |
@@ -164,20 +164,49 @@ The explicit test uses the same pinned tool as the reader comparison.
 | 49 × 51 GBRG | 64 × 64 | 49 × 51 |
 
 The inverse transform rounding differences in Fusion and HERO7 remain open.
-Additional quantization settings, camera metadata and original multi-tile
-variants still require external vectors.
+The GoPro quantization presets are listed below. Camera metadata and original
+multi-tile variants still require external vectors.
 
 ## RawSpeed comparison
 
 Reconstruction stores every band as a 16-bit coefficient and clamps the final band to 0..16383
 before the Bayer transform, as RawSpeed's VC5Decompressor does. Without the clamp, one sample of
 the FUSION back camera's `GPBK1322.GPR` landed one log step away from RawSpeed. The two one-unit
-Fusion differences against gpr_tools listed above may come from the same overshoot. That has not
-been rechecked, because gpr_tools are not rebuilt for this.
+Fusion differences against gpr_tools listed above may come from the same overshoot. The native
+recheck covers the managed writer fixtures below.
 
 With the clamp, all 17 GPR files of the raw.pixls.us corpus (HERO5 to HERO11 Black, FUSION front
 and back) decode sample for sample identically to RawSpeed's `rstest -c -d` (LGPL, run as a
 separate process and never linked). `GprTests.RealGprCorpus_MatchesRawSpeed` checks this when
-`CAMERA_RAW_CORPUS` names the corpus. RawSpeed does not decode files from the managed writer,
-because they carry no Make tag and state the prescale only once rather than per channel. The
-writer is left as the gpr_tools comparison shaped it.
+`CAMERA_RAW_CORPUS` names the corpus.
+
+RawSpeed records prescale shifts for the current channel. The writer places the `0x2800` prescale
+tag after each channel number. The repeated tag adds 12 bytes per tile. The reader also accepts
+earlier managed files with a shared prescale.
+
+Given managed RGGB or GBRG output with aligned or padded dimensions, when GoPro or RawSpeed
+decodes the file, the stored sensor samples match the managed decode at the tool's output
+precision. RawSpeed commit `e45d1091f5ed56d8a1485a29d49cc5300af1cfe6` reads these files with their
+existing DNG camera metadata. [RawSpeed VC-5 channel parser](https://github.com/darktable-org/rawspeed/blob/e45d1091f5ed56d8a1485a29d49cc5300af1cfe6/src/librawspeed/decompressors/VC5Decompressor.cpp).
+
+## GoPro quantization presets
+
+GoPro's GPR API chooses Film Scan 1 by default and Medium when fast encoding
+is set. Its lower-level VC-5 API exposes six profiles. All six were encoded
+with the 128 × 96 reference mosaic above in all five documented input
+packings. For each profile the nine highpass quantization values were the
+same in every channel and input packing, in VC-5 subband order.
+
+| Profile | Highpass quantization values |
+| --- | --- |
+| Low | 24, 24, 12, 64, 64, 48, 512, 512, 768 |
+| Medium | 24, 24, 12, 48, 48, 32, 256, 256, 384 |
+| High | 24, 24, 12, 32, 32, 24, 128, 128, 192 |
+| Film Scan 1 | 24, 24, 12, 24, 24, 12, 96, 96, 144 |
+| Film Scan X | 24, 24, 12, 24, 24, 12, 64, 64, 96 |
+| Film Scan 2 | 24, 24, 12, 24, 24, 12, 32, 32, 48 |
+
+The native lowpass samples are encoded separately at the lowpass precision;
+the quantization tag can carry over from the previous highpass block.
+Managed writing currently selects per-band quantization automatically.
+[GoPro VC-5 encoder](https://github.com/gopro/gpr/blob/446c736/source/lib/vc5_encoder/vc5_encoder.c).

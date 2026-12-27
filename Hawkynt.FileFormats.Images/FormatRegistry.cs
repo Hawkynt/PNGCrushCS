@@ -372,32 +372,65 @@ public static class FormatRegistry {
     }
     if (candidates == null) {
       var byMagic = DetectFromStream(fs);
-      return byMagic != ImageFormat.Unknown ? _Refine(byMagic, fs) : DetectFromExtension(extension);
+      return byMagic != ImageFormat.Unknown ? _PreferNamedFormat(_Refine(byMagic, fs), extension) : DetectFromExtension(extension);
     }
 
     var byContent = SharedExtensionDetection.Detect(fs, candidates, 64, _MagicMatch, ImageFormat.Unknown);
-    return byContent != ImageFormat.Unknown ? _Refine(byContent, fs) : DetectFromExtension(extension);
+    return byContent != ImageFormat.Unknown ? _PreferNamedFormat(_Refine(byContent, fs), extension) : DetectFromExtension(extension);
+  }
+
+  /// <summary>
+  /// Formats recognised by a trait other formats share rather than by a signature of their own: the
+  /// 128 ASCII zeros Barudan U01 opens with open Eltac EXY and Fortron FXY too, and headerless
+  /// Barudan DAT records read the same as Toyota 10o's. Content alone claims such a file, but where
+  /// its extension names another format, the extension decides.
+  /// </summary>
+  private static readonly HashSet<ImageFormat> _sharedTraitFormats = [ImageFormat.U01, ImageFormat.EmbroideryDat];
+
+  private static ImageFormat _PreferNamedFormat(ImageFormat detected, string extension) {
+    if (!_sharedTraitFormats.Contains(detected))
+      return detected;
+
+    var named = DetectCandidatesFromExtension(extension);
+    return named.Count == 0 || named.Contains(detected) ? detected : named[0];
   }
 
   /// <summary>
   /// Formats that share another format's magic and are told apart only by structures past the 64-byte prefix: a
-  /// camera raw built on TIFF is known by its directories, a Windows library of fonts by its resources. Where the
-  /// prefix names the first format, the window is consulted as reading the whole file would be, and only the second
-  /// format may come out of it.
+  /// camera raw built on TIFF is known by its directories, a Windows library of fonts by its resources, a ZSK DSZ or
+  /// DSB by the records after its DST header, a Wilcom EMB or a Melco OFM by the streams of its compound file.
+  /// Where the prefix names the first format, the window is consulted as reading the whole file would be, and only
+  /// one of the formats refining it may come out of it.
   /// </summary>
   private static readonly (ImageFormat Magic, int Window, ImageFormat Refined)[] _prefixRefinements = [
     (ImageFormat.Tiff, 1 << 20, ImageFormat.CameraRaw),
     (ImageFormat.PeResource, 1 << 20, ImageFormat.WindowsFont),
+    (ImageFormat.Dst, 1 << 16, ImageFormat.ZskDsz),
+    (ImageFormat.Dst, 1 << 16, ImageFormat.ZskDsb),
+    (ImageFormat.Fpx, 1 << 20, ImageFormat.WilcomEmb),
+    (ImageFormat.Fpx, 1 << 20, ImageFormat.Ofm),
   ];
 
   private static ImageFormat _Refine(ImageFormat detected, Stream stream) {
+    if (!stream.CanSeek)
+      return detected;
+
+    byte[]? prefix = null;
+    var found = ImageFormat.Unknown;
     foreach (var (magic, window, refined) in _prefixRefinements) {
-      if (detected != magic || !stream.CanSeek)
+      if (detected != magic)
         continue;
-      stream.Position = 0;
-      var prefix = new byte[(int)Math.Min(stream.Length, window)];
-      stream.ReadExactly(prefix);
-      return DetectFromBytes(prefix) == refined ? refined : detected;
+
+      var length = (int)Math.Min(stream.Length, window);
+      if (prefix == null || prefix.Length != length) {
+        stream.Position = 0;
+        prefix = new byte[length];
+        stream.ReadExactly(prefix);
+        found = DetectFromBytes(prefix);
+      }
+
+      if (found == refined)
+        return refined;
     }
 
     return detected;

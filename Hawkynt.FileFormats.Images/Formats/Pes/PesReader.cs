@@ -2,6 +2,7 @@ using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
+using FileFormat.Pec;
 
 namespace FileFormat.Pes;
 
@@ -13,9 +14,7 @@ namespace FileFormat.Pes;
 /// </remarks>
 public static class PesReader {
 
-  private const int _PecHeaderSize = 512;
-  private const int _PecColorCountOffset = 48;
-  private const int _PecStitchHeaderSize = 16;
+  private const int _PecColorCountOffset = PecSection.ColorCountOffset;
 
   // Files written by this library before PES became a registry writer used ImageMagick's historical
   // offset arithmetic and stated a zero PEC offset. Keep them readable, but never emit that layout.
@@ -72,16 +71,9 @@ public static class PesReader {
       at = _LegacyStitchOffset;
       stitchEnd = data.Length;
     } else {
-      if (pecOffset > data.Length - _PecHeaderSize - _PecStitchHeaderSize)
-        throw new InvalidDataException("PES PEC section is too short to contain a stitch block.");
-
-      var stitchBlockAt = pecOffset + _PecHeaderSize;
-      var stitchBlockLength = _ReadUInt24LittleEndian(data.Slice(stitchBlockAt + 2, 3));
-      if (stitchBlockLength < _PecStitchHeaderSize || stitchBlockLength > data.Length - stitchBlockAt)
-        throw new InvalidDataException("PES PEC stitch block runs past the end of the file.");
-
-      at = stitchBlockAt + _PecStitchHeaderSize;
-      stitchEnd = stitchBlockAt + stitchBlockLength;
+      var section = PecSection.Parse(data, pecOffset, "PES");
+      at = section.StitchStart;
+      stitchEnd = section.StitchEnd;
     }
 
     var blocks = new List<PesStitchBlock>();
@@ -90,7 +82,6 @@ public static class PesReader {
     var blockIndex = 0;
     var x = 0;
     var y = 0;
-    var ended = false;
 
     void CloseBlock() {
       if (points.Count == 0)
@@ -107,40 +98,27 @@ public static class PesReader {
       jumpIndices = new List<int>();
     }
 
-    while (at < stitchEnd) {
-      if (at + 1 < data.Length && data[at] == 0xFF && data[at + 1] == 0x00) {
-        at += 2;
-        ended = true;
+    foreach (var record in PecSection.Decode(data, at, stitchEnd, "PES")) {
+      if (record.Kind == PecSection.RecordKind.End)
         break;
-      }
 
-      if (at + 1 < stitchEnd && data[at] == 0xFE && data[at + 1] == 0xB0) {
-        if (at + 2 >= stitchEnd)
-          throw new InvalidDataException("PES colour change runs past the end of the stitch block.");
-        at += 3;
+      if (record.Kind == PecSection.RecordKind.ColorChange) {
         CloseBlock();
         ++blockIndex;
         continue;
       }
 
-      var flags = 0;
-      var dx = _ReadAxis(data, ref at, stitchEnd, ref flags);
-      var dy = _ReadAxis(data, ref at, stitchEnd, ref flags);
-
-      var nextX = (long)x + dx;
-      var nextY = (long)y + dy;
+      var nextX = (long)x + record.Dx;
+      var nextY = (long)y + record.Dy;
       if (nextX is < int.MinValue or > int.MaxValue || nextY is < int.MinValue or > int.MaxValue)
         throw new InvalidDataException("PES stitch coordinates overflow the supported integer range.");
 
       x = (int)nextX;
       y = (int)nextY;
-      if ((flags & 0x30) != 0)
+      if (record.Jump || record.Trim)
         jumpIndices.Add(points.Count);
       points.Add((x, y));
     }
-
-    if (!ended)
-      throw new InvalidDataException("PES stitch block has no end marker.");
 
     CloseBlock();
     if (blocks.Count == 0)
@@ -168,22 +146,64 @@ public static class PesReader {
     };
   }
 
-  private static int _ReadAxis(ReadOnlySpan<byte> data, ref int at, int end, ref int flags) {
-    if (at >= end)
-      throw new InvalidDataException("PES stitch axis runs past the end of the stitch block.");
+  /// <summary>
+  /// Reads the stitches of a PEC block the way pyembroidery's <c>read_pec_stitches</c> does, into the
+  /// DST stitch model: the formats that embed a PEC block (PHB, PHC) share this.
+  /// </summary>
+  /// <remarks>
+  /// <c>FE B0 xx</c> changes colour, <c>FF 00</c> ends. Otherwise an X and a Y follow, each one byte
+  /// (seven-bit signed) or, with the top bit set, two (twelve-bit signed) whose bit 0x10 marks a jump
+  /// and 0x20 a trim. A trim is recorded where the needle is, then the move as a jump. pyembroidery
+  /// also stops, without complaint, where the data runs out; <paramref name="endAtEndOfData"/> asks
+  /// for that, for the containers whose only sample ends that way.
+  /// </remarks>
+  /// <exception cref="InvalidDataException">The block ends before its end marker and <paramref name="endAtEndOfData"/> is not set.</exception>
+  internal static List<FileFormat.Dst.DstStitch> ReadPecStitches(ReadOnlySpan<byte> data, int at, string format, bool endAtEndOfData = false) {
+    var stitches = new List<FileFormat.Dst.DstStitch>();
+    var x = 0;
+    var y = 0;
+    while (true) {
+      if (at + 1 >= data.Length) {
+        if (endAtEndOfData)
+          break;
+        throw new InvalidDataException($"{format} PEC stitches end without an end marker; the file is truncated.");
+      }
 
-    var first = data[at++];
-    if ((first & 0x80) == 0)
-      return (first & 0x40) == 0 ? first : first - 0x80;
+      if (data[at] == 0xFF && data[at + 1] == 0x00)
+        break;
 
-    if (at >= end)
-      throw new InvalidDataException("PES long stitch axis runs past the end of the stitch block.");
+      if (data[at] == 0xFE && data[at + 1] == 0xB0) {
+        at += 3;
+        stitches.Add(new(x, y, FileFormat.Dst.DstCommand.ColorChange));
+        continue;
+      }
 
-    flags |= first & 0x30;
-    var value = ((first & 0x0F) << 8) | data[at++];
-    return (value & 0x800) == 0 ? value : value - 0x1000;
+      if (endAtEndOfData && !_HoldsWholeStitch(data, at))
+        break;
+
+      var flags = 0;
+      var dx = PecSection.ReadAxis(data, ref at, data.Length, ref flags, format);
+      var dy = PecSection.ReadAxis(data, ref at, data.Length, ref flags, format);
+      if ((flags & 0x10) == 0 && (flags & 0x20) != 0)
+        stitches.Add(new(x, y, FileFormat.Dst.DstCommand.Trim));
+
+      x += dx;
+      y += dy;
+      stitches.Add(new(x, y, (flags & 0x30) == 0 ? FileFormat.Dst.DstCommand.Stitch : FileFormat.Dst.DstCommand.Jump));
+    }
+
+    stitches.Add(new(x, y, FileFormat.Dst.DstCommand.End));
+    return stitches;
   }
 
-  private static int _ReadUInt24LittleEndian(ReadOnlySpan<byte> data)
-    => data[0] | (data[1] << 8) | (data[2] << 16);
+  /// <summary>Whether an X and a Y, each one or two bytes, fit before the end of the data.</summary>
+  private static bool _HoldsWholeStitch(ReadOnlySpan<byte> data, int at) {
+    for (var axis = 0; axis < 2; ++axis) {
+      if (at >= data.Length)
+        return false;
+      at += (data[at] & 0x80) == 0 ? 1 : 2;
+    }
+
+    return at <= data.Length;
+  }
 }
