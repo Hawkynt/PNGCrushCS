@@ -1,0 +1,6 @@
+nrows 4
+ncols 11
+nbands 2
+nbits 3
+layout bsq
+pixeltype signedint

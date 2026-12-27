@@ -555,6 +555,42 @@ public sealed class ConversionServiceTests {
   }
 
   [Test]
+  public void ConvertBatch_EsriRasterToAndFromPngTiffAndJpeg() {
+    using var scratch = new ScratchFolder("batch-ehdr");
+    var rasterEntry = FormatRegistry.GetEntry(ImageFormat.EsriRaster)!;
+    Assert.That(FormatRegistry.SupportedWriteFormats, Does.Contain(rasterEntry));
+
+    // Given a raster of fractions, which opens as a grey picture by its data as well as by its header.
+    var fixtures = Path.Combine(AppContext.BaseDirectory, "Fixtures", "EsriRaster");
+    var raster = new FileInfo(Path.Combine(fixtures, "float32.bil"));
+    var values = FormatRegistry.Read(raster)!;
+    Assert.That((values.Width, values.Height), Is.EqualTo((20, 20)));
+    Assert.That(FormatRegistry.Read(new FileInfo(Path.Combine(fixtures, "float32.hdr")))!.PixelData, Is.EqualTo(values.PixelData));
+
+    foreach (var format in new[] { ImageFormat.Png, ImageFormat.Tiff, ImageFormat.Jpeg }) {
+      // When it is converted to a picture, then the picture shows the raster.
+      var target = scratch.Sub("to-" + format);
+      var results = ConversionService.ConvertBatch([raster], FormatRegistry.GetEntry(format)!, target, overwrite: true);
+      Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var picture = target.GetFiles().Single();
+      if (format != ImageFormat.Jpeg)
+        Assert.That(FormatRegistry.Read(picture)!.ToRgb24(), Is.EqualTo(values.ToRgb24()), format.ToString());
+
+      // And when that picture is converted to a raster, then it has its header beside it and draws the same picture.
+      var rasters = scratch.Sub("from-" + format);
+      var back = ConversionService.ConvertBatch([picture], rasterEntry, rasters, overwrite: true);
+      Assert.That(back.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      Assert.That(rasters.GetFiles("*.hdr"), Has.Length.EqualTo(1), format.ToString());
+      var written = rasters.GetFiles("*.bil").Single();
+      Assert.That(FormatRegistry.DetectFromFile(written), Is.EqualTo(ImageFormat.EsriRaster));
+      var again = FormatRegistry.Read(written)!;
+      Assert.That((again.Width, again.Height), Is.EqualTo((20, 20)));
+      if (format != ImageFormat.Jpeg)
+        Assert.That(again.ToRgb24(), Is.EqualTo(values.ToRgb24()), format.ToString());
+    }
+  }
+
+  [Test]
   public void ConvertBatch_ArcInfoAsciiGridToAndFromPngTiffAndJpeg() {
     using var scratch = new ScratchFolder("batch-aaigrid");
     var gridEntry = FormatRegistry.GetEntry(ImageFormat.ArcInfoAsciiGrid)!;

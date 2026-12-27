@@ -1,0 +1,8 @@
+BYTEORDER      I
+LAYOUT         BIP
+NROWS          5
+NCOLS          7
+NBANDS         3
+NBITS          8
+TOTALROWBYTES  21
+PIXELTYPE      UNSIGNEDINT

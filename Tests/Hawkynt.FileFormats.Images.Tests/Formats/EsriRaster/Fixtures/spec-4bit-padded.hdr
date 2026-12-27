@@ -1,0 +1,7 @@
+nrows 5
+ncols 5
+nbands 3
+nbits 4
+bandrowbytes 3
+totalrowbytes 10
+layout bil
