@@ -85,3 +85,6 @@ Tests/Hawkynt.FileFormats.Images.Tests/Formats/WindowsFont/Fixtures/* binary
 
 # IM, HIPS, Gould, Vista and KONTRON fixtures: text headers in front of raw samples, where a rewritten line end breaks them.
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/LabEyeIm/Fixtures/*.im binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/Gould/Fixtures/*.gould binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/Hips/Fixtures/*.hips binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/Hips/Fixtures/*.hips2 binary
