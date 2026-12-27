@@ -79,6 +79,16 @@
     </None>
   </ItemGroup>
 
+  <!-- Scientific volumes of GIPL, MRtrix, VTK, ECAT and PAR/REC, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Gipl\Fixtures\short.gipl" Link="Fixtures\short.gipl" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\MrTrix\Fixtures\uint16le-negative.mif" Link="Fixtures\uint16le-negative.mif" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\VtkImage\Fixtures\short-binary.vtk" Link="Fixtures\short-binary.vtk" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Ecat\Fixtures\short-neurological.v" Link="Fixtures\short-neurological.v" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\ParRec\Fixtures\phantom_EPI_asc_CLEAR_2_1.PAR" Link="Fixtures\phantom_EPI_asc_CLEAR_2_1.PAR" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\ParRec\Fixtures\phantom_EPI_asc_CLEAR_2_1.REC" Link="Fixtures\phantom_EPI_asc_CLEAR_2_1.REC" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <!-- A FreeSurfer volume nibabel wrote, shared from the format tests. -->
   <ItemGroup>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\FreeSurferMgh\Fixtures\short.mgz" Link="Fixtures\short.mgz">
