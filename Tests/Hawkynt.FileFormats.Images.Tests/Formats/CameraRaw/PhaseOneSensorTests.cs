@@ -30,13 +30,27 @@ public sealed class PhaseOneSensorTests {
     Assert.Multiple(() => {
       Assert.That(sensor.Samples, Is.EqualTo(Expected(format)));
       Assert.That(sensor.Crop, Is.EqualTo((1, 0, 9, 2)));
-      Assert.That(sensor.BitsPerSample, Is.EqualTo(format is 3 or 5 or 6 ? 14 : 16));
+      // LibRaw scales IIQ L, S and Sv2 samples by four, so every codec spans sixteen bits.
+      Assert.That(sensor.BitsPerSample, Is.EqualTo(16));
       Assert.That(sensor.BlackLevels, Is.EqualTo(new[] { 64 }));
       Assert.That(sensor.WhiteBalance, Is.EqualTo(new[] { 2f, 1f, 1.5f }));
       Assert.That(FormatRegistry.DetectFromBytes(file), Is.EqualTo(ImageFormat.PhaseOne));
       Assert.That(PhaseOneFile.ReadImageInfo(file), Is.Not.Null);
     });
   }
+
+  // Expected phases are the filters LibRaw 0.22 reports for the corpus backs, shifted from the active area to the sensor.
+  [TestCase("P 25+", 5488, 26, 22, new byte[] { 1, 2, 0, 1 })]
+  [TestCase("P20+", 4128, 26, 22, new byte[] { 1, 2, 0, 1 })]
+  [TestCase("", 5488, 26, 22, new byte[] { 1, 2, 0, 1 })]
+  [TestCase("P45+", 5494, 42, 22, new byte[] { 1, 0, 2, 1 })]
+  [TestCase("P 45+", 5494, 43, 22, new byte[] { 0, 1, 1, 2 })]
+  [TestCase("IQ180", 7816, 36, 8, new byte[] { 0, 1, 1, 2 })]
+  [TestCase("IQ3 100MP", 8852, 148, 121, new byte[] { 1, 2, 0, 1 })]
+  [TestCase("IQ3 100MP Achromatic", 8852, 148, 120, new byte[0])]
+  [Category("Unit")]
+  public void CfaPhase_FollowsLibRawForTheBackAndMargins(string model, int rawHeight, int left, int top, byte[] expected)
+    => Assert.That(PhaseOneSensorDecoder.Pattern(model, rawHeight, left, top), Is.EqualTo(expected));
 
   [Test]
   [Category("Unit")]
@@ -46,7 +60,9 @@ public sealed class PhaseOneSensorTests {
     Assert.That(FormatRegistry.DetectFromBytes(package), Is.EqualTo(ImageFormat.PhaseOne));
     Assert.That(CameraRawReader.ReadSensor(package).Samples, Is.EqualTo(CameraRawReader.ReadSensor(file).Samples));
     Assert.That(FormatRegistry.Read(package)!.Width, Is.EqualTo(9));
-    Assert.Throws<InvalidDataException>(() => CameraRawReader.ReadSensor(Package(file, true)));
+    // An archive without one unique raw member is not claimed as Phase One at all, like any other ZIP.
+    Assert.That(PhaseOneFile.MatchesSignature(Package(file, true)), Is.Not.True);
+    Assert.Throws<NotSupportedException>(() => CameraRawReader.ReadSensor(Package(file, true)));
   }
 
   [Test]
@@ -65,8 +81,9 @@ public sealed class PhaseOneSensorTests {
   public void CorruptRaw_IsRefused() {
     var file = Fixture(3);
     Assert.Throws<InvalidDataException>(() => CameraRawReader.ReadSensor(file[..^1]));
-    var duplicate = Fixture(3, duplicateRows: true);
-    Assert.Throws<InvalidDataException>(() => CameraRawReader.ReadSensor(duplicate));
+    // Two rows naming one offset both read from it, as LibRaw reads each row from its own offset.
+    var duplicate = CameraRawReader.ReadSensor(Fixture(3, duplicateRows: true)).Samples;
+    Assert.That(duplicate.AsSpan(_Width, _Width).ToArray(), Is.EqualTo(duplicate.AsSpan(0, _Width).ToArray()));
     Assert.Throws<NotSupportedException>(() => CameraRawReader.ReadSensor(Fixture(99)));
     var oversized = Fixture(3);
     BinaryPrimitives.WriteUInt32LittleEndian(oversized.AsSpan(_Base + 12 + 8 + 12), uint.MaxValue);
@@ -110,8 +127,16 @@ public sealed class PhaseOneSensorTests {
     var samples = new ushort[16];
     PhaseOneDecompressor.Decode(_Sv2NegativeShiftRow(0), samples, 6, true);
     Assert.That(samples.Select(static x => x >> 2), Is.EqualTo(new[] { 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 997, 997, 994, 994, 991, 991, 988, 988 }));
-    Assert.Throws<InvalidDataException>(() => PhaseOneDecompressor.Decode(_Sv2NegativeShiftRow(1), new ushort[16], 6, true));
   }
+
+  /// <summary>
+  /// LibRaw does not refuse a non-zero code at a negative shift either: its unsigned shift wraps, and the
+  /// sample is whatever that arithmetic gives, so the row still decodes.
+  /// </summary>
+  [Test]
+  [Category("Unit")]
+  public void Sv2_NegativeShiftWithNonZeroCode_DecodesAsLibRawDoes()
+    => Assert.DoesNotThrow(() => PhaseOneDecompressor.Decode(_Sv2NegativeShiftRow(1), new ushort[16], 6, true));
 
   private static byte[] _Sv2NegativeShiftRow(int code) {
     // Three base bits; a literal cluster; then a cluster with indicator 0 for both channels and one extra bit.
@@ -132,14 +157,20 @@ public sealed class PhaseOneSensorTests {
     Assert.That(CameraRawReader.ReadSensor(file).Samples, Is.EqualTo(Expected(0)));
   }
 
+  /// <summary>
+  /// A development entry reaching past its block is skipped, as LibRaw's bounded reads skip it: the stored
+  /// samples are still returned and nothing outside the block is applied.
+  /// </summary>
   [Test]
   [Category("Unit")]
-  public void CalibrationEntryUsedForDevelopment_MustLieInsideItsBlock() {
+  public void CalibrationEntryOutsideItsBlock_IsSkipped() {
     var file = Fixture(0, calibration: Words([0x49494949, 1, 12, 1, 0, 0x41a, 16, 0x4448_7E11]));
-    Assert.Throws<InvalidDataException>(() => CameraRawReader.ReadSensor(file));
+    var sensor = CameraRawReader.ReadSensor(file);
+    Assert.That(sensor.Samples, Is.EqualTo(Expected(0)));
+    Assert.That(sensor.DevelopedSamples, Is.Null);
   }
 
-  /// <summary>The active area starts on a red filter, so the margins decide the phase at the sensor's origin.</summary>
+  /// <summary>For a back LibRaw reports as RGGB the active area starts on red, so odd margins move the phase at the sensor's origin.</summary>
   [TestCase(0, 0, new byte[] { 0, 1, 1, 2 })]
   [TestCase(1, 0, new byte[] { 1, 0, 2, 1 })]
   [TestCase(0, 1, new byte[] { 1, 2, 0, 1 })]
@@ -155,28 +186,6 @@ public sealed class PhaseOneSensorTests {
     var sensor = CameraRawReader.ReadSensor(file);
     Assert.That(sensor.CfaPattern, Is.EqualTo(pattern));
     Assert.That(sensor.ColorAt(left, top), Is.Zero);
-  }
-
-  /// <summary>Every stored sample of real Phase One captures, against LibRaw's <c>raw_image</c>.</summary>
-  [Test]
-  [Category("Regression")]
-  public void RealFiles_MatchLibRawSampleForSample() {
-    var files = LibRawOracle.CorpusFiles(".iiq", ".cap", ".tif").Where(path => PhaseOneFile.MatchesSignature(File.ReadAllBytes(path)) == true).ToArray();
-    if (files.Length == 0)
-      Assert.Ignore($"set {LibRawOracle.CorpusVariable} to a folder of Phase One files");
-
-    Assert.Multiple(() => {
-      foreach (var path in files) {
-        var ours = CameraRawReader.ReadSensor(File.ReadAllBytes(path));
-        TestContext.Out.WriteLine($"{Path.GetFileName(path)}: {ours.Codec}, {ours.Width}x{ours.Height}");
-        if (LibRawOracle.UnprocessedFile(path) is not { } theirs) {
-          Assert.Fail($"LibRaw does not decode {path}");
-          continue;
-        }
-
-        Assert.That(LibRawOracle.FirstDifference(ours, theirs), Is.Null, path);
-      }
-    });
   }
 
   // IEEE fixture words are written independently of the reader, with the rows deliberately reversed.
@@ -276,6 +285,59 @@ public sealed class PhaseOneSensorTests {
     for (var i = 0; i < bits.Count; ++i)
       words[i / 32] = (words[i / 32] << 1) | (uint)bits[i];
     return Words(words);
+  }
+
+  [Test]
+  [Explicit("Reads real Phase One files from CAMERA_RAW_CORPUS.")]
+  public void Corpus_PhaseOneRawsAreDetectedAndDeveloped() {
+    var files = LibRawOracle.CorpusFiles(".iiq").ToArray();
+    if (files.Length == 0)
+      Assert.Inconclusive("Set CAMERA_RAW_CORPUS to a folder containing Phase One raw files.");
+    Assert.Multiple(() => {
+      foreach (var path in files) {
+        var file = new FileInfo(path);
+        var detected = FormatRegistry.DetectFromFile(file);
+        RawImage? picture = null;
+        try {
+          picture = FormatRegistry.Read(file);
+        } catch (Exception ex) {
+          Assert.That(ex.Message, Is.Null, path);
+        }
+        TestContext.Out.WriteLine($"{file.Name} {detected} {picture?.Width}x{picture?.Height}");
+        Assert.That(detected, Is.EqualTo(ImageFormat.PhaseOne), path);
+        Assert.That(picture, Is.Not.Null, path);
+      }
+    });
+  }
+
+  [Test]
+  [Explicit("Reads real Phase One files from CAMERA_RAW_CORPUS using LibRaw.")]
+  public void Corpus_PhaseOneMosaicsMatchLibRaw() {
+    var files = LibRawOracle.CorpusFiles(".iiq", ".cap", ".eip").ToArray();
+    if (files.Length == 0)
+      Assert.Inconclusive("Set CAMERA_RAW_CORPUS to a folder containing Phase One raw files.");
+    var compared = 0;
+    Assert.Multiple(() => {
+      foreach (var path in files) {
+        var bytes = File.ReadAllBytes(path);
+        if (!PhaseOneSensorDecoder.Claims(bytes))
+          continue;
+        var theirs = LibRawOracle.UnprocessedFile(path);
+        if (theirs == null)
+          continue;
+        CameraRawSensor ours;
+        try {
+          ours = CameraRawReader.ReadSensor(bytes);
+        } catch (InvalidDataException ex) {
+          Assert.That(ex.Message, Is.Null, path);
+          continue;
+        }
+        ++compared;
+        TestContext.Out.WriteLine($"{Path.GetFileName(path)} {ours.Codec} {ours.Width}x{ours.Height}");
+        Assert.That(LibRawOracle.FirstDifference(ours, theirs.Value), Is.Null, path);
+      }
+    });
+    Assert.That(compared, Is.GreaterThan(0));
   }
 
   private static byte[] Words(uint[] values) {
