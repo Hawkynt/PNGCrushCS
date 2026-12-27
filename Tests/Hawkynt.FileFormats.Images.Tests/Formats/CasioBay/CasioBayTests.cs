@@ -56,7 +56,15 @@ public sealed class CasioBayTests {
   public void KnownLength_RecoversSamplesAndGeometry(int length, int width, int height, int left, int top,
     int right, int bottom, int bits, string model, bool reversed, bool bggr) {
     var data = _Fixture(length, height, bits, reversed);
+    var stride = length / height;
+    var bytesPerRow = width * bits / 8;
+    if (bytesPerRow < stride)
+      data[^1] = 0x0B;
+    if (bits == 16)
+      data[1] |= 0x3D;
+
     var file = CasioBayFile.FromSpan(data);
+    Assert.That(file.ToBytes().AsSpan().SequenceEqual(data), Is.True, "Native repacking changed the original bytes.");
     var sensor = file.Sensor;
     var samples = _Vector(bits, reversed).Samples;
     Assert.Multiple(() => {
@@ -68,7 +76,9 @@ public sealed class CasioBayTests {
       Assert.That(sensor.Samples[..samples.Length], Is.EqualTo(samples));
       Assert.That(sensor.Samples[width..(width + samples.Length)], Is.EqualTo(samples));
       Assert.That(sensor.Samples[((height - 1) * width)..((height - 1) * width + samples.Length)], Is.EqualTo(samples));
-      Assert.That(sensor.Samples[^1], Is.Zero);
+      var paddingBits = (8 - (width * bits & 7)) & 7;
+      var last = bytesPerRow < stride && paddingBits > 0 ? 0x0B >> paddingBits : 0;
+      Assert.That(sensor.Samples[^1], Is.EqualTo(last));
       var info = CasioBayFile.ReadImageInfo(data);
       Assert.That(info, Is.Not.Null);
       Assert.That((info!.Value.Width, info.Value.Height), Is.EqualTo((file.Width, file.Height)));
@@ -84,11 +94,14 @@ public sealed class CasioBayTests {
   [Category("Conformance")]
   public void SyntheticCapture_AgreesWithLibRaw(int length, int height, int bits, bool reversed) {
     var data = _Fixture(length, height, bits, reversed);
-    var theirs = LibRawOracle.Unprocessed(data, ".bay");
+    var file = CasioBayFile.FromSpan(data);
+    file.Sensor.Samples[^1] = 0xAB;
+    var written = file.ToBytes();
+    var theirs = LibRawOracle.Unprocessed(written, ".bay");
     if (theirs == null)
       Assert.Inconclusive("LibRaw did not read this synthetic capture.");
 
-    Assert.That(LibRawOracle.FirstDifference(CasioBayFile.FromSpan(data).Sensor, theirs!.Value), Is.Null);
+    Assert.That(LibRawOracle.FirstDifference(file.Sensor, theirs!.Value), Is.Null);
   }
 
   [TestCase(0)]
@@ -119,19 +132,46 @@ public sealed class CasioBayTests {
 
   [Test]
   [Category("Unit")]
-  public void Registry_DetectsAndDevelopsCaptureButOffersNoWriter() {
+  public void Registry_DetectsDevelopsAndWritesTheNativeLayout() {
     var data = _Fixture(1976352, 1211, 8);
     var file = CasioBayFile.FromSpan(data);
     Assert.That(FormatRegistry.DetectFromExtension(".bay"), Is.EqualTo(ImageFormat.CasioBay));
     Assert.That(FormatRegistry.DetectFromBytes(data), Is.EqualTo(ImageFormat.CasioBay));
-    Assert.That(FormatRegistry.SupportedWriteFormats.Select(e => e.Format), Does.Not.Contain(ImageFormat.CasioBay));
+    Assert.That(FormatRegistry.SupportedWriteFormats.Select(e => e.Format), Does.Contain(ImageFormat.CasioBay));
     var image = CasioBayFile.ToRawImage(file);
+    var encoded = FormatRegistry.Write(image, ImageFormat.CasioBay);
+    Assert.That(encoded, Has.Length.EqualTo(data.Length));
+    Assert.That(FormatRegistry.DetectFromBytes(encoded!), Is.EqualTo(ImageFormat.CasioBay));
     Assert.Multiple(() => {
       Assert.That((image.Width, image.Height), Is.EqualTo((1632, 1208)));
       Assert.That(image.Format, Is.EqualTo(PixelFormat.Rgb24));
       Assert.That(image.PixelData.Length, Is.EqualTo(1632 * 1208 * 3));
       Assert.That(CasioBayFile.ReadImageInfo(data)!.Value.BitsPerPixel, Is.EqualTo(24));
     });
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void Writer_RefusesUnsupportedGeometryAndSamplePrecision() {
+    var image = new RawImage { Width = 1, Height = 1, Format = PixelFormat.Rgb24, PixelData = new byte[3] };
+    Assert.Throws<ArgumentOutOfRangeException>(() => CasioBayFile.FromRawImage(image));
+    var capture = CasioBayFile.FromSpan(_Fixture(1976352, 1211, 8));
+    capture.Sensor.Samples[20] = 256;
+    Assert.Throws<InvalidDataException>(() => capture.ToBytes());
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void ExplicitSensorRead_PreservesNativeSamplesThatSpellAnotherFormatsSignature() {
+    var capture = CasioBayFile.FromSpan(_Fixture(1976352, 1211, 8));
+    capture.Sensor.Samples[0] = 0xFF;
+    capture.Sensor.Samples[1] = 0xD8;
+    capture.Sensor.Samples[2] = 0xFF;
+    var data = capture.ToBytes();
+    Assert.That(CasioBayFile.MatchesSignature(data), Is.False);
+    var decoded = CasioBayFile.FromSensorBytes(data);
+    Assert.That(decoded.Sensor.Samples.AsSpan().SequenceEqual(capture.Sensor.Samples), Is.True);
+    Assert.That(decoded.ToBytes().AsSpan().SequenceEqual(data), Is.True);
   }
 
   [Test]

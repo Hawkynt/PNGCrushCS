@@ -963,7 +963,7 @@ public sealed class ConversionServiceTests {
   }
 
   [Test]
-  public void ConvertBatch_CasioBayCaptureToPng_DevelopsTheActiveSensorArea() {
+  public void ConvertBatch_CasioBayCaptureToPngAndBack_UsesTheActiveSensorArea() {
     using var scratch = new ScratchFolder("batch-bay");
     var source = scratch.Sub("in");
     var destination = scratch.Sub("out");
@@ -979,14 +979,23 @@ public sealed class ConversionServiceTests {
     var folder = new FolderModel();
     folder.Open(source);
     Assert.That(folder.Files.Select(f => f.Name), Does.Contain("capture.bay"));
-    Assert.That(FormatRegistry.SupportedWriteFormats.Select(e => e.Format), Does.Not.Contain(ImageFormat.CasioBay));
 
     var expected = FileFormat.CasioBay.CasioBayFile.ToRawImage(FileFormat.CasioBay.CasioBayFile.FromSpan(data));
     var results = ConversionService.ConvertBatch([bay], FormatRegistry.GetEntry(ImageFormat.Png)!, destination, overwrite: true);
     Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
-    var converted = FormatRegistry.Read(destination.GetFiles("*.png").Single())!;
+    var pngFile = destination.GetFiles("*.png").Single();
+    var converted = FormatRegistry.Read(pngFile)!;
     Assert.That((converted.Width, converted.Height), Is.EqualTo((1632, 1208)));
     Assert.That(converted.ToRgb24(), Is.EqualTo(expected.ToRgb24()));
+
+    var reencoded = scratch.Sub("reencoded");
+    var bayResults = ConversionService.ConvertBatch([pngFile], FormatRegistry.GetEntry(ImageFormat.CasioBay)!, reencoded, overwrite: true);
+    Assert.That(bayResults.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
+    var written = reencoded.GetFiles("*.bay").Single();
+    Assert.That(written.Length, Is.EqualTo(data.Length));
+    Assert.That(FormatRegistry.DetectFromFile(written), Is.EqualTo(ImageFormat.CasioBay));
+    var capture = FileFormat.CasioBay.CasioBayFile.FromSpan(File.ReadAllBytes(written.FullName));
+    Assert.That((capture.Model, capture.Width, capture.Height), Is.EqualTo(("QV-2000UX", converted.Width, converted.Height)));
   }
 
   [TestCase(0, 1, ".png", "picture.01.png")]
