@@ -36,10 +36,10 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 | Category | Tracking issue | Images | Codecs | Containers | Encoders | Total |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | [Modern & standard still-image codecs](#modern--standard-still-image-codecs) | [#513](https://github.com/Hawkynt/PNGCrushCS/issues/513) | 32 | 0 | 0 | 0 | 32 |
-| [Camera RAW & sensor data](#camera-raw--sensor-data) | [#514](https://github.com/Hawkynt/PNGCrushCS/issues/514) | 9 | 0 | 0 | 0 | 9 |
+| [Camera RAW & sensor data](#camera-raw--sensor-data) | [#514](https://github.com/Hawkynt/PNGCrushCS/issues/514) | 8 | 0 | 0 | 0 | 8 |
 | [Geospatial & remote sensing](#geospatial--remote-sensing) | [#515](https://github.com/Hawkynt/PNGCrushCS/issues/515) | 82 | 0 | 0 | 0 | 82 |
 | [Medical & scientific imaging](#medical--scientific-imaging) | [#516](https://github.com/Hawkynt/PNGCrushCS/issues/516) | 34 | 0 | 0 | 0 | 34 |
-| [GPU textures & game assets](#gpu-textures--game-assets) | [#517](https://github.com/Hawkynt/PNGCrushCS/issues/517) | 2 | 0 | 0 | 0 | 2 |
+| [GPU textures & game assets](#gpu-textures--game-assets) | [#517](https://github.com/Hawkynt/PNGCrushCS/issues/517) | 0 | 0 | 0 | 0 | 0 |
 | [Retro computer & legacy platforms](#retro-computer--legacy-platforms) | [#518](https://github.com/Hawkynt/PNGCrushCS/issues/518) | 86 | 0 | 0 | 0 | 86 |
 | [Vector, document & print](#vector-document--print) | [#519](https://github.com/Hawkynt/PNGCrushCS/issues/519) | 89 | 0 | 0 | 0 | 89 |
 | [Fonts, text-mode & teletext](#fonts-text-mode--teletext) | [#520](https://github.com/Hawkynt/PNGCrushCS/issues/520) | 60 | 0 | 0 | 0 | 60 |
@@ -51,8 +51,8 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 | [Screen-capture video](#screen-capture-video) | [#526](https://github.com/Hawkynt/PNGCrushCS/issues/526) | 0 | 2 | 0 | 0 | 2 |
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 2 | 0 | 0 | 2 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 4 | 5 | 0 | 9 |
-| [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 1 | 0 | 1 |
-| **All** | | **462** | **74** | **185** | **0** | **721** |
+| [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 0 | 0 | 0 |
+| **All** | | **459** | **74** | **184** | **0** | **717** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -107,7 +107,6 @@ Digital still/cinema camera raw, scanner raw, thermal and light-field captures. 
 | FLIR radiometric thermal images (FFF records, radiometric JPEG, FPF) | Image | `.jpg`, `.fff`, `.fpf`, `.seq`, `.csq` | read + write | missing | low | [#609](https://github.com/Hawkynt/PNGCrushCS/issues/609) |
 | KOLOR Raw (KRO) | Image | `.kro` | read + write | missing | low | [#611](https://github.com/Hawkynt/PNGCrushCS/issues/611) |
 | Logitech Fotoman PXN | Image | `.pxn` | read + write | partial | low | [#612](https://github.com/Hawkynt/PNGCrushCS/issues/612) |
-| Lytro light field (LFP/LFR) | Image | `.lfp`, `.lfr` | read | partial | low | [#613](https://github.com/Hawkynt/PNGCrushCS/issues/613) |
 | Rawzor compressed raw (RWZ) | Image | `.rwz` | read + write | missing, [SDK-verified header and metadata](RAWZOR-SPEC.md) | low | [#615](https://github.com/Hawkynt/PNGCrushCS/issues/615) |
 | Sinar raw (STI / CaptureShop CS1) | Image | `.sti`, `.cs1` | read + write | partial | low | [#616](https://github.com/Hawkynt/PNGCrushCS/issues/616) |
 
@@ -245,10 +244,7 @@ Medical volumes, microscopy, whole-slide, astronomy and lab instruments. Tracked
 
 GPU/console texture containers, game sprites and engine assets. Tracked in [#517](https://github.com/Hawkynt/PNGCrushCS/issues/517).
 
-| Format | Kind | Extensions / ids | Needs | Status | Priority | Issue |
-| --- | --- | --- | --- | --- | --- | --- |
-| RenderWare Texture Dictionary (TXD) | Image | `.txd` | read + write | partial | medium | [#749](https://github.com/Hawkynt/PNGCrushCS/issues/749) |
-| Unreal Engine 1/2 texture package (UTX) | Image | `.utx` | read + write | partial | low | [#779](https://github.com/Hawkynt/PNGCrushCS/issues/779) |
+Nothing in this category is missing any more.
 
 ## Retro computer & legacy platforms
 
@@ -709,7 +705,7 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | EVA animation (T. Yamamoto) | Container | `.eva` | demux (read-only) | partial | low | [#1259](https://github.com/Hawkynt/PNGCrushCS/issues/1259) |
 | Event Horizons MOV (CGA) | Container | `.mov` | demux + mux | missing | low | [#1260](https://github.com/Hawkynt/PNGCrushCS/issues/1260) |
 | FLAC (FLI with sound, Bureau 13 / Hell trailers) | Container | `.av`, `.fla` | demux + mux | missing | low | [#1263](https://github.com/Hawkynt/PNGCrushCS/issues/1263) |
-| Flashpoint Noctropolis VID | Container | `.vid` | demux + mux | partial (version 2 done and demo-verified; version 1 open) | low | [#1264](https://github.com/Hawkynt/PNGCrushCS/issues/1264) |
+| Flashpoint Noctropolis VID | Container | `.vid` | demux + mux | partial (versions 1 and 2 done and demo-verified) | low | [#1264](https://github.com/Hawkynt/PNGCrushCS/issues/1264) |
 | FLK (Selen) | Container | `.flk` | demux + mux | missing | low | [#1265](https://github.com/Hawkynt/PNGCrushCS/issues/1265) |
 | FM Towns MVB | Container | `.mvb` | demux + mux | missing | low | [#1266](https://github.com/Hawkynt/PNGCrushCS/issues/1266) |
 | Frankenstein BFC (Sega CD) | Container | `.bfc` | demux (read-only) | [blocked](../Hawkynt.FileFormats.Video/BFC-SPEC.md) | low | [#1267](https://github.com/Hawkynt/PNGCrushCS/issues/1267) |
@@ -884,14 +880,12 @@ Cinema/phone camera raw video codecs and containers. Tracked in [#528](https://g
 | Canon Cinema RAW Light | Codec | `.crm` | decode + encode | missing | low | [#1557](https://github.com/Hawkynt/PNGCrushCS/issues/1557) |
 | Sony X-OCN (eXtended tonal range Original Camera Negative) | Codec | `.mxf` | decode + encode | missing | low | [#1561](https://github.com/Hawkynt/PNGCrushCS/issues/1561) |
 | ARRIRAW (.ari frame files / .arx / ARRIRAW in MXF) | Container | `.ari`, `.arx` | demux + mux | partial (ARX camera profile, MXF writer and ART verification pending) | low | [#1555](https://github.com/Hawkynt/PNGCrushCS/issues/1555) |
-| Canon Cinema RAW Light (.crm) | Container | `.crm`, `.rmf` | demux + mux | partial (CRM demux; RMF and validation pending) | low | [#1558](https://github.com/Hawkynt/PNGCrushCS/issues/1558) |
-| Magic Lantern Video (MLV) | Container | `.mlv`, `.m00`, `.m01` | demux + mux | partial | low | [#1559](https://github.com/Hawkynt/PNGCrushCS/issues/1559) |
-| MotionCam RAW (.mcraw) | Container | `.mcraw` | demux + mux | partial (float32 audio pending) | low | [#1560](https://github.com/Hawkynt/PNGCrushCS/issues/1560) |
+| Canon Cinema RAW Light (.crm) | Container | `.crm`, `.rmf` | demux + mux | partial (CRM demux and packet-copy mux; RMF, real clips and Canon acceptance pending) | low | [#1558](https://github.com/Hawkynt/PNGCrushCS/issues/1558) |
+| Magic Lantern Video (MLV) | Container | `.mlv`, `.m00`, `.m01` | demux + mux | partial (real camera-split recording pending) | low | [#1559](https://github.com/Hawkynt/PNGCrushCS/issues/1559) |
+| MotionCam RAW (.mcraw) | Container | `.mcraw` | demux + mux | partial (float32 audio unconfirmed by a real recording) | low | [#1560](https://github.com/Hawkynt/PNGCrushCS/issues/1560) |
 
 ## Elementary streams & streaming manifests
 
 Raw codec byte streams and adaptive-streaming manifests. Tracked in [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529).
 
-| Format | Kind | Extensions / ids | Needs | Status | Priority | Issue |
-| --- | --- | --- | --- | --- | --- | --- |
-| Adobe HTTP Dynamic Streaming manifest (F4M) / F4F fragments | Container | `.f4m`, `.f4f` | demux + mux | partial | low | [#1573](https://github.com/Hawkynt/PNGCrushCS/issues/1573) |
+Nothing in this category is missing any more.
