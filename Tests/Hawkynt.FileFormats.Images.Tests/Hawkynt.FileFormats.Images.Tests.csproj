@@ -374,6 +374,15 @@
     </None>
   </ItemGroup>
 
+  <!-- PEC, EXP, JEF and VP3 designs pyembroidery wrote, its reading of each and the PES it converted
+       each to. See Formats\Embroidery\Fixtures\PROVENANCE.txt. -->
+  <ItemGroup>
+    <None Include="Formats\Embroidery\Fixtures\*" Exclude="Formats\Embroidery\Fixtures\*.py">
+      <Link>Fixtures\Embroidery\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- Embroidery designs pyembroidery wrote, what pyembroidery read back from each, and the PES it
        converted each to. See Formats\Dst\Fixtures\PROVENANCE.txt. -->
   <ItemGroup>
