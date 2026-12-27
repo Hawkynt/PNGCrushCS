@@ -279,7 +279,6 @@ internal static class GprVc5 {
     stream.Write("VC-5"u8);
     Tag(12, 4); Tag(20, width); Tag(21, height);
     Tag(84, 4); Tag(106, 2); Tag(107, 2); Tag(108, 1); Tag(102, 12);
-    Tag(-109, _DefaultPrescale);
     Tag(35, 16);
 
     for (var c = 0; c < 4; ++c) {
@@ -299,7 +298,7 @@ internal static class GprVc5 {
         ll = transformed.Ll;
       }
 
-      Tag(62, c); Tag(48, 0); Tag(35, 16);
+      Tag(62, c); Tag(-109, _DefaultPrescale); Tag(48, 0); Tag(35, 16);
       var low = new CineFormBitWriter();
       foreach (var sample in ll)
         low.WriteBits((uint)Math.Clamp(sample, 0, ushort.MaxValue), 16);

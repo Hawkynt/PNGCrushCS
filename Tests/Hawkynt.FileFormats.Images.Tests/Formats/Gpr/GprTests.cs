@@ -151,14 +151,7 @@ public sealed class GprTests {
     var directory = Directory.CreateDirectory(Path.Combine(scratch, $"gpr-oracle-{Guid.NewGuid():N}"));
     try {
       foreach (var (width, height, gbrg) in new[] { (64, 48, false), (49, 51, false), (128, 96, true), (49, 51, true) }) {
-        var sensor = new CameraRawSensor {
-          Width = width, Height = height,
-          Samples = Enumerable.Range(0, width * height)
-            .Select(i => (ushort)(2400 + 8 * (i % width) + 4 * (i / width) + 384 * ((i % width & 1) + 2 * (i / width & 1)))).ToArray(),
-          BitsPerSample = 14, WhiteLevel = 16383, CfaWidth = 2, CfaHeight = 2,
-          CfaPattern = gbrg ? [1, 2, 0, 1] : [0, 1, 1, 2],
-          BlackLevels = [64], WhiteBalance = [1f, 1f, 1f],
-        };
+        var sensor = _OracleSensor(width, height, gbrg);
         var label = $"{width}x{height}-{(gbrg ? "gbrg" : "rggb")}";
         var input = Path.Combine(directory.FullName, label + ".GPR");
         var output = Path.Combine(directory.FullName, label + ".RAW");
@@ -193,12 +186,45 @@ public sealed class GprTests {
         for (var i = 0; i < managed.Length; ++i)
           maximumDifference = Math.Max(maximumDifference,
             Math.Abs((managed[i] >> shift) - BinaryPrimitives.ReadUInt16LittleEndian(native.AsSpan(2 * i))));
-        Assert.That(maximumDifference, Is.LessThanOrEqualTo(2), label);
+        Assert.That(maximumDifference, Is.Zero, label);
       }
     } finally {
       directory.Delete(recursive: true);
     }
   }
+
+  [TestCase(64, 48, false)]
+  [TestCase(49, 51, false)]
+  [TestCase(128, 96, true)]
+  [TestCase(49, 51, true)]
+  [Explicit("Requires RawSpeed's rstest on PATH.")]
+  [Category("Conformance")]
+  public void GivenManagedGpr_WhenRawSpeedDecodes_ThenEveryStoredSampleMatches(int width, int height, bool gbrg) {
+    var scratch = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "tmp");
+    var directory = Directory.CreateDirectory(Path.Combine(scratch, $"gpr-rawspeed-{Guid.NewGuid():N}"));
+    try {
+      var data = GprFile.ToBytes(GprFile.FromSensor(_OracleSensor(width, height, gbrg), "Synthetic"));
+      var input = Path.Combine(directory.FullName, "input.GPR");
+      File.WriteAllBytes(input, data);
+
+      var reference = RawSpeedOracle.Unprocessed(input);
+      Assert.That(reference, Is.Not.Null, RawSpeedOracle.LastReport);
+      var stored = GprFile.FromSpan(data).Sensor;
+      Assert.That((reference!.Value.Width, reference.Value.Height), Is.EqualTo((stored.Width, stored.Height)));
+      Assert.That(reference.Value.Samples, Is.EqualTo(stored.Samples));
+    } finally {
+      directory.Delete(recursive: true);
+    }
+  }
+
+  private static CameraRawSensor _OracleSensor(int width, int height, bool gbrg) => new() {
+    Width = width, Height = height,
+    Samples = Enumerable.Range(0, width * height)
+      .Select(i => (ushort)(2400 + 8 * (i % width) + 4 * (i / width) + 384 * ((i % width & 1) + 2 * (i / width & 1)))).ToArray(),
+    BitsPerSample = 14, WhiteLevel = 16383, CfaWidth = 2, CfaHeight = 2,
+    CfaPattern = gbrg ? [1, 2, 0, 1] : [0, 1, 1, 2],
+    BlackLevels = [64], WhiteBalance = [1f, 1f, 1f],
+  };
 
   [Test]
   [Category("Conformance")]
