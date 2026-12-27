@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using FileFormat.Core;
+using FileFormat.SrtmHgt;
 
 namespace Optimizer.Image;
 
@@ -12,6 +13,9 @@ public static class ImageFormatDetector {
     ArgumentNullException.ThrowIfNull(file);
     if (!file.Exists)
       throw new FileNotFoundException("File not found.", file.FullName);
+
+    if (SrtmHgtReader.IsBareTile(file))
+      return ImageFormat.SrtmHgt;
 
     if (FormatRegistry.SharedCandidates(_ExtensionOf(file)) is { } shared) {
       using var stream = file.OpenRead();
@@ -33,6 +37,9 @@ public static class ImageFormatDetector {
   public static ImageFormat Detect(byte[] fileBytes, FileInfo file) {
     if (fileBytes.Length < 2)
       return ImageFormat.Unknown;
+
+    if (SrtmHgtReader.IsBareTile(file))
+      return ImageFormat.SrtmHgt;
 
     if (FormatRegistry.SharedCandidates(_ExtensionOf(file)) is { } shared)
       return SharedExtensionDetection.Detect(fileBytes, shared, _HEADER_LENGTH, FormatRegistry.MagicMatch, ImageFormat.Unknown);
