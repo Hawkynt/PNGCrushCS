@@ -1,0 +1,11 @@
+mrtrix image
+dim: 7,5,3
+vox: 1,1,1
+layout: +0,+1,+2
+datatype: UInt16LE
+transform: 1, 0, 0, 0
+transform: 0, 1, 0, 0
+transform: 0, 0, 1, 0
+command_history: mrconvert                                                                                                                                       
+mrtrix_version: 3.0.8
+file: detached.dat

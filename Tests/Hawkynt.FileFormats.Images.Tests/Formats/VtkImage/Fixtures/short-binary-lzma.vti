@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<VTKFile type="ImageData" version="0.1" byte_order="LittleEndian" header_type="UInt32" compressor="vtkLZMADataCompressor">
+  <ImageData WholeExtent="0 6 0 4 0 2" Origin="-10 20.5 3.25" Spacing="0.5 0.75 2" Direction="1 0 0 0 1 0 0 0 1">
+  <Piece Extent="0 6 0 4 0 2">
+    <PointData Scalars="density">
+      <DataArray type="Int16" Name="density" format="binary" RangeMin="-32663" RangeMax="31896">
+        BAAAAEAAAAASAAAAdAAAAHQAAAB0AAAASAAAAA==/Td6WFoAAAFpIt42AsBEQCEBFgAXQPQiAQA/aMU5yQrN29Cs1H3YTtwf4PDjweeS62PvNPMF99b6p/54AkkGGgrrDbwRjRVeGS8dACHRJKIocyxEMBU05je3OwAfLoOdAAFUQOtsjYiQQpkNAQAAAAABWVr9N3pYWgAAAWki3jYCwERAIQEWABdA9CIBAD+IP1lDKkf7SsxOnVJuVj9aEF7hYbJlg2lUbSVx9nTHeJh8aYA6hAuI3Iutj36TT5cgm/GewqKTpmSqNa4Gste1AIit17oAAVRA62yNiJBCmQ0BAAAAAAFZWv03elhaAAABaSLeNgLAREAhARYAF0D0IgEAP6i5eb1KwRvF7Mi9zI7QX9Qw2AHc0t+j43TnResW7+fyuPaJ+lr+KwL8Bc0Jng1vEUAVERniHLMghCRVKCYs9y8AvXKotgABVEDrbI2IkEKZDQEAAAAAAVla/Td6WFoAAAFpIt42AsAWEiEBFgBAdWEhAQARyDOZN2o7Oz8MQ91Grkp/TlBSAAAACu+DXgABJhJHR+EQkEKZDQEAAAAAAVla
+      </DataArray>
+    </PointData>
+    <CellData>
+    </CellData>
+  </Piece>
+  </ImageData>
+</VTKFile>

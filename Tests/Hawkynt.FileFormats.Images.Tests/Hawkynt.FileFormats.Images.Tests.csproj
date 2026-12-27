@@ -99,10 +99,74 @@
     </None>
   </ItemGroup>
 
+  <!-- SPIDER files from Pillow and laid out after SPIDER's documentation, with what Pillow and Bio-Formats read. -->
+  <ItemGroup>
+    <None Include="Formats\Spider\Fixtures\*.*" Exclude="Formats\Spider\Fixtures\*.py">
+      <Link>SpiderFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- DeltaVision stacks the mrc package wrote, with what mrc and Bio-Formats read. -->
+  <ItemGroup>
+    <None Include="Formats\DeltaVision\Fixtures\*.*" Exclude="Formats\DeltaVision\Fixtures\*.py">
+      <Link>DeltaVisionFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- SPE files laid out after the SPE 3.0 manual, with what imageio, spexread and Bio-Formats read. -->
+  <ItemGroup>
+    <None Include="Formats\PrincetonSpe\Fixtures\*.*" Exclude="Formats\PrincetonSpe\Fixtures\*.py">
+      <Link>PrincetonSpeFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- IMAGIC pairs laid out after the Image Science pages, with what Bio-Formats reads. -->
+  <ItemGroup>
+    <None Include="Formats\ImagicStack\Fixtures\*.*" Exclude="Formats\ImagicStack\Fixtures\*.py">
+      <Link>ImagicStackFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- TIA series laid out after the Emispec series format, with what ncempy and RosettaSciIO read. -->
+  <ItemGroup>
+    <None Include="Formats\TiaSeries\Fixtures\*.*" Exclude="Formats\TiaSeries\Fixtures\*.py">
+      <Link>TiaSeriesFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- FreeSurfer volumes, with what nibabel reads from them and from the volumes the tests write. -->
   <ItemGroup>
     <None Include="Formats\FreeSurferMgh\Fixtures\*.*" Exclude="Formats\FreeSurferMgh\Fixtures\*.py">
       <Link>FreeSurferMghFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- Neuroimaging volumes (GIPL, MRtrix, VTK, ECAT, PAR/REC), with what their oracles read from them. -->
+  <ItemGroup>
+    <None Include="Formats\Gipl\Fixtures\**\*.*" Exclude="Formats\Gipl\Fixtures\**\*.py">
+      <Link>GiplFixtures\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Formats\MrTrix\Fixtures\**\*.*" Exclude="Formats\MrTrix\Fixtures\**\*.py">
+      <Link>MrTrixFixtures\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Formats\VtkImage\Fixtures\**\*.*" Exclude="Formats\VtkImage\Fixtures\**\*.py">
+      <Link>VtkImageFixtures\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Formats\Ecat\Fixtures\**\*.*" Exclude="Formats\Ecat\Fixtures\**\*.py">
+      <Link>EcatFixtures\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Formats\ParRec\Fixtures\**\*.*" Exclude="Formats\ParRec\Fixtures\**\*.py">
+      <Link>ParRecFixtures\%(RecursiveDir)%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>
@@ -523,6 +587,70 @@
   <ItemGroup>
     <None Include="Formats\Fits\Fixtures\*.fz">
       <Link>FitsFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- Medical and scientific formats of batch 13 (m13-lab): fixtures with what the oracles read from them. -->
+  <ItemGroup>
+    <None Include="Formats\LabEyeIm\Fixtures\*.*">
+      <Link>LabEyeImFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Formats\Gould\Fixtures\*.*">
+      <Link>GouldFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Formats\Hips\Fixtures\*.*">
+      <Link>HipsFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Formats\Vista\Fixtures\*.*">
+      <Link>VistaFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Formats\Kontron\Fixtures\*.*">
+      <Link>KontronFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- TkImg RAW: TkImg's own test images and made-up ones, with what TkImg decodes from each. -->
+  <ItemGroup>
+    <None Include="Formats\TkImgRaw\Fixtures\*.*" Exclude="Formats\TkImgRaw\Fixtures\*.py;Formats\TkImgRaw\Fixtures\*.tcl">
+      <Link>TkImgRawFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- MetaMorph stacks laid out byte by byte and written here, with what tifffile and Bio-Formats read from each. -->
+  <ItemGroup>
+    <None Include="Formats\MetaMorphStk\Fixtures\*.*" Exclude="Formats\MetaMorphStk\Fixtures\*.py">
+      <Link>MetaMorphStkFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- WinMiPS / IRIS pictures laid out byte by byte and written here, with what NConvert shows of each. -->
+  <ItemGroup>
+    <None Include="Formats\WinMips\Fixtures\*.*" Exclude="Formats\WinMips\Fixtures\*.py;Formats\WinMips\Fixtures\*.sh">
+      <Link>WinMipsFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- NASA raster metafiles laid out opcode by opcode from NASA-TM-102588, with the pixels each must hold. -->
+  <ItemGroup>
+    <None Include="Formats\NasaRasterMetafile\Fixtures\*.*" Exclude="Formats\NasaRasterMetafile\Fixtures\*.py">
+      <Link>NasaRasterMetafileFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- Openlab LIFF files written and laid out here, with what Bio-Formats read from each. -->
+  <ItemGroup>
+    <None Include="Formats\Liff\Fixtures\*.*" Exclude="Formats\Liff\Fixtures\*.py">
+      <Link>LiffFixtures\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>

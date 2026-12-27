@@ -2,6 +2,8 @@ using System;
 using System.IO;
 using FileFormat.Core;
 using FileFormat.EsriRaster;
+using FileFormat.Gould;
+using FileFormat.ImagicStack;
 using FileFormat.SrtmHgt;
 
 namespace Optimizer.Image;
@@ -15,10 +17,8 @@ public static class ImageFormatDetector {
     if (!file.Exists)
       throw new FileNotFoundException("File not found.", file.FullName);
 
-    if (SrtmHgtReader.IsBareTile(file))
-      return ImageFormat.SrtmHgt;
-    if (EsriRasterReader.IsLabelled(file))
-      return ImageFormat.EsriRaster;
+    if (_DetectByName(file) is var named and not ImageFormat.Unknown)
+      return named;
 
     if (FormatRegistry.SharedCandidates(_ExtensionOf(file)) is { } shared) {
       using var stream = file.OpenRead();
@@ -33,27 +33,59 @@ public static class ImageFormatDetector {
     }
 
     var result = DetectFromSignature(header);
-    return result != ImageFormat.Unknown ? result : DetectFromExtension(file);
+    return result == ImageFormat.Tiff ? _RefineTiff(_Prefix(file, _TIFF_WINDOW))
+      : result != ImageFormat.Unknown ? result
+      : _FromExtension(file, () => _Prefix(file, _SIGNATURE_WINDOW));
   }
 
   /// <summary>Detects image format from pre-read file bytes + extension fallback.</summary>
   public static ImageFormat Detect(byte[] fileBytes, FileInfo file) {
+    if (_DetectByName(file) is var named and not ImageFormat.Unknown)
+      return named;
+
     if (fileBytes.Length < 2)
       return ImageFormat.Unknown;
-
-    if (SrtmHgtReader.IsBareTile(file))
-      return ImageFormat.SrtmHgt;
-    if (EsriRasterReader.IsLabelled(file))
-      return ImageFormat.EsriRaster;
 
     if (FormatRegistry.SharedCandidates(_ExtensionOf(file)) is { } shared)
       return SharedExtensionDetection.Detect(fileBytes, shared, _HEADER_LENGTH, FormatRegistry.MagicMatch, ImageFormat.Unknown);
 
     var result = DetectFromSignature(fileBytes.AsSpan(0, Math.Min(fileBytes.Length, _HEADER_LENGTH)));
-    return result != ImageFormat.Unknown ? result : DetectFromExtension(file);
+    return result == ImageFormat.Tiff ? _RefineTiff(fileBytes[..Math.Min(fileBytes.Length, _TIFF_WINDOW)])
+      : result != ImageFormat.Unknown ? result
+      : _FromExtension(file, () => fileBytes[..Math.Min(fileBytes.Length, _SIGNATURE_WINDOW)]);
   }
 
   private const int _HEADER_LENGTH = 132;
+
+  /// <summary>How much of a TIFF is read to find the UIC tags that make it a MetaMorph stack.</summary>
+  private const int _TIFF_WINDOW = 1 << 20;
+
+  /// <summary>How much of a file is read to find the signature of a format its extension alone does not name.</summary>
+  private const int _SIGNATURE_WINDOW = 1024;
+
+  /// <summary>The formats known by their name or the file beside them before any signature, as the library knows them.</summary>
+  private static ImageFormat _DetectByName(FileInfo file)
+    => SrtmHgtReader.IsBareTile(file) ? ImageFormat.SrtmHgt
+      : EsriRasterReader.IsLabelled(file) ? ImageFormat.EsriRaster
+      : ImagicStackReader.IsPair(file) ? ImageFormat.ImagicStack
+      : GouldFile.IsNamed(file) ? ImageFormat.Gould
+      : ImageFormat.Unknown;
+
+  /// <summary>A MetaMorph stack is a TIFF of one directory; taken for a plain one, all planes but the first would be lost.</summary>
+  private static ImageFormat _RefineTiff(byte[] prefix) => _HasSignature(ImageFormat.MetaMorphStk, prefix) ? ImageFormat.MetaMorphStk : ImageFormat.Tiff;
+
+  /// <summary>The format an extension names; one better known for files that are no pictures needs its signature as well.</summary>
+  private static ImageFormat _FromExtension(FileInfo file, Func<byte[]> prefix)
+    => DetectFromExtension(file) is var named && named is ImageFormat.DeltaVision or ImageFormat.NasaRasterMetafile or ImageFormat.MetaMorphStk && !_HasSignature(named, prefix())
+      ? ImageFormat.Unknown
+      : named;
+
+  private static bool _HasSignature(ImageFormat format, byte[] prefix) => FormatRegistry.GetEntry(format)?.MatchesSignature?.Invoke(prefix) == true;
+
+  private static byte[] _Prefix(FileInfo file, int limit) {
+    using var stream = file.OpenRead();
+    return SharedExtensionDetection.ReadPrefix(stream, limit);
+  }
 
   /// <summary>The registered extension a file name ends in, a compound one such as <c>.nii.gz</c> included.</summary>
   private static string _ExtensionOf(FileInfo file) {

@@ -82,3 +82,38 @@ Tests/Hawkynt.FileFormats.Images.Tests/Formats/WindowsFont/Fixtures/* binary
 # FreeSurfer volumes; a changed byte breaks them.
 *.mgh binary
 *.mgz binary
+
+# Electron-microscope and camera stacks; a changed byte breaks them.
+*.spi binary
+*.spider binary
+*.dv binary
+*.spe binary
+*.SPE binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/ImagicStack/Fixtures/*.hed binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/ImagicStack/Fixtures/*.img binary
+*.ser binary
+*.emi binary
+
+# Scientific volume fixtures: text headers in front of raw voxels, and PAR files whose CR LF the
+# tests compare byte for byte. A checkout that converts line endings would rewrite them.
+*.gipl binary
+*.mif binary
+*.mih binary
+*.vtk binary
+*.vti binary
+*.PAR binary
+*.REC binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/MrTrix/Fixtures/*.dat binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/Ecat/Fixtures/*.v binary
+
+# IM, HIPS, Gould, Vista and KONTRON fixtures: text headers in front of raw samples, where a rewritten line end breaks them.
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/LabEyeIm/Fixtures/*.im binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/Gould/Fixtures/*.gould binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/Hips/Fixtures/*.hips binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/Hips/Fixtures/*.hips2 binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/Vista/Fixtures/*.v binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/Vista/Fixtures/*.vp binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/Kontron/Fixtures/*.img binary
+
+# TkImg RAW fixtures open with seven text lines; a checkout that converts line endings would shift the samples.
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/TkImgRaw/Fixtures/*.raw binary

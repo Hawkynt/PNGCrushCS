@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<VTKFile type="ImageData" version="0.1" byte_order="LittleEndian" header_type="UInt32">
+  <ImageData WholeExtent="0 5 0 3 0 1" Origin="0 0 0" Spacing="1 1 1.5" Direction="1 0 0 0 1 0 0 0 1">
+  <Piece Extent="0 5 0 3 0 1">
+    <PointData Scalars="wave">
+      <DataArray type="Float32" Name="wave" format="binary" RangeMin="-999.990234375" RangeMax="997.4949951171875">
+        wAAAAAAAAABqZ3dDeLbvQ+FoKkQlXlJEBD9tRK5feUQa/3VECVNjRK+EQkQ4nhVEm9S+Q7keDUPpY9jCQWSvw+3jDsRcMz3EUr9fxO1hdMS90nnEJ7tvxM+7VsSVYjDEuSP+wy+1i8OFtwTCuB5XQ6QF4UMkPyRELcVNRACAakRSpnhE7lZ3RKumZkQtn0dEVS4cRCsPzkO14y1DYE2WwnXCn8NaAQjEs6w3xIfsW8Tdf3LEYP95xLbzccTw3FrEjyo2xA==
+      </DataArray>
+    </PointData>
+    <CellData>
+    </CellData>
+  </Piece>
+  </ImageData>
+</VTKFile>

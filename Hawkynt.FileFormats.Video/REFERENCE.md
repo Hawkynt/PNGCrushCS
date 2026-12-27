@@ -9885,6 +9885,9 @@ A tool from outside this repository used as an independent conformance oracle.
 | `ScummVm` | `81` | ScummVM's Coktel Vision IMD decoder, built locally into a small harness around its frame functions; nothing of it is committed here. |
 | `VendorCodec` | `82` | The format vendor's own decoder or player component run as a black box: a Video for Windows codec under Wine in a small ICDecompress host, or the vendor's Java player classes in a small harness. The vendor binaries are never committed. |
 | `Nibabel` | `83` | nibabel, the Python library for neuroimaging formats. |
+| `SimpleItk` | `84` | SimpleITK, the Python wrapping of ITK's image readers and writers. |
+| `Vtk` | `85` | VTK's own readers, through its Python wheel. |
+| `MrTrix` | `86` | MRtrix3, normally exercised through `mrconvert`. |
 
 #### `ConformanceOracles`
 
