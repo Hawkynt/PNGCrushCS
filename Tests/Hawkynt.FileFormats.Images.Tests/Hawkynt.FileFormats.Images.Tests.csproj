@@ -83,6 +83,14 @@
     </None>
   </ItemGroup>
 
+  <!-- FreeSurfer volumes, with what nibabel reads from them and from the volumes the tests write. -->
+  <ItemGroup>
+    <None Include="Formats\FreeSurferMgh\Fixtures\*.*" Exclude="Formats\FreeSurferMgh\Fixtures\*.py">
+      <Link>FreeSurferMghFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- BPG files libbpg's bpgenc wrote; the tests hold the hash of what libbpg decodes each to. -->
   <ItemGroup>
     <None Include="Formats\Bpg\Fixtures\*.bpg">

@@ -68,3 +68,7 @@ Tests/Hawkynt.FileFormats.Images.Tests/Formats/BdfFont/Fixtures/* binary
 
 # PCF fixtures are binary, and the tables beside them are named by content hash.
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/PcfFont/Fixtures/* binary
+
+# FreeSurfer volumes; a changed byte breaks them.
+*.mgh binary
+*.mgz binary

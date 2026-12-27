@@ -530,6 +530,46 @@ public sealed class ConversionServiceTests {
   }
 
   [Test]
+  public void ConvertBatch_FreeSurferVolumeToAndFromPngTiffAndJpeg() {
+    using var scratch = new ScratchFolder("batch-mgh");
+    var volumeEntry = FormatRegistry.GetEntry(ImageFormat.FreeSurferMgh)!;
+    Assert.That(FormatRegistry.SupportedWriteFormats, Does.Contain(volumeEntry));
+
+    // Given a volume of two frames of three slices with numbers below zero.
+    var volume = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", "short.mgz"));
+    Assert.That(volumeEntry.GetImageCount!(volume), Is.EqualTo(6));
+    Assert.That(ThumbnailDecoder.Decode(volume, 96), Is.Not.Null);
+    var slice = FormatRegistry.Read(volume)!;
+    Assert.That((slice.Width, slice.Height), Is.EqualTo((7, 5)));
+
+    foreach (var format in new[] { ImageFormat.Png, ImageFormat.Tiff, ImageFormat.Jpeg }) {
+      // When it is converted to a picture, then the picture shows its first slice.
+      var target = scratch.Sub("to-" + format);
+      var results = ConversionService.ConvertBatch([volume], FormatRegistry.GetEntry(format)!, target, overwrite: true);
+      Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var picture = target.GetFiles().OrderBy(f => f.Name, StringComparer.Ordinal).First();
+      var shown = FormatRegistry.Read(picture)!;
+      Assert.That((shown.Width, shown.Height), Is.EqualTo((7, 5)), format.ToString());
+      if (format != ImageFormat.Jpeg)
+        Assert.That(shown.ToRgb24(), Is.EqualTo(slice.ToRgb24()), format.ToString());
+
+      // And when that picture is converted to a volume, then the volume opens at the same size.
+      var volumes = scratch.Sub("from-" + format);
+      var back = ConversionService.ConvertBatch([picture], volumeEntry, volumes, overwrite: true);
+      Assert.That(back.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var written = volumes.GetFiles("*.mgh").Single();
+      Assert.That(FormatRegistry.DetectFromFile(written), Is.EqualTo(ImageFormat.FreeSurferMgh));
+      var again = FormatRegistry.Read(written)!;
+      Assert.That((again.Width, again.Height), Is.EqualTo((7, 5)));
+
+      // A PNG carries the range of the volume along, so the numbers themselves come back.
+      if (format == ImageFormat.Png)
+        Assert.That(FileFormat.FreeSurferMgh.FreeSurferMghReader.FromFile(written).Voxels,
+          Is.EqualTo(FileFormat.FreeSurferMgh.FreeSurferMghReader.FromFile(volume).Voxels[..(7 * 5 * 2)]));
+    }
+  }
+
+  [Test]
   public void SrtmTileThatOpensLikeAJpeg_StillGetsAThumbnail() {
     using var scratch = new ScratchFolder("srtm-thumb");
     var posts = Enumerable.Range(0, 1201 * 1201).Select(static i => (short)(i % 1201)).ToArray();
