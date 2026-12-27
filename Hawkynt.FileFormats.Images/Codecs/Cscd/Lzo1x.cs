@@ -204,10 +204,11 @@ internal static class Lzo1x {
     => _Decompress(data, outputLength, false);
 
   /// <summary>Reads a complete terminated stream whose decompressed size is not known in advance.</summary>
-  internal static byte[] DecompressBounded(ReadOnlySpan<byte> data, int maximumLength)
-    => _Decompress(data, maximumLength, true);
+  /// <param name="allowTrailing">Whether bytes may follow the end marker, as in containers that store more after the stream.</param>
+  internal static byte[] DecompressBounded(ReadOnlySpan<byte> data, int maximumLength, bool allowTrailing = false)
+    => _Decompress(data, maximumLength, true, allowTrailing);
 
-  private static byte[] _Decompress(ReadOnlySpan<byte> data, int outputLength, bool requireEnd) {
+  private static byte[] _Decompress(ReadOnlySpan<byte> data, int outputLength, bool requireEnd, bool allowTrailing = false) {
     var output = new byte[requireEnd ? Math.Min(outputLength, Math.Max(256, Math.Min(data.Length, int.MaxValue / 2) * 2)) : outputLength];
     var op = 0;
     var ip = 0;
@@ -289,7 +290,7 @@ internal static class Lzo1x {
         distance = 16384 + (h << 14) + d14;
         if (distance == 16384) {
           if (requireEnd) {
-            if (instruction != 17 || word != 0 || ip != data.Length)
+            if (instruction != 17 || word != 0 || (ip != data.Length && !allowTrailing))
               throw new InvalidDataException("Invalid LZO1X end marker or trailing bytes.");
             return output.AsSpan(0, op).ToArray();
           }

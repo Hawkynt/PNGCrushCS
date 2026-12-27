@@ -559,4 +559,12 @@
     </None>
   </ItemGroup>
 
+  <!-- Openlab LIFF files written and laid out here, with what Bio-Formats read from each. -->
+  <ItemGroup>
+    <None Include="Formats\Liff\Fixtures\*.*" Exclude="Formats\Liff\Fixtures\*.py">
+      <Link>LiffFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
 </Project>
