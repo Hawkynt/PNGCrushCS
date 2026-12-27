@@ -38,7 +38,7 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 | [Modern & standard still-image codecs](#modern--standard-still-image-codecs) | [#513](https://github.com/Hawkynt/PNGCrushCS/issues/513) | 32 | 0 | 0 | 0 | 32 |
 | [Camera RAW & sensor data](#camera-raw--sensor-data) | [#514](https://github.com/Hawkynt/PNGCrushCS/issues/514) | 4 | 0 | 0 | 0 | 4 |
 | [Geospatial & remote sensing](#geospatial--remote-sensing) | [#515](https://github.com/Hawkynt/PNGCrushCS/issues/515) | 78 | 0 | 0 | 0 | 78 |
-| [Medical & scientific imaging](#medical--scientific-imaging) | [#516](https://github.com/Hawkynt/PNGCrushCS/issues/516) | 21 | 0 | 0 | 0 | 21 |
+| [Medical & scientific imaging](#medical--scientific-imaging) | [#516](https://github.com/Hawkynt/PNGCrushCS/issues/516) | 22 | 0 | 0 | 0 | 22 |
 | [GPU textures & game assets](#gpu-textures--game-assets) | [#517](https://github.com/Hawkynt/PNGCrushCS/issues/517) | 0 | 0 | 0 | 0 | 0 |
 | [Retro computer & legacy platforms](#retro-computer--legacy-platforms) | [#518](https://github.com/Hawkynt/PNGCrushCS/issues/518) | 83 | 0 | 0 | 0 | 83 |
 | [Vector, document & print](#vector-document--print) | [#519](https://github.com/Hawkynt/PNGCrushCS/issues/519) | 89 | 0 | 0 | 0 | 89 |
@@ -52,7 +52,7 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 2 | 0 | 0 | 2 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 4 | 5 | 0 | 9 |
 | [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 0 | 0 | 0 |
-| **All** | | **422** | **74** | **184** | **0** | **680** |
+| **All** | | **423** | **74** | **184** | **0** | **681** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -211,6 +211,7 @@ Medical volumes, microscopy, whole-slide, astronomy and lab instruments. Tracked
 | ImgStar (IMG*) high-precision formats | Image | `.flt`, `.cpx` | read + write | missing | low | [#726](https://github.com/Hawkynt/PNGCrushCS/issues/726) |
 | KONTRON image | Image | `.img` | read + write | partial (read + write done; no oracle, no real file) | low | [#727](https://github.com/Hawkynt/PNGCrushCS/issues/727) |
 | LIFF (Openlab Layered Image File Format) | Image | `.liff` | read + write | partial (read + write done; no real file, raw version 2 planes refused) | low | [#729](https://github.com/Hawkynt/PNGCrushCS/issues/729) |
+| MetaMorph STK (TIFF with UIC tags) | Image | `.stk`, `.nd` | read + write | partial (stacks done; .nd files not read) | low | [#730](https://github.com/Hawkynt/PNGCrushCS/issues/730) |
 | NASA Raster Metafile | Image |  | read + write | partial (read + write done; no oracle, no real file) | low | [#732](https://github.com/Hawkynt/PNGCrushCS/issues/732) |
 | Olympus FluoView OIB / OIF | Image | `.oib`, `.oif` | read + write | missing | low | [#733](https://github.com/Hawkynt/PNGCrushCS/issues/733) |
 | Olympus OIR (FluoView FV3000/cellSens) | Image | `.oir` | read + write | missing | low | [#734](https://github.com/Hawkynt/PNGCrushCS/issues/734) |
