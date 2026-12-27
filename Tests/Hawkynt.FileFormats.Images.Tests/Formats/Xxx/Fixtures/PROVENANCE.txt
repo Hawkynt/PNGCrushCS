@@ -1,0 +1,27 @@
+XXX fixtures and where they came from
+=====================================
+
+Star.xxx
+  Embroidermodder test/Star.XXX (https://github.com/Embroidermodder/Embroidermodder, zlib
+  licence, see LICENSE.md there), the extension lower-cased.
+
+random1-me.xxx, random1-premier.xxx, scene-me-c.xxx, scene-wilcom-c.xxx, spiralbox.xxx
+  EmbroidePy samples (https://github.com/EmbroidePy/samples, MIT, Copyright (c) 2019
+  EmbroidePy), the same names with the extension lower-cased. The producers are undocumented;
+  the suffixes suggest "me", Premier and Wilcom. The Wilcom -c and -s exports are
+  byte-identical, so only one is kept; the -premier files use a different stitch encoding
+  pyembroidery still reads.
+
+generated.xxx
+  Written by pyembroidery 1.5.1's XxxWriter from the design built in generate.py.
+
+<name>.stitches.txt
+  What pyembroidery 1.5.1 read from <name>.xxx: one "x,y,COMMAND" line per stitch list entry,
+  Y pointing down, then one "THREAD #rrggbb,description,catalog" line per palette entry. XxxTests
+  holds XxxReader to these line for line, so the comparison runs on machines without pyembroidery.
+
+<name>.pes
+  pyembroidery's PesWriter output for the pattern it read from <name>.xxx. XxxTests draws both
+  and requires the same frame, the same sewn pixels and one colour of ours per PES block.
+
+Regenerate with: python3 generate.py (needs pyembroidery 1.5.1).
