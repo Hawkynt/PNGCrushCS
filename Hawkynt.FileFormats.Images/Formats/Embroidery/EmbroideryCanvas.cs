@@ -27,16 +27,12 @@ public static class EmbroideryCanvas {
   /// </summary>
   public const long MaximumCanvasPixels = 1L << 28;
 
-  /// <summary>Colours for threads a file does not name, the pyembroidery oracle renderer's eight.</summary>
-  public static IReadOnlyList<int> FallbackColors { get; } = [
-    0x0E1F7C, 0x0A55A3, 0x308777, 0x4B6BAF, 0xED171F, 0xD15C00, 0x913697, 0xE49ACB,
-  ];
-
   /// <summary>
-  /// The named Brother chart without its first entry, black, which would read as an outline: the
-  /// fallback the DST renderer and the pyembroidery-encoder rule use.
+  /// Colours for threads a file does not name: the named Brother chart without its first entry,
+  /// black, which would read as an outline. The DST renderer and the pyembroidery oracle renderer of
+  /// the tests use the same list.
   /// </summary>
-  public static IReadOnlyList<int> BrotherFallbackColors { get; } = PesThreadChart.Colors[1..BrotherNamedThreadCount];
+  public static IReadOnlyList<int> FallbackColors { get; } = PesThreadChart.Colors[1..BrotherNamedThreadCount];
 
   /// <summary>How many of <see cref="PesThreadChart.Colors"/> are real, named threads.</summary>
   public const int BrotherNamedThreadCount = 65;
@@ -77,13 +73,9 @@ public static class EmbroideryCanvas {
   /// <summary>The colour thread <paramref name="index"/> is drawn in, packed 0xRRGGBB.</summary>
   /// <remarks>A missing or null thread (JEF's chart entry 0) is drawn from <see cref="FallbackColors"/>.</remarks>
   public static int ThreadColor(IReadOnlyList<EmbroideryThread?> threads, int index)
-    => ThreadColor(threads, index, FallbackColors);
-
-  /// <summary>The colour thread <paramref name="index"/> is drawn in, from <paramref name="fallback"/> where the file names none.</summary>
-  public static int ThreadColor(IReadOnlyList<EmbroideryThread?> threads, int index, IReadOnlyList<int> fallback)
     => (uint)index < (uint)threads.Count && threads[index] is { } thread
       ? thread.Color & 0xFFFFFF
-      : fallback[(int)((uint)index % (uint)fallback.Count)];
+      : FallbackColors[(int)((uint)index % (uint)FallbackColors.Count)];
 
   /// <summary>Draws the list as an RGB24 picture.</summary>
   /// <param name="stitches">The needle path.</param>
@@ -94,7 +86,6 @@ public static class EmbroideryCanvas {
     ArgumentNullException.ThrowIfNull(stitches);
     ArgumentNullException.ThrowIfNull(threads);
     rendering ??= EmbroideryRendering.Default;
-    var fallback = rendering.FallbackColors;
     if (!Sews(stitches))
       throw new ArgumentException($"{formatName} file carries no stitches.", nameof(stitches));
 
@@ -110,7 +101,7 @@ public static class EmbroideryCanvas {
     pixels.AsSpan().Fill(0xFF);
 
     var thread = 0;
-    var color = ThreadColor(threads, thread, fallback);
+    var color = ThreadColor(threads, thread);
     var x = 0;
     var y = 0;
     var cut = true;
@@ -130,16 +121,16 @@ public static class EmbroideryCanvas {
           break;
         case EmbroideryCommand.Stop:
           if (rendering.StopChangesThread)
-            color = ThreadColor(threads, ++thread, fallback);
+            color = ThreadColor(threads, ++thread);
           cut = true;
           break;
         case EmbroideryCommand.ColorChange:
-          color = ThreadColor(threads, ++thread, fallback);
+          color = ThreadColor(threads, ++thread);
           cut = true;
           break;
         case EmbroideryCommand.NeedleSet:
           thread = stitch.Needle >= 1 ? stitch.Needle - 1 : thread + 1;
-          color = ThreadColor(threads, thread, fallback);
+          color = ThreadColor(threads, thread);
           cut = true;
           break;
       }

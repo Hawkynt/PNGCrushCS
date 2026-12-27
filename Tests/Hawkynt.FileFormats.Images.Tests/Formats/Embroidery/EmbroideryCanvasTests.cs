@@ -41,7 +41,7 @@ public sealed class EmbroideryCanvasTests {
   [Test]
   [Category("Unit")]
   public void AThreadTheFileDoesNotNameIsDrawnFromTheFallbackColours()
-    => Assert.That(EmbroideryCanvas.ThreadColor([], 9), Is.EqualTo(EmbroideryCanvas.FallbackColors[1]));
+    => Assert.That(EmbroideryCanvas.ThreadColor([], 9), Is.EqualTo(EmbroideryCanvas.FallbackColors[9]));
 
   [Test]
   [Category("Unit")]
