@@ -535,4 +535,12 @@
     </None>
   </ItemGroup>
 
+  <!-- MetaMorph stacks laid out byte by byte and written here, with what tifffile and Bio-Formats read from each. -->
+  <ItemGroup>
+    <None Include="Formats\MetaMorphStk\Fixtures\*.*" Exclude="Formats\MetaMorphStk\Fixtures\*.py">
+      <Link>MetaMorphStkFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
 </Project>
