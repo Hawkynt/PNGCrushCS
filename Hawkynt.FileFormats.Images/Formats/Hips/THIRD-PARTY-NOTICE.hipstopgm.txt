@@ -1,0 +1,14 @@
+The HIPS-1 byte reading in this folder is converted from Netpbm's hipstopgm.c
+(https://sourceforge.net/p/netpbm/code/HEAD/tree/trunk/converter/pgm/hipstopgm.c), whose notice is:
+
+/* hipstopgm.c - read a HIPS file and produce a portable graymap
+**
+** Copyright (C) 1989 by Jef Poskanzer.
+**
+** Permission to use, copy, modify, and distribute this software and its
+** documentation for any purpose and without fee is hereby granted, provided
+** that the above copyright notice appear in all copies and that both that
+** copyright notice and this permission notice appear in supporting
+** documentation.  This software is provided "as is" without express or
+** implied warranty.
+*/
