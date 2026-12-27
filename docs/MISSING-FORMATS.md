@@ -37,7 +37,7 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | [Modern & standard still-image codecs](#modern--standard-still-image-codecs) | [#513](https://github.com/Hawkynt/PNGCrushCS/issues/513) | 32 | 0 | 0 | 0 | 32 |
 | [Camera RAW & sensor data](#camera-raw--sensor-data) | [#514](https://github.com/Hawkynt/PNGCrushCS/issues/514) | 5 | 0 | 0 | 0 | 5 |
-| [Geospatial & remote sensing](#geospatial--remote-sensing) | [#515](https://github.com/Hawkynt/PNGCrushCS/issues/515) | 82 | 0 | 0 | 0 | 82 |
+| [Geospatial & remote sensing](#geospatial--remote-sensing) | [#515](https://github.com/Hawkynt/PNGCrushCS/issues/515) | 81 | 0 | 0 | 0 | 81 |
 | [Medical & scientific imaging](#medical--scientific-imaging) | [#516](https://github.com/Hawkynt/PNGCrushCS/issues/516) | 34 | 0 | 0 | 0 | 34 |
 | [GPU textures & game assets](#gpu-textures--game-assets) | [#517](https://github.com/Hawkynt/PNGCrushCS/issues/517) | 2 | 0 | 0 | 0 | 2 |
 | [Retro computer & legacy platforms](#retro-computer--legacy-platforms) | [#518](https://github.com/Hawkynt/PNGCrushCS/issues/518) | 83 | 0 | 0 | 0 | 83 |
@@ -52,7 +52,7 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 2 | 0 | 0 | 2 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 4 | 5 | 0 | 9 |
 | [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 1 | 0 | 1 |
-| **All** | | **454** | **74** | **185** | **0** | **713** |
+| **All** | | **453** | **74** | **185** | **0** | **712** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -113,7 +113,6 @@ GIS rasters, elevation models, SAR and planetary imagery. Tracked in [#515](http
 
 | Format | Kind | Extensions / ids | Needs | Status | Priority | Issue |
 | --- | --- | --- | --- | --- | --- | --- |
-| Arc/Info ASCII Grid (AAIGrid) | Image | `.asc`, `.grd` | read + write | missing | medium | [#620](https://github.com/Hawkynt/PNGCrushCS/issues/620) |
 | DTED (Digital Terrain Elevation Data) | Image | `.dt0`, `.dt1`, `.dt2` | read + write | missing | medium | [#621](https://github.com/Hawkynt/PNGCrushCS/issues/621) |
 | ECW (ER Mapper/ERDAS Enhanced Compression Wavelet, real codec) | Image | `.ecw` | read + write | missing | medium | [#622](https://github.com/Hawkynt/PNGCrushCS/issues/622) |
 | ESRI BIL/BIP/BSQ (.hdr labelled raw) | Image | `.bil`, `.bip`, `.bsq`, `.hdr`, `.flt` | read + write | missing | medium | [#623](https://github.com/Hawkynt/PNGCrushCS/issues/623) |

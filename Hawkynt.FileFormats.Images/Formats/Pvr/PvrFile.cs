@@ -33,7 +33,12 @@ public readonly record struct PvrFile : IImageFormatReader<PvrFile>, IImageToRaw
 
     var width = file.Width;
     var height = file.Height;
-    var output = new byte[width * height * 4];
+
+    // The header is not to be believed about how much memory the picture needs.
+    if (width < 1 || height < 1 || _LeastBytes(file.PixelFormat, width, height) > (file.CompressedData?.Length ?? 0))
+      throw new InvalidDataException($"A PVR picture of {width}x{height} is more than its data can hold.");
+
+    var output = new byte[checked(width * height * 4)];
 
     switch (file.PixelFormat) {
       case Pvr.PvrPixelFormat.ETC1:
@@ -66,6 +71,18 @@ public readonly record struct PvrFile : IImageFormatReader<PvrFile>, IImageToRaw
       Height = height,
       Format = Core.PixelFormat.Rgba32,
       PixelData = output,
+    };
+  }
+
+  /// <summary>The fewest bytes the largest level of a picture takes.</summary>
+  private static long _LeastBytes(PvrPixelFormat format, int width, int height) {
+    var blocks = ((width + 3L) / 4) * ((height + 3L) / 4);
+    return format switch {
+      Pvr.PvrPixelFormat.ETC1 or Pvr.PvrPixelFormat.ETC2_RGB => blocks * 8,
+      Pvr.PvrPixelFormat.ETC2_RGBA or Pvr.PvrPixelFormat.ASTC_4x4 => blocks * 16,
+      Pvr.PvrPixelFormat.PVRTC_4BPP_RGB or Pvr.PvrPixelFormat.PVRTC_4BPP_RGBA => (long)width * height / 2,
+      Pvr.PvrPixelFormat.PVRTC_2BPP_RGB or Pvr.PvrPixelFormat.PVRTC_2BPP_RGBA => (long)width * height / 4,
+      _ => throw new NotSupportedException($"Unsupported PVR pixel format: {format}"),
     };
   }
 
