@@ -51,6 +51,14 @@
     </None>
   </ItemGroup>
 
+  <!-- Windows fonts, and what FreeType and Deark draw of fonts named by content hash. -->
+  <ItemGroup>
+    <None Include="Formats\WindowsFont\Fixtures\*.*">
+      <Link>WindowsFontFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- Real console fonts from monobit's tests, and what Deark draws of fonts named by content hash. -->
   <ItemGroup>
     <None Include="Formats\PcScreenFont\Fixtures\*.*">

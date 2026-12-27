@@ -47212,6 +47212,111 @@ Implements `IEquatable<WinFaxFile>`, `IImageFormatMetadata<WinFaxFile>`, `IImage
 | --- | --- | --- |
 | `ToBytes` | `static byte[] ToBytes(WinFaxFile file)` |  |
 
+### Namespace `FileFormat.WindowsFont`
+
+[`WindowsFontContainer`](#windowsfontcontainer) · [`WindowsFontFile`](#windowsfontfile) · [`WindowsFontGlyph`](#windowsfontglyph) · [`WindowsFontReader`](#windowsfontreader) · [`WindowsFontStrike`](#windowsfontstrike) · [`WindowsFontStroke`](#windowsfontstroke) · [`WindowsFontWriter`](#windowsfontwriter)
+
+#### `WindowsFontContainer`
+
+| Value | Numeric | Summary |
+| --- | --- | --- |
+| `None` | `0` |  |
+| `NewExecutable` | `1` |  |
+| `PortableExecutable` | `2` |  |
+
+#### `WindowsFontFile`
+
+Implements `IEquatable<WindowsFontFile>`, `IImageFormatMetadata<WindowsFontFile>`, `IImageFormatReader<WindowsFontFile>`, `IImageFormatWriter<WindowsFontFile>`, `IImageFromRawImage<WindowsFontFile>`, `IImageInfoReader<WindowsFontFile>`, `IImageToRawImage<WindowsFontFile>`, `IMultiImageFileFormat<WindowsFontFile>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `WindowsFontFile` | `WindowsFontFile()` |  |
+| `SheetColumns` | `const int SheetColumns` |  |
+| `Container` | `WindowsFontContainer Container { get; init; }` |  |
+| `Strikes` | `IReadOnlyList<WindowsFontStrike> Strikes { get; init; }` |  |
+| `FromRawImage` | `static WindowsFontFile FromRawImage(RawImage image)` |  |
+| `ImageCount` | `static int ImageCount(WindowsFontFile file)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
+| `ReadImageInfo` | `static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header)` |  |
+| `ToRawImage` | `static RawImage ToRawImage(WindowsFontFile file)` |  |
+| `ToRawImage` | `static RawImage ToRawImage(WindowsFontFile file, int index)` |  |
+
+#### `WindowsFontGlyph`
+
+Implements `IEquatable<WindowsFontGlyph>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `WindowsFontGlyph` | `WindowsFontGlyph()` |  |
+| `Bitmap` | `byte[] Bitmap { get; init; }` |  |
+| `Strokes` | `IReadOnlyList<WindowsFontStroke> Strokes { get; init; }` |  |
+| `Width` | `ushort Width { get; init; }` |  |
+
+#### `WindowsFontReader`
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FromBytes` | `static WindowsFontFile FromBytes(byte[] data)` |  |
+| `FromFile` | `static WindowsFontFile FromFile(FileInfo file)` |  |
+| `FromSpan` | `static WindowsFontFile FromSpan(ReadOnlySpan<byte> data)` |  |
+| `FromStream` | `static WindowsFontFile FromStream(Stream stream)` |  |
+
+#### `WindowsFontStrike`
+
+Implements `IEquatable<WindowsFontStrike>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `WindowsFontStrike` | `WindowsFontStrike()` |  |
+| `AbsoluteSpaceWidth` | `ushort AbsoluteSpaceWidth { get; init; }` |  |
+| `Ascent` | `ushort Ascent { get; init; }` |  |
+| `AverageWidth` | `ushort AverageWidth { get; init; }` |  |
+| `BreakCharacter` | `byte BreakCharacter { get; init; }` |  |
+| `CharacterSet` | `byte CharacterSet { get; init; }` |  |
+| `Copyright` | `string Copyright { get; init; }` |  |
+| `DefaultCharacter` | `byte DefaultCharacter { get; init; }` |  |
+| `DeviceName` | `string DeviceName { get; init; }` |  |
+| `ExternalLeading` | `ushort ExternalLeading { get; init; }` |  |
+| `FaceName` | `string FaceName { get; init; }` |  |
+| `FirstCharacter` | `byte FirstCharacter { get; init; }` |  |
+| `Flags` | `uint Flags { get; init; }` |  |
+| `Glyphs` | `IReadOnlyList<WindowsFontGlyph> Glyphs { get; init; }` |  |
+| `HorizontalResolution` | `ushort HorizontalResolution { get; init; }` |  |
+| `InternalLeading` | `ushort InternalLeading { get; init; }` |  |
+| `IsItalic` | `bool IsItalic { get; init; }` |  |
+| `IsStruckOut` | `bool IsStruckOut { get; init; }` |  |
+| `IsUnderlined` | `bool IsUnderlined { get; init; }` |  |
+| `IsVector` | `bool IsVector { get; init; }` |  |
+| `MaximumWidth` | `ushort MaximumWidth { get; init; }` |  |
+| `PitchAndFamily` | `byte PitchAndFamily { get; init; }` |  |
+| `PixelHeight` | `ushort PixelHeight { get; init; }` |  |
+| `PixelWidth` | `ushort PixelWidth { get; init; }` |  |
+| `Points` | `ushort Points { get; init; }` |  |
+| `SpaceAfter` | `ushort SpaceAfter { get; init; }` |  |
+| `SpaceBefore` | `ushort SpaceBefore { get; init; }` |  |
+| `SpaceWithin` | `ushort SpaceWithin { get; init; }` |  |
+| `TypeFlags` | `ushort TypeFlags { get; init; }` |  |
+| `Version` | `ushort Version { get; init; }` |  |
+| `VerticalResolution` | `ushort VerticalResolution { get; init; }` |  |
+| `Weight` | `ushort Weight { get; init; }` |  |
+
+#### `WindowsFontStroke`
+
+Implements `IEquatable<WindowsFontStroke>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `WindowsFontStroke` | `WindowsFontStroke(bool IsPenUp, sbyte X, sbyte Y)` |  |
+| `IsPenUp` | `bool IsPenUp { get; init; }` |  |
+| `X` | `sbyte X { get; init; }` |  |
+| `Y` | `sbyte Y { get; init; }` |  |
+
+#### `WindowsFontWriter`
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `ToBytes` | `static byte[] ToBytes(WindowsFontFile file)` |  |
+
 ### Namespace `FileFormat.WindowsPe`
 
 [`PeIconGroup`](#peicongroup) · [`PeImageResource`](#peimageresource) · [`PeImageResourceType`](#peimageresourcetype) · [`PeResourceFile`](#peresourcefile) · [`PeResourceInfo`](#peresourceinfo) · [`PeResourceReader`](#peresourcereader) · [`PeResourceWriter`](#peresourcewriter)
@@ -51394,81 +51499,82 @@ Implements `IEquatable<FormatEntry>`.
 | `WigmoreArtist` | `982` |  |
 | `WilcomEmb` | `983` |  |
 | `WinFax` | `984` |  |
-| `WizSolitaireDeck` | `985` |  |
-| `Wmf` | `986` |  |
-| `WonderSwanTile` | `987` |  |
-| `Word` | `988` |  |
-| `WorldportFax` | `989` |  |
-| `Wpg` | `990` |  |
-| `Wsq` | `991` |  |
-| `Wzl` | `992` |  |
-| `X11Puzzle` | `993` |  |
-| `X3f` | `994` |  |
-| `XBin` | `995` |  |
-| `XFliEditor` | `996` |  |
-| `Xar` | `997` |  |
-| `Xbm` | `998` |  |
-| `XbmColor` | `999` |  |
-| `XboxXpr` | `1000` |  |
-| `Xcf` | `1001` |  |
-| `Xcursor` | `1002` |  |
-| `XeroxDoodleBrush` | `1003` |  |
-| `Ximage` | `1004` |  |
-| `XionicsSmp` | `1005` |  |
-| `Xisf` | `1006` |  |
-| `XlPaint` | `1007` |  |
-| `Xld4` | `1008` |  |
-| `Xnb` | `1009` |  |
-| `Xpm` | `1010` |  |
-| `XvThumbnail` | `1011` |  |
-| `Xwd` | `1012` |  |
-| `Xxx` | `1013` |  |
-| `Xyz` | `1014` |  |
-| `Ybm` | `1015` |  |
-| `YoungPicasso` | `1016` |  |
-| `YuvRaw` | `1017` |  |
-| `ZeissBivas` | `1018` |  |
-| `ZeissCzi` | `1019` |  |
-| `ZeissLsm` | `1020` |  |
-| `ZengHsingZhs` | `1021` |  |
-| `Zinc` | `1022` |  |
-| `ZonerBrush` | `1023` |  |
-| `Zoom4` | `1024` |  |
-| `Zoomatic` | `1025` |  |
-| `Zpng` | `1026` |  |
-| `ZsStaffKid98` | `1027` |  |
-| `ZskDsb` | `1028` |  |
-| `ZskDsz` | `1029` |  |
-| `ZskZxy` | `1030` |  |
-| `Zx81` | `1031` |  |
-| `ZxArtStudio` | `1032` |  |
-| `ZxAttributes` | `1033` |  |
-| `ZxAttributesGigascreen` | `1034` |  |
-| `ZxBigFont` | `1035` |  |
-| `ZxBorderMulticolor` | `1036` |  |
-| `ZxBorderScreen` | `1037` |  |
-| `ZxChrd` | `1038` |  |
-| `ZxFlash` | `1039` |  |
-| `ZxFont` | `1040` |  |
-| `ZxGigascreen` | `1041` |  |
-| `ZxMlg` | `1042` |  |
-| `ZxMultiArtist` | `1043` |  |
-| `ZxMulticolor` | `1044` |  |
-| `ZxNext` | `1045` |  |
-| `ZxNextImage` | `1046` |  |
-| `ZxPaintbrush` | `1047` |  |
-| `ZxPaintyOne` | `1048` |  |
-| `ZxPaintyOneRaw` | `1049` |  |
-| `ZxRgb3` | `1050` |  |
-| `ZxSnapshot` | `1051` |  |
-| `ZxSpectrum` | `1052` |  |
-| `ZxTimex` | `1053` |  |
-| `ZxTimexUlaPlus` | `1054` |  |
-| `ZxTrefiBorderScreen` | `1055` |  |
-| `ZxTricolor` | `1056` |  |
-| `ZxUlaPlus` | `1057` |  |
-| `ZxUnoRadastan` | `1058` |  |
-| `ZzRough` | `1059` |  |
+| `WindowsFont` | `985` |  |
+| `WizSolitaireDeck` | `986` |  |
+| `Wmf` | `987` |  |
+| `WonderSwanTile` | `988` |  |
+| `Word` | `989` |  |
+| `WorldportFax` | `990` |  |
+| `Wpg` | `991` |  |
+| `Wsq` | `992` |  |
+| `Wzl` | `993` |  |
+| `X11Puzzle` | `994` |  |
+| `X3f` | `995` |  |
+| `XBin` | `996` |  |
+| `XFliEditor` | `997` |  |
+| `Xar` | `998` |  |
+| `Xbm` | `999` |  |
+| `XbmColor` | `1000` |  |
+| `XboxXpr` | `1001` |  |
+| `Xcf` | `1002` |  |
+| `Xcursor` | `1003` |  |
+| `XeroxDoodleBrush` | `1004` |  |
+| `Ximage` | `1005` |  |
+| `XionicsSmp` | `1006` |  |
+| `Xisf` | `1007` |  |
+| `XlPaint` | `1008` |  |
+| `Xld4` | `1009` |  |
+| `Xnb` | `1010` |  |
+| `Xpm` | `1011` |  |
+| `XvThumbnail` | `1012` |  |
+| `Xwd` | `1013` |  |
+| `Xxx` | `1014` |  |
+| `Xyz` | `1015` |  |
+| `Ybm` | `1016` |  |
+| `YoungPicasso` | `1017` |  |
+| `YuvRaw` | `1018` |  |
+| `ZeissBivas` | `1019` |  |
+| `ZeissCzi` | `1020` |  |
+| `ZeissLsm` | `1021` |  |
+| `ZengHsingZhs` | `1022` |  |
+| `Zinc` | `1023` |  |
+| `ZonerBrush` | `1024` |  |
+| `Zoom4` | `1025` |  |
+| `Zoomatic` | `1026` |  |
+| `Zpng` | `1027` |  |
+| `ZsStaffKid98` | `1028` |  |
+| `ZskDsb` | `1029` |  |
+| `ZskDsz` | `1030` |  |
+| `ZskZxy` | `1031` |  |
+| `Zx81` | `1032` |  |
+| `ZxArtStudio` | `1033` |  |
+| `ZxAttributes` | `1034` |  |
+| `ZxAttributesGigascreen` | `1035` |  |
+| `ZxBigFont` | `1036` |  |
+| `ZxBorderMulticolor` | `1037` |  |
+| `ZxBorderScreen` | `1038` |  |
+| `ZxChrd` | `1039` |  |
+| `ZxFlash` | `1040` |  |
+| `ZxFont` | `1041` |  |
+| `ZxGigascreen` | `1042` |  |
+| `ZxMlg` | `1043` |  |
+| `ZxMultiArtist` | `1044` |  |
+| `ZxMulticolor` | `1045` |  |
+| `ZxNext` | `1046` |  |
+| `ZxNextImage` | `1047` |  |
+| `ZxPaintbrush` | `1048` |  |
+| `ZxPaintyOne` | `1049` |  |
+| `ZxPaintyOneRaw` | `1050` |  |
+| `ZxRgb3` | `1051` |  |
+| `ZxSnapshot` | `1052` |  |
+| `ZxSpectrum` | `1053` |  |
+| `ZxTimex` | `1054` |  |
+| `ZxTimexUlaPlus` | `1055` |  |
+| `ZxTrefiBorderScreen` | `1056` |  |
+| `ZxTricolor` | `1057` |  |
+| `ZxUlaPlus` | `1058` |  |
+| `ZxUnoRadastan` | `1059` |  |
+| `ZzRough` | `1060` |  |
 
 #### `MagicSignature`
 

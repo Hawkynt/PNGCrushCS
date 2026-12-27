@@ -397,12 +397,14 @@ public static class FormatRegistry {
 
   /// <summary>
   /// Formats that share another format's magic and are told apart only by structures past the 64-byte prefix: a
-  /// camera raw built on TIFF is known by its directories, a ZSK DSZ or DSB by the records after its DST header, a Wilcom EMB or a Melco OFM by the streams of its compound file.
+  /// camera raw built on TIFF is known by its directories, a Windows library of fonts by its resources, a ZSK DSZ or
+  /// DSB by the records after its DST header, a Wilcom EMB or a Melco OFM by the streams of its compound file.
   /// Where the prefix names the first format, the window is consulted as reading the whole file would be, and only
   /// one of the formats refining it may come out of it.
   /// </summary>
   private static readonly (ImageFormat Magic, int Window, ImageFormat Refined)[] _prefixRefinements = [
     (ImageFormat.Tiff, 1 << 20, ImageFormat.CameraRaw),
+    (ImageFormat.PeResource, 1 << 20, ImageFormat.WindowsFont),
     (ImageFormat.Dst, 1 << 16, ImageFormat.ZskDsz),
     (ImageFormat.Dst, 1 << 16, ImageFormat.ZskDsb),
     (ImageFormat.Fpx, 1 << 20, ImageFormat.WilcomEmb),
