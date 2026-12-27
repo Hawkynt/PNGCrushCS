@@ -64,7 +64,7 @@ public sealed class SpiderTests {
     },
     ["written-volume.spi"] = static () => new() {
       Width = 5, Height = 4, Depth = 3, Form = SpiderForm.Volume,
-      Images = [new(null, _Floats(Enumerable.Range(0, 60).Select(static i => MathF.Sin(i) * 1000).ToArray()))],
+      Images = [new(null, _Floats(Enumerable.Range(0, 60).Select(static i => (float)Math.Sin(i) * 1000).ToArray()))],
     },
   };
 
