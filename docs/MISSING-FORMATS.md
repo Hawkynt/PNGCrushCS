@@ -44,7 +44,7 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 | [Vector, document & print](#vector-document--print) | [#519](https://github.com/Hawkynt/PNGCrushCS/issues/519) | 89 | 0 | 0 | 0 | 89 |
 | [Fonts, text-mode & teletext](#fonts-text-mode--teletext) | [#520](https://github.com/Hawkynt/PNGCrushCS/issues/520) | 59 | 0 | 0 | 0 | 59 |
 | [Editor & application native](#editor--application-native) | [#521](https://github.com/Hawkynt/PNGCrushCS/issues/521) | 49 | 0 | 0 | 0 | 49 |
-| [Embroidery & industrial](#embroidery--industrial) | [#522](https://github.com/Hawkynt/PNGCrushCS/issues/522) | 19 | 0 | 0 | 0 | 19 |
+| [Embroidery & industrial](#embroidery--industrial) | [#522](https://github.com/Hawkynt/PNGCrushCS/issues/522) | 10 | 0 | 0 | 0 | 10 |
 | [Standard & broadcast video](#standard--broadcast-video) | [#523](https://github.com/Hawkynt/PNGCrushCS/issues/523) | 0 | 21 | 7 | 0 | 28 |
 | [Game & multimedia-title video](#game--multimedia-title-video) | [#524](https://github.com/Hawkynt/PNGCrushCS/issues/524) | 0 | 29 | 168 | 0 | 197 |
 | [Legacy PC & capture-card video](#legacy-pc--capture-card-video) | [#525](https://github.com/Hawkynt/PNGCrushCS/issues/525) | 0 | 16 | 4 | 0 | 20 |
@@ -52,7 +52,7 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 2 | 0 | 0 | 2 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 4 | 5 | 0 | 9 |
 | [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 0 | 0 | 0 |
-| **All** | | **447** | **74** | **184** | **0** | **705** |
+| **All** | | **438** | **74** | **184** | **0** | **696** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -552,25 +552,16 @@ Embroidery machine stitch files. Tracked in [#522](https://github.com/Hawkynt/PN
 
 | Format | Kind | Extensions / ids | Needs | Status | Priority | Issue |
 | --- | --- | --- | --- | --- | --- | --- |
-| Brother PEC (stand-alone) | Image | `.pec` | read + write | missing | medium | [#1088](https://github.com/Hawkynt/PNGCrushCS/issues/1088) |
-| Husqvarna Viking / Pfaff VP3 | Image | `.vp3` | read + write | missing | medium | [#1089](https://github.com/Hawkynt/PNGCrushCS/issues/1089) |
-| Janome JEF / JEF+ | Image | `.jef` | read + write | missing | medium | [#1090](https://github.com/Hawkynt/PNGCrushCS/issues/1090) |
-| Melco Expanded (EXP) | Image | `.exp` | read + write | missing | medium | [#1091](https://github.com/Hawkynt/PNGCrushCS/issues/1091) |
-| Barudan U01 / FDR and Barudan/Sunstar DAT | Image | `.u01`, `.u00`, `.dat` | read + write | missing | low | [#1093](https://github.com/Hawkynt/PNGCrushCS/issues/1093) |
+| Barudan U01 / FDR and Barudan/Sunstar DAT | Image | `.u01`, `.u00`, `.dat` | read + write | partial (U01 done; DAT read only, no real sample; FDR missing) | low | [#1093](https://github.com/Hawkynt/PNGCrushCS/issues/1093) |
 | Bernina ART | Image | `.art` | read + write | missing | low | [#1094](https://github.com/Hawkynt/PNGCrushCS/issues/1094) |
-| Brother PHB, PHC and PMV | Image | `.phb`, `.phc`, `.pmv` | read + write | missing | low | [#1095](https://github.com/Hawkynt/PNGCrushCS/issues/1095) |
-| Husqvarna Viking / Pfaff VP4 | Image | `.vp4` | read + write | missing | low | [#1096](https://github.com/Hawkynt/PNGCrushCS/issues/1096) |
-| Husqvarna Viking HUS and VIP | Image | `.hus`, `.vip` | read + write | missing | low | [#1097](https://github.com/Hawkynt/PNGCrushCS/issues/1097) |
-| Husqvarna Viking SHV | Image | `.shv` | read + write | missing | low | [#1098](https://github.com/Hawkynt/PNGCrushCS/issues/1098) |
-| Janome SEW | Image | `.sew` | read + write | missing | low | [#1099](https://github.com/Hawkynt/PNGCrushCS/issues/1099) |
-| Melco DesignShop OFM | Image | `.ofm` | read + write | missing | low | [#1100](https://github.com/Hawkynt/PNGCrushCS/issues/1100) |
-| Minor embroidery machine formats (Toyota 10o/100, Bits&Volts BRO, Elna EMD, Eltac EXY, Fortron FXY, Gold Thread GT, Inbro INB, Mitsubishi MIT, Ameco NEW, Gunold STC, Data Stitch STX, Happy TAP, Zeng Hsing ZHS, Janome JPX, SPX) | Image | `.10o`, `.100`, `.bro`, `.emd`, `.exy`, `.fxy` | read + write | missing | low | [#1101](https://github.com/Hawkynt/PNGCrushCS/issues/1101) |
-| Pfaff PCS, PCD, PCM, PCQ, KSM, MAX | Image | `.pcs`, `.pcd`, `.pcm`, `.pcq`, `.ksm`, `.max` | read + write | missing | low | [#1102](https://github.com/Hawkynt/PNGCrushCS/issues/1102) |
-| Singer / Compucon XXX | Image | `.xxx` | read + write | missing | low | [#1103](https://github.com/Hawkynt/PNGCrushCS/issues/1103) |
-| Singer / Husqvarna CSD (POEM, Huskygram) | Image | `.csd` | read + write | missing | low | [#1104](https://github.com/Hawkynt/PNGCrushCS/issues/1104) |
-| Tajima TBF | Image | `.tbf` | read + write | missing | low | [#1105](https://github.com/Hawkynt/PNGCrushCS/issues/1105) |
-| Wilcom ES / EmbroideryStudio EMB | Image | `.emb` | read + write | missing | low | [#1106](https://github.com/Hawkynt/PNGCrushCS/issues/1106) |
-| ZSK DSZ / DSB / ZXY | Image | `.dsz`, `.dsb`, `.zxy` | read + write | missing | low | [#1107](https://github.com/Hawkynt/PNGCrushCS/issues/1107) |
+| Brother PHB, PHC and PMV | Image | `.phb`, `.phc`, `.pmv` | read + write | partial (PHB, PHC read only; PMV no picture writer) | low | [#1095](https://github.com/Hawkynt/PNGCrushCS/issues/1095) |
+| Husqvarna Viking / Pfaff VP4 | Image | `.vp4` | read + write | partial (read only; writer layout not understood) | low | [#1096](https://github.com/Hawkynt/PNGCrushCS/issues/1096) |
+| Husqvarna Viking SHV | Image | `.shv` | read + write | partial (read only; nothing writes SHV) | low | [#1098](https://github.com/Hawkynt/PNGCrushCS/issues/1098) |
+| Melco DesignShop OFM | Image | `.ofm` | read + write | partial (embedded preview only; stitch objects undocumented) | low | [#1100](https://github.com/Hawkynt/PNGCrushCS/issues/1100) |
+| Pfaff PCS, PCD, PCM, PCQ, KSM, MAX | Image | `.pcs`, `.pcd`, `.pcm`, `.pcq`, `.ksm`, `.max` | read + write | partial (PCS, PCD, PCQ, PCM done; KSM, MAX read only) | low | [#1102](https://github.com/Hawkynt/PNGCrushCS/issues/1102) |
+| Singer / Husqvarna CSD (POEM, Huskygram) | Image | `.csd` | read + write | partial (read only; second scramble variant refused) | low | [#1104](https://github.com/Hawkynt/PNGCrushCS/issues/1104) |
+| Wilcom ES / EmbroideryStudio EMB | Image | `.emb` | read + write | partial (previews only; stitch data encrypted) | low | [#1106](https://github.com/Hawkynt/PNGCrushCS/issues/1106) |
+| ZSK DSZ / DSB / ZXY | Image | `.dsz`, `.dsb`, `.zxy` | read + write | partial (read only; no writer to check against) | low | [#1107](https://github.com/Hawkynt/PNGCrushCS/issues/1107) |
 
 ## Standard & broadcast video
 
