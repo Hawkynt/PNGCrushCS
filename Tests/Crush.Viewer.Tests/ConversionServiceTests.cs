@@ -254,6 +254,51 @@ public sealed class ConversionServiceTests {
     Assert.That((again.Width, again.Height), Is.EqualTo((29, 13)));
   }
 
+  /// <summary>
+  /// Singer XXX names its threads in a palette, so a few-colour picture survives exactly; Barudan U01
+  /// names needles, so its shapes survive and its colours become the needle palette.
+  /// </summary>
+  [TestCase(ImageFormat.Xxx, ".xxx", true)]
+  [TestCase(ImageFormat.U01, ".u01", false)]
+  public void ConvertBatch_PngToStitchFormatAndBackToPngAndTiff(ImageFormat stitchFormat, string extension, bool keepsColours) {
+    using var scratch = new ScratchFolder("batch-" + extension[1..]);
+    var source = scratch.Sub("in");
+    var middle = scratch.Sub("stitches");
+
+    var picture = ViewerTestPictures.Flat(29, 13, 0, 0, 0);
+    for (var y = 0; y < picture.Height; ++y)
+    for (var x = 0; x < picture.Width; ++x) {
+      var at = (y * picture.Width + x) * 4;
+      var shade = (byte)((x / 4 + y / 3) % 6 * 45);
+      picture.PixelData[at] = shade;
+      picture.PixelData[at + 2] = (byte)(255 - shade);
+    }
+
+    var png = new FileInfo(Path.Combine(source.FullName, "patch.png"));
+    Assert.That(FormatRegistry.Write(picture, ImageFormat.Png, png), Is.True);
+    Assert.That(FormatRegistry.SupportedWriteFormats.Select(e => e.Format), Does.Contain(stitchFormat));
+
+    var converted = ConversionService.ConvertBatch([png], FormatRegistry.GetEntry(stitchFormat)!, middle, overwrite: true);
+    Assert.That(converted.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
+    var stitches = middle.GetFiles("*" + extension).Single();
+
+    var folder = new FolderModel();
+    folder.Open(middle);
+    Assert.That(folder.Files.Select(f => f.Name), Is.EqualTo(new[] { "patch" + extension }), "the folder lists the embroidery");
+
+    var drawn = FormatRegistry.Read(stitches)!;
+    Assert.That((drawn.Width, drawn.Height), Is.EqualTo((29, 13)));
+    if (keepsColours)
+      Assert.That(drawn.ToRgb24(), Is.EqualTo(picture.ToRgb24()));
+
+    foreach (var format in new[] { ImageFormat.Png, ImageFormat.Tiff }) {
+      var outFolder = scratch.Sub(format.ToString());
+      var back = ConversionService.ConvertBatch([stitches], FormatRegistry.GetEntry(format)!, outFolder, overwrite: true);
+      Assert.That(back.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
+      Assert.That(FormatRegistry.Read(outFolder.GetFiles().Single())!.ToRgb24(), Is.EqualTo(drawn.ToRgb24()), format.ToString());
+    }
+  }
+
   [Test]
   public void ConvertBatch_OpenTypeCffFontToAndFromPngTiffAndJpeg() {
     using var scratch = new ScratchFolder("batch-otf");
