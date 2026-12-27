@@ -37,14 +37,6 @@ public sealed class PngSuiteTests {
   // PngSuite.png is the suite's own logo, not one of its test files.
   private static IEnumerable<string> _ValidFiles() => _Files(name => !name.StartsWith('x') && name != "PngSuite.png");
 
-  // Grey and truecolour pictures whose tRNS names a transparent colour. The colour key is not yet
-  // applied when a picture is converted, so these are left out of the pixel comparison until it is.
-  private static readonly HashSet<string> _ColourKeyed = [
-    "tbbn0g04.png", "tbbn2c16.png", "tbgn2c16.png", "tbrn2c08.png", "tbwn0g16.png",
-  ];
-
-  private static IEnumerable<string> _ComparableFiles() => _ValidFiles().Where(name => !_ColourKeyed.Contains(name));
-
   private static byte[] _Read(string name) => File.ReadAllBytes(Path.Combine(_SuiteDirectory, name));
 
   [Test]
@@ -71,7 +63,7 @@ public sealed class PngSuiteTests {
 
   [Test]
   [Category("Integration")]
-  [TestCaseSource(nameof(_ComparableFiles))]
+  [TestCaseSource(nameof(_ValidFiles))]
   public void ValidSuiteFile_MatchesLibpngThroughImageMagick(string name) {
     var path = Path.Combine(_SuiteDirectory, name);
     using var magick = ExternalTool.StartOrIgnore("magick", $"\"{path}\" -depth 8 rgba:-");

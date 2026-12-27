@@ -160,11 +160,25 @@ public sealed class LytroTests {
   // ---- refusals ----
 
   [Test]
-  public void Refuses_H264OnlyStackByName() {
-    var block = new byte[] { 0, 0, 0, 1, 0x67, 0x42 };
-    var toc = _Json($"{{ \"picture\": {{ \"accelerationArray\": [ {{ \"vendorContent\": {{ \"imageArray\": [ {{ \"representation\": \"h264\", \"blockOfImagesRef\": \"{_Name(block)}\" }} ] }} }} ] }} }}");
-    var exception = Assert.Throws<NotSupportedException>(() => LytroReader.FromBytes(_Package(('M', toc, null), ('C', block, null))));
-    Assert.That(exception!.Message, Does.Contain("H.264"));
+  public void DesktopBlockOfImages_OnePagePerMetadataEntry() {
+    var block = new byte[] { 0, 0, 0, 1, 0x09, 0x10 };
+    var toc = _Json($"{{ \"picture\": {{ \"accelerationArray\": [ {{ \"type\": \"com.lytro.acceleration.refocusStack\", \"vendorContent\": {{ \"blockOfImages\": {{ \"representation\": \"h264\", \"blockOfImagesRef\": \"{_Name(block)}\", \"metadataArray\": [ {{ \"width\": 16, \"height\": 16, \"lambda\": -2.5 }}, {{ \"width\": 16, \"height\": 16, \"lambda\": 3 }} ] }} }} }} ] }} }}");
+    var file = LytroReader.FromBytes(_Package(('M', toc, null), ('C', block, null)));
+    Assert.That(file.Stacks, Has.Count.EqualTo(1));
+    Assert.That(file.Stacks[0].Type, Is.EqualTo("com.lytro.acceleration.refocusStack"));
+    Assert.That(file.Stacks[0].Images.Select(i => i.Lambda), Is.EqualTo(new double?[] { -2.5, 3 }));
+    Assert.That(LytroFile.ImageCount(file), Is.EqualTo(2));
+    // A stream without pictures does not match its two metadata entries.
+    Assert.Throws<InvalidDataException>(() => LytroFile.ToRawImage(file, 0));
+  }
+
+  [Test]
+  public void Refuses_BlockOfImagesInUnknownRepresentationOrWithoutMetadata() {
+    var block = new byte[] { 0, 0, 0, 1, 0x09, 0x10 };
+    var other = _Json($"{{ \"picture\": {{ \"accelerationArray\": [ {{ \"vendorContent\": {{ \"blockOfImages\": {{ \"representation\": \"vp8\", \"blockOfImagesRef\": \"{_Name(block)}\", \"metadataArray\": [ {{ \"width\": 16, \"height\": 16 }} ] }} }} }} ] }} }}");
+    Assert.Throws<NotSupportedException>(() => LytroReader.FromBytes(_Package(('M', other, null), ('C', block, null))));
+    var empty = _Json($"{{ \"picture\": {{ \"accelerationArray\": [ {{ \"vendorContent\": {{ \"blockOfImages\": {{ \"representation\": \"h264\", \"blockOfImagesRef\": \"{_Name(block)}\" }} }} }} ] }} }}");
+    Assert.Throws<InvalidDataException>(() => LytroReader.FromBytes(_Package(('M', empty, null), ('C', block, null))));
   }
 
   [Test]
@@ -230,6 +244,53 @@ public sealed class LytroTests {
       // The Illum table of contents states its thumbnail as 704x480 JPEG.
       var thumbnail = LytroFile.ToRawImage(file, 1);
       Assert.That((thumbnail.Width, thumbnail.Height), Is.EqualTo((704, 480)));
+    }
+  }
+
+  /// <summary>
+  /// Lytro Desktop exports from python-lfp-reader's samples folder
+  /// (https://github.com/behnam/python-lfp-reader/tree/master/samples), placed in LYTRO_SAMPLES:
+  /// IMG_0001-stk.lfp (Desktop 1: twelve JPEG refocus pictures and a 20x20 depth table),
+  /// IMG_0002-dm.lfp (Desktop 2: 330x330 depth and confidence maps) and IMG_0002-stk.lfp (Desktop 2:
+  /// a 37-picture parallax and an 11-picture refocus H.264 block, and the 330x330 depth table). The
+  /// stack digests are SHA-256 of FFmpeg 9.1's decode of the extracted Annex B streams
+  /// (<c>ffmpeg -i block.h264 -f rawvideo -pix_fmt yuv420p</c>), all frames concatenated.
+  /// </summary>
+  [TestCase("IMG_0001-stk.lfp", 12, new[] { "depthLut" }, new int[0])]
+  [TestCase("IMG_0002-dm.lfp", 0, new[] { "depthMap", "confidenceMap" }, new int[0])]
+  [TestCase("IMG_0002-stk.lfp", 0, new[] { "depthLut" }, new[] { 37, 11 })]
+  public void RealDesktopSample_PagesAndStacksMatchFfmpeg(string name, int previews, string[] tables, int[] stacks) {
+    var folder = Environment.GetEnvironmentVariable("LYTRO_SAMPLES");
+    var path = folder == null ? null : Path.Combine(folder, name);
+    if (path == null || !File.Exists(path))
+      Assert.Ignore("LYTRO_SAMPLES does not hold " + name);
+
+    var file = LytroReader.FromFile(new FileInfo(path!));
+    Assert.That(file.Sections.All(static s => s.HashMatches), Is.True);
+    Assert.That(file.Sensor, Is.Null);
+    Assert.That(file.Previews, Has.Count.EqualTo(previews));
+    Assert.That(file.DepthMaps.Select(d => d.Role), Is.EqualTo(tables));
+    Assert.That(file.Stacks.Select(s => s.Images.Count), Is.EqualTo(stacks));
+    Assert.That(LytroFile.ImageCount(file), Is.EqualTo(previews + tables.Length + stacks.Sum()));
+    // The -dm table of contents states minLambda -20 and maxLambda 11.
+    foreach (var map in file.DepthMaps.Where(d => d.Role == "depthMap"))
+      Assert.That(map.Values, Is.All.InRange(-20f, 11f));
+    for (var i = 0; i < previews; ++i)
+      Assert.That((LytroFile.ToRawImage(file, i).Width, LytroFile.ToRawImage(file, i).Height), Is.EqualTo((1080, 1080)));
+    if (stacks.Length == 0)
+      return;
+
+    Assert.That(file.Stacks.Select(s => s.Type), Is.EqualTo(new[] { "com.lytro.acceleration.edofParallax", "com.lytro.acceleration.refocusStack" }));
+    string[] expected = ["7b8edc2f969ab18c8c8afd97cc301a15c7eb1e9150ad00dbc9b076a7cd97e983", "ec2a318df0495031bb6f99fb79b30ec33f80f2164e191d4109b682bfdf95efd4"];
+    var page = previews + tables.Length;
+    for (var s = 0; s < stacks.Length; ++s) {
+      using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+      for (var i = 0; i < stacks[s]; ++i) {
+        var frame = LytroFile.ToRawImage(file, page++);
+        Assert.That((frame.Width, frame.Height, frame.Format), Is.EqualTo((1080, 1080, PixelFormat.Yuv420P8)));
+        hash.AppendData(frame.PixelData);
+      }
+      Assert.That(Convert.ToHexStringLower(hash.GetHashAndReset()), Is.EqualTo(expected[s]), file.Stacks[s].Type);
     }
   }
 }

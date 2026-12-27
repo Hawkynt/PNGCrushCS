@@ -300,7 +300,11 @@ public sealed class HdsBootstrap {
   /// (0x20), CurrentMediaTime and the asrt's fragments per segment as given (FFmpeg's HDS muxer writes
   /// 0xFFFFFFFF there while live and the total fragment count once recorded).
   /// </summary>
-  internal static byte[] Write(IReadOnlyList<HdsFragment> fragments, uint version, bool live, ulong currentMediaTime, uint fragmentsPerSegment) => Build(output => WriteBox(output, "abst", body => {
+  internal static byte[] Write(IReadOnlyList<HdsFragment> fragments, uint version, bool live, ulong currentMediaTime, uint fragmentsPerSegment)
+    => Write(fragments, version, live, currentMediaTime, [(1u, fragmentsPerSegment)]);
+
+  /// <summary>As above with an explicit segment run table of (first segment, fragments per segment) entries.</summary>
+  internal static byte[] Write(IReadOnlyList<HdsFragment> fragments, uint version, bool live, ulong currentMediaTime, IReadOnlyList<(uint First, uint Count)> segmentRuns) => Build(output => WriteBox(output, "abst", body => {
     WriteUInt32BigEndian(body, 0);
     WriteUInt32BigEndian(body, version);
     body.WriteByte(live ? (byte)0x20 : (byte)0);
@@ -312,9 +316,11 @@ public sealed class HdsBootstrap {
     WriteBox(body, "asrt", table => {
       WriteUInt32BigEndian(table, 0);
       table.WriteByte(0);
-      WriteUInt32BigEndian(table, 1);
-      WriteUInt32BigEndian(table, 1);
-      WriteUInt32BigEndian(table, fragmentsPerSegment);
+      WriteUInt32BigEndian(table, (uint)segmentRuns.Count);
+      foreach (var (first, count) in segmentRuns) {
+        WriteUInt32BigEndian(table, first);
+        WriteUInt32BigEndian(table, count);
+      }
     });
     body.WriteByte(1);
     WriteBox(body, "afrt", table => {

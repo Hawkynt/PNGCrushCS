@@ -11,21 +11,22 @@ namespace Hawkynt.FileFormats.Video.Tests.Formats.InteractivePicturesVid;
 public sealed class InteractivePicturesVidPictureTests {
 
   internal static byte[] Fixture() {
-    // One raw tile of index 0 and a solid tile of index 255 with a new top palette entry.
-    var data = new byte[256 + 3 + 6 + 65 + 6 + 3 + 2];
+    // One raw tile of index 0 and a solid tile of index 255 with a new top palette entry. No audio
+    // rate is declared, so a frame is the palette update and the video, each after its length.
+    var data = new byte[256 + 3 + 4 + 65 + 4 + 3 + 2];
     "VID\u0001"u8.CopyTo(data);
     data[4] = 2;
     data[12] = data[13] = data[15] = 8;
     data[18] = 10;
     data[19] = 1;
     data[256] = 63;
-    data[263] = 65;
-    var at = 256 + 3 + 6 + 65;
-    data[at + 2] = 3;
-    data[at + 4] = 2;
-    data[at + 7] = 63;
-    data[at + 9] = 0xff;
-    data[at + 10] = 0xff;
+    data[261] = 65;
+    var at = 256 + 3 + 4 + 65;
+    data[at] = 3;
+    data[at + 3] = 63;
+    data[at + 5] = 2;
+    data[at + 7] = 0xff;
+    data[at + 8] = 0xff;
     return data;
   }
 
@@ -42,7 +43,7 @@ public sealed class InteractivePicturesVidPictureTests {
   [Test]
   public void GivenUnknownTileCoding_WhenDecoded_ThenItIsRefused() {
     var data = Fixture();
-    data[265] = 0x01;
+    data[263] = 0x01;
     Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.DecodeFrames(data).ToArray());
   }
 

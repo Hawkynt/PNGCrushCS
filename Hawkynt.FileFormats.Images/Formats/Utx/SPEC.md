@@ -42,6 +42,14 @@ property list, then the mips:
 - Mips: compact-index count, each `[i32 skip offset when version > 61]`, compact-index byte count,
   the bytes, `i32 USize, i32 VSize, u8 UBits, u8 VBits`.
 
+- UE1 (file version < 100) `bHasComp` (bool) and `CompFormat` (byte): a second mip array, same
+  layout, follows the first and holds the texture again in `CompFormat` — UT's S3TC textures (UT GOTY
+  CD2) keep a P8 chain and a DXT1 chain (code 3) of the same sizes. The order is UE Viewer's
+  (`UTexture::Serialize`: base mips, then compressed); UELib reads the compressed array first, but the
+  real packages contradict that (the first array has P8 sizes, the second DXT1 sizes, and each object
+  ends exactly after the second). `UtxFile.DecodeCompressed` decodes the compressed chain's first
+  stored level; the page is still the base chain. The writer writes both back for UE1 versions.
+
 A `Palette` export holds an empty property list and a compact-index count of R, G, B, A colours.
 
 Formats (UE1 = file version < 100, the generations differ from code 6 on):

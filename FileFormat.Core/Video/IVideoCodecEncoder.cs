@@ -23,6 +23,16 @@ public interface IVideoCodecEncoder<TSelf> : IVideoPacketEncoder where TSelf : I
   static abstract CodecTag Codec { get; }
 
   /// <summary>
+  /// The textual codec ID that names this codec when <see cref="Codec"/> is
+  /// <see cref="CodecTag.None"/>, or <c>null</c> when the code alone names it.
+  /// </summary>
+  /// <remarks>
+  /// A caller that picks an encoder from a list (a transcode dialog) puts this into the stream it
+  /// requests, so a codec without a code is not taken for uncompressed video.
+  /// </remarks>
+  static virtual string? CodecId => null;
+
+  /// <summary>
   /// Whether this encoder can produce the code a stream description asks for.
   /// </summary>
   /// <remarks>

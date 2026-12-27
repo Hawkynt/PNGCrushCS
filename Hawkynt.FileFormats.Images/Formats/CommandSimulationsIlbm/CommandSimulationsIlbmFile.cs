@@ -50,24 +50,8 @@ public readonly record struct CommandSimulationsIlbmFile
     => CommandSimulationsIlbmCodec.ToLittleEndian(IlbmWriter.ToBytes(file.Picture));
 
   /// <summary>The picture; with masking 2 (every known file) its transparent colour index is clear, as Deark draws it.</summary>
-  public static RawImage ToRawImage(CommandSimulationsIlbmFile file) {
-    var image = IlbmFile.ToRawImage(file.Picture);
-    if (file.Picture.Masking != IlbmMasking.HasTransparentColor || image.Format != PixelFormat.Indexed8 || file.Picture.TransparentColor is < 0 or > 255)
-      return image;
-
-    var alpha = new byte[256];
-    alpha.AsSpan().Fill(255);
-    alpha[file.Picture.TransparentColor] = 0;
-    return new() {
-      Width = image.Width,
-      Height = image.Height,
-      Format = image.Format,
-      PixelData = image.PixelData,
-      Palette = image.Palette,
-      PaletteCount = image.PaletteCount,
-      AlphaTable = alpha,
-    };
-  }
+  /// <remarks>The ILBM decoder applies masking 2 itself; see <see cref="IlbmFile.TransparentColorAlphaTable"/>.</remarks>
+  public static RawImage ToRawImage(CommandSimulationsIlbmFile file) => IlbmFile.ToRawImage(file.Picture);
 
   /// <summary>The picture reduced to at most 256 colours, as the ILBM writer does.</summary>
   public static CommandSimulationsIlbmFile FromRawImage(RawImage image) => new() { Picture = IlbmFile.FromRawImage(image) };

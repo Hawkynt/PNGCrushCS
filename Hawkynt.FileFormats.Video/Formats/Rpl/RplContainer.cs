@@ -91,6 +91,7 @@ public sealed class RplContainer : IVideoContainerReader<RplContainer> {
       Streams = declared,
       Title = container.Header.MovieName,
       EncodedBy = container.Header.AuthorTool,
+      TextEntries = string.IsNullOrWhiteSpace(container.Header.Copyright) ? [] : [new("Copyright", container.Header.Copyright)],
     };
   }
 }

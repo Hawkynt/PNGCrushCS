@@ -94,7 +94,7 @@ public sealed class Hnm5VideoDecoder : IVideoCodecDecoder<Hnm5VideoDecoder> {
         var component = input[at++];
         if (component > 63)
           throw new InvalidDataException("HNM5 palette components must fit six bits.");
-        next[start * 3 + i] = (byte)(component << 2);
+        next[start * 3 + i] = ChannelScaling.Expand6(component);
       }
     }
     this._palette = next;

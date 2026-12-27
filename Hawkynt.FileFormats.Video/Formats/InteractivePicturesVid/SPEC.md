@@ -2,7 +2,7 @@
 
 ## Evidence and scope
 
-Source: [MultimediaWiki](https://wiki.multimedia.cx/index.php/Interactive_Pictures_VID), format description; [NihAV game tool](https://nihav.org/game_tool.html) lists support since 0.5.0 (GPL-3.0, incompatible for code reuse). No compatible implementation or public sample was found. The 0.6.0 archive could not be retrieved, so this is a rung-4 implementation of the documented container layout, not a rung-2 verified conversion. No upstream implementation code is reused. The reverse engineer's [December 2025 account](https://codecs.multimedia.cx/2025/12/) identifies the English and French speech variants and the general variant without speech, and confirms the 16 distinct custom RLE traversals; it does not specify their permutations.
+Source: [MultimediaWiki](https://wiki.multimedia.cx/index.php/Interactive_Pictures_VID), format description; [NihAV game tool](https://nihav.org/game_tool.html) lists support since 0.5.0 (GPL-3.0, incompatible for code reuse). No compatible implementation or public sample was found. The na_game_tool 0.6.0 source settles the per-frame length fields and serves as the oracle (rung 2); no code is taken from it. No upstream implementation code is reused. The reverse engineer's [December 2025 account](https://codecs.multimedia.cx/2025/12/) identifies the English and French speech variants and the general variant without speech, and confirms the 16 distinct custom RLE traversals; it does not specify their permutations.
 
 ## Wire layout
 
@@ -21,7 +21,7 @@ All multi-byte fields are little endian. Header occupies 256 bytes:
 | 21 | 4 | Audio sample rate (zero means no declared audio) |
 | 25 | 231 | Reserved bytes, retained verbatim |
 
-The header is followed by three bytes per initial VGA palette entry. Each frame has three unsigned 16-bit lengths for audio, palette update and video, followed by those payloads in the stated order. The interpretation of the lengths as byte counts and the ordering are based on the wiki; neither has been independently exercised. Palette updates replace the upper end of the palette and apply to the corresponding frame.
+The header is followed by three bytes per initial VGA palette entry. Each frame holds its audio, palette update and video in that order, each payload preceded by its unsigned 16-bit byte count; the audio length and payload are present only when the header declares an audio rate (na_game_tool 0.6.0 reads them only then, and a file without speech has none). Palette updates replace the upper end of the palette and apply to the corresponding frame.
 
 ## Packet contract
 
@@ -40,13 +40,17 @@ Other documented opcodes (01–10, 80, 81, FB, FD) are refused by name until the
 - Given a valid header and two frames, when demuxing, then dimensions, rate, initial palette, audio payload and frame-associated palette updates are preserved.
 - Given the demuxed streams and packets, when muxing, then reopening yields the same packets and header bytes.
 - Given a truncated final frame, when walking packets, then earlier complete frames remain available and an InvalidDataException identifies truncation.
-- Given a wrong magic, implausible dimensions, invalid palette length or audio without a declared rate, then the reader rejects it.
+- Given a wrong magic, implausible dimensions or an invalid palette length, then the reader rejects it. Given no declared audio rate, then frames carry only the palette and video lengths.
 - Given an audio stream with extra private bytes or a packet with multiple fragments, when muxing, then the writer refuses the unrepresentable data rather than silently discarding it.
 - Given an unknown tile opcode, the demuxer preserves its bytes; decoding is a separate concern.
 
 - Given a raw tile and a solid tile with a high-palette update, when decoding, then each picture uses the palette in force on that frame.
 - Given unsupported tile coding or a truncated raw tile, then decoding fails explicitly rather than inventing pixels.
 
+## Oracle
+
+na_game_tool 0.6.0 (`-ifmt ivd`) decodes the writer's two-frame raw/solid fixture to the same RGB24 pictures (`InteractivePicturesVidWriterReadsBackThroughNihav`).
+
 ## Unverified
 
-Real files, NihAV output, precise PCM coding and sample timestamps, keyframe classification, the raw/solid picture subset's exact pixel reconstruction, other tile opcodes (including the sixteen RLE scans and mask ordering), native game playback and viewer conversion remain unverified/unsupported. Do not remove the missing-format tracking entry until the remaining scope is addressed.
+Real files, precise PCM coding and sample timestamps, keyframe classification, the raw/solid picture subset's exact pixel reconstruction, other tile opcodes (including the sixteen RLE scans and mask ordering), native game playback and viewer conversion remain unverified/unsupported. Do not remove the missing-format tracking entry until the remaining scope is addressed.

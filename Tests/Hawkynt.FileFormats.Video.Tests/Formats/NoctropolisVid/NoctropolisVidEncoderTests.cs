@@ -252,21 +252,13 @@ public sealed class NoctropolisVidEncoderTests {
       Assert.Inconclusive("Set NOCTROPOLIS_VID_SAMPLES to a folder of Noctropolis .VID movies.");
     var paths = Directory.EnumerateFiles(root!, "*.VID", new EnumerationOptions { MatchCasing = MatchCasing.CaseInsensitive, RecurseSubdirectories = true }).ToArray();
     Assert.That(paths, Is.Not.Empty);
-    var versionOne = 0;
     var refused = new List<string>();
     foreach (var path in paths) {
       var original = File.ReadAllBytes(path);
-      // The demos also carry a few version-1 movies, which this container does not read.
-      if (original.Length > 4 && original[4] == 1) {
-        ++versionOne;
-        continue;
-      }
       NoctropolisVidContainer container;
       try {
         container = NoctropolisVidContainer.FromBytes(original);
       } catch (InvalidDataException refusal) {
-        // BOOTH3.VID (335x376, no palette, audio continuations before any audio header) is a layout
-        // the reader does not take; it is reported, not hidden.
         refused.Add($"{Path.GetFileName(path)}: {refusal.Message}");
         continue;
       }
@@ -279,7 +271,10 @@ public sealed class NoctropolisVidEncoderTests {
       var pictures = VideoIO.Decode(read.Where(p => p.StreamIndex == 0), streams[0], VideoFormatRegistry.CreateDecoder)
         .Select(f => f.Image).ToArray();
       var (stream, packets) = _Encode(pictures, streams[0]);
-      var reencoded = VideoIO.Mux<NoctropolisVidWriter>([PaletteGameStreams.With(stream, containerPrivateData: streams[0].ContainerPrivateData)], packets);
+      // The encoder writes version-2 chunks, so a version-1 original gets a version-2 header.
+      var header = streams[0].ContainerPrivateData.ToArray();
+      header[4] = 2;
+      var reencoded = VideoIO.Mux<NoctropolisVidWriter>([PaletteGameStreams.With(stream, containerPrivateData: header)], packets);
       var again = NoctropolisVidContainer.FromBytes(reencoded);
       var decoded = VideoIO.Decode(NoctropolisVidContainer.ReadPackets(again), NoctropolisVidContainer.Streams(again)[0], VideoFormatRegistry.CreateDecoder)
         .Select(f => f.Image).ToArray();
@@ -288,9 +283,7 @@ public sealed class NoctropolisVidEncoderTests {
       TestContext.Out.WriteLine($"{Path.GetFileName(path)}: original video {videoBytes} bytes, re-encoded {packets.Sum(p => (long)p.Data.Length)} bytes, "
         + $"chunks {string.Join(",", packets.GroupBy(p => p.Data.Span[0]).OrderBy(g => g.Key).Select(g => $"{g.Key:X2}x{g.Count()}"))}");
     }
-    TestContext.Out.WriteLine($"{paths.Length - versionOne - refused.Count} version-2 movies checked, {versionOne} version-1 movies skipped.");
-    foreach (var line in refused)
-      TestContext.Out.WriteLine("Refused: " + line);
-    Assert.That(refused.Count, Is.LessThanOrEqualTo(paths.Length / 10), "the reader refuses more than an odd layout or two");
+    TestContext.Out.WriteLine($"{paths.Length - refused.Count} movies checked.");
+    Assert.That(refused, Is.Empty, "every demo movie is read");
   }
 }

@@ -109,6 +109,9 @@ public static class TxdReader {
     if (body.Length < 4)
       throw new InvalidDataException("A native texture struct is truncated.");
 
+    if (TxdGameCube.IsGameCube(body))
+      return _ReadGameCube(body, stamp, extension);
+
     var platform = BinaryPrimitives.ReadUInt32LittleEndian(body);
     if (platform is TxdFile.PlatformPs2 or not (TxdFile.PlatformD3D8 or TxdFile.PlatformD3D9 or TxdFile.PlatformXbox))
       return new() { Platform = platform, LibraryStamp = stamp, Levels = [body.ToArray()], Extension = extension };
@@ -205,6 +208,26 @@ public static class TxdReader {
       LevelCount = (format & TxdFile.RasterMipmap) != 0 ? (int)(tex1Low >> 2) + 1 : 1,
       Ps2RasterHeader = header.ToArray(), Ps2RasterStamp = rasterStamp,
       Levels = [raster.Slice(dataAt + ChunkHeaderSize, (int)dataSize).ToArray()], Extension = extension,
+    };
+  }
+
+  /// <summary>
+  /// A GameCube native texture: its header fields for the model, its struct body kept verbatim
+  /// (big-endian, decoded by <see cref="TxdGameCube"/>). Older headers are kept and refused on decode.
+  /// </summary>
+  private static TxdTexture _ReadGameCube(ReadOnlySpan<byte> body, uint stamp, byte[] extension) {
+    var raw = new TxdTexture { Platform = TxdFile.PlatformGameCube, LibraryStamp = stamp, Levels = [body.ToArray()], Extension = extension };
+    TxdGameCube.Header header;
+    try {
+      header = TxdGameCube.ReadHeader(body, stamp);
+    } catch (NotSupportedException) {
+      return raw;
+    }
+
+    return raw with {
+      FilterAddressing = header.FilterAddressing, Name = header.Name, Mask = header.Mask, RasterFormat = header.RasterFormat,
+      FormatOrAlpha = header.HasAlpha ? 1u : 0u, Width = header.Width, Height = header.Height, Depth = header.Depth,
+      LevelCount = header.Levels, Compression = (byte)header.Format,
     };
   }
 

@@ -121,7 +121,7 @@ public sealed class XanthContainerTests {
     var first = packets[0] with { ContainerPrivateData = attributes };
     var palette = XanthContainer.ReadPicturePalette(first)!;
     var firstRgb = XanthContainer.DecodePictureRgb24(first);
-    Assert.That(firstRgb[..6], Is.EqualTo(new byte[] { 255, 129, 0, 0, 0, 255 }));
+    Assert.That(firstRgb[..6], Is.EqualTo(new byte[] { 255, 130, 0, 0, 0, 255 }));
     Assert.That(XanthContainer.ReadPicturePalette(packets[1]), Is.Null);
     Assert.That(XanthContainer.DecodePictureRgb24(packets[1], palette), Is.EqualTo(firstRgb));
     Assert.Throws<InvalidDataException>(() => XanthContainer.DecodePictureRgb24(packets[1]));
@@ -130,7 +130,7 @@ public sealed class XanthContainerTests {
     changed[12 + 65 * 3] = 0;
     changed[12 + 65 * 3 + 2] = 63;
     var second = first with { ContainerPrivateData = changed };
-    Assert.That(XanthContainer.DecodePictureRgb24(second, palette)[..3], Is.EqualTo(new byte[] { 0, 129, 255 }));
+    Assert.That(XanthContainer.DecodePictureRgb24(second, palette)[..3], Is.EqualTo(new byte[] { 0, 130, 255 }));
     Assert.That(XanthContainer.DecodePictureRgb24(first), Is.EqualTo(firstRgb));
     Assert.Throws<InvalidDataException>(() => XanthContainer.DecodePictureRgb24(first, maximumBytes: 38));
     changed[12] = 64;

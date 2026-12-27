@@ -23,7 +23,7 @@ internal static class InterspectivePicture {
       throw new InvalidDataException("Interspective intra picture must declare 320x200 and contain a palette.");
 
     var markerAt = payload.Length - PaletteSize - 1;
-    if (payload[markerAt] != 0xc0)
+    if (payload[markerAt] != 0x0c)
       throw new InvalidDataException("Interspective intra picture has no palette terminator.");
 
     var at = 4;
@@ -33,7 +33,7 @@ internal static class InterspectivePicture {
       var count = 1;
       if (value >= 0xc0) {
         count = value & 0x3f;
-        if (count == 0 || at == markerAt)
+        if (at == markerAt)
           throw new InvalidDataException("Interspective intra picture has an invalid PCX run.");
         value = payload[at++];
       }

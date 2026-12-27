@@ -34,9 +34,19 @@ section   89 'L' 'F' {M|C} 0D 0A 1A 0A | u32 BE version (0) | u32 BE length
   - `modulationDataRef`: the Illum white image, unpacked like the raw frame.
   - any other `imageRef` whose data is JPEG or PNG: a preview page. These are Illum `thumbnails`
     and Desktop `accelerationArray…imageArray` focal-stack images.
-  - `blockOfImagesRef`, or a `representation` of `h264`: an H.264 focal stack. It is counted but
-    not decoded.
-  - Unreferenced content of exactly 20×20×4 or 330×330×4 bytes is a depth or confidence table of
+  - `blockOfImages` (Desktop 2): `blockOfImagesRef` names an H.264 Annex B stream holding one
+    picture per `metadataArray` entry (`width`, `height`, and `lambda` for a refocus stack or
+    `coord.x`/`coord.y` for a parallax view); the enclosing acceleration entry's `type` says which
+    (`com.lytro.acceleration.refocusStack`, `com.lytro.acceleration.edofParallax`). Access units are
+    cut at an access unit delimiter, a parameter set or SEI after a slice, or a slice with
+    `first_mb_in_slice` 0, and decoded with the repository's H.264 decoder in output order. The stack
+    pictures are the last pages (8-bit 4:2:0), decoded on first access; a decode that does not yield
+    exactly one picture per metadata entry is refused. Other representations and blocks without
+    metadata are refused by name.
+  - `imageRef` with `representation` `raw` under `depthLut`, `depthMap` or `confidenceMap`: a depth
+    or confidence table of 20×20 or 330×330 little-endian floats, in table-of-contents order, with
+    that key as its `Role`.
+  - Only when the table of contents names no table: unreferenced content of exactly 20×20×4 or 330×330×4 bytes is a depth or confidence table of
     little-endian floats (lfpsplitter's rule for Desktop v1 and v2).
 - Calibration payloads (`reconstructionFilterRef` PNG, hot pixel, geometry and aberration tables)
   are kept as sections and are not turned into pages.
@@ -64,8 +74,7 @@ The light field itself is out of scope: no lenslet grid, white-image normalisati
 
 ## Refused, by name
 
-- Packages with only H.264 stacks (`-stk.lfp` from Desktop 2 and later): no H.264 decoder.
-- Packages with no raw frame, picture or depth table.
+- Packages with no raw frame, picture, depth table or block of images.
 - Unsupported packings. A raw frame without frame metadata. More than one LFM. Bad magic, unknown
   `LF?` types, truncated sections.
 - Before allocating: a section must fit in the file, a frame side may not exceed 16384, and the
@@ -83,7 +92,15 @@ The light field itself is out of scope: no lenslet grid, white-image normalisati
 - The synthetic packages in the tests cover 12-bit BE, 10-bit LE and 16-bit vectors, both
   table-of-contents generations, preview pages, a 20×20 depth table and every refusal.
 
-**Unverified:** no Desktop focal-stack (`-stk.lfp`), depth (`-dm.lfp`) or `.calib`/`data.C.#` file
-was available. Their handling follows lfptools and the Kučera notes only. The float byte order of
-depth tables is assumed to be little-endian, because lfpsplitter reads them in host order on x86.
-The CRLF→LF fix-up that Kučera describes for `.calib`/`data.C.#` packages is not implemented.
+- Lytro Desktop exports from python-lfp-reader's samples folder (GPL-3.0 repository, used locally
+  only, not committed): `IMG_0001-stk.lfp` (Desktop 1: twelve 1080×1080 JPEG refocus pictures,
+  20×20 depth table), `IMG_0002-dm.lfp` (Desktop 2: 330×330 depth and confidence maps) and
+  `IMG_0002-stk.lfp` (Desktop 2: a 37-picture parallax block and an 11-picture refocus block in
+  H.264 High profile with B-frames, plus the 330×330 depth table). Every SHA-1 name matches. Both
+  H.264 blocks decode frame for frame to FFmpeg 9.1's yuv420p output (SHA-256 of all frames
+  committed in `LytroTests`), and the frame counts equal the metadata entries. The depth values fall
+  inside the stated `minLambda`/`maxLambda` (−20…11) as little-endian floats, which confirms the
+  byte order.
+
+**Unverified:** no `.calib`/`data.C.#` camera calibration package was available; their handling
+follows the Kučera notes only, and the CRLF→LF fix-up he describes for them is not implemented.

@@ -80,7 +80,7 @@ public sealed class HnmVideoDecoder : IVideoCodecDecoder<HnmVideoDecoder> {
 
     var rgb = new byte[768];
     for (var i = 0; i < rgb.Length; ++i)
-      rgb[i] = (byte)(palette[i] << 2);
+      rgb[i] = ChannelScaling.Expand6(palette[i]);
 
     this._canvas = canvas;
     this._palette = palette;

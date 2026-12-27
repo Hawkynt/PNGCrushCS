@@ -158,4 +158,10 @@ public sealed record VideoCodecEncoderEntry(
   /// wherever nothing else has looked.
   /// </remarks>
   public ConformanceOracle[] VerifiedBy { get; init; } = [];
+
+  /// <summary>
+  /// The textual codec ID a requested stream needs, besides <see cref="Codec"/>, to select this
+  /// encoder; <c>null</c> when the code alone selects it.
+  /// </summary>
+  public string? CodecId { get; init; }
 }

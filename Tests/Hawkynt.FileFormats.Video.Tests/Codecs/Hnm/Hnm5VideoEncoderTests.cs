@@ -19,7 +19,7 @@ public sealed class Hnm5VideoEncoderTests {
     var encoder = Hnm5VideoEncoder.Create(_Request(width, height));
     var packets = new List<CodedPacket>();
     for (var i = 0; i < RetroClip.Frames; ++i)
-      packets.AddRange(encoder.EncodePackets(RetroClip.Picture(width, height, i), i));
+      packets.AddRange(encoder.EncodePackets(RetroClip.Picture(width, height, i, replicate: true), i));
     packets.AddRange(encoder.Flush());
     return (encoder.DescribeStream(), packets);
   }
@@ -36,7 +36,7 @@ public sealed class Hnm5VideoEncoderTests {
     foreach (var packet in packets) {
       if (!decoder.TryDecode(packet, out var frame))
         continue;
-      var source = RetroClip.Picture(width, height, produced);
+      var source = RetroClip.Picture(width, height, produced, replicate: true);
       Assert.That(frame.PixelData, Is.EqualTo(source.PixelData), $"indices of picture {produced}");
       Assert.That(frame.ToRgb24(), Is.EqualTo(source.ToRgb24()), $"colours of picture {produced}");
       ++produced;
@@ -107,10 +107,10 @@ public sealed class Hnm5VideoEncoderTests {
     var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".hnm");
     try {
       File.WriteAllBytes(path, VideoIO.Mux<Ubb2Writer>([stream], packets));
-      var pictures = RetroClip.DecodeWithGameTool(path, "hnm5");
+      var pictures = RetroClip.DecodeWithGameTool(path, "hnm5", fullDepth: true);
       Assert.That(pictures, Has.Count.EqualTo(RetroClip.Frames));
       for (var i = 0; i < pictures.Count; ++i)
-        Assert.That(pictures[i], Is.EqualTo(RetroClip.SixBitRgb(RetroClip.Picture(width, height, i))), $"picture {i}");
+        Assert.That(pictures[i], Is.EqualTo(RetroClip.Picture(width, height, i, replicate: true).ToRgb24()), $"picture {i}");
     } finally {
       File.Delete(path);
     }
