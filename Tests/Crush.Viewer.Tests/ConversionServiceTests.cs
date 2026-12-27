@@ -366,6 +366,39 @@ public sealed class ConversionServiceTests {
   }
 
   [Test]
+  public void ConvertBatch_ArcInfoAsciiGridToAndFromPngTiffAndJpeg() {
+    using var scratch = new ScratchFolder("batch-aaigrid");
+    var gridEntry = FormatRegistry.GetEntry(ImageFormat.ArcInfoAsciiGrid)!;
+    Assert.That(FormatRegistry.SupportedWriteFormats, Does.Contain(gridEntry));
+
+    // Given a real grid of whole numbers, which opens as a grey picture of them.
+    var grid = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", "byte.tif.grd"));
+    var heights = FormatRegistry.Read(grid)!;
+    Assert.That((heights.Width, heights.Height), Is.EqualTo((20, 20)));
+
+    foreach (var format in new[] { ImageFormat.Png, ImageFormat.Tiff, ImageFormat.Jpeg }) {
+      // When it is converted to a picture, then the picture shows the grid.
+      var target = scratch.Sub("to-" + format);
+      var results = ConversionService.ConvertBatch([grid], FormatRegistry.GetEntry(format)!, target, overwrite: true);
+      Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var picture = target.GetFiles().Single();
+      var converted = FormatRegistry.Read(picture)!;
+      if (format != ImageFormat.Jpeg)
+        Assert.That(converted.ToRgb24(), Is.EqualTo(heights.ToRgb24()), format.ToString());
+
+      // And when that picture is converted to a grid, then the grid draws the same picture.
+      var grids = scratch.Sub("from-" + format);
+      var back = ConversionService.ConvertBatch([picture], gridEntry, grids, overwrite: true);
+      Assert.That(back.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var written = grids.GetFiles("*.asc").Single();
+      Assert.That(FormatRegistry.DetectFromFile(written), Is.EqualTo(ImageFormat.ArcInfoAsciiGrid));
+      Assert.That((FormatRegistry.Read(written)!.Width, FormatRegistry.Read(written)!.Height), Is.EqualTo((20, 20)));
+      if (format != ImageFormat.Jpeg)
+        Assert.That(FormatRegistry.Read(written)!.ToRgb24(), Is.EqualTo(heights.ToRgb24()), format.ToString());
+    }
+  }
+
+  [Test]
   public void ConvertBatch_PngToErdasImagineAndBack_KeepsEveryPixel() {
     using var scratch = new ScratchFolder("batch-hfa");
     var source = scratch.Sub("in");
