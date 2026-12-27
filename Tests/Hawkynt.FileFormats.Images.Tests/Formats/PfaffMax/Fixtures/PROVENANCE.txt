@@ -1,0 +1,11 @@
+MAX fixtures and where they came from
+=====================================
+
+synthetic.max is built by generate.py beside this file from the layout pyembroidery's MaxReader
+reads, behind the header libembroidery's writeMax writes; it is no one's design. The only public
+MAX, Embroidermodder's shamrockin.max, is CC BY-NC-SA and is not committed: PfaffMaxTests reads it
+from the directory EMBROIDERY_CORPUS names.
+
+synthetic.max.stitches.txt
+  What pyembroidery 1.5.1 read from synthetic.max, written by the same script.
+

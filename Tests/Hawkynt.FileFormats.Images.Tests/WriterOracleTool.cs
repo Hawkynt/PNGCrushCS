@@ -110,7 +110,7 @@ internal static class WriterOracleTool {
     pattern = p.read(sys.argv[1])
     if pattern is None:
         sys.exit("pyembroidery has no reader for " + sys.argv[1])
-    entries = [(int(round(x)), int(round(y)), c & p.COMMAND_MASK) for x, y, c in pattern.stitches]
+    entries = [(int(round(x)), int(round(y)), c & p.COMMAND_MASK, ((c & p.NEEDLE_MASK) >> 16) - 1) for x, y, c in pattern.stitches]
     xs = [e[0] for e in entries] + [0]
     ys = [e[1] for e in entries] + [0]
     left, top = min(xs), min(ys)
@@ -118,7 +118,17 @@ internal static class WriterOracleTool {
     if width * height > 1 << 26:
         sys.exit("design too large to draw")
     canvas = bytearray(b"\xff" * (width * height * 3))
-    fallback = [0x0E1F7C, 0x0A55A3, 0x308777, 0x4B6BAF, 0xED171F, 0xD15C00, 0x913697, 0xE49ACB]
+    # The named Brother chart without black, as EmbroideryCanvas.FallbackColors and the DST renderer.
+    fallback = [
+        0x0E1F7C, 0x0A55A3, 0x308777, 0x4B6BAF, 0xED171F, 0xD15C00, 0x913697, 0xE49ACB,
+        0x915FAC, 0x9DD67D, 0xE8A900, 0xFEBA35, 0xFFFF00, 0x70BC1F, 0xC09400, 0xA8A8A8,
+        0x7B6F00, 0xFFFFB3, 0x4F5556, 0x000000, 0x0B3D91, 0x770176, 0x293133, 0x2A1301,
+        0xF64A8A, 0xB27624, 0xFCBBC4, 0xFE370F, 0xF0F0F0, 0x6A1C8A, 0xA8DDC4, 0x2584BB,
+        0xFEB343, 0xFFF08D, 0xD0A660, 0xD15400, 0x66BA49, 0x134A46, 0x878787, 0xD8CAC6,
+        0x435607, 0xFEE3C5, 0xF993BC, 0x003822, 0xB2AFD4, 0x686AB0, 0xEFE3B9, 0xF73866,
+        0xB54C64, 0x132B1A, 0xC70155, 0xFE9E32, 0xA8DEEB, 0x00671A, 0x4E2990, 0x2F7E20,
+        0xFDD9DE, 0xFFD911, 0x095BA6, 0xF0F970, 0xE3F35B, 0xFFC864, 0xFFC896, 0xFFC8C8,
+    ]
     def colour(i):
         return pattern.threadlist[i].color & 0xFFFFFF if i < len(pattern.threadlist) else fallback[i % len(fallback)]
     def plot(x, y, rgb):
@@ -141,11 +151,13 @@ internal static class WriterOracleTool {
                 error += dx
                 y0 += sy
     thread, x, y = 0, 0, 0
-    for nx, ny, command in entries:
+    for nx, ny, command, needle in entries:
         if command in (p.STITCH, p.SEQUIN_EJECT):
             line(x - left, y - top, nx - left, ny - top, colour(thread))
         elif command in (p.COLOR_CHANGE, p.STOP):
             thread += 1
+        elif command == p.NEEDLE_SET:
+            thread = needle - 1 if needle >= 1 else thread + 1
         x, y = nx, ny
     rows = b"".join(b"\x00" + bytes(canvas[r * width * 3:(r + 1) * width * 3]) for r in range(height))
     def chunk(kind, data):
@@ -234,7 +246,7 @@ internal static class WriterOracleTool {
     },
     // The embroidery formats pyembroidery 1.5.1 reads. It picks its reader by the name alone.
     ConformanceOracle.PyEmbroidery => new[] {
-      ".dst", ".pes", ".pec", ".exp", ".jef", ".vp3", ".xxx", ".u01", ".tbf", ".shv", ".sew", ".hus", ".vip",
+      ".dst", ".pes", ".pec", ".exp", ".jef", ".vp3", ".xxx", ".u01", ".tbf", ".tap", ".shv", ".sew", ".hus",
     },
     _ => null,
   };

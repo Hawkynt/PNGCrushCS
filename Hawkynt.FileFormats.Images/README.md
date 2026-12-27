@@ -57,6 +57,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | AirNav | `.anv` | ✅ | ✅ | — | — | — | XnView |
 | AladdinPaint | `.alp` | ✅ | ✅ | — | — | — | none |
 | AliasPix | `.pix`, `.als`, `.alias`, `.img`, `.lux` | ✅ | ✅ | — | — | — | ImageMagick, XnView, ffmpeg |
+| AmecoNew | `.new` | ✅ | — | — | — | — | — |
 | AmicaPaint | `.ami` | ✅ | ✅ | — | — | — | recoil2png, XnView, IrfanView |
 | AmigaIcon | `.info` | ✅ | ✅ | — | — | — | none |
 | AmiraMesh | `.am`, `.amiramesh`, `.labels` | ✅ | ✅ | ✅ | ✅ | — | none |
@@ -170,6 +171,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | BfxBitware | `.bfx` | ✅ | ✅ | — | — | — | none |
 | BigTiff | `.btf`, `.tf8` | ✅ | ✅ | — | ✅ | — | ImageMagick, IrfanView |
 | BioRadPic | `.pic` | ✅ | ✅ | — | — | — | XnView |
+| BitsVoltsBro | `.bro` | ✅ | — | — | — | — | — |
 | BkScreen | `.bks` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | Blazing | `.blz`, `.pi` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | BlazingPaddlesWindow | `.wnd` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
@@ -185,6 +187,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | BRenderPix | `.pix` | ✅ | ✅ | ✅ | ✅ | — | none |
 | BrooktroutFax | `.brk`, `.301`, `.brt` | ✅ | ✅ | — | — | — | XnView |
 | BrotherFax | `.uni` | ✅ | ✅ | — | — | — | none |
+| BrotherPmv | `.pmv` | ✅ | — | — | — | — | — |
 | Brunsli | `.brn` | ✅ | ✅ | ✅ | — | — | none |
 | Brus | `.brus` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | Bsave | `.bsv` | ✅ | ✅ | — | — | — | none |
@@ -271,6 +274,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | Cri | `.cri`, `.dvcc` | ✅ | ✅ | ✅ | — | — | none |
 | Crunch | `.crn` | ✅ | ✅ | ✅ | ✅ | — | none |
 | Crw | `.crw` | ✅ | ✅ | — | — | — | none |
+| Csd | `.csd` | ✅ | — | — | — | — | — |
 | CsvImage | `.csv` | ✅ | ✅ | — | — | — | none |
 | Ctpk | `.ctpk` | ✅ | ✅ | ✅ | ✅ | — | none |
 | Cur | `.cur` | ✅ | ✅ | — | ✅ | ✅ | ImageMagick, XnView, IrfanView |
@@ -278,6 +282,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | DaisyDotFont | `.nlq` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | DaliCompressed | `.lpk`, `.mpk`, `.hpk` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | DaliST | `.sd0`, `.sd1`, `.sd2` | ✅ | ✅ | — | — | — | recoil2png, XnView, IrfanView |
+| DataStitchStx | `.stx` | ✅ | — | — | — | — | — |
 | DbwRender | `.dbw` | ✅ | ✅ | — | — | — | none |
 | Dcx | `.dcx` | ✅ | ✅ | — | ✅ | — | ImageMagick, XnView, IrfanView |
 | Dds | `.dds` | ✅ | ✅ | — | — | — | ImageMagick, XnView, IrfanView, ffmpeg |
@@ -333,8 +338,11 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | EggPaint | `.trp` | ✅ | ✅ | — | — | — | recoil2png, XnView, IrfanView |
 | ElectricImage | `.ei`, `.eidi` | ✅ | ✅ | — | ✅ | — | XnView |
 | Electronika | `.bk`, `.ekr` | ✅ | ✅ | — | — | — | none |
+| ElnaEmd | `.emd` | ✅ | — | — | — | — | — |
+| EltacExy | `.exy`, `.e00`, `.e01`, `.e02` | ✅ | — | — | — | — | — |
 | EmbeddedDib | `.dib` | ✅ | ✅ | — | — | — | ImageMagick |
 | EmbeddedDibPreview | `.zmf`, `.skf`, `.cad`, `.btn` | ✅ | — | — | — | — | — |
+| EmbroideryDat | `.dat` | ✅ | — | ✅ | — | — | — |
 | EmcEditor | `.emc` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | Emf | `.emf` | ✅ | ✅ | — | — | — | none |
 | Enterprise128 | `.ep`, `.elan` | ✅ | ✅ | — | — | — | none |
@@ -348,6 +356,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | EsmSoftwarePix | `.pix` | ✅ | ✅ | — | — | — | IrfanView |
 | EverexFax | `.efx`, `.ef3` | ✅ | ✅ | — | — | — | none |
 | Excel | `.xls`, `.xlt`, `.xlsx`, `.xlsm`, `.xltx`, `.xltm` | ✅ | ✅ | — | ✅ | — | none |
+| Exp | `.exp` | ✅ | ✅ | ✅ | — | — | pyembroidery |
 | Exr | `.exr` | ✅ | ✅ | — | — | — | ImageMagick, XnView, ffmpeg |
 | ExtendedGemImg | `.ximg` | ✅ | ✅ | — | — | — | none |
 | ExtendSuperHires | `.esh` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
@@ -387,6 +396,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | FloorDesigner | `.fge` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | FmTowns | `.fmt` | ✅ | ✅ | — | — | — | none |
 | FontasyGrafik | `.bsg` | ✅ | ✅ | — | — | — | none |
+| FortronFxy | `.fxy`, `.f00`, `.f01`, `.f02` | ✅ | — | — | — | — | — |
 | FotomanPixtura | `.pxn` | ✅ | — | ✅ | — | — | — |
 | Fpx | `.fpx`, `.mix` | ✅ | ✅ | — | — | — | none |
 | FreeHand | `.fhs` | ✅ | ✅ | — | — | — | none |
@@ -446,6 +456,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | Grs16 | `.g16` | ✅ | ✅ | — | — | — | none |
 | Gtf | `.gtf` | ✅ | ✅ | ✅ | ✅ | — | none |
 | Gtx | `.gtx` | ✅ | ✅ | ✅ | ✅ | — | none |
+| GunoldStc | `.stc` | ✅ | — | — | — | — | — |
 | GunPaint | `.gun`, `.ifl` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | Gvr | `.gvr` | ✅ | ✅ | — | — | — | none |
 | Gxt | `.gxt` | ✅ | ✅ | ✅ | ✅ | — | none |
@@ -453,6 +464,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | HalfLifeModel | `.mdl` | ✅ | ✅ | — | — | — | XnView |
 | HalfLifeSpr | `.spr` | ✅ | ✅ | ✅ | ✅ | — | none |
 | HandyScanner | `.hs2` | ✅ | ✅ | — | — | — | recoil2png |
+| HappyTap | `.tap` | ✅ | ✅ | — | — | — | none |
 | HardColorMap | `.hcm` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | HardInterlace | `.hip` | ✅ | ✅ | — | — | — | none |
 | HasselbladFff | `.fff` | ✅ | — | ✅ | ✅ | — | — |
@@ -483,6 +495,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | Hru | `.hru` | ✅ | ✅ | — | — | — | XnView |
 | Hrz | `.hrz` | ✅ | ✅ | ✅ | — | — | ImageMagick, XnView |
 | Hta | `.hta` | ✅ | ✅ | — | ✅ | — | XnView, IrfanView |
+| Hus | `.hus` | ✅ | ✅ | ✅ | — | — | pyembroidery |
 | IbmKips | `.kps` | ✅ | ✅ | — | — | — | XnView |
 | IcDraw | `.ibi`, `.ib3` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | Ice | `.irg`, `.ir2`, `.icn`, `.imn`, `.ipc` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
@@ -512,6 +525,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | ImagicPaint | `.imp`, `.igp` | ✅ | ✅ | — | — | — | none |
 | ImagingFax | `.g3n` | ✅ | ✅ | — | — | — | none |
 | ImnetImage | `.imt` | ✅ | ✅ | — | — | — | XnView |
+| InbroInb | `.inb` | ✅ | — | — | — | — | — |
 | IndyPaint | `.ipn`, `.idy`, `.tru` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | Ingr | `.cit`, `.itg` | ✅ | ✅ | — | — | — | none |
 | InShape | `.iim` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
@@ -535,8 +549,10 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | Iss | `.iss` | ✅ | ✅ | — | — | — | XnView |
 | It01 | `.fit` | ✅ | ✅ | — | — | — | none |
 | Iwc | `.iwc` | ✅ | ✅ | ✅ | — | — | none |
+| JanomeJpx | `.jpx` | ✅ | — | — | — | — | — |
 | Jbig | `.jbg`, `.bie`, `.jbig` | ✅ | ✅ | — | — | — | none |
 | Jbig2 | `.jb2`, `.jbig2` | ✅ | ✅ | — | — | — | none |
+| Jef | `.jef` | ✅ | ✅ | ✅ | — | — | pyembroidery |
 | JetGraphicsPlanner | `.jgp` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | JigsawPicture | `.jig` | ✅ | ✅ | — | — | — | none |
 | JigsawPuzzle | `.jig` | ✅ | ✅ | — | — | — | none |
@@ -558,6 +574,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | Kqp | `.kqp` | ✅ | ✅ | — | — | — | XnView |
 | Krita | `.kra` | ✅ | ✅ | — | — | — | none |
 | Kro | `.kro` | ✅ | ✅ | ✅ | — | — | GDAL |
+| Ksm | `.ksm` | ✅ | — | — | — | — | — |
 | KssPaint | `.kss` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | Ktx | `.ktx`, `.ktx2` | ✅ | ✅ | ✅ | ✅ | — | none |
 | LarkaObjectEditor | `.leo` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
@@ -612,6 +629,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | Miff | `.miff`, `.mif` | ✅ | ✅ | — | — | — | ImageMagick, XnView |
 | MiniPaint | `.mg` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | MinoltaRd175 | `.mdc` | ✅ | — | ✅ | — | — | — |
+| MitsubishiMit | `.mit` | ✅ | — | — | — | — | — |
 | Mlt | `.mlt` | ✅ | ✅ | — | — | — | none |
 | Mng | `.mng` | ✅ | ✅ | — | ✅ | — | ImageMagick, XnView, ffmpeg |
 | MobileFax | `.rfa` | ✅ | ✅ | — | — | — | none |
@@ -688,6 +706,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | OcpArtStudioWindow | `.win` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | OcsPics | `.ocs` | ✅ | ✅ | — | — | — | none |
 | OdFontEditor | `.odf` | ✅ | ✅ | — | — | — | recoil2png |
+| Ofm | `.ofm` | ✅ | — | ✅ | — | — | — |
 | Oil | `.oil` | ✅ | ✅ | — | — | — | none |
 | OlicomFax | `.ofx` | ✅ | ✅ | — | — | — | none |
 | Olpc565 | `.565` | ✅ | ✅ | — | — | — | none |
@@ -724,17 +743,23 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | Pdf | `.pdf` | ✅ | ✅ | — | ✅ | — | ImageMagick, Ghostscript |
 | Pdn | `.pdn` | ✅ | ✅ | — | — | — | none |
 | Pds | `.pds`, `.lbl` | ✅ | ✅ | — | — | — | none |
+| Pec | `.pec` | ✅ | ✅ | ✅ | ✅ | — | pyembroidery |
 | PeResource | `.exe`, `.dll`, `.ocx`, `.scr`, `.cpl` | ✅ | ✅ | — | ✅ | — | none |
 | PerfectPix | `.pph` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | Pes | `.pes` | ✅ | ✅ | — | — | — | none |
 | PetDraw | `.pdr` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | PetsciiBot | `.pbot` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
+| PfaffMax | `.max` | ✅ | — | — | — | — | — |
+| PfaffPcm | `.pcm` | ✅ | ✅ | — | — | — | none |
+| PfaffPcs | `.pcs`, `.pcd`, `.pcq` | ✅ | ✅ | — | — | — | none |
 | Pfm | `.pfm` | ✅ | ✅ | — | — | — | ImageMagick, XnView, ffmpeg |
 | Pfs | `.pfs` | ✅ | ✅ | — | ✅ | — | none |
 | Pgf | `.pgf` | ✅ | ✅ | ✅ | — | — | none |
 | PgmYuv | `.pgmyuv` | ✅ | ✅ | — | — | — | ffmpeg |
 | Pgx | `.pgx` | ✅ | ✅ | — | — | — | ImageMagick, ffmpeg |
 | PhaseOne | `.iiq`, `.cap`, `.eip` | ✅ | — | ✅ | — | — | — |
+| Phb | `.phb` | ✅ | — | — | — | — | — |
+| Phc | `.phc` | ✅ | — | — | — | — | — |
 | Phm | `.phm` | ✅ | ✅ | — | — | — | ImageMagick, ffmpeg |
 | PhotoChrome | `.pcf`, `.phc` | ✅ | ✅ | — | — | — | none |
 | PhotoChromePcs | `.pcs` | ✅ | ✅ | — | — | — | recoil2png |
@@ -849,12 +874,14 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | SeriousTexture | `.tex`, `.tbn` | ✅ | ✅ | — | ✅ | — | none |
 | SeuckSprites | `.a` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | SevenuP | `.sev` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
+| Sew | `.sew` | ✅ | — | ✅ | — | — | — |
 | Sf3 | `.sf3` | ✅ | ✅ | — | — | — | ImageMagick |
 | Sff | `.sff` | ✅ | ✅ | — | — | — | none |
 | Sgi | `.sgi`, `.rgb`, `.bw`, `.iris`, `.rgba`, `.inta` | ✅ | ✅ | — | — | ✅ | ImageMagick, XnView, IrfanView, ffmpeg |
 | ShapeTableFileType | `.shp` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | SharpX68k | `.x68`, `.x68k` | ✅ | ✅ | — | — | — | none |
 | ShfXlEdit | `.shx` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
+| Shv | `.shv` | ✅ | — | — | — | — | — |
 | SiemensBmx | `.bmx` | ✅ | ✅ | — | — | — | none |
 | SifImage | `.sif` | ✅ | ✅ | — | — | — | none |
 | SinarSti | `.sti` | ✅ | — | ✅ | ✅ | — | — |
@@ -886,6 +913,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | Sprite64 | `.s64`, `.spr64` | ✅ | ✅ | — | — | — | none |
 | SpriteMaster | `.spr` | ✅ | ✅ | ✅ | — | — | none |
 | SpritePad | `.spd` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
+| SpxEmbroidery | `.spx` | ✅ | — | — | — | — | — |
 | SriSun | `.ssi` | ✅ | ✅ | — | — | — | XnView |
 | SrtmHgt | `.hgt`, `.hgts`, `.swb`, `.hgt.gz`, `.hgt.zip`, `.raw.zip` | ✅ | ✅ | ✅ | — | — | GDAL |
 | Stad | `.pac` | ✅ | ✅ | — | — | — | recoil2png, XnView |
@@ -917,6 +945,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | SyntheticArts | `.srt` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | Synu | `.synu`, `.syn` | ✅ | ✅ | — | — | — | XnView |
 | Taac | `.vff`, `.taac`, `.suniff` | ✅ | ✅ | — | — | — | none |
+| TajimaTbf | `.tbf` | ✅ | ✅ | — | — | — | pyembroidery |
 | TaquartInterlace | `.tip` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | TealPaint | `.pdb` | ✅ | ✅ | ✅ | ✅ | — | none |
 | TechnicolorDream | `.lum` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
@@ -940,6 +969,8 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | TitleMaker | `.exe` | ✅ | — | ✅ | ✅ | — | — |
 | TmSat | `.imi` | ✅ | ✅ | — | — | — | XnView |
 | TobiasRichterSlideshow | `.pci` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
+| Toyota100 | `.100`, `.101` | ✅ | — | — | — | — | — |
+| Toyota10o | `.10o` | ✅ | — | — | — | — | — |
 | Tpl | `.tpl` | ✅ | ✅ | ✅ | ✅ | — | none |
 | TriPaint | `.tpf` | ✅ | ✅ | — | — | — | none |
 | Trs80 | `.hr` | ✅ | ✅ | — | — | — | recoil2png |
@@ -951,6 +982,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | TurboRascal | `.flf` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | TurboView | `.tvw`, `.tbv` | ✅ | ✅ | — | — | — | none |
 | Txd | `.txd` | ✅ | ✅ | ✅ | ✅ | — | none |
+| U01 | `.u01`, `.u00`, `.u02` | ✅ | ✅ | ✅ | — | — | pyembroidery |
 | UfliEditor | `.ufl` | ✅ | ✅ | — | — | — | none |
 | Uhdr | `.uhdr` | ✅ | ✅ | — | — | — | none |
 | UifliEditor | `.uif` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
@@ -973,10 +1005,13 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | VidiChrome | `.vdc`, `.vdc2` | ✅ | ✅ | — | — | — | none |
 | VidigPaint | `.rap` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | Viff | `.viff`, `.xv`, `.vif` | ✅ | ✅ | — | — | — | ImageMagick, XnView |
+| Vip | `.vip` | ✅ | ✅ | ✅ | — | — | none |
 | Vips | `.v`, `.vips` | ✅ | ✅ | — | — | — | ImageMagick, XnView |
 | VirtualBoyTile | `.vbt`, `.vb`, `.vboy` | ✅ | ✅ | — | — | — | none |
 | Vitec | `.vit` | ✅ | ✅ | — | — | — | none |
 | Vivid | `.vivid`, `.dis` | ✅ | ✅ | — | — | — | XnView |
+| Vp3 | `.vp3` | ✅ | ✅ | ✅ | — | — | pyembroidery |
+| Vp4 | `.vp4` | ✅ | — | ✅ | — | — | — |
 | Vp8 | `.vp8` | ✅ | ✅ | — | — | — | none |
 | Vp8L | `.vp8l` | ✅ | ✅ | — | — | — | none |
 | Vrml | `.wrl`, `.vrml` | ✅ | ✅ | — | — | — | none |
@@ -992,6 +1027,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | WhyPic | `.ypc` | ✅ | ✅ | ✅ | — | — | none |
 | Wic | `.wic` | ✅ | ✅ | ✅ | — | — | none |
 | WigmoreArtist | `.wig` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
+| WilcomEmb | `.emb` | ✅ | — | — | — | — | — |
 | WinFax | `.fxs`, `.fxo`, `.fxr`, `.fxd`, `.fxm` | ✅ | ✅ | — | — | — | none |
 | WizSolitaireDeck | `.dec` | ✅ | ✅ | — | — | — | IrfanView |
 | Wmf | `.wmf` | ✅ | ✅ | — | — | — | none |
@@ -1021,6 +1057,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | Xpm | `.xpm`, `.picon` | ✅ | ✅ | — | — | — | ImageMagick, XnView, IrfanView, ffmpeg |
 | XvThumbnail | `.xv`, `.p7` | ✅ | ✅ | — | — | — | XnView |
 | Xwd | `.xwd`, `.x11` | ✅ | ✅ | — | — | — | ImageMagick, XnView, ffmpeg |
+| Xxx | `.xxx` | ✅ | ✅ | ✅ | — | — | pyembroidery |
 | Xyz | `.xyz` | ✅ | ✅ | — | — | — | XnView |
 | Ybm | `.ybm` | ✅ | ✅ | — | — | — | none |
 | YoungPicasso | `.yp` | ✅ | ✅ | ✅ | — | — | none |
@@ -1028,11 +1065,15 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | ZeissBivas | `.dta` | ✅ | ✅ | — | — | — | none |
 | ZeissCzi | `.czi` | ✅ | ✅ | ✅ | ✅ | — | none |
 | ZeissLsm | `.lsm` | ✅ | ✅ | — | — | — | none |
+| ZengHsingZhs | `.zhs` | ✅ | — | — | — | — | — |
 | Zinc | `.zinc` | ✅ | ✅ | — | — | — | none |
 | ZonerBrush | `.zbr` | ✅ | ✅ | — | — | — | XnView |
 | Zoom4 | `.zm4` | ✅ | ✅ | — | — | — | recoil2png, IrfanView |
 | Zoomatic | `.zom` | ✅ | ✅ | — | — | — | recoil2png |
 | Zpng | `.zpng` | ✅ | ✅ | ✅ | — | — | none |
+| ZskDsb | `.dsb` | ✅ | — | — | — | — | — |
+| ZskDsz | `.dsz`, `.gt` | ✅ | — | — | — | — | — |
+| ZskZxy | `.zxy`, `.z00`, `.z01`, `.z02` | ✅ | — | — | — | — | — |
 | ZsStaffKid98 | `.zim` | ✅ | ✅ | — | — | — | recoil2png |
 | Zx81 | `.zx81`, `.p81` | ✅ | ✅ | — | — | — | none |
 | ZxArtStudio | `.zas` | ✅ | ✅ | — | — | — | none |
@@ -1195,7 +1236,7 @@ The Casio BAY writer packs the complete Bayer mosaic in all 21 layouts, includin
 
 ### Registered but read-only
 
-These 15 entries read but have no writer. **Camera capture data**: HasselbladFff — read-only by design (#599). Reads 16-bit CFA strips, the pair-packed Hasselblad lossless JPEG derivative, independent raw directories and stored shots, and Ixpress CFA/RGB payloads. Refused by name: unsupported compression, planar samples, non-Bayer CFA and unsupported JPEG point transforms or restarts; maximum 120 million stored samples per capture. Verified sample-exact on 22 real FFF/3FR files; proprietary maker-note calibration, Hasselblad full-resolution composite layout and physical 4/16-shot captures remain unverified. [Format specification and sources](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/Formats/HasselbladFff/SPEC.md). PhaseOne — reads the Phase One IIQ private directory with its uncompressed, RAW 1 and 2, IIQ L, S, Sv2 and L16 sensor codecs, and ZIP-based EIP packages, keeping the stored CFA samples and applying the calibration only when a picture is developed; writing is outside the format scope (#602). Verified sample-exact against LibRaw on 35 real captures (IIQ L, S, Sv2 and L16, from the P 20+ to the IQ4 150MP and Leaf Credo); RAW 1 and 2, CAP and EIP are verified on constructed files only. [Format notes and sources](https://github.com/Hawkynt/PNGCrushCS/blob/main/docs/PHASE-ONE-IIQ.md). QuickTake — reads the 100 predictive and 150 Kodak RADC sensor mosaics at 320×240 and 640×480. QTK authoring is out of scope; the separately transferred camera thumbnail has no established embedded-file layout. See the [reader contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/Formats/QuickTake/SPEC.md) for provenance and oracle setup. Lytro — reads F01 and Illum light-field packages: the raw 12-bit/10-bit sensor frame, embedded JPEG/PNG previews, Desktop depth and confidence tables and Desktop H.264 focal/parallax stacks, with the JSON metadata kept verbatim; writing is out of the issue's scope, and an arbitrary picture cannot be turned into an authentic light-field capture. [Format specification and sources](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/Formats/Lytro/SPEC.md). MinoltaRd175 — the RD-175's three-CCD capture is reassembled into its 1534x986 GRBG mosaic exactly as LibRaw does, recognised by its fixed file length; writing is out of the issue's scope and would mean inventing the interpolated red/blue columns. [Format specification and sources](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/Formats/MinoltaRd175/SPEC.md). SonyArq — Sony's pixel-shift composites are read with their four samples per pixel (R, G, G, B), black levels, white balance and crop, and developed without demosaicing; the issue puts the writer out of scope. [Format specification and sources](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/Formats/SonyArq/SPEC.md). FotomanPixtura — the Logitech Fotoman Pixtura's `.pxn` capture (signature `PXN`, a 768x512 Kodak RADC mosaic) is decoded with the shared RADC decoder; RADC is lossy and has no encoder to hold a writer to. [Format specification and sources](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/Formats/FotomanPixtura/SPEC.md). SinarSti — CaptureShop's one-shot and four-shot `.sti` captures are read (each exposure's 16-bit mosaic and the four-shot composite merged as LibRaw does, white balance from the Neutral setting); the issue puts the writer out of scope. [Format specification and sources](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/Formats/SinarSti/SPEC.md). **Thermal camera data**: Flir and FlirFpf — read-only by design (#609). Flir reads FFF frames in either byte order from `.fff`, `.seq` and `.csq` files and, through `FlirReader`, from radiometric JPEGs (APP1 `FLIR` parts joined in part order; the registry keeps these as JPEG photos), with uncompressed, PNG (byte-swapped counts) and JPEG-LS sensor counts as unscaled 16-bit grey, CameraInfo calibration and Planck temperatures, and keeps unknown records; FlirFpf reads FPF Public Image Format exports in its four pixel formats. Refused by name: broken directories, records past the data, missing or duplicated JPEG parts. FPF rests on header tables and synthetic files; no FPF sample was available. [Format specification and sources](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/Formats/Flir/SPEC.md). **Console textures held in GPU memory layout**: Source2Texture — Valve's compiled `.vtex_c` resources are read (every VTEX format ValveResourceFormat decodes except A8, including LZ4- or Zstandard-compressed levels and embedded PNG, JPEG and WEBP levels); they come out of Valve's resource compiler with engine metadata a plain picture does not carry, so nothing would consume a hand-written one. [Format specification and sources](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/Formats/Source2Texture/SPEC.md). **Holders of other files rather than pictures of their own**: Ipg — a tileset carries whole files of other formats, so writing one means deciding what belongs in a collection rather than serialising a picture. TitleMaker — a DOS executable showing one of four GIF displays (VGA, EGA, CGA, monochrome EGA); its stub is shareware code this repository cannot ship, so new files come only from the typed `TitleMakerWriter` with a TITLEMAK.BIN the caller supplies. Reads and writes back the original stub and GIF bytes exactly; DEMO.EXE from the 1991 archive decodes as Pillow decodes it. [Format specification and sources](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/Formats/TitleMaker/SPEC.md). **Deliberately not written** because there is no structure to write one back into: EmbeddedDibPreview, a heuristic search for a DIB preview inside drawing and project containers whose layout is not documented here. **Not written** because the codestream had to be recovered from files alone: MrSid — its row reads the header, the metadata database and the georeferencing for every generation, and decodes the pixels of 8-bit MG2 files of one or three bands (MG2 decodes exact except for ±1 at rounding ties on ≤0.0095% of samples) and of four (CMYK, converted to RGB), of 8-bit MG3 files of one or three bands and of 8-bit MG4 files in their two known band layouts (R, G, B, near infrared and alpha; colour and alpha), as RGBA with the near-infrared band dropped, the first layout at 16 bits too; other band layouts are refused by name. The wavelet codestream is unpublished, the only decoder is licensed on terms that forbid recovering it, and the only encoder is Extensis' commercial GeoExpress.
+These 44 entries read but have no writer. **Camera capture data**: HasselbladFff — read-only by design (#599). Reads 16-bit CFA strips, the pair-packed Hasselblad lossless JPEG derivative, independent raw directories and stored shots, and Ixpress CFA/RGB payloads. Refused by name: unsupported compression, planar samples, non-Bayer CFA and unsupported JPEG point transforms or restarts; maximum 120 million stored samples per capture. Verified sample-exact on 22 real FFF/3FR files; proprietary maker-note calibration, Hasselblad full-resolution composite layout and physical 4/16-shot captures remain unverified. [Format specification and sources](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/Formats/HasselbladFff/SPEC.md). PhaseOne — reads the Phase One IIQ private directory with its uncompressed, RAW 1 and 2, IIQ L, S, Sv2 and L16 sensor codecs, and ZIP-based EIP packages, keeping the stored CFA samples and applying the calibration only when a picture is developed; writing is outside the format scope (#602). Verified sample-exact against LibRaw on 35 real captures (IIQ L, S, Sv2 and L16, from the P 20+ to the IQ4 150MP and Leaf Credo); RAW 1 and 2, CAP and EIP are verified on constructed files only. [Format notes and sources](https://github.com/Hawkynt/PNGCrushCS/blob/main/docs/PHASE-ONE-IIQ.md). QuickTake — reads the 100 predictive and 150 Kodak RADC sensor mosaics at 320×240 and 640×480. QTK authoring is out of scope; the separately transferred camera thumbnail has no established embedded-file layout. See the [reader contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/Formats/QuickTake/SPEC.md) for provenance and oracle setup. Lytro — reads F01 and Illum light-field packages: the raw 12-bit/10-bit sensor frame, embedded JPEG/PNG previews, Desktop depth and confidence tables and Desktop H.264 focal/parallax stacks, with the JSON metadata kept verbatim; writing is out of the issue's scope, and an arbitrary picture cannot be turned into an authentic light-field capture. [Format specification and sources](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/Formats/Lytro/SPEC.md). MinoltaRd175 — the RD-175's three-CCD capture is reassembled into its 1534x986 GRBG mosaic exactly as LibRaw does, recognised by its fixed file length; writing is out of the issue's scope and would mean inventing the interpolated red/blue columns. [Format specification and sources](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/Formats/MinoltaRd175/SPEC.md). SonyArq — Sony's pixel-shift composites are read with their four samples per pixel (R, G, G, B), black levels, white balance and crop, and developed without demosaicing; the issue puts the writer out of scope. [Format specification and sources](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/Formats/SonyArq/SPEC.md). FotomanPixtura — the Logitech Fotoman Pixtura's `.pxn` capture (signature `PXN`, a 768x512 Kodak RADC mosaic) is decoded with the shared RADC decoder; RADC is lossy and has no encoder to hold a writer to. [Format specification and sources](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/Formats/FotomanPixtura/SPEC.md). SinarSti — CaptureShop's one-shot and four-shot `.sti` captures are read (each exposure's 16-bit mosaic and the four-shot composite merged as LibRaw does, white balance from the Neutral setting); the issue puts the writer out of scope. [Format specification and sources](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/Formats/SinarSti/SPEC.md). **Thermal camera data**: Flir and FlirFpf — read-only by design (#609). Flir reads FFF frames in either byte order from `.fff`, `.seq` and `.csq` files and, through `FlirReader`, from radiometric JPEGs (APP1 `FLIR` parts joined in part order; the registry keeps these as JPEG photos), with uncompressed, PNG (byte-swapped counts) and JPEG-LS sensor counts as unscaled 16-bit grey, CameraInfo calibration and Planck temperatures, and keeps unknown records; FlirFpf reads FPF Public Image Format exports in its four pixel formats. Refused by name: broken directories, records past the data, missing or duplicated JPEG parts. FPF rests on header tables and synthetic files; no FPF sample was available. [Format specification and sources](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/Formats/Flir/SPEC.md). **Console textures held in GPU memory layout**: Source2Texture — Valve's compiled `.vtex_c` resources are read (every VTEX format ValveResourceFormat decodes except A8, including LZ4- or Zstandard-compressed levels and embedded PNG, JPEG and WEBP levels); they come out of Valve's resource compiler with engine metadata a plain picture does not carry, so nothing would consume a hand-written one. [Format specification and sources](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/Formats/Source2Texture/SPEC.md). **Holders of other files rather than pictures of their own**: Ipg — a tileset carries whole files of other formats, so writing one means deciding what belongs in a collection rather than serialising a picture. TitleMaker — a DOS executable showing one of four GIF displays (VGA, EGA, CGA, monochrome EGA); its stub is shareware code this repository cannot ship, so new files come only from the typed `TitleMakerWriter` with a TITLEMAK.BIN the caller supplies. Reads and writes back the original stub and GIF bytes exactly; DEMO.EXE from the 1991 archive decodes as Pillow decodes it. [Format specification and sources](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/Formats/TitleMaker/SPEC.md). **Embroidery stitch files nobody writes, or whose layout could not be checked**: Toyota10o, Toyota100, BitsVoltsBro, ElnaEmd, EltacExy, FortronFxy, InbroInb, MitsubishiMit, AmecoNew, GunoldStc, DataStitchStx, ZengHsingZhs, JanomeJpx and SpxEmbroidery are each read as pyembroidery's reader of the same name reads them, stitch for stitch on public samples; no open writer exists for any of them, and several headers hold fields nobody has documented. ZskDsz (also Gold Thread GT), ZskDsb and ZskZxy are read as pyembroidery reads them; no open writer exists, and which header fields ZSK machines require is unverified. [Format notes](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/Formats/Embroidery/SPEC.md). Shv — neither pyembroidery nor libembroidery writes Husqvarna Viking SHV. [Format notes](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/Formats/Shv/SPEC.md). Csd — read as libembroidery reads it; nothing writes CSD to check a writer against. [Format notes](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/Formats/Csd/SPEC.md). Ksm and PfaffMax — libembroidery's writers disagree with its own and pyembroidery's readers, so no layout is checked. Phb and Phc — read on the PEC code the PES reader uses; no writer anywhere to check against. BrotherPmv — a sewing-machine utility stitch of at most 100 points in one thread: patterns are written at stitch level by BrotherPmvWriter, but no picture fits the format. [Format notes](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/Formats/BrotherPmv/SPEC.md). Sew — the header between the colour table and the stitches (0x1D78) is undocumented and differs per producer. [Format notes](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/Formats/Sew/SPEC.md). EmbroideryDat — nothing writes Barudan or Sunstar DAT and the Sunstar header is undocumented. [Format notes](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/Formats/EmbroideryDat/SPEC.md). Vp4 — Premier+ 2 designs are read (colour blocks, threads, stops with their messages, hoop, the artwork PNG); no writer because parts of the header and the artwork record are not understood and nothing but Premier+ could check a written file. Verified against the VP3 published beside each of 9 real files. [Format notes](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/Formats/Vp4/SPEC.md). Ofm — only the embedded preview is read; the design is stored as undocumented digitizing objects. [Format notes](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/Formats/Ofm/SPEC.md). WilcomEmb — only the TrueView and design-icon previews are read; the stitch data is encrypted and no open description exists. [Format notes](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/Formats/Embroidery/SPEC.md#wilcom-emb-wilcomemb). **Deliberately not written** because there is no structure to write one back into: EmbeddedDibPreview, a heuristic search for a DIB preview inside drawing and project containers whose layout is not documented here. **Not written** because the codestream had to be recovered from files alone: MrSid — its row reads the header, the metadata database and the georeferencing for every generation, and decodes the pixels of 8-bit MG2 files of one or three bands (MG2 decodes exact except for ±1 at rounding ties on ≤0.0095% of samples) and of four (CMYK, converted to RGB), of 8-bit MG3 files of one or three bands and of 8-bit MG4 files in their two known band layouts (R, G, B, near infrared and alpha; colour and alpha), as RGBA with the near-infrared band dropped, the first layout at 16 bits too; other band layouts are refused by name. The wavelet codestream is unpublished, the only decoder is licensed on terms that forbid recovering it, and the only encoder is Extensis' commercial GeoExpress.
 
 ## 🚀 Quick start
 
@@ -1550,8 +1591,6 @@ The exact current Read/Write/Multi-image state for every individual entry remain
 | ICNS | Apple icon images | [ICNS](https://en.wikipedia.org/wiki/Apple_Icon_Image_format) |
 | Xcursor | X11 cursor images | [Xcursor](https://www.x.org/releases/X11R7.7/doc/man/man3/Xcursor.3.xhtml) |
 | SunIcon | Sun/X bitmap-family icon data | [XBM background](https://en.wikipedia.org/wiki/X_BitMap) |
-| BDF font | X11 and other bitmap fonts in Adobe's Glyph Bitmap Distribution Format 2.1 and 2.2, grey glyphs included | [BDF specification 2.2](https://adobe-type-tools.github.io/font-tech-notes/pdfs/5005.BDF_Spec.pdf) |
-| PCF font | X11 bitmap fonts as `bdftopcf` compiles them, in every byte and bit order and row alignment, and under gzip | [The X11 PCF bitmap font file format](https://fontforge.org/docs/techref/pcf-format.html) |
 | PC Screen Font | Linux console fonts, PSF1 and PSF2, with Unicode tables and under gzip | [The PSF font file formats](https://www.win.tue.nl/~aeb/linux/kbd/font-formats-1.html) |
 | MS FONT / FNT | bitmap-font glyph imagery | [Windows font resources](https://learn.microsoft.com/windows/win32/menurc/font-resource) |
 | OpenType/CFF | `OTTO` fonts with CFF (name-keyed and CID-keyed) or CFF2 outlines, drawn as the TrueType glyph sheet; written as unhinted CFF | [OpenType CFF](https://learn.microsoft.com/typography/opentype/spec/cff), [CFF2](https://learn.microsoft.com/typography/opentype/spec/cff2), [Adobe TN #5176](https://adobe-type-tools.github.io/font-tech-notes/pdfs/5176.CFF.pdf) |
@@ -1600,7 +1639,7 @@ The long tail also includes TGA/Targa, PCX, SGI/Iris, Sun Raster, X PixMap (XPM)
 
 <!-- API:BEGIN generated by Hawkynt/RepositoryTemplate/package-readme — edit the XML docs in source, not here -->
 
-Every public and protected member of all 3918 types, generated from the built assembly and its XML documentation, is in [REFERENCE.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/REFERENCE.md).
+Every public and protected member of all 4024 types, generated from the built assembly and its XML documentation, is in [REFERENCE.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/REFERENCE.md).
 
 <!-- API:END -->
 
@@ -1617,8 +1656,6 @@ Every public and protected member of all 3918 types, generated from the built as
 ## ⚠️ Limitations
 
 - **OpenType/CFF** — `OTTO` fonts are read from their `CFF ` table (name-keyed or CID-keyed, FDSelect formats 0 and 3, local and global subroutines, Type 2 and Type 1 charstrings, hint and counter masks, all four flex operators, `seac`-style accented glyphs) or their `CFF2` table (FDSelect format 4, the item variation store, `vsindex` and `blend` in charstrings and Private DICTs), and drawn as the sheet the TrueType reader draws: the first 256 glyphs sixteen to a row in glyph order. Every glyph matches fontTools point for point on the fixtures and on the four sembiance samples fontTools can read; the fifth, whose `hhea` declares no horizontal metrics, is refused, as fontTools refuses it. Refused by name rather than half-drawn: an INDEX cut off or running backwards, a Private DICT, FDSelect or variation store outside the table, a call to a subroutine that is not there, and a `maxp` glyph count the CharStrings INDEX does not hold. A CFF2 font is drawn at its default instance; other instances are not drawn, because the sheet is one picture of the font as it is stored. Colour tables (`COLR`/`CPAL`, `CBDT`/`CBLC`, `sbix`, `SVG `) are not drawn: they are layers a text renderer puts over or in place of a glyph for a chosen palette and size, and every colour font also carries the outlines the sheet shows. Writing produces a name-keyed CFF font without hints or subroutines; a CID-keyed or CFF2 font read in is written name-keyed at the instance it was read at, the variations not being kept.
-- **BDF font** — Bitmap fonts in Adobe's Glyph Bitmap Distribution Format, versions 2.1 and 2.2, are drawn as the sheet the TrueType reader draws: sixteen glyphs to a row in stored order, white on black. A cell is the font's bounding box, enlarged where a glyph reaches out of it, and every glyph lies where its offsets put it. Comments, properties, encodings and the measures for horizontal and vertical text are read and written back but do not change the sheet; comments are gathered at the start of the file. Grey glyphs of 2, 4 or 8 bits, an extension of FreeType and xmbdfed, are drawn in grey. A font whose number of glyphs or rows is not the stated one is refused, as the X server does. A picture is written as a 2.1 font with numbered glyphs in a font-specific encoding, black and white only, which draws the same sheet; a picture whose width does not divide by sixteen becomes a single glyph, and readers limit how large one may be (FreeType to 64 KiB of bitmap).
-- **PCF font** — X11's compiled bitmap fonts, plain or under gzip, are drawn as the sheet the BDF reader draws: sixteen glyphs to a row in stored order, white on black, each where its measures put it. The format does not keep the font box of a BDF font, so a cell is the smallest box all glyphs fit in. Properties, characters, names, widths, attributes and the byte layout are read and written back; the bounds and flags kept for the X server are worked out anew, and tables of unknown types are dropped. A picture is written as `bdftopcf` compiles the BDF font of the same picture: numbered glyphs in a font-specific encoding, most significant byte and bit first, rows filled up to four bytes. A glyph is at most 32767 pixels wide or high, so a larger picture whose width does not divide by sixteen is refused; glyphs past the 65535th stand for no character. Fonts under Unix `compress` (`.pcf.Z`) are not read.
 - **PC Screen Font** — PSF1 and PSF2 console fonts, plain or under gzip, are drawn as the sheet the TrueType reader draws: sixteen glyphs to a row in stored order, white on black. Unicode tables are read, checked and written back but do not change the sheet. A picture is written as PSF2 without a Unicode table: a sixteenth of its width makes the cell, or the whole picture is one glyph where the width does not divide by sixteen. The headerless `.08`/`.14`/`.16` fonts and `.cp` files kept beside them are not PSF and are refused.
 - **MrSID** — the container is read for MG2, MG3 and MG4 rasters: size, bands, sample depth, wavelet levels, the metadata database and the georeferencing. Pixels are decoded for 8-bit MG2 and MG3 files of one or three bands and for 8-bit MG4 files in the three band layouts seen, and for 16-bit MG4 files in the layout without colour transform. The codestream has never been published, and Extensis' Decode SDK, the only decoder, forbids reverse engineering and licenses its use only for building products that view MrSID files through it, so it can serve neither as a source nor as an oracle. The MG3 coding was recovered from 24 lossless files against the rasters they were encoded from, and every one of them decodes to its source exactly; lossy MG3 files decode as the vendor's decoder decodes them: a coefficient whose lowest p bit-planes were cut gets (2^p − 1)/2 added to its kept magnitude, rounded down at even and up at odd positions of the block's raster order. That rule was recovered from North Carolina's 1995–2009 orthophoto COGs, which GDAL made from their MG3 tiles: re-encoded with the COGs' own JPEG tables, the decodes of three tiles reproduce all 193,069,056 quantised coefficients of the 491 JPEG tiles compared, where the midpoint fill used before matched 92–96% of them. It also gives GDAL's 2005–2007 checksum of `mercator_new.sid` (26456) and its statistics, full size and overview, to the last digit. Three-band files interleave the bands block by block and add a reversible colour transform on the wavelet coefficients: the integer lifting factorisation of LizardTech's patent US 7,454,084 applied to the YIQ matrix, with its factors in 14-bit fixed point. It reproduces every kept bit of a three-band CT ECO orthophoto tile whose source is exact; no lossless three-band file was available, and the rounding at exact ties is not settled by the data. MG4 uses the same codestream: a five-band CT ECO tile (R, G, B, near infrared, alpha, no colour transform) matches its source in every kept bit, and LizardTech's four-band UAE samples (colour transform, alpha) decode with that transform to within rms 1.0–1.1 levels of their source at 10:1, rms 0.02–0.07 at the 1/8 scale. Indiana's 2021-and-later orthophoto tiles have five bands, the colour transform on R, G, B, then near infrared and alpha, and match the uncompressed GeoTIFFs published beside them in every kept bit of all 13,687 coded blocks of two tiles (2021 and 2026): the colour transform recovered on MG3 holds for MG4 unchanged. GDAL's statistics of one tile's 79×79 overview, made with the vendor's SDK, are reproduced to the last digit, but those levels are lossless. New Jersey's 16-bit orthophoto tiles (2015 and 2020) use the same five-band layout on the unshifted 16-bit samples and match the 16-bit GeoTIFFs published beside them in every kept bit; they decode to RGBA64. Every MG4 file available is lossy and decodes with the same rule, and for MG4 it is confirmed too: the City of Brampton's ArcGIS image server renders its orthophoto mosaics straight from `.sid` tiles that it also hands out, and two of its lossy four-band MG4 tiles (colour transform and alpha, about 27:1) and one MG3 tile decode to exactly the server's renderings, all 75,135,060 samples of each, where the midpoint fill matches 44–46% of them. All three layouts decode to RGBA; a `RawImage` has no place for the near-infrared band, which is dropped, as the other multi-band readers here keep only the visible bands. MG2 coding is recovered too, against GDAL's test statistics, which it reproduces exactly, GDAL's old checksum of the `mercator.sid` overview, which it matches, and the PNGs discmaster publishes beside each file, decoded with the vendor's tool: MG2 decodes exact except for ±1 at rounding ties on ≤0.0095% of samples (82 files). The SDK's synthesis taps turned out to be the 9/7 taps rounded to seven significant digits and held as float32: against exact taps its output carries a bias that depends on the parity of row and column, these taps remove it, and every file loses between 3% and 67% of its mismatches (627,771 → 402,476 over all 82). Every differing sample that remains lies near a rounding tie, where the SDK's floating-point evaluation, which is not known, rounds the other way; this decoder computes in double precision, and over 3,600 float32, x87, FMA, directed-rounding and convolution orders tried against the PNGs and GDAL's old checksum of `mercator.sid` (54132; this decoder 54174) none is it. Grey, YIQ colour and four-band CMYK MG2 are decoded. In the one CMYK file seen, bands 0–2 hold the YIQ transform of `255 − (ink + K)/2` per colour and band 3 holds the least of the three inks; together they give back K and the inks, which are converted to RGB as `(255 − ink)·(255 − K)/255`, the conversion ImageMagick applied to make that file's published decode. It matches that decode on 99.989% of samples, the rest ±1 at rounding ties. [`Formats/MrSid/SPEC.md`](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Images/Formats/MrSid/SPEC.md) records the container and both codings, how they were verified and what is still open.
 - **Lossy advanced features** — VP8 lossy is keyframe-only; multi-pass rate control and token-partition threading are not implemented yet. Alpha IS preserved (the encoder writes an ALPH chunk on RGBA input; uncompressed method 0 — VP8L-encoded alpha is a future optimization).
@@ -1782,8 +1819,6 @@ The format-specific links in [Extended format-family reference](#-extended-forma
 | [LibreOffice](https://www.libreoffice.org/) | Oracle | Opening written OOXML packages under the application their content type claims, and rendering them to PDF for comparison. |
 | [libcdr](https://github.com/LibreOffice/libcdr) | Documentation + behavioural oracle | CorelDRAW version and `DISP` preview semantics. |
 | [olefile](https://github.com/decalage2/olefile) | Oracle | Compound-document structure for the legacy `.ppt` writer. |
-| [FreeType](https://freetype.org/) and [Pillow](https://github.com/python-pillow/Pillow) | Foreign source code + oracle | What BDF readers accept beyond the specification; bitmaps and positions of the glyphs of 136 fonts. FreeType also for the glyphs of 416 PCF fonts. |
-| [bdftopcf](https://gitlab.freedesktop.org/xorg/app/bdftopcf) and [libXfont](https://gitlab.freedesktop.org/xorg/lib/libxfont) | Foreign source code + oracle | Tables and layouts of PCF fonts; the files the PCF writer has to reproduce byte for byte. |
 | [fontTools](https://github.com/fonttools/fonttools) | Oracle | TrueType table parsing and glyph geometry for the font writer; the OpenType/CFF outlines and glyph sheets the CFF and CFF2 reader and writer are held to. |
 | [ExifTool](https://exiftool.org/) | Documentation + oracle | CR3/Canon box layout cross-checks and byte-exact preview/thumbnail extraction. |
 | [Tom's Editor supported formats](https://tomseditor.com/blog/supported-formats) | Format catalogue / oracle | Coverage-gap checks and spot conversions for obscure formats. |

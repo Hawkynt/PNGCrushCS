@@ -1,0 +1,25 @@
+U01 fixtures and where they came from
+=====================================
+
+Star.u01
+  Embroidermodder test/Star.u01 (https://github.com/Embroidermodder/Embroidermodder, zlib
+  licence, see LICENSE.md there).
+
+random1-wilcom.u01, scene.u01, scene-me.u01, spiralbox.u01
+  EmbroidePy samples (https://github.com/EmbroidePy/samples, MIT, Copyright (c) 2019
+  EmbroidePy), the same names with the extension lower-cased. The producers are undocumented;
+  the suffixes suggest Wilcom and "me".
+
+generated.u01
+  Written by pyembroidery 1.5.1's U01Writer from the design built in generate.py.
+
+<name>.stitches.txt
+  What pyembroidery 1.5.1 read from <name>.u01: one "x,y,COMMAND" line per stitch list entry,
+  Y pointing down, NEEDLE_SET lines followed by ",needle". U01Tests holds U01Reader to these line
+  for line, so the comparison runs on machines without pyembroidery.
+
+<name>.pes
+  pyembroidery's PesWriter output for the pattern it read from <name>.u01. U01Tests draws both
+  and requires the same frame, the same sewn pixels and one colour of ours per PES block.
+
+Regenerate with: python3 generate.py (needs pyembroidery 1.5.1).
