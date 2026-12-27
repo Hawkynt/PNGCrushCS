@@ -1,0 +1,38 @@
+U01Reader.cs and U01Writer.cs are converted from pyembroidery 1.5.1
+(https://github.com/EmbroidePy/pyembroidery), which is MIT licensed:
+
+  pyembroidery/U01Reader.py   - the 256-byte header skip, the control-byte
+                                sign bits and the function numbers
+  pyembroidery/U01Writer.py   - the header fields and their order, the
+                                control-byte encoding and the end record
+
+The function numbers and bit positions are copied exactly. The reader keeps
+pyembroidery's reading of a file so that its stitch list and this package's
+agree entry for entry; where this package refuses a file pyembroidery would
+accept (no ASCII-zero filler, records that run out before an end record), the
+reader says so in its own documentation.
+
+pyembroidery 1.5.1 itself is the oracle the reader and writer are tested
+against.
+
+MIT License
+
+Copyright (c) 2018
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

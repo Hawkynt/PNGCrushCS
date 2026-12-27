@@ -1,0 +1,20 @@
+DAT fixtures and where they came from
+=====================================
+
+Both files are built by generate.py beside this file with pyembroidery 1.5.1
+(https://github.com/EmbroidePy/pyembroidery, MIT); the script's docstring says how. No
+Barudan or Sunstar DAT with a known licence and a readable stitch block is public, and no
+program writes either variant.
+
+barudan.dat
+  pyembroidery's U01Writer records for a design without thread changes, from offset 0.
+
+sunstar.dat
+  A 256-byte zero header and records encoded from the layout pyembroidery's DatReader reads.
+
+<name>.stitches.txt
+  What pyembroidery's DatReader read from <name>.dat: one "x,y,COMMAND" line per entry, Y
+  pointing down. EmbroideryDatTests holds EmbroideryDatReader to these line for line.
+
+<name>.pes
+  pyembroidery's PesWriter output for the pattern it read from <name>.dat.

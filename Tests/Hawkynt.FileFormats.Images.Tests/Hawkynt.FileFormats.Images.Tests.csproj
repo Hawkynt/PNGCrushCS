@@ -438,6 +438,27 @@
     </None>
   </ItemGroup>
 
+  <!-- U01, DAT, SEW and XXX stitch files: real samples, files pyembroidery wrote, what pyembroidery
+       read from each, and the PES it converted each to. See each Fixtures\PROVENANCE.txt. -->
+  <ItemGroup>
+    <None Include="Formats\U01\Fixtures\*" Exclude="Formats\U01\Fixtures\*.py">
+      <Link>Fixtures\U01\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Formats\EmbroideryDat\Fixtures\*" Exclude="Formats\EmbroideryDat\Fixtures\*.py">
+      <Link>Fixtures\EmbroideryDat\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Formats\Sew\Fixtures\*" Exclude="Formats\Sew\Fixtures\*.py">
+      <Link>Fixtures\Sew\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Formats\Xxx\Fixtures\*" Exclude="Formats\Xxx\Fixtures\*.py">
+      <Link>Fixtures\Xxx\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- OpenType/CFF fonts built with fontTools, what fontTools reads out of them, and the script that
        draws a font's glyph sheet through fontTools for the writer oracle. See
        Formats\OpenTypeCff\Fixtures\PROVENANCE.txt. -->
