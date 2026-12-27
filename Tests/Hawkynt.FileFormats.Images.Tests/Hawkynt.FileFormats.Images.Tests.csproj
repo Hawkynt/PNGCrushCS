@@ -527,4 +527,12 @@
     </None>
   </ItemGroup>
 
+  <!-- TkImg RAW: TkImg's own test images and made-up ones, with what TkImg decodes from each. -->
+  <ItemGroup>
+    <None Include="Formats\TkImgRaw\Fixtures\*.*" Exclude="Formats\TkImgRaw\Fixtures\*.py;Formats\TkImgRaw\Fixtures\*.tcl">
+      <Link>TkImgRawFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
 </Project>

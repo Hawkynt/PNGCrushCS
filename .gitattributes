@@ -82,3 +82,6 @@ Tests/Hawkynt.FileFormats.Images.Tests/Formats/WindowsFont/Fixtures/* binary
 # FreeSurfer volumes; a changed byte breaks them.
 *.mgh binary
 *.mgz binary
+
+# TkImg RAW fixtures open with seven text lines; a checkout that converts line endings would shift the samples.
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/TkImgRaw/Fixtures/*.raw binary
