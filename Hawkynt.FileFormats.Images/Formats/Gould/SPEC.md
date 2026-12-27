@@ -64,4 +64,6 @@ is written back with its own header records.
 
 ## Detection
 
-There is no signature; the extension decides.
+There is no signature; the extension decides, where the header is valid and the file holds what it
+states. It is asked before any signature, because a small picture's header reads like another
+format's: 1 line of 1 byte opens like an icon.

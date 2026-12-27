@@ -71,6 +71,24 @@ public sealed class GouldFile
     return new((int)bytes, (int)lines, Math.Max(records, 1));
   }
 
+  /// <summary>Whether a file is named as a Gould file and holds what its header states.</summary>
+  /// <remarks>The header has no signature, and a small picture's reads like that of other formats: 1 line of 1 byte is an icon's.</remarks>
+  public static bool IsNamed(FileInfo file) {
+    ArgumentNullException.ThrowIfNull(file);
+    if (!file.Exists || file.Length < RecordSize || !file.Extension.Equals(".gould", StringComparison.OrdinalIgnoreCase))
+      return false;
+
+    Span<byte> header = stackalloc byte[RecordSize];
+    using var stream = file.OpenRead();
+    stream.ReadExactly(header);
+    try {
+      var fields = _Parse(header);
+      return (long)fields.Records * RecordSize + (long)fields.Width * fields.Height <= file.Length;
+    } catch (InvalidDataException) {
+      return false;
+    }
+  }
+
   public static GouldFile FromFile(FileInfo file) {
     ArgumentNullException.ThrowIfNull(file);
     if (!file.Exists)
