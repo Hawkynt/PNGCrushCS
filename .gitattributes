@@ -114,3 +114,6 @@ Tests/Hawkynt.FileFormats.Images.Tests/Formats/Hips/Fixtures/*.hips2 binary
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/Vista/Fixtures/*.v binary
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/Vista/Fixtures/*.vp binary
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/Kontron/Fixtures/*.img binary
+
+# TkImg RAW fixtures open with seven text lines; a checkout that converts line endings would shift the samples.
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/TkImgRaw/Fixtures/*.raw binary

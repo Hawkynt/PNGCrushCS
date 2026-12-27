@@ -615,4 +615,44 @@
     </None>
   </ItemGroup>
 
+  <!-- TkImg RAW: TkImg's own test images and made-up ones, with what TkImg decodes from each. -->
+  <ItemGroup>
+    <None Include="Formats\TkImgRaw\Fixtures\*.*" Exclude="Formats\TkImgRaw\Fixtures\*.py;Formats\TkImgRaw\Fixtures\*.tcl">
+      <Link>TkImgRawFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- MetaMorph stacks laid out byte by byte and written here, with what tifffile and Bio-Formats read from each. -->
+  <ItemGroup>
+    <None Include="Formats\MetaMorphStk\Fixtures\*.*" Exclude="Formats\MetaMorphStk\Fixtures\*.py">
+      <Link>MetaMorphStkFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- WinMiPS / IRIS pictures laid out byte by byte and written here, with what NConvert shows of each. -->
+  <ItemGroup>
+    <None Include="Formats\WinMips\Fixtures\*.*" Exclude="Formats\WinMips\Fixtures\*.py;Formats\WinMips\Fixtures\*.sh">
+      <Link>WinMipsFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- NASA raster metafiles laid out opcode by opcode from NASA-TM-102588, with the pixels each must hold. -->
+  <ItemGroup>
+    <None Include="Formats\NasaRasterMetafile\Fixtures\*.*" Exclude="Formats\NasaRasterMetafile\Fixtures\*.py">
+      <Link>NasaRasterMetafileFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- Openlab LIFF files written and laid out here, with what Bio-Formats read from each. -->
+  <ItemGroup>
+    <None Include="Formats\Liff\Fixtures\*.*" Exclude="Formats\Liff\Fixtures\*.py">
+      <Link>LiffFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
 </Project>

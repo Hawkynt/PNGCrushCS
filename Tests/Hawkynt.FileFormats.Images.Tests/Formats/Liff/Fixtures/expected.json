@@ -1,0 +1,100 @@
+{
+ "laid-out-padded-rows.liff": [
+  {
+   "imageCount": 1,
+   "width": 10,
+   "height": 2,
+   "pixelType": "uint16",
+   "rgb": "false (1)",
+   "sha256": "3560b9a51ad0f4e7fcc85be37f15f14c3e565805ab83059de2b031084d4d640c"
+  }
+ ],
+ "laid-out-xrgb.liff": [
+  {
+   "imageCount": 1,
+   "width": 32,
+   "height": 8,
+   "pixelType": "uint8",
+   "rgb": "true (3)",
+   "sha256": "936d554347ce182b4ce0201026619af0018b843450ac452a6641f74005aaf6be"
+  }
+ ],
+ "written-grey16-stack.liff": [
+  {
+   "imageCount": 3,
+   "width": 6,
+   "height": 4,
+   "pixelType": "uint16",
+   "rgb": "false (1)",
+   "sha256": "f3a4b9763ab969ce20555c8ed540ec78b0468f4c59f35cddb08271888dd16001"
+  }
+ ],
+ "written-grey8.liff": [
+  {
+   "imageCount": 1,
+   "width": 7,
+   "height": 5,
+   "pixelType": "uint8",
+   "rgb": "false (1)",
+   "sha256": "63f1000dbb89edc7cc4c507ae26bfe4919fa9b721bea0102fe65d4dcc291ef9d"
+  }
+ ],
+ "written-indexed.liff": [
+  {
+   "imageCount": 1,
+   "width": 6,
+   "height": 3,
+   "pixelType": "uint8",
+   "rgb": "false (1)",
+   "sha256": "2b20a2762111c49b971dfdb0890b70c80361b55cf247193af263dcc4714611f6"
+  }
+ ],
+ "written-mixed.liff": [
+  {
+   "imageCount": 2,
+   "width": 4,
+   "height": 4,
+   "pixelType": "uint8",
+   "rgb": "false (1)",
+   "sha256": "cf132f70e4789a270c4cd2fbe11496299099c3e254ccbd394ce45024ad5ac35f"
+  },
+  {
+   "imageCount": 1,
+   "width": 4,
+   "height": 4,
+   "pixelType": "uint8",
+   "rgb": "true (3)",
+   "sha256": "c8270d8b1309e2f09e1a93aa16ed413c45a60a345ec54ca319d9df40d948aea4"
+  }
+ ],
+ "written-rgb.liff": [
+  {
+   "imageCount": 1,
+   "width": 5,
+   "height": 3,
+   "pixelType": "uint8",
+   "rgb": "true (3)",
+   "sha256": "1ec508ef6f1257acfd5f5edfa10189bf3a232efb46c3bf3a91d061726d269268"
+  }
+ ],
+ "written-v2-indexed.liff": [
+  {
+   "imageCount": 1,
+   "width": 24,
+   "height": 16,
+   "pixelType": "uint8",
+   "rgb": "false (1)",
+   "sha256": "b17ef16f34450ab4c0d1960cfa3476f2b2766c945c2100f696a17b13732dd2f6"
+  }
+ ],
+ "written-v2-rgb.liff": [
+  {
+   "imageCount": 1,
+   "width": 24,
+   "height": 16,
+   "pixelType": "uint8",
+   "rgb": "true (3)",
+   "sha256": "593534ba95d94b308f081ff53ef3b8bf63cbcc91dae8aee14628d3dfe04fdfa0"
+  }
+ ]
+}
