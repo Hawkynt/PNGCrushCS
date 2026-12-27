@@ -62,3 +62,7 @@ Tests/Hawkynt.FileFormats.Images.Tests/Formats/Dst/Fixtures/*.pes binary
 *.hgt.gz binary
 *.hgt.zip binary
 *.raw.zip binary
+
+# FreeSurfer volumes; a changed byte breaks them.
+*.mgh binary
+*.mgz binary
