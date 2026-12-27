@@ -13,4 +13,5 @@ public enum CameraRawManufacturer {
   Samsung = 8,
   Generic = 9,
   Kodak = 10,
+  PhaseOne = 11,
 }
