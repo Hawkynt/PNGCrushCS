@@ -4,6 +4,16 @@ using FileFormat.Core;
 
 namespace FileFormat.Embroidery;
 
+/// <summary>How a stitch list moves from one thread to the next.</summary>
+internal enum EmbroideryThreadChange {
+
+  /// <summary>A <see cref="EmbroideryCommand.ColorChange"/> between blocks.</summary>
+  ColorChange,
+
+  /// <summary>A <see cref="EmbroideryCommand.NeedleSet"/> in front of every block, block <c>n</c> on needle <c>n + 1</c>.</summary>
+  NeedleSet,
+}
+
 /// <summary>Turns a raster into the simple, deterministic stitch plan every embroidery writer here uses.</summary>
 /// <remarks>
 /// The PES writer's rule: transparent pixels are skipped, partly transparent ones are composited
@@ -53,6 +63,60 @@ internal static class EmbroideryDigitizer {
       stitches.Add(new(this.Width - 1, this.Height - 1, EmbroideryCommand.End));
       return stitches;
     }
+
+    /// <summary>
+    /// The plan as a stitch list for the pyembroidery-encoder drawing rule
+    /// (<see cref="EmbroideryRendering.CutAfterBreak"/>): each block opens with its thread change, and
+    /// its first run with a needle-down stitch where it starts, since the first stitch after a thread
+    /// change only puts the needle down.
+    /// </summary>
+    public List<EmbroideryStitch> ToNeedlePath(EmbroideryThreadChange threadChange) {
+      var stitches = new List<EmbroideryStitch>();
+      for (var block = 0; block < this.Blocks.Count; ++block) {
+        var at = stitches.Count == 0 ? new EmbroideryStitch(0, 0, EmbroideryCommand.Jump) : stitches[^1];
+        if (threadChange == EmbroideryThreadChange.NeedleSet)
+          stitches.Add(new(at.X, at.Y, EmbroideryCommand.NeedleSet, block + 1));
+        else if (block != 0)
+          stitches.Add(at with { Command = EmbroideryCommand.ColorChange, Needle = 0 });
+
+        // A one-pixel run becomes a zero-length stitch: the renderer and a machine both mark it.
+        var first = true;
+        foreach (var (start, end, y) in this.Blocks[block].Runs) {
+          stitches.Add(new(start, y, EmbroideryCommand.Jump));
+          if (first && end != start)
+            stitches.Add(new(start, y, EmbroideryCommand.Stitch));
+          stitches.Add(new(end, y, EmbroideryCommand.Stitch));
+          first = false;
+        }
+      }
+
+      stitches.Add(new(this.Width - 1, this.Height - 1, EmbroideryCommand.Jump));
+      stitches.Add(new(this.Width - 1, this.Height - 1, EmbroideryCommand.End));
+      return stitches;
+    }
+
+    /// <summary>One thread per block, in block order.</summary>
+    public EmbroideryThread[] Threads() {
+      var threads = new EmbroideryThread[this.Blocks.Count];
+      for (var i = 0; i < threads.Length; ++i)
+        threads[i] = new(this.Blocks[i].Color);
+      return threads;
+    }
+  }
+
+  /// <summary>The 65 named Brother chart threads, the chart pictures with too many colours are mapped to by default.</summary>
+  public static IReadOnlyList<int> BrotherChart { get; } = FileFormat.Pes.PesThreadChart.Colors[..EmbroideryCanvas.BrotherNamedThreadCount];
+
+  /// <summary>
+  /// Digitizes <paramref name="image"/> for a format drawn by the pyembroidery-encoder rule: colours
+  /// exact up to <paramref name="maximumThreads"/>, otherwise the Brother chart, then folded.
+  /// </summary>
+  public static (List<EmbroideryStitch> Stitches, EmbroideryThread[] Threads) ToNeedlePath(
+    RawImage image, int maximumThreads, int maximumDimension, EmbroideryThreadChange threadChange, string formatName) {
+    ArgumentNullException.ThrowIfNull(image);
+    ArgumentOutOfRangeException.ThrowIfLessThan(maximumThreads, 1);
+    var plan = Digitize(image, formatName, maximumDimension, maximumThreads, BrotherChart, maximumThreads);
+    return (plan.ToNeedlePath(threadChange), plan.Threads());
   }
 
   /// <summary>Plans the stitches for <paramref name="image"/>.</summary>

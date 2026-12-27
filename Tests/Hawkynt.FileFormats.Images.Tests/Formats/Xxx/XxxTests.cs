@@ -3,8 +3,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using FileFormat.Core;
-using FileFormat.MachineEmbroidery;
-using FileFormat.MachineEmbroidery.Tests;
+using FileFormat.Embroidery;
+using FileFormat.Embroidery.Tests;
 using Hawkynt.FileFormats.Images;
 
 namespace FileFormat.Xxx.Tests;

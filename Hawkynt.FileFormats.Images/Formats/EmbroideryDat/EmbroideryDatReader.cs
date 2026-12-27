@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using FileFormat.Core;
-using FileFormat.MachineEmbroidery;
+using FileFormat.Embroidery;
 using FileFormat.U01;
 
 namespace FileFormat.EmbroideryDat;
@@ -55,7 +55,7 @@ public static class EmbroideryDatReader {
       var stitches = U01Reader.ReadRecords(data, out var ended, requireHighBit: true);
       if (!ended)
         barudanProblem = "its records are truncated: they run out before an end record";
-      else if (!EmbroideryRenderer.Sews(stitches))
+      else if (!EmbroideryCanvas.Sews(stitches))
         barudanProblem = "it carries no stitches";
       else {
         file = new EmbroideryDatFile { Variant = EmbroideryDatVariant.Barudan, Stitches = stitches };
@@ -173,7 +173,7 @@ public static class EmbroideryDatReader {
       return "its records are truncated: they run out before an end record";
 
     Add(EmbroideryCommand.End, 0, 0);
-    if (!EmbroideryRenderer.Sews(stitches))
+    if (!EmbroideryCanvas.Sews(stitches))
       return "it carries no stitches";
 
     result = stitches;

@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using FileFormat.Core;
-using FileFormat.MachineEmbroidery;
+using FileFormat.Embroidery;
 
 namespace FileFormat.Xxx;
 
@@ -51,18 +51,18 @@ public sealed class XxxFile :
       return null;
     }
 
-    var (minX, minY, maxX, maxY) = EmbroideryRenderer.Bounds(file.Stitches);
+    var (minX, minY, maxX, maxY) = EmbroideryCanvas.Frame(file.Stitches);
     return new((int)Math.Min(int.MaxValue, (long)maxX - minX + 1), (int)Math.Min(int.MaxValue, (long)maxY - minY + 1), 24, "Rgb24", "None");
   }
 
   public static RawImage ToRawImage(XxxFile file) {
     ArgumentNullException.ThrowIfNull(file);
-    return EmbroideryRenderer.Render(file.Stitches, file.Threads, "XXX");
+    return EmbroideryCanvas.Render(file.Stitches, file.Threads, "XXX", EmbroideryRendering.PyEmbroideryEncoder);
   }
 
   /// <summary>Digitizes a picture; up to <see cref="PaletteSize"/> colours are kept exactly.</summary>
   public static XxxFile FromRawImage(RawImage image) {
-    var (stitches, threads) = EmbroideryRasterDigitizer.FromRawImage(image, PaletteSize, short.MaxValue, EmbroideryThreadChange.ColorChange, "XXX");
+    var (stitches, threads) = EmbroideryDigitizer.ToNeedlePath(image, PaletteSize, short.MaxValue, EmbroideryThreadChange.ColorChange, "XXX");
     return new() { Stitches = stitches, Threads = threads };
   }
 

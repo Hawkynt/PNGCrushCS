@@ -2,7 +2,7 @@ using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
-using FileFormat.MachineEmbroidery;
+using FileFormat.Embroidery;
 
 namespace FileFormat.U01;
 
@@ -22,7 +22,7 @@ public static class U01Writer {
   public static byte[] ToBytes(U01File file) {
     ArgumentNullException.ThrowIfNull(file);
     var stitches = file.Stitches;
-    if (!EmbroideryRenderer.Sews(stitches))
+    if (!EmbroideryCanvas.Sews(stitches))
       throw new ArgumentException("U01 design carries no stitches.", nameof(file));
 
     using var records = new MemoryStream();
@@ -65,7 +65,7 @@ public static class U01Writer {
     }
 
     foreach (var entry in stitches) {
-      var stitch = (X: EmbroideryRenderer.Unit(entry.X), Y: EmbroideryRenderer.Unit(entry.Y), entry.Command, entry.Needle);
+      var stitch = (X: EmbroideryCanvas.Round(entry.X), Y: EmbroideryCanvas.Round(entry.Y), entry.Command, entry.Needle);
       if (stitch.Command != EmbroideryCommand.End) {
         minX = Math.Min(minX, stitch.X);
         minY = Math.Min(minY, stitch.Y);

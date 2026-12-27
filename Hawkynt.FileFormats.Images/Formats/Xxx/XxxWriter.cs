@@ -1,7 +1,7 @@
 using System;
 using System.Buffers.Binary;
 using System.IO;
-using FileFormat.MachineEmbroidery;
+using FileFormat.Embroidery;
 
 namespace FileFormat.Xxx;
 
@@ -19,7 +19,7 @@ public static class XxxWriter {
 
   public static byte[] ToBytes(XxxFile file) {
     ArgumentNullException.ThrowIfNull(file);
-    if (!EmbroideryRenderer.Sews(file.Stitches))
+    if (!EmbroideryCanvas.Sews(file.Stitches))
       throw new ArgumentException("XXX design carries no stitches.", nameof(file));
 
     using var body = new MemoryStream();
@@ -55,7 +55,7 @@ public static class XxxWriter {
     }
 
     foreach (var entry in file.Stitches) {
-      var stitch = (X: EmbroideryRenderer.Unit(entry.X), Y: EmbroideryRenderer.Unit(entry.Y), entry.Command);
+      var stitch = (X: EmbroideryCanvas.Round(entry.X), Y: EmbroideryCanvas.Round(entry.Y), entry.Command);
       if (!started) {
         (minX, minY, maxX, maxY) = (stitch.X, stitch.Y, stitch.X, stitch.Y);
         started = true;

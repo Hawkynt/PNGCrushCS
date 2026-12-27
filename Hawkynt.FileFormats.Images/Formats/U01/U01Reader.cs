@@ -3,7 +3,7 @@ using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
 using FileFormat.Core;
-using FileFormat.MachineEmbroidery;
+using FileFormat.Embroidery;
 
 namespace FileFormat.U01;
 
@@ -44,7 +44,7 @@ public static class U01Reader {
     var stitches = ReadRecords(data[U01File.HeaderSize..], out var ended);
     if (!ended)
       throw new InvalidDataException("U01 records are truncated: they run out before an end record.");
-    if (!EmbroideryRenderer.Sews(stitches))
+    if (!EmbroideryCanvas.Sews(stitches))
       throw new InvalidDataException("U01 carries no stitches.");
 
     var header = data[U01File.FillerSize..U01File.HeaderSize];

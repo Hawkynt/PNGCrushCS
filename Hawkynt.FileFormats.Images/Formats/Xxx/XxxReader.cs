@@ -3,7 +3,7 @@ using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
 using FileFormat.Core;
-using FileFormat.MachineEmbroidery;
+using FileFormat.Embroidery;
 
 namespace FileFormat.Xxx;
 
@@ -37,7 +37,7 @@ public static class XxxReader {
 
     var colorCount = BinaryPrimitives.ReadUInt16LittleEndian(data[0x27..]);
     var stitches = _ReadStitches(data, out var at);
-    if (!EmbroideryRenderer.Sews(stitches))
+    if (!EmbroideryCanvas.Sews(stitches))
       throw new InvalidDataException("XXX carries no stitches.");
 
     // pyembroidery skips two bytes after the end escape, then reads big-endian 0x00RRGGBB entries

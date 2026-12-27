@@ -1,4 +1,4 @@
-using FileFormat.MachineEmbroidery;
+using FileFormat.Embroidery;
 
 namespace FileFormat.Sew;
 

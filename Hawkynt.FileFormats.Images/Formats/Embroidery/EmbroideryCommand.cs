@@ -30,4 +30,13 @@ public enum EmbroideryCommand {
 
   /// <summary>Drop a sequin here.</summary>
   SequinEject = 7,
+
+  /// <summary>Switch to the needle <see cref="EmbroideryStitch.Needle"/> names, on a multi-needle machine.</summary>
+  NeedleSet = 9,
+
+  /// <summary>Sew the following stitches slowly.</summary>
+  Slow = 11,
+
+  /// <summary>Sew the following stitches at full speed.</summary>
+  Fast = 12,
 }

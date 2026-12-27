@@ -3,7 +3,7 @@ using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
 using FileFormat.Core;
-using FileFormat.MachineEmbroidery;
+using FileFormat.Embroidery;
 
 namespace FileFormat.Sew;
 
@@ -48,7 +48,7 @@ public static class SewReader {
     }
 
     var stitches = ReadRecords(data[SewFile.StitchOffset..]);
-    if (!EmbroideryRenderer.Sews(stitches))
+    if (!EmbroideryCanvas.Sews(stitches))
       throw new InvalidDataException("SEW carries no stitches.");
 
     return new SewFile { Stitches = stitches, ThreadIndices = indices, Threads = threads };
@@ -78,7 +78,7 @@ public static class SewReader {
       return false;
 
     try {
-      return EmbroideryRenderer.Sews(FromSpan(data).Stitches);
+      return EmbroideryCanvas.Sews(FromSpan(data).Stitches);
     } catch (InvalidDataException) {
       return false;
     }

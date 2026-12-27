@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using FileFormat.Core;
-using FileFormat.MachineEmbroidery;
+using FileFormat.Embroidery;
 
 namespace FileFormat.U01;
 
@@ -71,10 +71,10 @@ public sealed class U01File :
 
     try {
       var stitches = U01Reader.ReadRecords(header[HeaderSize..], out _);
-      if (!EmbroideryRenderer.Sews(stitches))
+      if (!EmbroideryCanvas.Sews(stitches))
         return null;
 
-      var (minX, minY, maxX, maxY) = EmbroideryRenderer.Bounds(stitches);
+      var (minX, minY, maxX, maxY) = EmbroideryCanvas.Frame(stitches);
       return new((int)Math.Min(int.MaxValue, (long)maxX - minX + 1), (int)Math.Min(int.MaxValue, (long)maxY - minY + 1), 24, "Rgb24", "None");
     } catch (System.IO.InvalidDataException) {
       return null;
@@ -83,13 +83,13 @@ public sealed class U01File :
 
   public static RawImage ToRawImage(U01File file) {
     ArgumentNullException.ThrowIfNull(file);
-    return EmbroideryRenderer.Render(file.Stitches, [], "U01");
+    return EmbroideryCanvas.Render(file.Stitches, [], "U01", EmbroideryRendering.PyEmbroideryEncoder);
   }
 
   /// <summary>Digitizes a picture: up to fifteen colours, one needle each, nearest-thread folding beyond.</summary>
   /// <remarks>The format stores needles, not colours, so what comes back is the picture's shapes in the needle palette.</remarks>
   public static U01File FromRawImage(RawImage image) {
-    var (stitches, _) = EmbroideryRasterDigitizer.FromRawImage(image, MaximumNeedle, short.MaxValue, EmbroideryThreadChange.NeedleSet, "U01");
+    var (stitches, _) = EmbroideryDigitizer.ToNeedlePath(image, MaximumNeedle, short.MaxValue, EmbroideryThreadChange.NeedleSet, "U01");
     return new() { Stitches = stitches };
   }
 

@@ -4,7 +4,7 @@ using System.Linq;
 using System.Text;
 using FileFormat.Bmp;
 using FileFormat.Core;
-using FileFormat.MachineEmbroidery.Tests;
+using FileFormat.Embroidery.Tests;
 using FileFormat.Fpx;
 using Hawkynt.FileFormats.Images;
 

@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using FileFormat.Core;
-using FileFormat.MachineEmbroidery;
+using FileFormat.Embroidery;
 
 namespace FileFormat.EmbroideryDat;
 
@@ -38,12 +38,12 @@ public sealed class EmbroideryDatFile :
     if (!EmbroideryDatReader.TryRead(header, out var file, out _))
       return null;
 
-    var (minX, minY, maxX, maxY) = EmbroideryRenderer.Bounds(file!.Stitches);
+    var (minX, minY, maxX, maxY) = EmbroideryCanvas.Frame(file!.Stitches);
     return new((int)Math.Min(int.MaxValue, (long)maxX - minX + 1), (int)Math.Min(int.MaxValue, (long)maxY - minY + 1), 24, "Rgb24", "None");
   }
 
   public static RawImage ToRawImage(EmbroideryDatFile file) {
     ArgumentNullException.ThrowIfNull(file);
-    return EmbroideryRenderer.Render(file.Stitches, [], "DAT");
+    return EmbroideryCanvas.Render(file.Stitches, [], "DAT", EmbroideryRendering.PyEmbroideryEncoder);
   }
 }

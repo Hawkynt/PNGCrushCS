@@ -10,7 +10,7 @@ using FileFormat.Jpeg;
 using FileFormat.Pes;
 using FileFormat.Png;
 
-namespace FileFormat.MachineEmbroidery.Tests;
+namespace FileFormat.Embroidery.Tests;
 
 /// <summary>What the stitch-format tests share: pyembroidery's names, its live reading, and pictures.</summary>
 internal static class EmbroideryTestSupport {
@@ -69,6 +69,8 @@ internal static class EmbroideryTestSupport {
   /// <summary>pyembroidery's reading of a file, or the test ignored where pyembroidery is not installed.</summary>
   public static List<string> PyEmbroideryRead(string path) {
     var python = Environment.GetEnvironmentVariable("PYEMBROIDERY_PYTHON");
+    if (string.IsNullOrEmpty(python))
+      python = Environment.GetEnvironmentVariable("PYTHON");
     if (string.IsNullOrEmpty(python))
       python = OperatingSystem.IsWindows() ? "python" : "python3";
 
