@@ -93,15 +93,16 @@ internal static class PecSection {
       }
 
       var flags = 0;
-      var dx = _ReadAxis(data, ref at, end, ref flags, formatName);
-      var dy = _ReadAxis(data, ref at, end, ref flags, formatName);
+      var dx = ReadAxis(data, ref at, end, ref flags, formatName);
+      var dy = ReadAxis(data, ref at, end, ref flags, formatName);
       records.Add(new(RecordKind.Move, dx, dy, (flags & 0x10) != 0, (flags & 0x20) != 0));
     }
 
     throw new InvalidDataException($"{formatName} stitch block has no end marker.");
   }
 
-  private static int _ReadAxis(ReadOnlySpan<byte> data, ref int at, int end, ref int flags, string formatName) {
+  /// <summary>Reads one axis value: seven bits signed, or twelve with the top bit set, whose bits 0x30 go to <paramref name="flags"/>.</summary>
+  internal static int ReadAxis(ReadOnlySpan<byte> data, ref int at, int end, ref int flags, string formatName) {
     if (at >= end)
       throw new InvalidDataException($"{formatName} stitch axis runs past the end of the stitch block.");
 

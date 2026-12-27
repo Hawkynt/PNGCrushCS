@@ -1,0 +1,33 @@
+Pfaff PCS / PCD / PCQ / PCM fixtures and where they came from
+=============================================================
+
+The samples are unmodified files from https://github.com/EmbroidePy/samples (MIT; licence
+below): exports of the same few designs by Embroidermodder (-me), Premier (-premier) and Wilcom
+(-wilcom).
+
+<sample>.stitches.txt
+  What pyembroidery 1.5.1 read from <sample>, written by generate.py beside this file, in the line
+  form described in Fixtures/Hus/PROVENANCE.txt. pyembroidery multiplies the files' sixths of a
+  millimetre by 5/3, so most coordinates have three decimals.
+
+MIT License
+
+Copyright (c) 2019 EmbroidePy
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
