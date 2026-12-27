@@ -68,6 +68,7 @@ internal static partial class VideoFormatRegistration {
         Codec: T.Codec,
         CreateEncoder: static stream => T.Create(stream)) {
         VerifiedBy = verifiedBy,
+        CodecId = T.CodecId,
       },
       static stream => T.Accepts(stream));
 }

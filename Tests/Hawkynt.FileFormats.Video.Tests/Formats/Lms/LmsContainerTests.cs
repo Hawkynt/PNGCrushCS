@@ -10,7 +10,8 @@ namespace Hawkynt.FileFormats.Video.Tests.Formats.Lms;
 public sealed class LmsContainerTests {
 
   private const int _GROUP = 122880;
-  private const int _VIDEO_START = 24576;
+  private const int _VIDEO_START = 0;
+  private const int _AUDIO_START = 98304;
   private const int _FRAME = 8192;
 
   [Test]
@@ -27,10 +28,15 @@ public sealed class LmsContainerTests {
       Assert.That(streams[0].FrameRate.IsKnown, Is.False);
       Assert.That(streams[1].Channels, Is.EqualTo(2));
       Assert.That(packets.Length, Is.EqualTo(26));
-      Assert.That(packets[0].StreamIndex, Is.EqualTo(1));
-      Assert.That(packets[0].Data.ToArray(), Is.EqualTo(bytes[2048..10868].Concat(bytes[14336..23156]).ToArray()));
-      Assert.That(packets[1].Data.ToArray(), Is.EqualTo(bytes[_VIDEO_START..(_VIDEO_START + _FRAME)]));
+      Assert.That(packets[12].StreamIndex, Is.EqualTo(1));
+      Assert.That(packets[12].PresentationTimestamp, Is.EqualTo(0));
+      Assert.That(packets[12].Data.ToArray(), Is.EqualTo(bytes[(_AUDIO_START + 2048)..(_AUDIO_START + 10868)]
+        .Concat(bytes[(_AUDIO_START + 14336)..(_AUDIO_START + 23156)]).ToArray()));
+      Assert.That(packets[0].Data.ToArray(), Is.EqualTo(bytes[_VIDEO_START..(_VIDEO_START + _FRAME)]));
+      Assert.That(packets[13].StreamIndex, Is.EqualTo(0));
       Assert.That(packets[13].PresentationTimestamp, Is.EqualTo(12));
+      Assert.That(packets[25].StreamIndex, Is.EqualTo(1));
+      Assert.That(packets[25].PresentationTimestamp, Is.EqualTo(12));
       Assert.That(packets.Where(p => p.StreamIndex == 0).All(p => p.IsKeyFrame), Is.True);
       Assert.That(VideoIO.Mux<LmsWriter>(streams, packets), Is.EqualTo(bytes));
     });
@@ -38,7 +44,7 @@ public sealed class LmsContainerTests {
 
   [Test]
   public void GivenTruncatedFrameWhenWalkedThenCompleteFramesPrecedeTheError() {
-    var container = LmsContainer.FromBytes(new byte[_GROUP + _VIDEO_START + _FRAME + 1]);
+    var container = LmsContainer.FromBytes(new byte[_GROUP + _FRAME + 1]);
     using var packets = LmsContainer.ReadPackets(container, 0).GetEnumerator();
     for (var i = 0; i < 13; ++i) {
       Assert.That(packets.MoveNext(), Is.True);
@@ -83,5 +89,6 @@ public sealed class LmsContainerTests {
     var packets = LmsContainer.ReadPackets(container).ToArray();
     Assert.Throws<InvalidDataException>(() => VideoIO.Mux<LmsWriter>(streams, packets.Take(12)));
     Assert.Throws<InvalidDataException>(() => VideoIO.Mux<LmsWriter>(streams, packets.Skip(1)));
+    Assert.Throws<InvalidDataException>(() => VideoIO.Mux<LmsWriter>(streams, packets.Skip(12).Concat(packets.Take(12))));
   }
 }

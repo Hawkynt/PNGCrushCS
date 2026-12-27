@@ -437,9 +437,6 @@ public sealed class HdsProfileLiveDrmTests {
   [Category("Unit")]
   public void Drm_DecryptsAnnexFTagsWithKnownKey() {
     var fragment = _Box("mdat", _EncryptedTags());
-    Assert.Throws<NotSupportedException>(() => HdsContainer.ReconstructFlv(fragment));
-    Assert.Throws<NotSupportedException>(() => HdsContainer.ReadPackets(HdsContainer.FromBytes(fragment)).ToArray());
-
     var container = HdsContainer.FromBytes(fragment, _KEY);
     var streams = HdsContainer.Streams(container);
     var packets = HdsContainer.ReadPackets(container).ToArray();
@@ -461,6 +458,260 @@ public sealed class HdsProfileLiveDrmTests {
     Assert.Throws<InvalidDataException>(() => HdsContainer.ReconstructFlv(truncated, _KEY));
   }
 
+  /// <summary>
+  /// Without a key the filtered tags are demuxed as they are: the clear Audio/VideoTagHeader gives the
+  /// codec and timing, the packet is the encryption header, parameters and ciphertext, and the stream
+  /// is marked encrypted so that no decoder is offered it. The reconstructed FLV keeps the tags byte
+  /// for byte, which is what yt-dlp writes with --allow-unplayable-formats.
+  /// </summary>
+  [Test]
+  [Category("Unit")]
+  public void Drm_WithoutKeyFilteredTagsAreOpaquePackets() {
+    var tags = _EncryptedTags();
+    var fragment = _Box("mdat", tags);
+    Assert.That(HdsContainer.ReconstructFlv(fragment)[13..], Is.EqualTo(tags));
+
+    var container = HdsContainer.FromBytes(fragment);
+    var streams = HdsContainer.Streams(container);
+    var video = streams.Single(s => s.Kind == MediaStreamKind.Video);
+    var audio = streams.Single(s => s.Kind == MediaStreamKind.Audio);
+    var packets = HdsContainer.ReadPackets(container).ToArray();
+    Assert.Multiple(() => {
+      Assert.That(video.Codec, Is.EqualTo(CodecTag.FromCharacters("FLV1")));
+      Assert.That(video.CodecId, Is.EqualTo("encrypted:FLV1"));
+      Assert.That(audio.CodecId, Does.StartWith("encrypted:"));
+      Assert.That(packets.Single(p => p.StreamIndex == video.Index).Data.ToArray(), Is.EqualTo(tags[12..(tags[3] + 11)]));
+      // The AAC header (SoundFormat byte and AACPacketType) stays clear; the rest is the filter's.
+      var first = tags[(tags[3] + 15)..];
+      Assert.That(packets.Where(p => p.StreamIndex == audio.Index).Select(p => p.Data.Length).First(), Is.EqualTo(first[3] - 2));
+      Assert.That(packets.Where(p => p.StreamIndex == audio.Index).Select(p => p.DecodeTimestamp), Is.EqualTo(new long[] { 0, 23 }));
+    });
+  }
+
+  /// <summary>
+  /// Tag types the specification does not define (Akamai's 10 and 11 carry its own encrypted
+  /// streams) are kept byte for byte in the reconstructed FLV, as yt-dlp keeps them, and skipped by
+  /// the demux, as FFmpeg's FLV demuxer skips them.
+  /// </summary>
+  [TestCase(10)]
+  [TestCase(11)]
+  [Category("Unit")]
+  public void AkamaiTagTypesPassThroughAndAreSkippedByTheDemux(int type) {
+    byte[] tags = [.. _Tag(9, 0, [0x12, 1, 2, 3]), .. _Tag(type, 0, [0xAA, 0xBB, 0xCC]), .. _Tag(9, 40, [0x22, 4, 5])];
+    var fragment = _Box("mdat", tags);
+    Assert.That(HdsContainer.ReconstructFlv(fragment)[13..], Is.EqualTo(tags));
+
+    var container = HdsContainer.FromBytes(fragment);
+    var packets = HdsContainer.ReadPackets(container).ToArray();
+    Assert.Multiple(() => {
+      Assert.That(HdsContainer.Streams(container).Select(s => s.Kind), Is.EqualTo(new[] { MediaStreamKind.Video }));
+      Assert.That(packets.Select(p => p.Data.ToArray()), Is.EqualTo(new[] { new byte[] { 1, 2, 3 }, [4, 5] }));
+    });
+  }
+
+  /// <summary>
+  /// F4M 3.0 license rotation: a drmAdditionalHeaderSet with headers from 0 s and 1 s. Each filtered
+  /// tag is decrypted with the key for the header in force at its timestamp. The second ciphertext
+  /// is OpenSSL 3 `openssl enc -aes-128-cbc -K 0f0e0d0c0b0a09080706050403020100 -iv 30..3f` of the
+  /// same video payload.
+  /// </summary>
+  [Test]
+  [Category("Unit")]
+  public void Drm_LicenseRotationChoosesTheKeyByStartTimestamp() {
+    var folder = Directory.CreateTempSubdirectory("hds-rotation");
+    try {
+      var second = Convert.FromHexString("0f0e0d0c0b0a09080706050403020100");
+      byte[] Encrypted(string iv, string body) => [0x12, 1, .. "Encryption\0"u8, 0, 0, 16, .. Convert.FromHexString(iv), .. Convert.FromHexString(body)];
+      var bootstrap = Convert.ToBase64String(Convert.FromHexString("0000006a61627374000000000000000100000003e800000000000007d000000000000000000000000000010000001961737274000000000000000001000000010000000101000000256166727400000000000003e80000000001000000010000000000000000000007d0"));
+      File.WriteAllBytes(Path.Combine(folder.FullName, "rotSeg1-Frag1"), _Box("mdat", [
+        .. _Tag(9 | 0x20, 0, Encrypted("101112131415161718191a1b1c1d1e1f", "2f70759d6bee5b495f6d591160c08522")),
+        .. _Tag(9 | 0x20, 1500, Encrypted("303132333435363738393a3b3c3d3e3f", "294d4f25f24828536c5874c4a169fd14")),
+      ]));
+      var manifest = new FileInfo(Path.Combine(folder.FullName, "rot.f4m"));
+      File.WriteAllText(manifest.FullName, $"""
+        <manifest xmlns="http://ns.adobe.com/f4m/2.0">
+          <drmAdditionalHeaderSet id="set">
+            <drmAdditionalHeader startTimestamp="1.0">AgAQfEFkZGl0aW9uYWxIZWFkZXIIAAAAAAAACQ==</drmAdditionalHeader>
+            <drmAdditionalHeader startTimestamp="0">AgAQfEFkZGl0aW9uYWxIZWFkZXIIAAAAAAAACQ==</drmAdditionalHeader>
+          </drmAdditionalHeaderSet>
+          <bootstrapInfo id="b" profile="named">{bootstrap}</bootstrapInfo>
+          <media url="rot" bootstrapInfoId="b" drmAdditionalHeaderSetId="set"/>
+        </manifest>
+        """);
+      var asked = new System.Collections.Generic.List<double?>();
+      var container = HdsContainer.FromFile(manifest, header => {
+        asked.Add(header!.StartTimestamp);
+        return header.StartTimestamp == 0 ? _KEY : second;
+      });
+      var packets = HdsContainer.ReadPackets(container).ToArray();
+      Assert.Multiple(() => {
+        Assert.That(packets.Select(p => p.Data.ToArray()), Is.EqualTo(new[] { _VIDEO_PLAIN, _VIDEO_PLAIN }));
+        Assert.That(asked, Is.EqualTo(new double?[] { 0, 1.0 }));
+        Assert.That(HdsContainer.DrmHeaders(container).Select(h => (h.SetId, h.StartTimestamp)), Is.EqualTo(new (string?, double?)[] { ("set", 0), ("set", 1.0) }));
+      });
+
+      // One key for everything fails on the second licence's tag.
+      Assert.Throws<InvalidDataException>(() => HdsContainer.ReadPackets(HdsContainer.FromFile(manifest, _KEY)).ToArray());
+      // A set header needs a start time or prefetch deadline (§11.8).
+      File.WriteAllText(manifest.FullName, File.ReadAllText(manifest.FullName).Replace(" startTimestamp=\"1.0\"", ""));
+      Assert.Throws<InvalidDataException>(() => HdsContainer.Streams(HdsContainer.FromFile(manifest)));
+    } finally {
+      folder.Delete(recursive: true);
+    }
+  }
+
+  /// <summary>
+  /// Packager layout: five fragments in segments of two. Each Seg&lt;N&gt;.f4f is ftyp, moov (the rtmp
+  /// hint track in FLV compatibility mode) and complete C.3 fragments; each Seg&lt;N&gt;.f4x is one afra of
+  /// global entries addressing the fragments' afra boxes. Both the index and a plain box scan find them.
+  /// </summary>
+  [Test]
+  [Category("Unit")]
+  public void Writer_SegmentFilesHoldTheFragmentsAndTheirIndex() {
+    var folder = Directory.CreateTempSubdirectory("hds-segments");
+    try {
+      var (manifest, packets) = _WriteFiveFragmentsInSegments(folder);
+      var names = folder.GetFiles().Select(f => f.Name).OrderBy(n => n, StringComparer.Ordinal).ToArray();
+      Assert.That(names, Is.EqualTo(new[] { "clip-stream0Seg1.f4f", "clip-stream0Seg1.f4x", "clip-stream0Seg2.f4f", "clip-stream0Seg2.f4x", "clip-stream0Seg3.f4f", "clip-stream0Seg3.f4x", "clip.f4m" }));
+      var segment = File.ReadAllBytes(Path.Combine(folder.FullName, "clip-stream0Seg2.f4f"));
+      var types = _TopLevel(segment).Select(b => b.Type).ToArray();
+      Assert.That(types, Is.EqualTo(new[] { "ftyp", "moov", "afra", "abst", "moof", "mdat", "afra", "abst", "moof", "mdat" }));
+      Assert.That(Encoding.ASCII.GetString(segment).Contains("rtmp") && Encoding.ASCII.GetString(segment).Contains("amhp"), "hint sample entry");
+
+      var index = File.ReadAllBytes(Path.Combine(folder.FullName, "clip-stream0Seg2.f4x"));
+      Assert.Multiple(() => {
+        Assert.That(_TopLevel(index).Select(b => b.Type), Is.EqualTo(new[] { "afra" }));
+        Assert.That(index[12] & 0x20, Is.Not.Zero, "global entries");
+        Assert.That(BinaryPrimitives.ReadUInt32BigEndian(index.AsSpan(17)), Is.Zero, "no local entries");
+        Assert.That(BinaryPrimitives.ReadUInt32BigEndian(index.AsSpan(21)), Is.EqualTo(2));
+        var boxes = _TopLevel(segment);
+        var afras = boxes.Where(b => b.Type == "afra").Select(b => (ulong)b.Offset).ToArray();
+        // Entries: time (8), segment (4), fragment (4), afra offset (8), offset from afra (8).
+        Assert.That(new[] { BinaryPrimitives.ReadUInt64BigEndian(index.AsSpan(25 + 16)), BinaryPrimitives.ReadUInt64BigEndian(index.AsSpan(25 + 32 + 16)) }, Is.EqualTo(afras));
+        Assert.That(new[] { BinaryPrimitives.ReadUInt32BigEndian(index.AsSpan(25 + 12)), BinaryPrimitives.ReadUInt32BigEndian(index.AsSpan(25 + 32 + 12)) }, Is.EqualTo(new uint[] { 3, 4 }));
+      });
+
+      var expected = packets.Select(p => (p.Data.Span[0], p.DecodeTimestamp)).ToArray();
+      Assert.That(HdsContainer.ReadPackets(HdsContainer.FromFile(manifest)).Select(p => (p.Data.Span[0], p.DecodeTimestamp)), Is.EqualTo(expected));
+      foreach (var file in folder.GetFiles("*.f4x"))
+        file.Delete();
+      Assert.That(HdsContainer.ReadPackets(HdsContainer.FromFile(manifest)).Select(p => (p.Data.Span[0], p.DecodeTimestamp)), Is.EqualTo(expected));
+      Assert.Throws<NotSupportedException>(() => HdsWriter.Create([_Video()], VideoMetadata.Empty, new HdsWriterOptions { FragmentsPerSegment = 2, WindowSize = 2 }));
+    } finally {
+      folder.Delete(recursive: true);
+    }
+  }
+
+  /// <summary>
+  /// Box syntax of a written segment checked by FFmpeg's ISO reader (ffprobe), and its fragments,
+  /// cut out at the offsets the .f4x gives as a server does, read by yt-dlp's native F4M downloader.
+  /// </summary>
+  [Test]
+  [Category("Oracle")]
+  public void Oracle_SegmentFileParsesInFfprobeAndItsIndexedFragmentsInYtDlp() {
+    FFmpegOracle.RequireAvailable();
+    var folder = Directory.CreateTempSubdirectory("hds-segments-oracle");
+    try {
+      var (manifest, packets) = _WriteFiveFragmentsInSegments(folder);
+      var probe = Path.Combine(Path.GetDirectoryName(FFmpegOracle.ExecutablePath!)!, OperatingSystem.IsWindows() ? "ffprobe.exe" : "ffprobe");
+      if (!File.Exists(probe))
+        Assert.Inconclusive("ffprobe is not beside ffmpeg.");
+      var start = new ProcessStartInfo(probe) { RedirectStandardError = true, RedirectStandardOutput = true, UseShellExecute = false };
+      foreach (var arg in new[] { "-v", "error", "-show_entries", "stream=codec_tag_string,codec_type", "-of", "csv=p=0", Path.Combine(folder.FullName, "clip-stream0Seg1.f4f") })
+        start.ArgumentList.Add(arg);
+      using (var process = Process.Start(start)!) {
+        var output = process.StandardOutput.ReadToEnd();
+        var errors = process.StandardError.ReadToEnd();
+        process.WaitForExit();
+        Assert.Multiple(() => {
+          Assert.That(process.ExitCode, Is.Zero, errors);
+          Assert.That(errors, Is.Empty);
+          Assert.That(output, Does.Contain("rtmp"));
+        });
+      }
+
+      // Cut each fragment out of its segment at the afra offsets the index lists, as nginx's f4f module does.
+      foreach (var indexFile in folder.GetFiles("*.f4x")) {
+        var index = File.ReadAllBytes(indexFile.FullName);
+        var segment = File.ReadAllBytes(Path.ChangeExtension(indexFile.FullName, ".f4f"));
+        var count = (int)BinaryPrimitives.ReadUInt32BigEndian(index.AsSpan(21));
+        var entries = Enumerable.Range(0, count).Select(i => (
+          Segment: BinaryPrimitives.ReadUInt32BigEndian(index.AsSpan(25 + 32 * i + 8)),
+          Fragment: BinaryPrimitives.ReadUInt32BigEndian(index.AsSpan(25 + 32 * i + 12)),
+          Offset: (int)BinaryPrimitives.ReadUInt64BigEndian(index.AsSpan(25 + 32 * i + 16)))).ToArray();
+        for (var i = 0; i < count; ++i) {
+          var end = i + 1 < count ? entries[i + 1].Offset : segment.Length;
+          File.WriteAllBytes(Path.Combine(folder.FullName, $"clip-stream0Seg{entries[i].Segment}-Frag{entries[i].Fragment}"), segment[entries[i].Offset..end]);
+        }
+        File.Delete(indexFile.FullName);
+        File.Delete(Path.ChangeExtension(indexFile.FullName, ".f4f"));
+      }
+      var target = Path.Combine(folder.FullName, "yt.flv");
+      _YtDlp(manifest, target);
+      var flv = FlvContainer.FromFile(new FileInfo(target));
+      Assert.That(FlvContainer.ReadPackets(flv).Select(p => (p.Data.Span[0], p.DecodeTimestamp)), Is.EqualTo(packets.Select(p => (p.Data.Span[0], p.DecodeTimestamp))));
+    } finally {
+      folder.Delete(recursive: true);
+    }
+  }
+
+  /// <summary>
+  /// yt-dlp with --allow-unplayable-formats hands protected media through untouched; its FLV must
+  /// equal the keyless reconstruction tag for tag.
+  /// </summary>
+  [Test]
+  [Category("Oracle")]
+  public void Oracle_YtDlpUnplayableOutputEqualsTheKeylessTags() {
+    var folder = Directory.CreateTempSubdirectory("hds-drm-oracle");
+    try {
+      var bootstrap = Convert.ToBase64String(Convert.FromHexString("0000006a61627374000000000000000100000003e800000000000003e800000000000000000000000000010000001961737274000000000000000001000000010000000101000000256166727400000000000003e80000000001000000010000000000000000000003e8"));
+      var tags = _EncryptedTags();
+      File.WriteAllBytes(Path.Combine(folder.FullName, "protectedSeg1-Frag1"), _Box("mdat", tags));
+      var manifest = new FileInfo(Path.Combine(folder.FullName, "protected.f4m"));
+      // yt-dlp's generic extractor drops media naming a DRM header whatever the options, so the
+      // header here has no id and applies to every media element that names none (F4M 3.0 §11.8).
+      File.WriteAllText(manifest.FullName, $"""
+        <manifest xmlns="http://ns.adobe.com/f4m/1.0">
+          <drmAdditionalHeader>AgAQfEFkZGl0aW9uYWxIZWFkZXIIAAAAAAAACQ==</drmAdditionalHeader>
+          <bootstrapInfo id="b" profile="named">{bootstrap}</bootstrapInfo>
+          <media url="protected" bootstrapInfoId="b"/>
+        </manifest>
+        """);
+      Assert.That(HdsContainer.DrmHeaders(HdsContainer.FromFile(manifest)).Single().Id, Is.Null);
+      var target = Path.Combine(folder.FullName, "yt.flv");
+      _YtDlp(manifest, target, "--allow-unplayable-formats");
+      var downloaded = File.ReadAllBytes(target);
+      Assert.Multiple(() => {
+        Assert.That(downloaded.AsSpan().IndexOf(tags), Is.GreaterThan(0), "yt-dlp keeps the filtered tags byte for byte");
+        Assert.That(HdsContainer.ReconstructFlv(File.ReadAllBytes(Path.Combine(folder.FullName, "protectedSeg1-Frag1")))[13..], Is.EqualTo(tags));
+      });
+    } finally {
+      folder.Delete(recursive: true);
+    }
+  }
+
+  private static MediaStreamInfo _Video() => new() {
+    Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("FLV1"),
+    Width = 64, Height = 48, TimeBase = new Rational(1, 1000), FrameRate = new Rational(1, 1),
+  };
+
+  private static (FileInfo Manifest, CodedPacket[] Packets) _WriteFiveFragmentsInSegments(DirectoryInfo folder) {
+    var packets = Enumerable.Range(0, 10).Select(i => new CodedPacket(0, new[] { (byte)(i + 1) }, i * 5500L, i * 5500L, IsKeyFrame: i % 2 == 0)).ToArray();
+    var writer = HdsWriter.Create([_Video()], VideoMetadata.Empty, new HdsWriterOptions { FragmentsPerSegment = 2 });
+    foreach (var packet in packets)
+      writer.WritePacket(packet);
+    var manifest = new FileInfo(Path.Combine(folder.FullName, "clip.f4m"));
+    VideoIO.WriteFiles(manifest, writer.FinishFiles(manifest.Name));
+    return (manifest, packets);
+  }
+
+  private static System.Collections.Generic.List<(string Type, int Offset)> _TopLevel(byte[] data) {
+    var boxes = new System.Collections.Generic.List<(string, int)>();
+    for (var at = 0; at < data.Length; at += (int)BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(at)))
+      boxes.Add((Encoding.ASCII.GetString(data, at + 4, 4), at));
+    return boxes;
+  }
+
   [Test]
   [Category("Unit")]
   public void Drm_ManifestWithAdditionalHeaderNeedsTheKey() {
@@ -476,7 +727,12 @@ public sealed class HdsProfileLiveDrmTests {
           <media url="protected" bootstrapInfoId="b" drmAdditionalHeaderId="drm"/>
         </manifest>
         """);
-      Assert.Throws<NotSupportedException>(() => HdsContainer.Streams(HdsContainer.FromFile(manifest)));
+      var opaque = HdsContainer.FromFile(manifest);
+      Assert.Multiple(() => {
+        Assert.That(HdsContainer.Streams(opaque).Select(s => s.CodecId), Is.All.StartWith("encrypted:"));
+        Assert.That(HdsContainer.DrmHeaders(opaque).Single().Id, Is.EqualTo("drm"));
+        Assert.That(HdsContainer.DrmHeaders(opaque).Single().Data, Is.EqualTo(Convert.FromBase64String("AgAQfEFkZGl0aW9uYWxIZWFkZXIIAAAAAAAACQ==")));
+      });
       var packets = HdsContainer.ReadPackets(HdsContainer.FromFile(manifest, _KEY)).ToArray();
       Assert.That(packets.Length, Is.EqualTo(3));
     } finally {
@@ -654,7 +910,7 @@ public sealed class HdsProfileLiveDrmTests {
     return process.ExitCode == 0;
   }
 
-  private static void _YtDlp(FileInfo manifest, string target) {
+  private static void _YtDlp(FileInfo manifest, string target, params string[] extra) {
     var start = new ProcessStartInfo(Environment.GetEnvironmentVariable("YTDLP") ?? "yt-dlp") {
       RedirectStandardError = true,
       RedirectStandardOutput = true,
@@ -665,7 +921,7 @@ public sealed class HdsProfileLiveDrmTests {
       "--downloader", "native", "--no-part", "--no-cache-dir",
       "--abort-on-unavailable-fragments", "--no-playlist", "--fixup", "never",
       "--no-progress", "--output", target, new Uri(manifest.FullName).AbsoluteUri,
-    })
+    }.Concat(extra))
       start.ArgumentList.Add(arg);
     Process process;
     try {

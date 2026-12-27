@@ -289,7 +289,9 @@ internal static class VideoService {
 
   /// <summary>
   /// Writes <paramref name="source"/> as <paramref name="container"/>, re-encoding the video stream
-  /// as <paramref name="codec"/> when one is given and it differs from the stream's own.
+  /// as <paramref name="codec"/> when one is given and it differs from the stream's own. An encoder
+  /// without a FourCC is asked for as <see cref="CodecTag.None"/> plus its textual
+  /// <paramref name="codecId"/> (<see cref="VideoCodecEncoderEntry.CodecId"/>).
   /// </summary>
   internal static ConversionResult Convert(
     FileInfo source,
@@ -299,7 +301,8 @@ internal static class VideoService {
     bool overwrite,
     Action<int, int>? progress = null,
     CancellationToken token = default,
-    bool reencodeCaimans22 = false) {
+    bool reencodeCaimans22 = false,
+    string? codecId = null) {
     destination.Refresh();
     if (!overwrite && destination.Exists)
       return new(source, destination.FullName, false, "A file of that name is already there.");
@@ -318,11 +321,12 @@ internal static class VideoService {
           throw new NotSupportedException("Caimans 2.2 re-encoding requires the source cartridge as its output template.");
         (files, summary) = _Transcode(document, container, destination.Name, CodecTag.None, progress, token, true);
       } else if (codec is not { } wanted || (wanted.EqualsIgnoringCase(document.Video.Codec)
-          && document.Video.CodecId is not ("caimans22" or "caimanspro"))) {
+          && document.Video.CodecId is not ("caimans22" or "caimanspro")
+          && (codecId == null || string.Equals(codecId, document.Video.CodecId, StringComparison.OrdinalIgnoreCase)))) {
         files = _Mux(container, destination.Name, document.Streams, document.AllPackets(), document.Metadata);
         summary = $"remuxed, {document.CodecName} kept";
       } else {
-        (files, summary) = _Transcode(document, container, destination.Name, wanted, progress, token);
+        (files, summary) = _Transcode(document, container, destination.Name, wanted, progress, token, codecId: codecId);
       }
 
       destination.Directory?.Create();
@@ -352,7 +356,8 @@ internal static class VideoService {
   }
 
   private static (IReadOnlyList<ContainerFile> Files, string Summary) _Transcode(
-    VideoDocument document, VideoFormat container, string fileName, CodecTag codec, Action<int, int>? progress, CancellationToken token, bool reencodeCaimans22 = false) {
+    VideoDocument document, VideoFormat container, string fileName, CodecTag codec, Action<int, int>? progress, CancellationToken token,
+    bool reencodeCaimans22 = false, string? codecId = null) {
     var source = document.Video;
     // The registry's MLVR encoder takes CFA directly; the viewer's other registered
     // encoders use display pixels (CineForm's explicit Bayer mode is a separate API).
@@ -371,6 +376,7 @@ internal static class VideoService {
       Kind = MediaStreamKind.Video,
       Codec = codec,
       Handler = codec,
+      CodecId = codecId,
       Width = source.Width,
       Height = source.Height,
       BitsPerPixel = siffRgbTarget ? 16 : retainMosaic && source.Codec == CodecTag.FromCharacters("LJ92")

@@ -10316,6 +10316,7 @@ Implements `IVideoPacketEncoder`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
+| `CodecId` | `static string CodecId { get; }` | The textual codec ID that names this codec when `Codec` is `None`, or `null` when the code alone names it. |
 | `CodecName` | `static string CodecName { get; }` | The codec's name as a person would say it. |
 | `Codec` | `static CodecTag Codec { get; }` | The code a container should name this codec by in its stream headers. |
 | `Accepts` | `static bool Accepts(MediaStreamInfo stream)` | Whether this encoder can produce the code a stream description asks for. |
@@ -14915,6 +14916,7 @@ Implements `IEquatable<DoomPictureFile>`, `IImageFormatMetadata<DoomPictureFile>
 | --- | --- | --- |
 | `PaletteSize` | `const int PaletteSize` |  |
 | `FromLump` | `static byte[] FromLump(ReadOnlySpan<byte> lump)` |  |
+| `ToFixedPalette` | `static FixedPalette ToFixedPalette(string name)` |  |
 | `ToRgb` | `static byte[] ToRgb()` |  |
 
 ### Namespace `FileFormat.DoomWad`
@@ -27182,7 +27184,7 @@ Implements `IEquatable<LuraWaveRegion>`.
 
 ### Namespace `FileFormat.Lytro`
 
-[`LytroDepthMap`](#lytrodepthmap) · [`LytroFile`](#lytrofile) · [`LytroReader`](#lytroreader) · [`LytroSection`](#lytrosection)
+[`LytroDepthMap`](#lytrodepthmap) · [`LytroFile`](#lytrofile) · [`LytroImageStack`](#lytroimagestack) · [`LytroReader`](#lytroreader) · [`LytroSection`](#lytrosection) · [`LytroStackImage`](#lytrostackimage)
 
 #### `LytroDepthMap`
 
@@ -27190,8 +27192,9 @@ Implements `IEquatable<LytroDepthMap>`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
-| `LytroDepthMap` | `LytroDepthMap(int Width, int Height, IReadOnlyList<float> Values)` |  |
+| `LytroDepthMap` | `LytroDepthMap(int Width, int Height, IReadOnlyList<float> Values, string Role = null)` |  |
 | `Height` | `int Height { get; init; }` |  |
+| `Role` | `string Role { get; init; }` |  |
 | `Values` | `IReadOnlyList<float> Values { get; init; }` |  |
 | `Width` | `int Width { get; init; }` |  |
 
@@ -27210,12 +27213,24 @@ Implements `IImageFormatMetadata<LytroFile>`, `IImageFormatReader<LytroFile>`, `
 | `PrivateMetadata` | `string PrivateMetadata { get; init; }` |  |
 | `Sections` | `IReadOnlyList<LytroSection> Sections { get; init; }` |  |
 | `Sensor` | `CameraRawSensor Sensor { get; init; }` |  |
+| `Stacks` | `IReadOnlyList<LytroImageStack> Stacks { get; init; }` |  |
 | `TableOfContents` | `string TableOfContents { get; init; }` |  |
 | `WhiteImage` | `CameraRawSensor WhiteImage { get; init; }` |  |
 | `ImageCount` | `static int ImageCount(LytroFile file)` |  |
 | `ReadImageInfo` | `static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header)` |  |
 | `ToRawImage` | `static RawImage ToRawImage(LytroFile file)` |  |
 | `ToRawImage` | `static RawImage ToRawImage(LytroFile file, int index)` |  |
+
+#### `LytroImageStack`
+
+Implements `IEquatable<LytroImageStack>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `LytroImageStack` | `LytroImageStack(string Type, byte[] Stream, IReadOnlyList<LytroStackImage> Images)` |  |
+| `Images` | `IReadOnlyList<LytroStackImage> Images { get; init; }` |  |
+| `Stream` | `byte[] Stream { get; init; }` |  |
+| `Type` | `string Type { get; init; }` |  |
 
 #### `LytroReader`
 
@@ -27237,6 +27252,19 @@ Implements `IEquatable<LytroSection>`.
 | `HashMatches` | `bool HashMatches { get; }` |  |
 | `Kind` | `char Kind { get; init; }` |  |
 | `Name` | `string Name { get; init; }` |  |
+
+#### `LytroStackImage`
+
+Implements `IEquatable<LytroStackImage>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `LytroStackImage` | `LytroStackImage(int Width, int Height, double? Lambda, double? X, double? Y)` |  |
+| `Height` | `int Height { get; init; }` |  |
+| `Lambda` | `double? Lambda { get; init; }` |  |
+| `Width` | `int Width { get; init; }` |  |
+| `X` | `double? X { get; init; }` |  |
+| `Y` | `double? Y { get; init; }` |  |
 
 ### Namespace `FileFormat.MacPaint`
 
@@ -43446,6 +43474,7 @@ Implements `IEquatable<TxdFile>`, `IImageFormatMetadata<TxdFile>`, `IImageFormat
 | `DefaultLibraryStamp` | `const uint DefaultLibraryStamp` |  |
 | `PlatformD3D8` | `const uint PlatformD3D8` |  |
 | `PlatformD3D9` | `const uint PlatformD3D9` |  |
+| `PlatformGameCube` | `const uint PlatformGameCube` |  |
 | `PlatformPs2FourCc` | `const uint PlatformPs2FourCc` |  |
 | `PlatformPs2` | `const uint PlatformPs2` |  |
 | `PlatformXbox` | `const uint PlatformXbox` |  |
@@ -43828,6 +43857,7 @@ Implements `IEquatable<UtxFile>`, `IImageFormatMetadata<UtxFile>`, `IImageFormat
 | `PackageFlags` | `uint PackageFlags { get; init; }` |  |
 | `PackageTag` | `uint PackageTag { get; init; }` |  |
 | `Textures` | `IReadOnlyList<UtxTexture> Textures { get; init; }` |  |
+| `DecodeCompressed` | `static RawImage DecodeCompressed(UtxFile file, int index)` |  |
 | `FromRawImage` | `static UtxFile FromRawImage(RawImage image)` |  |
 | `FromSpan` | `static UtxFile FromSpan(ReadOnlySpan<byte> data)` |  |
 | `ImageCount` | `static int ImageCount(UtxFile file)` |  |
@@ -43883,7 +43913,10 @@ Implements `IEquatable<UtxTexture>`.
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `UtxTexture` | `UtxTexture()` |  |
+| `CompFormat` | `byte CompFormat { get; init; }` |  |
+| `CompMips` | `IReadOnlyList<UtxMip> CompMips { get; init; }` |  |
 | `Format` | `byte Format { get; init; }` |  |
+| `HasComp` | `bool HasComp { get; init; }` |  |
 | `Masked` | `bool Masked { get; init; }` |  |
 | `Mips` | `IReadOnlyList<UtxMip> Mips { get; init; }` |  |
 | `Name` | `string Name { get; init; }` |  |

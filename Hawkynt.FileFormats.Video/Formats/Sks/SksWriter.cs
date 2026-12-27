@@ -7,12 +7,13 @@ using FileFormat.Core;
 namespace FileFormat.Sks;
 
 /// <summary>Writes the documented SK10 index layout for native SKS packets and test fixtures.</summary>
-/// <remarks>The canonical total-size convention is not yet verified by an external reader.
-/// No generic JPEG encoder or non-SKS stream is accepted.</remarks>
+/// <remarks>na_game_tool 0.6.0 reads its output (SksNativePacketFixtureDecodesInNihav). No generic
+/// JPEG encoder or non-SKS stream is accepted.</remarks>
 [VerifiedBy(ConformanceOracle.None)]
 public sealed class SksWriter : IVideoContainerWriter<SksWriter> {
 
   private static readonly CodecTag _CODEC = CodecTag.FromCharacters("sks ");
+  private const uint _INDEX_PADDING = 0xCDCDCDCD;
   private readonly MediaStreamInfo _stream;
   private readonly uint _rate;
   private readonly byte[] _privateData;
@@ -105,7 +106,9 @@ public sealed class SksWriter : IVideoContainerWriter<SksWriter> {
     if (this._privateData.Length != 0) {
       this._privateData.AsSpan(0, 12).CopyTo(file.AsSpan(20));
       this._privateData.AsSpan(16, 4).CopyTo(file.AsSpan(headerSize - 4));
-    }
+    } else
+      // The index padding of the original files; na_game_tool refuses a file without it.
+      BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(headerSize - 4), _INDEX_PADDING);
 
     var offset = headerSize;
     for (var i = 0; i < this._sizes.Count; ++i) {

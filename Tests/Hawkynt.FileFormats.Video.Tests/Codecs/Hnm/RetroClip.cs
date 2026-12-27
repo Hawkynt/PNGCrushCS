@@ -87,10 +87,11 @@ internal static class RetroClip {
   }
 
   /// <summary>
-  /// Decodes a file with NihAV's na_game_tool into RGB24 pictures, reduced to six bits a component
-  /// (na_game_tool widens VGA levels by bit replication, the HNM decoders by shifting).
+  /// Decodes a file with NihAV's na_game_tool into RGB24 pictures. na_game_tool widens VGA levels by
+  /// bit replication; for a reader that widens them by shifting (HNM4, as FFmpeg does), the pictures
+  /// are reduced to six bits a component unless <paramref name="fullDepth"/> is set.
   /// </summary>
-  internal static List<byte[]> DecodeWithGameTool(string file, string format) {
+  internal static List<byte[]> DecodeWithGameTool(string file, string format, bool fullDepth = false) {
     var tool = NaGameToolOracle.ExecutablePath;
     if (tool == null)
       Assert.Inconclusive("Set NA_GAME_TOOL to the na_game_tool 0.6.0 executable.");
@@ -100,7 +101,7 @@ internal static class RetroClip {
     var directory = Directory.CreateTempSubdirectory("nagt");
     try {
       _Run(null, tool!, "-ifmt", format, file, "-ofmt", "imgseq", Path.Combine(directory.FullName, "frame%d.ppm"));
-      return _ReadPpms(directory, "frame");
+      return _ReadPpms(directory, "frame", fullDepth);
     } finally {
       directory.Delete(recursive: true);
     }
@@ -114,7 +115,7 @@ internal static class RetroClip {
     var directory = Directory.CreateTempSubdirectory("nihav");
     try {
       _Run(directory.FullName, tool!, "-an", "-vpfx", "clip", file);
-      return _ReadPpms(directory, "clip");
+      return _ReadPpms(directory, "clip", false);
     } finally {
       directory.Delete(recursive: true);
     }
@@ -138,7 +139,7 @@ internal static class RetroClip {
     Assert.That(process.ExitCode, Is.Zero, output.Result + errors.Result);
   }
 
-  private static List<byte[]> _ReadPpms(DirectoryInfo directory, string prefix) {
+  private static List<byte[]> _ReadPpms(DirectoryInfo directory, string prefix, bool fullDepth) {
     var files = directory.GetFiles(prefix + "*.ppm")
       .OrderBy(f => long.Parse("0" + new string(f.Name[prefix.Length..].Where(char.IsDigit).ToArray())))
       .ToList();
@@ -154,7 +155,7 @@ internal static class RetroClip {
           ++at;
       }
       ++at;
-      result.Add(bytes[at..].Select(b => (byte)(b >> 2)).ToArray());
+      result.Add(fullDepth ? bytes[at..] : bytes[at..].Select(b => (byte)(b >> 2)).ToArray());
     }
     return result;
   }

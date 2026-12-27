@@ -39,7 +39,8 @@ internal sealed class VideoConvertDialog : DialogForm {
     this._codec = this.AddRow("Video codec", new ComboBox {
       DropDownStyle = ComboBoxStyle.DropDownList,
       DisplaySelector = static o => o switch {
-        VideoCodecEncoderEntry entry => $"{entry.CodecName} ({entry.Codec})",
+        // An encoder without a FourCC is named by its codec ID.
+        VideoCodecEncoderEntry entry => $"{entry.CodecName} ({(entry.Codec == CodecTag.None ? entry.CodecId ?? "raw" : entry.Codec.ToString())})",
         string text => text,
         _ => "",
       },
@@ -70,6 +71,9 @@ internal sealed class VideoConvertDialog : DialogForm {
 
   /// <summary>The codec to re-encode as, or <c>null</c> to keep the coded video.</summary>
   internal CodecTag? Codec => this._codec.SelectedItem is VideoCodecEncoderEntry entry ? entry.Codec : null;
+
+  /// <summary>The codec ID that, with <see cref="Codec"/>, selects an encoder without a FourCC.</summary>
+  internal string? CodecId => (this._codec.SelectedItem as VideoCodecEncoderEntry)?.CodecId;
 
   /// <summary>Whether to re-encode video using the original 2.2 cartridge template.</summary>
   internal bool ReencodeCaimans22 => this._codec.SelectedItem is string text && text == _CAIMANS_REENCODE;

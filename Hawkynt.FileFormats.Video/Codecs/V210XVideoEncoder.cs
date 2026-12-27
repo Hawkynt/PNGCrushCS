@@ -63,6 +63,9 @@ public sealed class V210XVideoEncoder : IVideoCodecEncoder<V210XVideoEncoder> {
   /// </summary>
   public static CodecTag Codec => CodecTag.None;
 
+  /// <inheritdoc />
+  public static string? CodecId => V210XVideoDecoder.CodecId;
+
   public static bool Accepts(MediaStreamInfo stream) {
     ArgumentNullException.ThrowIfNull(stream);
 

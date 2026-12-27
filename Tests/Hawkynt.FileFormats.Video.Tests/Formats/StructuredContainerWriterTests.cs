@@ -156,6 +156,62 @@ public sealed class StructuredContainerWriterTests {
 
   [Test]
   [Category("Unit")]
+  public void RplWriterStatesTheLargestChunkAndLaysOutItsHeaderLikeTheEscapeTools() {
+    var videoStream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = new CodecTag(130), Width = 320, Height = 200, BitsPerPixel = 8,
+      TimeBase = new Rational(1, 25), FrameRate = new Rational(25, 1),
+    };
+    var audioStream = new MediaStreamInfo {
+      Index = 1, Kind = MediaStreamKind.Audio, Codec = new CodecTag(101), SampleRate = 22_050, Channels = 1, BitsPerSample = 8,
+    };
+    var file = VideoIO.Mux<RplWriter>([videoStream, audioStream], [
+      new CodedPacket(0, new byte[5]), new CodedPacket(1, new byte[3]),
+      new CodedPacket(0, new byte[9]), new CodedPacket(1, new byte[3]),
+      new CodedPacket(0, new byte[4]),
+    ]);
+
+    var lines = Encoding.Latin1.GetString(file).Split('\n');
+    var headerLength = lines.Take(21).Sum(static l => l.Length + 1);
+    Assert.Multiple(() => {
+      // Column layout and labels as in INTROSND.RPL and ESCAPE.RPL.
+      Assert.That(lines[4], Is.EqualTo("130        video format"));
+      Assert.That(lines[7], Is.EqualTo("8          bits per pixel RGB"));
+      Assert.That(lines[8], Is.EqualTo("25.000000  frames per second"));
+      Assert.That(lines[14], Is.EqualTo("2          number of chunks"));
+      Assert.That(lines[15], Is.EqualTo("12         even chunk size"));
+      Assert.That(lines[16], Is.EqualTo("12         odd chunk size"));
+      Assert.That(lines[17], Is.EqualTo($"{headerLength + 24,-10} offset to chunk cat"));
+      Assert.That(lines[18], Is.EqualTo($"{headerLength,-10} offset to sprite"));
+      Assert.That(lines[19], Is.EqualTo("0          size of sprite"));
+    });
+    var packets = RplContainer.ReadPackets(RplContainer.FromBytes(file)).ToArray();
+    Assert.That(packets.Select(static p => p.Data.Length), Is.EqualTo(new[] { 5, 3, 9, 3, 4 }));
+  }
+
+  [Test]
+  [Category("Conformance")]
+  public void RplRemuxOfIntroSndStatesTheOriginalHeaderValues() {
+    var directory = Environment.GetEnvironmentVariable("ESCAPE122_SAMPLES");
+    var path = string.IsNullOrEmpty(directory) ? null : System.IO.Path.Combine(directory, "INTROSND.RPL");
+    if (path == null || !System.IO.File.Exists(path))
+      Assert.Inconclusive("Set ESCAPE122_SAMPLES to a directory containing INTROSND.RPL.");
+    var original = System.IO.File.ReadAllBytes(path!);
+    var container = RplContainer.FromBytes(original);
+    var remuxed = VideoIO.Mux<RplWriter>(RplContainer.Streams(container), RplContainer.ReadPackets(container),
+      RplContainer.Metadata(container));
+
+    var before = Encoding.Latin1.GetString(original, 0, 1024).Split('\n');
+    var after = Encoding.Latin1.GetString(remuxed, 0, 1024).Split('\n');
+    // The sprite and catalogue offsets follow the header's own length, and the original's sound-format
+    // and sample-precision descriptions carry free-text suffixes.
+    foreach (var line in new[] { 0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 13, 14, 15, 16, 19, 20 })
+      Assert.That(after[line], Is.EqualTo(before[line]), $"header line {line}");
+    foreach (var line in new[] { 9, 12 })
+      Assert.That(after[line].Split(' ')[0], Is.EqualTo(before[line].Split(' ')[0]), $"header line {line}");
+  }
+
+  [Test]
+  [Category("Unit")]
   public void RplRoundTripRetainsHeaderAudioGeometryAndChunkPayloads() {
     var videoStream = new MediaStreamInfo {
       Index = 0,

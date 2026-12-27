@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using FileFormat.Codecs.EngineTextures;
 using FileFormat.Core;
+using FileFormat.Core.BlockDecoders;
 using FileFormat.XboxXpr;
 
 namespace FileFormat.Txd;
@@ -18,7 +19,7 @@ namespace FileFormat.Txd;
 /// shared with <c>Formats/XboxXpr</c>. Every texture is one image of
 /// <see cref="IMultiImageFileFormat{TSelf}"/>, in dictionary order, decoded at its largest level.
 /// PS2 native textures are decoded from their GS transfer layout (see <see cref="TxdPs2"/>);
-/// GameCube native textures are refused by name. The writer serialises the
+/// GameCube native textures are decoded from their GX texels (see <see cref="TxdGameCube"/>). The writer serialises the
 /// model; <see cref="FromRawImage"/> makes one D3D9 8888 texture. See SPEC.md.
 /// </remarks>
 public readonly record struct TxdFile :
@@ -44,6 +45,9 @@ public readonly record struct TxdFile :
   public const uint PlatformXbox = 5;
   public const uint PlatformD3D8 = 8;
   public const uint PlatformD3D9 = 9;
+
+  /// <summary>GameCube native textures: platform 6, stored big-endian like the rest of their struct.</summary>
+  public const uint PlatformGameCube = 6;
 
   /// <summary>The FOURCC <c>PS2\0</c> PS2 textures carry in place of a platform number.</summary>
   public const uint PlatformPs2FourCc = 0x00325350;
@@ -168,10 +172,12 @@ public readonly record struct TxdFile :
   internal static RawImage Decode(TxdTexture texture) {
     if (texture.Platform == PlatformPs2FourCc)
       return TxdPs2.Decode(texture);
+    if (texture.Platform == PlatformGameCube)
+      return TxdGameCube.Decode(texture);
     if (texture.Platform == PlatformPs2)
       throw new NotSupportedException($"PS2 native texture '{texture.Name}' without the PS2 FOURCC is not decoded.");
     if (texture.Platform is not (PlatformD3D8 or PlatformD3D9 or PlatformXbox))
-      throw new NotSupportedException($"RenderWare platform {texture.Platform} (texture '{texture.Name}') is not decoded; D3D8, D3D9 and Xbox are.");
+      throw new NotSupportedException($"RenderWare platform {texture.Platform} (texture '{texture.Name}') is not decoded; D3D8, D3D9, Xbox, PS2 and GameCube are.");
     if (texture.Levels.Count == 0)
       throw new InvalidDataException($"Texture '{texture.Name}' stores no level.");
 
@@ -333,8 +339,11 @@ public readonly record struct TxdFile :
       PlatformD3D9 => "D3D9",
       PlatformXbox => "Xbox",
       PlatformPs2 or PlatformPs2FourCc => "PS2",
+      PlatformGameCube => "GameCube",
       _ => $"platform {texture.Platform}",
     };
+    if (texture.Platform == PlatformGameCube)
+      return $"{platform} {(GxTextureFormat)texture.Compression}";
 
     try {
       return Dxt(texture) is { } codec ? $"{platform} {codec}" : $"{platform} raster 0x{texture.RasterFormat:X4}";

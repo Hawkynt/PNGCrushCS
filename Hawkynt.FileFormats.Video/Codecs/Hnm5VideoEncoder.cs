@@ -29,8 +29,8 @@ namespace FileFormat.Codecs;
 /// exactly. The two alternating buffers of the format are tracked: the buffer a picture is written
 /// into holds the picture before the previous one, and both start black, as in the reference player.
 /// <para/>
-/// The palette is six bits a component, widened by multiplication by four as the decoder (and
-/// ScummVM) do; see <see cref="VgaIndexedPicture"/>. The first picture's group starts with the whole
+/// The palette is six bits a component, widened by bit replication as the decoder and NihAV do;
+/// see <see cref="VgaIndexedPicture"/>. The first picture's group starts with the whole
 /// palette, later groups with the changed ranges. Pictures are 1 to 640 pixels wide and 2 to 480
 /// high — NihAV's limits; a band is at least two rows. UBB2 has no frame-rate field: silent films
 /// play at 12.5 pictures a second (80 ms), which the stream description states.
@@ -117,7 +117,7 @@ public sealed class Hnm5VideoEncoder : IVideoCodecEncoder<Hnm5VideoEncoder> {
   }
 
   private List<CodedPacket> _Encode(RawImage frame) {
-    var (indices, palette) = VgaIndexedPicture.Index(frame, this._width, this._height, this._palette, VgaExpansion.Shift, false, CodecName);
+    var (indices, palette) = VgaIndexedPicture.Index(frame, this._width, this._height, this._palette, VgaExpansion.Replicate, false, CodecName);
     var result = new List<CodedPacket>(2);
     var timestamp = this._frames;
 

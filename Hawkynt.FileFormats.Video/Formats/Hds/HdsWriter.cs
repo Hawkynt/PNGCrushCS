@@ -1,4 +1,5 @@
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -46,6 +47,15 @@ public sealed record HdsWriterOptions {
   /// leaves when it closes.
   /// </summary>
   public bool Live { get; init; }
+
+  /// <summary>
+  /// Writes the fragments into packager segment files instead of named fragment files: each
+  /// <c>&lt;name&gt;Seg&lt;N&gt;.f4f</c> holds this many fragments (the last one possibly fewer) as an
+  /// Adobe FLV 10.1 Annex C.2 segment, with its HDS 3.0 Annex B.4 index <c>&lt;name&gt;Seg&lt;N&gt;.f4x</c>
+  /// beside it. 0 writes named fragment files. Segment files always hold complete C.3 fragments and
+  /// cannot be combined with a window or a live presentation.
+  /// </summary>
+  public int FragmentsPerSegment { get; init; }
 }
 
 /// <summary>Writes FFmpeg-style named-access HDS with FLV-tag mdat fragments, recorded or as a live window.</summary>
@@ -71,6 +81,10 @@ public sealed class HdsWriter : IVideoContainerWriter<HdsWriter> {
       throw new ArgumentOutOfRangeException(nameof(options), options.Layout, "Unknown HDS fragment layout.");
     if (options.WindowSize < 0 || options.ExtraWindowSize < 0)
       throw new ArgumentOutOfRangeException(nameof(options), "HDS window sizes cannot be negative.");
+    if (options.FragmentsPerSegment < 0)
+      throw new ArgumentOutOfRangeException(nameof(options), "HDS fragments per segment cannot be negative.");
+    if (options.FragmentsPerSegment > 0 && (options.WindowSize > 0 || options.Live))
+      throw new NotSupportedException("HDS segment files are written for recorded presentations without a window.");
     this._options = options;
     ArgumentNullException.ThrowIfNull(streams);
     ArgumentNullException.ThrowIfNull(metadata);
@@ -158,9 +172,15 @@ public sealed class HdsWriter : IVideoContainerWriter<HdsWriter> {
       var keptFrom = options.WindowSize == 0 ? 0 : Math.Max(0, total - options.WindowSize - options.ExtraWindowSize);
       var listed = fragments.Skip(listedFrom).Select(f => f.Index).ToArray();
       var last = listed[^1];
+      // Segment files: one asrt entry per segment. The last run of a table formally extends to the end
+      // of the fragment table, but yt-dlp expands only the listed counts, so every segment is listed.
+      (uint, uint)[] runs = options.FragmentsPerSegment > 0
+        ? [.. Enumerable.Range(0, (total + options.FragmentsPerSegment - 1) / options.FragmentsPerSegment)
+            .Select(i => ((uint)i + 1, (uint)Math.Min(options.FragmentsPerSegment, total - i * options.FragmentsPerSegment)))]
+        : [(1u, (uint)total)];
       var bootstrap = options.Live
         ? HdsBootstrap.Write(listed, (uint)total, true, last.Timestamp, uint.MaxValue)
-        : HdsBootstrap.Write(listed, (uint)total, false, checked(last.Timestamp + last.Duration), (uint)total);
+        : HdsBootstrap.Write(listed, (uint)total, false, checked(last.Timestamp + last.Duration), runs);
 
       var prefix = FormattableString.Invariant($"{stem}-stream{i}");
       var bootstrapId = FormattableString.Invariant($"bootstrap{i}");
@@ -176,6 +196,17 @@ public sealed class HdsWriter : IVideoContainerWriter<HdsWriter> {
       if (metadata != null)
         media.Add(new XElement(_NS + "metadata", Convert.ToBase64String(metadata)));
       root.Add(media);
+      if (options.FragmentsPerSegment > 0) {
+        for (var first = 0; first < total; first += options.FragmentsPerSegment) {
+          var number = (uint)(first / options.FragmentsPerSegment + 1);
+          var members = fragments.Skip(first).Take(options.FragmentsPerSegment)
+            .Select(f => (f.Index, Bytes: _Complete(f.Index, f.Bytes, bootstrap, rendition.HasVideo))).ToArray();
+          var (segment, index) = _Segment(number, members, end);
+          files.Add(new(FormattableString.Invariant($"{prefix}Seg{number}.f4f"), segment));
+          files.Add(new(FormattableString.Invariant($"{prefix}Seg{number}.f4x"), index));
+        }
+        continue;
+      }
       foreach (var fragment in fragments.Skip(keptFrom))
         files.Add(new(FormattableString.Invariant($"{prefix}Seg{fragment.Index.Segment}-Frag{fragment.Index.Number}"),
           options.Layout == HdsFragmentLayout.Complete ? _Complete(fragment.Index, fragment.Bytes, bootstrap, rendition.HasVideo) : fragment.Bytes));
@@ -240,6 +271,185 @@ public sealed class HdsWriter : IVideoContainerWriter<HdsWriter> {
       output.Write(movieFragment);
       output.Write(mdat);
     });
+  }
+
+  /// <summary>
+  /// An HTTP streaming segment (Adobe FLV 10.1 Annex C.2) and its index (HDS 3.0 Annex B.4).
+  /// </summary>
+  /// <remarks>
+  /// The segment is <c>ftyp</c>, then a <c>moov</c> declaring track 1 as the hint track the fragments'
+  /// <c>tfhd</c> name — an Adobe Mux Hint Sample Entry (<c>rtmp</c>, §2.8.7.1) in FLV compatibility mode
+  /// (one <c>amhp</c> entry: mode 1, immediate noDuplication, no optional fields, a 4-byte trailer that
+  /// carries the PreviousTagSize, §2.8.7.2 and §2.13.1.2) with empty sample tables and a <c>trex</c>,
+  /// since every sample lives in the fragments — and then the C.3 fragments. The index is one
+  /// <c>afra</c> box of global entries only, one per fragment: the time of its first random-access tag,
+  /// segment and fragment number, the offset of the fragment's <c>afra</c> box in the segment and the
+  /// offset of that tag from it.
+  /// </remarks>
+  private static (byte[] Segment, byte[] Index) _Segment(uint number, (HdsFragment Index, byte[] Bytes)[] fragments, ulong duration) {
+    var largest = 0;
+    foreach (var (_, bytes) in fragments)
+      largest = Math.Max(largest, _LargestTag(bytes));
+    var header = Build(output => {
+      WriteBox(output, "ftyp", box => {
+        box.Write("f4v "u8);
+        WriteUInt32BigEndian(box, 1);
+        box.Write("isommp42m4v "u8);
+      });
+      WriteBox(output, "moov", moov => {
+        WriteBox(moov, "mvhd", box => {
+          WriteUInt32BigEndian(box, 0);
+          WriteUInt32BigEndian(box, 0);
+          WriteUInt32BigEndian(box, 0);
+          WriteUInt32BigEndian(box, 1000);
+          WriteUInt32BigEndian(box, (uint)Math.Min(duration, uint.MaxValue));
+          WriteUInt32BigEndian(box, 0x00010000);
+          WriteUInt16BigEndian(box, 0x0100);
+          box.Write(new byte[10]);
+          _Matrix(box);
+          box.Write(new byte[24]);
+          WriteUInt32BigEndian(box, 2);
+        });
+        WriteBox(moov, "trak", trak => {
+          WriteBox(trak, "tkhd", box => {
+            WriteUInt32BigEndian(box, 7);
+            WriteUInt32BigEndian(box, 0);
+            WriteUInt32BigEndian(box, 0);
+            WriteUInt32BigEndian(box, 1);
+            WriteUInt32BigEndian(box, 0);
+            WriteUInt32BigEndian(box, (uint)Math.Min(duration, uint.MaxValue));
+            box.Write(new byte[16]);
+            _Matrix(box);
+            WriteUInt32BigEndian(box, 0);
+            WriteUInt32BigEndian(box, 0);
+          });
+          WriteBox(trak, "mdia", mdia => {
+            WriteBox(mdia, "mdhd", box => {
+              WriteUInt32BigEndian(box, 0);
+              WriteUInt32BigEndian(box, 0);
+              WriteUInt32BigEndian(box, 0);
+              WriteUInt32BigEndian(box, 1000);
+              WriteUInt32BigEndian(box, (uint)Math.Min(duration, uint.MaxValue));
+              WriteUInt16BigEndian(box, 0x55C4); // 'und'
+              WriteUInt16BigEndian(box, 0);
+            });
+            WriteBox(mdia, "hdlr", box => {
+              WriteUInt32BigEndian(box, 0);
+              WriteUInt32BigEndian(box, 0);
+              box.Write("hint"u8);
+              box.Write(new byte[12]);
+              box.Write("HintHandler\0"u8);
+            });
+            WriteBox(mdia, "minf", minf => {
+              WriteBox(minf, "hmhd", box => {
+                WriteUInt32BigEndian(box, 0);
+                WriteUInt16BigEndian(box, (ushort)Math.Min(largest, ushort.MaxValue));
+                WriteUInt16BigEndian(box, (ushort)Math.Min(largest, ushort.MaxValue));
+                WriteUInt32BigEndian(box, 0);
+                WriteUInt32BigEndian(box, 0);
+                WriteUInt32BigEndian(box, 0);
+              });
+              WriteBox(minf, "dinf", dinf => WriteBox(dinf, "dref", box => {
+                WriteUInt32BigEndian(box, 0);
+                WriteUInt32BigEndian(box, 1);
+                WriteBox(box, "url ", url => WriteUInt32BigEndian(url, 1));
+              }));
+              WriteBox(minf, "stbl", stbl => {
+                WriteBox(stbl, "stsd", box => {
+                  WriteUInt32BigEndian(box, 0);
+                  WriteUInt32BigEndian(box, 1);
+                  WriteBox(box, "rtmp", entry => {
+                    entry.Write(new byte[6]);
+                    WriteUInt16BigEndian(entry, 1); // data reference index
+                    WriteUInt16BigEndian(entry, 1); // hint track version
+                    WriteUInt16BigEndian(entry, 1); // highest compatible version
+                    WriteUInt16BigEndian(entry, (ushort)Math.Min(largest, ushort.MaxValue));
+                    WriteBox(entry, "amhp", process => {
+                      WriteUInt32BigEndian(process, 0);
+                      process.WriteByte(1); // mode count
+                      process.WriteByte(1); // immediate noDuplication
+                      process.WriteByte(0); // no optional sample fields: FLV compatibility mode
+                      process.WriteByte(4); // trailer: PreviousTagSize
+                    });
+                  });
+                });
+                foreach (var table in new[] { "stts", "stsc", "stco" })
+                  WriteBox(stbl, table, box => {
+                    WriteUInt32BigEndian(box, 0);
+                    WriteUInt32BigEndian(box, 0);
+                  });
+                WriteBox(stbl, "stsz", box => {
+                  WriteUInt32BigEndian(box, 0);
+                  WriteUInt32BigEndian(box, 0);
+                  WriteUInt32BigEndian(box, 0);
+                });
+              });
+            });
+          });
+        });
+        WriteBox(moov, "mvex", mvex => WriteBox(mvex, "trex", box => {
+          WriteUInt32BigEndian(box, 0);
+          WriteUInt32BigEndian(box, 1);
+          WriteUInt32BigEndian(box, 1);
+          WriteUInt32BigEndian(box, 0);
+          WriteUInt32BigEndian(box, 0);
+          WriteUInt32BigEndian(box, 0);
+        }));
+      });
+    });
+
+    var entries = new List<(ulong Time, uint Fragment, ulong AfraOffset, ulong SampleOffset)>();
+    var segment = Build(output => {
+      output.Write(header);
+      foreach (var (index, bytes) in fragments) {
+        // The fragment's own afra lists its random-access tags; its first entry is the index entry.
+        var count = BinaryPrimitives.ReadUInt32BigEndian(bytes.AsSpan(17));
+        var (time, offset) = count == 0
+          ? (index.Timestamp, (ulong)_MediaData(bytes) + 8)
+          : (BinaryPrimitives.ReadUInt64BigEndian(bytes.AsSpan(21)), BinaryPrimitives.ReadUInt32BigEndian(bytes.AsSpan(29)));
+        entries.Add((time, index.Number, (ulong)output.Position, offset));
+        output.Write(bytes);
+      }
+    });
+    var index = Build(output => WriteBox(output, "afra", afra => {
+      WriteUInt32BigEndian(afra, 0);
+      afra.WriteByte(0xE0); // long IDs, long offsets, global entries
+      WriteUInt32BigEndian(afra, 1000);
+      WriteUInt32BigEndian(afra, 0);
+      WriteUInt32BigEndian(afra, (uint)entries.Count);
+      foreach (var (time, fragment, afraOffset, sampleOffset) in entries) {
+        WriteUInt64BigEndian(afra, time);
+        WriteUInt32BigEndian(afra, number);
+        WriteUInt32BigEndian(afra, fragment);
+        WriteUInt64BigEndian(afra, afraOffset);
+        WriteUInt64BigEndian(afra, sampleOffset);
+      }
+    }));
+    return (segment, index);
+  }
+
+  private static void _Matrix(Stream output) {
+    foreach (var value in new uint[] { 0x00010000, 0, 0, 0, 0x00010000, 0, 0, 0, 0x40000000 })
+      WriteUInt32BigEndian(output, value);
+  }
+
+  /// <summary>The largest FLV tag in a complete fragment's mdat, for the hint entry's MaxPacketSize.</summary>
+  private static int _LargestTag(byte[] fragment) {
+    var largest = 0;
+    for (var at = _MediaData(fragment) + 8; at < fragment.Length;) {
+      var size = HdsContainer._TagLength(fragment.AsSpan(at), allowFiltered: true);
+      largest = Math.Max(largest, size);
+      at += size;
+    }
+    return largest;
+  }
+
+  /// <summary>Offset of the mdat box in a complete fragment.</summary>
+  private static int _MediaData(byte[] fragment) {
+    var at = 0;
+    while (Encoding.ASCII.GetString(fragment, at + 4, 4) != "mdat")
+      at += (int)BinaryPrimitives.ReadUInt32BigEndian(fragment.AsSpan(at));
+    return at;
   }
 
   private static byte[] _Box(byte[] tags) => Build(output => WriteBox(output, "mdat", body => body.Write(tags)));

@@ -6,7 +6,7 @@ using FileFormat.Core;
 
 namespace FileFormat.NoctropolisVid;
 
-/// <summary>Flashpoint's paletted VID version 2 movie with optional unsigned mono PCM.</summary>
+/// <summary>Flashpoint's paletted VID movie (versions 1 and 2) with optional unsigned mono PCM.</summary>
 [FormatMimeType("video/x-noctropolis-vid")]
 public sealed class NoctropolisVidContainer : IVideoContainerReader<NoctropolisVidContainer> {
   internal const int HeaderSize = 15;
@@ -21,6 +21,7 @@ public sealed class NoctropolisVidContainer : IVideoContainerReader<NoctropolisV
   public required int FrameCount { get; init; }
   public required int FrameDelay { get; init; }
   public required int AudioRate { get; init; }
+  public required int Version { get; init; }
 
   public static string PrimaryExtension => ".vid";
   public static string[] FileExtensions => [".vid"];
@@ -28,7 +29,7 @@ public sealed class NoctropolisVidContainer : IVideoContainerReader<NoctropolisV
   // Like ScummVM's Access player, refuse a zero frame delay: the reader cannot time such a movie,
   // and Bethesda VID, which shares the tag and version, permits it.
   public static bool? MatchesSignature(ReadOnlySpan<byte> header) {
-    if (header.Length < 13 || !header.StartsWith("VID\0\x02"u8))
+    if (header.Length < 13 || !header.StartsWith("VID\0"u8) || header[4] is not (1 or 2))
       return null;
     return BinaryPrimitives.ReadUInt16LittleEndian(header[11..]) != 0;
   }
@@ -83,7 +84,7 @@ public sealed class NoctropolisVidContainer : IVideoContainerReader<NoctropolisV
   public static IEnumerable<CodedPacket> ReadPackets(NoctropolisVidContainer container) {
     ArgumentNullException.ThrowIfNull(container);
     long videoTime = 0, audioTime = 0;
-    foreach (var chunk in _Walk(container.Data, container.Width, container.Height)) {
+    foreach (var chunk in _Walk(container.Data, container.Width, container.Height, container.Version)) {
       var data = container.Data;
       if (chunk.Type is 0x7C or 0x7D) {
         var length = chunk.End - chunk.AudioOffset;
@@ -102,8 +103,9 @@ public sealed class NoctropolisVidContainer : IVideoContainerReader<NoctropolisV
   private static NoctropolisVidContainer _Open(ReadOnlyMemory<byte> data) {
     if (data.Length < HeaderSize)
       throw new InvalidDataException("A Noctropolis VID header requires 15 bytes.");
-    if (!data.Span.StartsWith("VID\0\x02"u8))
-      throw new NotSupportedException("Expected Noctropolis VID version 2.");
+    if (!data.Span.StartsWith("VID\0"u8) || data.Span[4] is not (1 or 2))
+      throw new NotSupportedException("Expected Noctropolis VID version 1 or 2.");
+    var version = data.Span[4];
     var frames = BinaryPrimitives.ReadUInt16LittleEndian(data.Span[5..]);
     var width = BinaryPrimitives.ReadUInt16LittleEndian(data.Span[7..]);
     var height = BinaryPrimitives.ReadUInt16LittleEndian(data.Span[9..]);
@@ -113,26 +115,31 @@ public sealed class NoctropolisVidContainer : IVideoContainerReader<NoctropolisV
 
     var count = 0;
     var rate = 0;
-    foreach (var chunk in _Walk(data, width, height)) {
+    var continuations = false;
+    foreach (var chunk in _Walk(data, width, height, version)) {
       if (chunk.Type is 0 or 1 or 3 or 4)
         ++count;
       if (chunk.Type == 0x7C) {
         if (rate != 0 && rate != chunk.AudioRate)
           throw new NotSupportedException("Noctropolis VID audio rate changes are not supported.");
         rate = chunk.AudioRate;
-      } else if (chunk.Type == 0x7D && rate == 0)
-        throw new InvalidDataException("Noctropolis VID audio continuation precedes its header.");
+      } else if (chunk.Type == 0x7D)
+        continuations = true;
     }
+
+    // Continuations may come first (BOOTH3.VID opens with two), but some 7C must give their rate.
+    if (continuations && rate == 0)
+      throw new InvalidDataException("Noctropolis VID has audio continuations but no audio header.");
     if (count != frames)
       throw new InvalidDataException($"Noctropolis VID declares {frames} frames but contains {count}.");
 
-    return new() { Data = data, Width = width, Height = height, FrameCount = frames, FrameDelay = delay, AudioRate = rate };
+    return new() { Data = data, Width = width, Height = height, FrameCount = frames, FrameDelay = delay, AudioRate = rate, Version = version };
   }
 
-  private static IEnumerable<Chunk> _Walk(ReadOnlyMemory<byte> data, int width, int height) {
+  private static IEnumerable<Chunk> _Walk(ReadOnlyMemory<byte> data, int width, int height, int version) {
     var at = HeaderSize;
     while (at < data.Length) {
-      var chunk = ReadChunk(data.Span, at, width, height);
+      var chunk = ReadChunk(data.Span, at, width, height, version);
       if (chunk.Type == 0x14)
         yield break;
       yield return chunk;
@@ -140,7 +147,7 @@ public sealed class NoctropolisVidContainer : IVideoContainerReader<NoctropolisV
     }
   }
 
-  internal static Chunk ReadChunk(ReadOnlySpan<byte> data, int start, int width, int height) {
+  internal static Chunk ReadChunk(ReadOnlySpan<byte> data, int start, int width, int height, int version) {
     var at = start + 1;
     var type = data[start];
     switch (type) {
@@ -163,7 +170,7 @@ public sealed class NoctropolisVidContainer : IVideoContainerReader<NoctropolisV
             break;
           rows -= row;
         }
-        WalkRaster(data, ref at, (long)width * rows, type == 3);
+        WalkRaster(data, ref at, (long)width * rows, type == 3, version);
         break;
       case 2:
         _Advance(data, ref at, 768);
@@ -191,16 +198,26 @@ public sealed class NoctropolisVidContainer : IVideoContainerReader<NoctropolisV
     return new(type, start, at);
   }
 
-  internal static void WalkRaster(ReadOnlySpan<byte> data, ref int at, long pixels, bool fill, Span<byte> canvas = default) {
+  /// <summary>
+  /// Walks one raster. A delta (not <paramref name="fill"/>) ends at a zero command or at the raster's
+  /// end; there version 2 has one more zero byte and version 1 none. A delta's 80 skips nothing.
+  /// Version 1 cuts a delta's last run at the raster's end, taking only the literal bytes it uses.
+  /// </summary>
+  internal static void WalkRaster(ReadOnlySpan<byte> data, ref int at, long pixels, bool fill, int version, Span<byte> canvas = default) {
     var destination = 0;
     while (pixels != 0) {
       var command = _Byte(data, ref at);
       if (command == 0 && !fill)
         return;
       var count = command & 127;
-      if (count == 0 || count > pixels)
-        throw new InvalidDataException("Invalid Noctropolis VID raster run length.");
       var repeated = (command & 128) != 0;
+      if (count == 0 && !(repeated && !fill))
+        throw new InvalidDataException("Invalid Noctropolis VID raster run length.");
+      if (count > pixels) {
+        if (fill || version != 1)
+          throw new InvalidDataException("Invalid Noctropolis VID raster run length.");
+        count = (int)pixels;
+      }
       var payload = at;
       _Advance(data, ref at, repeated ? (fill ? 1 : 0) : count);
       if (!canvas.IsEmpty) {
@@ -212,7 +229,7 @@ public sealed class NoctropolisVidContainer : IVideoContainerReader<NoctropolisV
       }
       pixels -= count;
     }
-    if (!fill && _Byte(data, ref at) != 0)
+    if (!fill && version != 1 && _Byte(data, ref at) != 0)
       throw new InvalidDataException("Noctropolis VID delta raster is missing its zero terminator.");
   }
 

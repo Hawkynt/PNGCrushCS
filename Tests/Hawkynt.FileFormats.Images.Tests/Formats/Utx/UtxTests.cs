@@ -229,4 +229,33 @@ public sealed class UtxTests {
       Assert.That(() => UtxFile.ToRawImage(UtxReader.FromBytes(giant)), Throws.InstanceOf<InvalidDataException>());
     });
   }
+
+  /// <summary>
+  /// UE1 bHasComp: the compressed mip array in CompFormat follows the base mips (UE Viewer's
+  /// UTexture::Serialize; UT GOTY's S3TC packages are laid out that way). It is written back
+  /// only for UE1 file versions.
+  /// </summary>
+  [TestCase((ushort)61)]
+  [TestCase((ushort)69)]
+  [Category("Unit")]
+  public void Engine1_CompressedMipsFollowTheBaseMips(ushort version) {
+    // One DXT1 block: colour0 white, colour1 black, all texels index 0 → white.
+    var block = new byte[] { 0xFF, 0xFF, 0x00, 0x00, 0, 0, 0, 0 };
+    var texture = _Texture(0, 4, 4, new byte[16], _Palette()) with {
+      HasComp = true, CompFormat = 3, CompMips = [new UtxMip(4, 4, block), new UtxMip(2, 2, block), new UtxMip(1, 1, block)],
+    };
+    var file = UtxReader.FromBytes(_Bytes(version, texture));
+    var read = file.Textures[0];
+    Assert.Multiple(() => {
+      Assert.That(read.HasComp, Is.True);
+      Assert.That(read.CompFormat, Is.EqualTo(3));
+      Assert.That(read.CompMips.Select(m => (m.Width, m.Height)), Is.EqualTo(new[] { (4, 4), (2, 2), (1, 1) }));
+      Assert.That(read.Mips.Single().Data, Is.EqualTo(new byte[16]));
+      var compressed = UtxFile.DecodeCompressed(file, 0);
+      Assert.That(compressed.PixelData.Take(4), Is.EqualTo(new byte[] { 255, 255, 255, 255 }));
+      Assert.That(UtxWriter.ToBytes(file), Is.EqualTo(_Bytes(version, texture)));
+    });
+    Assert.Throws<InvalidOperationException>(() => UtxFile.DecodeCompressed(UtxReader.FromBytes(_Bytes(version, _Texture(0, 4, 4, new byte[16], _Palette()))), 0));
+  }
 }
+

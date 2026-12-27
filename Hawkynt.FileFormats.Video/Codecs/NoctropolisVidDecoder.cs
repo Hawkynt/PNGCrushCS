@@ -13,10 +13,12 @@ public sealed class NoctropolisVidDecoder : IVideoCodecDecoder<NoctropolisVidDec
   private readonly int _height;
   private readonly byte[] _pixels;
   private readonly byte[] _palette = new byte[768];
+  private readonly int _version;
 
-  private NoctropolisVidDecoder(int width, int height) {
+  private NoctropolisVidDecoder(int width, int height, int version) {
     this._width = width;
     this._height = height;
+    this._version = version;
     this._pixels = new byte[checked(width * height)];
   }
 
@@ -31,7 +33,9 @@ public sealed class NoctropolisVidDecoder : IVideoCodecDecoder<NoctropolisVidDec
       throw new NotSupportedException("Noctropolis VID raster exceeds the supported decoder dimensions.");
     if (stream.BitsPerPixel is not (0 or 8))
       throw new NotSupportedException("Noctropolis VID uses eight-bit palette indices.");
-    return new(stream.Width, stream.Height);
+    // The container's header (private data) gives the version, whose deltas end differently.
+    var header = stream.ContainerPrivateData.Span;
+    return new(stream.Width, stream.Height, header.Length > 4 && header.StartsWith("VID\0"u8) && header[4] == 1 ? 1 : 2);
   }
 
   public bool TryDecode(CodedPacket packet, out RawImage frame) {
@@ -71,7 +75,7 @@ public sealed class NoctropolisVidDecoder : IVideoCodecDecoder<NoctropolisVidDec
         // A partial picture starting just below the raster changes nothing and has no terminator.
         if (row < this._height) {
           var canvas = this._pixels.AsSpan(row * this._width);
-          NoctropolisVidContainer.WalkRaster(data, ref at, canvas.Length, data[0] == 3, canvas);
+          NoctropolisVidContainer.WalkRaster(data, ref at, canvas.Length, data[0] == 3, this._version, canvas);
         }
         if (at != data.Length)
           throw new InvalidDataException("Unexpected bytes after Noctropolis VID raster.");

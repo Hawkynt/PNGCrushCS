@@ -10,17 +10,22 @@ namespace Hawkynt.FileFormats.Video.Tests.Formats.Mcraw;
 [TestFixture]
 public sealed class McrawContainerTests {
 
-  private static byte[] _Fixture() {
+  private static byte[] _Fixture(bool floatAudio = false, string? segmentTable = null) {
     using var output = new MemoryStream();
     using var writer = new BinaryWriter(output);
     writer.Write("MOTION "u8);
     writer.Write((byte)3);
     _Item(3, """{"blackLevel":[64,64,64,64],"whiteLevel":1023,"extraData":{"audioSampleRate":48000,"audioChannels":1}}"""u8);
+    if (segmentTable != null)
+      _Item(0x4D52544D, Encoding.UTF8.GetBytes(segmentTable));
     var first = output.Position;
     _Item(2, [1, 2, 3]);
     _Item(3, """{"width":16,"height":8,"compressionType":7,"timestamp":"100"}"""u8);
     var audio = output.Position;
-    _Item(5, [0x12, 0x34]);
+    if (floatAudio)
+      _Item(7, BitConverter.GetBytes(0.25f));
+    else
+      _Item(5, [0x12, 0x34]);
     writer.Write(6u);
     writer.Write(8u);
     writer.Write(110L);
@@ -87,6 +92,50 @@ public sealed class McrawContainerTests {
       Assert.That(copied.Select(p => p.ContainerPrivateData.ToArray()), Is.EqualTo(packets.Select(p => p.ContainerPrivateData.ToArray())));
       Assert.That(copied.Select(p => p.PresentationTimestamp), Is.EqualTo(packets.Select(p => p.PresentationTimestamp)));
     });
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void FloatAudioChunksAreExposedAsFloatPcmAndRemuxed() {
+    var bytes = _Fixture(floatAudio: true);
+    var streams = VideoFormatRegistry.ReadStreams(bytes);
+    Assert.Multiple(() => {
+      Assert.That(streams[1].CodecId, Is.EqualTo("pcm_f32le"));
+      Assert.That(streams[1].BitsPerSample, Is.EqualTo(32));
+      Assert.That(streams[1].SampleRate, Is.EqualTo(48000));
+    });
+    var packets = VideoFormatRegistry.ReadPackets(bytes).ToArray();
+    Assert.That(BitConverter.ToSingle(packets[1].Data.Span), Is.EqualTo(0.25f));
+    Assert.That(packets[1].PresentationTimestamp, Is.EqualTo(110));
+    var remuxed = VideoFormatRegistry.Mux(VideoFormatRegistry.Detect(bytes), streams, packets, VideoFormatRegistry.ReadMetadata(bytes));
+    Assert.That(VideoFormatRegistry.ReadStreams(remuxed)[1].CodecId, Is.EqualTo("pcm_f32le"));
+    Assert.That(VideoFormatRegistry.ReadPackets(remuxed).Select(p => (p.StreamIndex, p.PresentationTimestamp, p.Data.ToArray())),
+      Is.EqualTo(packets.Select(p => (p.StreamIndex, p.PresentationTimestamp, p.Data.ToArray()))));
+    Assert.That(remuxed.AsSpan().IndexOf(new byte[] { 7, 0, 0, 0, 4, 0, 0, 0 }), Is.GreaterThan(0));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void FloatChunkOfPartialSamplesIsRejected() {
+    var bytes = _Fixture(floatAudio: true);
+    var at = bytes.AsSpan().IndexOf(new byte[] { 7, 0, 0, 0, 4, 0, 0, 0 });
+    bytes[at + 4] = 2;
+    Assert.Throws<InvalidDataException>(() => VideoFormatRegistry.ReadStreams(bytes));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void SegmentTableAfterTheCameraJsonIsKeptAndRewritten() {
+    const string table = """{"version":1,"tool":"t","sources":[],"segments":[]}""";
+    var bytes = _Fixture(segmentTable: table);
+    var metadata = VideoFormatRegistry.ReadMetadata(bytes);
+    Assert.That(metadata.TextEntries.Single(e => e.Keyword == "MotionCam segment table (MTRM)").Text, Is.EqualTo(table));
+    var remuxed = VideoFormatRegistry.Mux(VideoFormatRegistry.Detect(bytes), VideoFormatRegistry.ReadStreams(bytes),
+      VideoFormatRegistry.ReadPackets(bytes).ToArray(), metadata);
+    Assert.That(VideoFormatRegistry.ReadMetadata(remuxed).TextEntries.Select(e => (e.Keyword, e.Text)),
+      Is.EqualTo(metadata.TextEntries.Select(e => (e.Keyword, e.Text))));
+    var cameraEnd = 12 + BitConverter.ToInt32(remuxed, 12) + 4;
+    Assert.That(BitConverter.ToUInt32(remuxed, cameraEnd), Is.EqualTo(0x4D52544Du));
   }
 
   [Test]

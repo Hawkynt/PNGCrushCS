@@ -50,32 +50,28 @@ public sealed class Ca2VideoDecoderTests {
   private static byte[] _Update(byte[] firstGroup) => [.. firstGroup, 2, 0x81, 2, 0x81, 2, 0x81];
 
   // Test-only writer: the published mode-0 run syntax needs no production encoder.
-  internal static byte[] BuildFixture(bool bigEndian) {
+  internal static byte[] BuildFixture() {
     var payloads = new[] { _Intra(1), _Intra(5), _Update([2, 0x81]) };
     var packets = new CodedPacket[payloads.Length];
     for (var i = 0; i < payloads.Length; ++i) {
       var prefix = new byte[4];
-      if (bigEndian)
-        BinaryPrimitives.WriteUInt16BigEndian(prefix.AsSpan(2), (ushort)payloads[i].Length);
-      else
-        BinaryPrimitives.WriteUInt16LittleEndian(prefix.AsSpan(2), (ushort)payloads[i].Length);
+      BinaryPrimitives.WriteUInt16LittleEndian(prefix.AsSpan(2), (ushort)(payloads[i].Length + 4));
       packets[i] = new(0, payloads[i], ContainerPrivateData: prefix);
     }
 
     return VideoIO.Mux<Ca2Writer>([_Stream()], packets);
   }
 
-  [TestCase(false)]
-  [TestCase(true)]
-  public void GivenTruncatedThirdRecord_WhenDecoding_ThenCompletePicturesSurvive(bool bigEndian) {
-    var file = BuildFixture(bigEndian);
+  [Test]
+  public void GivenTruncatedThirdRecord_WhenDecoding_ThenCompletePicturesSurvive() {
+    var file = BuildFixture();
     var complete = Ca2Container.FromBytes(file);
     var packets = Ca2Container.ReadPackets(complete).ToArray();
     var expected = VideoIO.Decode<Ca2VideoDecoder>(packets, Ca2Container.Streams(complete).Single()).ToArray();
     Assert.That(expected, Has.Length.EqualTo(3));
 
-    var thirdStart = file.Length - 4 - 4 - packets[2].Data.Length;
-    for (var cut = thirdStart; cut < file.Length - 4; ++cut) {
+    var thirdStart = file.Length - 8 - 4 - packets[2].Data.Length;
+    for (var cut = thirdStart; cut < file.Length - 8; ++cut) {
       var truncated = Ca2Container.FromBytes(file[..cut]);
       using var decoded = VideoIO.Decode<Ca2VideoDecoder>(Ca2Container.ReadPackets(truncated),
         Ca2Container.Streams(truncated).Single()).GetEnumerator();
@@ -93,7 +89,6 @@ public sealed class Ca2VideoDecoderTests {
   [TestCase(2)]
   [TestCase(3)]
   [TestCase(4)]
-  [TestCase(5)] // mode 3, opposite word order
   public void GivenTwoPredictionChains_WhenUpdated_ThenEachModeChangesOnlyItsOwnColumns(int mode) {
     var decoder = Ca2VideoDecoder.Create(_Stream());
     var first = _Decode(decoder, _Intra(1));
@@ -104,25 +99,25 @@ public sealed class Ca2VideoDecoderTests {
       2 => [2, 9, 0xFE, 10, 0x81],
       3 => [3, 0, 0x20, 9, 0xFF, 0xBF, 3, 0xC0, 10, 11, 0, 0xC0],
       4 => [4, 0xA1, 0x82, 0x40, 9, 0xC0],
-      5 => [3, 0x20, 0, 9, 0xBF, 0xFF, 0xC0, 3, 10, 11, 0xC0, 0],
       _ => throw new ArgumentOutOfRangeException(nameof(mode)),
     };
     (int Position, byte Value)[] edits = mode switch {
       0 => [(0, 9), (1, 9), (2, 9), (4, 10), (5, 11)],
       1 => [(1, 9), (8, 10), (9, 11), (10, 10)],
       2 => [(0, 9), (3, 10)],
-      3 or 5 => [(1, 9), (16, 10), (17, 11), (18, 10)],
+      // Mode 3: the word 2000 masks with its first byte's bits first, so its one set bit is position 9.
+      3 => [(9, 9), (16, 10), (17, 11), (18, 10)],
       4 => [(162, 9)],
       _ => throw new ArgumentOutOfRangeException(nameof(mode)),
     };
     var expected = first.PixelData.ToArray();
     foreach (var (position, value) in edits)
-      expected[position * 4] = value;
+      expected[position * 4 + 3] = value; // the first group fills the rightmost column of each four
 
     var third = _Decode(decoder, _Update(commands));
     var fourth = _Decode(decoder, _Update([2, 0x81]));
     Assert.Multiple(() => {
-      Assert.That(first.PixelData.Take(8), Is.EqualTo(new byte[] { 1, 2, 3, 4, 1, 2, 3, 4 }));
+      Assert.That(first.PixelData.Take(8), Is.EqualTo(new byte[] { 4, 3, 2, 1, 4, 3, 2, 1 }));
       Assert.That(first.Width, Is.EqualTo(320));
       Assert.That(first.Height, Is.EqualTo(200));
       Assert.That(first.Format, Is.EqualTo(PixelFormat.Indexed8));
@@ -130,14 +125,19 @@ public sealed class Ca2VideoDecoderTests {
       Assert.That(first.Palette!.Take(6), Is.EqualTo(new byte[] { 128, 64, 32, 129, 65, 33 }));
       Assert.That(third.PixelData, Is.EqualTo(expected));
       Assert.That(fourth.PixelData, Is.EqualTo(second.PixelData));
-      Assert.That(first.PixelData[0], Is.EqualTo(1), "previous returned images must remain unchanged");
+      Assert.That(first.PixelData[0], Is.EqualTo(4), "previous returned images must remain unchanged");
     });
   }
 
   [Test]
-  public void GivenUninitializedReferenceOrMalformedUpdate_WhenDecoded_ThenHistoryIsNotAdvanced() {
+  public void GivenAnUpdateBeforeAnyPicture_WhenDecoded_ThenItAppliesToAnIndexZeroCanvas() {
     var decoder = Ca2VideoDecoder.Create(_Stream());
-    Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, _Update([2, 0x81])), out _));
+    Assert.That(_Decode(decoder, _Update([2, 3, 0x81])).PixelData[..8], Is.EqualTo(new byte[] { 0, 0, 0, 3, 0, 0, 0, 0 }));
+  }
+
+  [Test]
+  public void GivenMalformedUpdate_WhenDecoded_ThenHistoryIsNotAdvanced() {
+    var decoder = Ca2VideoDecoder.Create(_Stream());
     var first = _Decode(decoder, _Intra(1));
     _Decode(decoder, _Intra(5));
     byte[][] invalid = [
@@ -146,6 +146,7 @@ public sealed class Ca2VideoDecoderTests {
       [.. _Update([2, 0x81]), 0], // trailing byte
       _Update([4, .. Enumerable.Repeat((byte)0xBF, 4), 0xC0]), // more than 16000 positions
       _Update([7, 0x81]), // unknown mode
+      _Update([3, 0x20, 0, 9, 0xBF, 0xFF, 0xC0, 3, 10, 11, 0xC0, 0]), // big-endian words: a run far too long
     ];
     foreach (var payload in invalid)
       Assert.Throws<InvalidDataException>(() => decoder.TryDecode(new(0, payload), out _));

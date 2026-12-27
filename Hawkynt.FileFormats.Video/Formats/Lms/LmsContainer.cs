@@ -65,13 +65,7 @@ public sealed class LmsContainer : IVideoContainerReader<LmsContainer> {
     var remaining = container._data;
     long frame = 0;
     while (!remaining.IsEmpty) {
-      if (remaining.Length < AudioArea)
-        throw new InvalidDataException("Truncated LMS group audio area.");
-
-      if (streamIndex != 0)
-        yield return _ReadAudio(remaining, frame);
-      remaining = remaining[AudioArea..];
-
+      var first = frame;
       for (var i = 0; i < FramesPerGroup; ++i) {
         if (remaining.Length < FrameSize)
           throw new InvalidDataException($"Truncated LMS frame {frame}.");
@@ -80,6 +74,11 @@ public sealed class LmsContainer : IVideoContainerReader<LmsContainer> {
         remaining = remaining[FrameSize..];
         ++frame;
       }
+      if (remaining.Length < AudioArea)
+        throw new InvalidDataException("Truncated LMS group audio area.");
+      if (streamIndex != 0)
+        yield return _ReadAudio(remaining, first);
+      remaining = remaining[AudioArea..];
     }
   }
 
