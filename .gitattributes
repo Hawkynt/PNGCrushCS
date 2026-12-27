@@ -57,3 +57,6 @@ Tests/Hawkynt.FileFormats.Images.Tests/Formats/Dst/Fixtures/*.pes binary
 *.hgt.gz binary
 *.hgt.zip binary
 *.raw.zip binary
+
+# BDF fixtures are compared by content hash, so their line ends must survive checkout.
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/BdfFont/Fixtures/* binary
