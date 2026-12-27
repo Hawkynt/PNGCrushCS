@@ -1,0 +1,21 @@
+SEW fixtures and where they came from
+=====================================
+
+Star.sew
+  Embroidermodder test/Star.SEW (https://github.com/Embroidermodder/Embroidermodder, zlib
+  licence, see LICENSE.md there), the extension lower-cased.
+
+random1-wilcom.sew, random2-premier.sew, scene-me.sew, spiralb0.sew
+  EmbroidePy samples (https://github.com/EmbroidePy/samples, MIT, Copyright (c) 2019
+  EmbroidePy), the extension lower-cased. The producers are undocumented; the suffixes suggest
+  Wilcom, Premier and "me".
+
+<name>.stitches.txt
+  What pyembroidery 1.5.1 read from <name>.sew: one "x,y,COMMAND" line per entry, Y pointing
+  down, then one "THREAD #rrggbb,description,catalog" line per thread. SewTests holds SewReader to
+  these line for line, so the comparison runs on machines without pyembroidery.
+
+<name>.pes
+  pyembroidery's PesWriter output for the pattern it read from <name>.sew.
+
+Regenerate with: python3 generate.py (needs pyembroidery 1.5.1).
