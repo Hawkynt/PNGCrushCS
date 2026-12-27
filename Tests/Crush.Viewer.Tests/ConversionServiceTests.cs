@@ -365,6 +365,38 @@ public sealed class ConversionServiceTests {
   }
 
   [Test]
+  public void ConvertBatch_WindowsFontToAndFromPngTiffAndJpeg() {
+    using var scratch = new ScratchFolder("batch-fnt");
+    var fontEntry = FormatRegistry.GetEntry(ImageFormat.WindowsFont)!;
+    Assert.That(FormatRegistry.SupportedWriteFormats, Does.Contain(fontEntry));
+
+    // Given a real Windows font library, which opens as the sheet of its glyphs.
+    var font = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", "sserife.fon"));
+    var sheet = FormatRegistry.Read(font)!;
+    Assert.That((sheet.Width, sheet.Height), Is.EqualTo((16 * 11, 14 * 13)));
+
+    foreach (var format in new[] { ImageFormat.Png, ImageFormat.Tiff, ImageFormat.Jpeg }) {
+      // When it is converted to a picture, then the picture is the sheet.
+      var target = scratch.Sub("to-" + format);
+      var results = ConversionService.ConvertBatch([font], FormatRegistry.GetEntry(format)!, target, overwrite: true);
+      Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var picture = target.GetFiles().Single();
+      var converted = FormatRegistry.Read(picture)!;
+      Assert.That((converted.Width, converted.Height), Is.EqualTo((sheet.Width, sheet.Height)), format.ToString());
+      if (format != ImageFormat.Jpeg)
+        Assert.That(converted.ToRgb24(), Is.EqualTo(sheet.ToRgb24()), format.ToString());
+
+      // And when that picture is converted to a font, then the font draws the same sheet.
+      var fonts = scratch.Sub("from-" + format);
+      var back = ConversionService.ConvertBatch([picture], fontEntry, fonts, overwrite: true);
+      Assert.That(back.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var written = fonts.GetFiles("*.fnt").Single();
+      Assert.That(FormatRegistry.DetectFromFile(written), Is.EqualTo(ImageFormat.WindowsFont));
+      Assert.That(FormatRegistry.Read(written)!.ToRgb24(), Is.EqualTo(sheet.ToRgb24()), format.ToString());
+    }
+  }
+
+  [Test]
   public void ConvertBatch_PcScreenFontToAndFromPngTiffAndJpeg() {
     using var scratch = new ScratchFolder("batch-psf");
     var psfEntry = FormatRegistry.GetEntry(ImageFormat.PcScreenFont)!;

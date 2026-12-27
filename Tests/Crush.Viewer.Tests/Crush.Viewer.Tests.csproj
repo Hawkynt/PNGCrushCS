@@ -36,6 +36,13 @@
     </None>
   </ItemGroup>
 
+  <!-- A Windows font library with three sizes, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\WindowsFont\Fixtures\sserife.fon" Link="Fixtures\sserife.fon">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- A real Linux console font with a Unicode table, shared from the format tests. -->
   <ItemGroup>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\PcScreenFont\Fixtures\4x6.psfu" Link="Fixtures\4x6.psfu">

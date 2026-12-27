@@ -146,14 +146,17 @@ public readonly record struct PcScreenFontFile
   /// by sixteen is no sheet, and becomes a single glyph of its own size. Whatever is chosen, the sheet
   /// drawn from the font is the picture again, with its bright half lit.
   /// </remarks>
-  public static PcScreenFontFile FromRawImage(RawImage image) {
+  public static PcScreenFontFile FromRawImage(RawImage image) => Cut(image, int.MaxValue);
+
+  /// <summary>As <see cref="FromRawImage"/>, for a font that has no room for more than some rows of glyphs.</summary>
+  internal static PcScreenFontFile Cut(RawImage image, int mostRows) {
     ArgumentNullException.ThrowIfNull(image);
     if (image.Width < 1 || image.Height < 1)
       throw new ArgumentException("A font needs a picture of at least one pixel.", nameof(image));
 
     var isSheet = image.Width % SheetColumns == 0;
     var cellWidth = isSheet ? image.Width / SheetColumns : image.Width;
-    var cellHeight = isSheet ? _CellHeight(cellWidth, image.Height) : image.Height;
+    var cellHeight = isSheet ? _CellHeight(cellWidth, image.Height, mostRows) : image.Height;
     var count = isSheet ? checked(image.Height / cellHeight * SheetColumns) : 1;
 
     var lit = GlyphSheet.Sample(image, image.Width, image.Height);
@@ -181,12 +184,12 @@ public readonly record struct PcScreenFontFile
     };
   }
 
-  private static int _CellHeight(int cellWidth, int sheetHeight) {
+  private static int _CellHeight(int cellWidth, int sheetHeight, int mostRows) {
     var best = sheetHeight;
     var bestLoads = false;
     var bestError = double.MaxValue;
 
-    for (var rows = 1; rows <= sheetHeight; ++rows) {
+    for (var rows = 1; rows <= Math.Min(sheetHeight, mostRows); ++rows) {
       if (sheetHeight % rows != 0)
         continue;
 
