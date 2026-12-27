@@ -122,11 +122,13 @@ public sealed class PfaffPcsTests {
   public void PyEmbroideryLive_ReadsWhatTheWritersWroteAsTheReadersDo(RawImage picture) {
     var pcs = PfaffPcsWriter.ToBytes(PfaffPcsFile.FromRawImage(picture));
     var pcm = PfaffPcmWriter.ToBytes(PfaffPcmFile.FromRawImage(picture));
+    // Asked outside the assertion block: where pyembroidery is missing the test is ignored, and
+    // NUnit refuses Assert.Ignore inside Assert.Multiple.
+    var pcsRead = DstModelFixtures.PyEmbroideryReadBytes(pcs, "written.pcs").Where(static l => !l.StartsWith("THREAD ", StringComparison.Ordinal)).ToList();
+    var pcmRead = DstModelFixtures.PyEmbroideryReadBytes(pcm, "written.pcm").Where(static l => !l.StartsWith("THREAD ", StringComparison.Ordinal)).ToList();
     Assert.Multiple(() => {
-      Assert.That(DstModelFixtures.PyEmbroideryReadBytes(pcs, "written.pcs").Where(static l => !l.StartsWith("THREAD ", StringComparison.Ordinal)),
-        Is.EqualTo(DstModelFixtures.Lines(PfaffPcsReader.FromBytes(pcs).Stitches, _Scale)));
-      Assert.That(DstModelFixtures.PyEmbroideryReadBytes(pcm, "written.pcm").Where(static l => !l.StartsWith("THREAD ", StringComparison.Ordinal)),
-        Is.EqualTo(DstModelFixtures.Lines(PfaffPcmReader.FromBytes(pcm).Stitches, _Scale)));
+      Assert.That(pcsRead, Is.EqualTo(DstModelFixtures.Lines(PfaffPcsReader.FromBytes(pcs).Stitches, _Scale)));
+      Assert.That(pcmRead, Is.EqualTo(DstModelFixtures.Lines(PfaffPcmReader.FromBytes(pcm).Stitches, _Scale)));
     });
   }
 
