@@ -88,3 +88,6 @@ Tests/Hawkynt.FileFormats.Images.Tests/Formats/LabEyeIm/Fixtures/*.im binary
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/Gould/Fixtures/*.gould binary
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/Hips/Fixtures/*.hips binary
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/Hips/Fixtures/*.hips2 binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/Vista/Fixtures/*.v binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/Vista/Fixtures/*.vp binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/Kontron/Fixtures/*.img binary
