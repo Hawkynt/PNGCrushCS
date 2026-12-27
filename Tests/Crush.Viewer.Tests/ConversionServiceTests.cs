@@ -254,6 +254,54 @@ public sealed class ConversionServiceTests {
     Assert.That((again.Width, again.Height), Is.EqualTo((29, 13)));
   }
 
+  [TestCase(ImageFormat.Pec, ".pec", false)]
+  [TestCase(ImageFormat.Jef, ".jef", false)]
+  [TestCase(ImageFormat.Exp, ".exp", false)]
+  [TestCase(ImageFormat.Vp3, ".vp3", true)]
+  public void ConvertBatch_PngToEmbroideryAndBackThroughPngTiffAndJpeg(ImageFormat embroidery, string extension, bool exactColors) {
+    using var scratch = new ScratchFolder("batch-" + extension.TrimStart('.'));
+    var source = scratch.Sub("in");
+    var middle = scratch.Sub("sewn");
+
+    var picture = ViewerTestPictures.Flat(23, 11, 255, 255, 255);
+    for (var y = 0; y < picture.Height; ++y)
+    for (var x = 0; x < picture.Width; ++x) {
+      var at = (y * picture.Width + x) * 4;
+      var shade = (byte)((x / 4 + y / 3) % 5 * 50);
+      picture.PixelData[at] = shade;
+      picture.PixelData[at + 1] = (byte)(200 - shade / 2);
+      picture.PixelData[at + 2] = (byte)(255 - shade);
+    }
+
+    var png = new FileInfo(Path.Combine(source.FullName, "patch.png"));
+    Assert.That(FormatRegistry.Write(picture, ImageFormat.Png, png), Is.True);
+    Assert.That(FormatRegistry.SupportedWriteFormats.Select(e => e.Format), Does.Contain(embroidery));
+
+    var sewn = ConversionService.ConvertBatch([png], FormatRegistry.GetEntry(embroidery)!, middle, overwrite: true);
+    Assert.That(sewn.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
+    var file = middle.GetFiles("*" + extension).Single();
+
+    var folder = new FolderModel();
+    folder.Open(middle);
+    Assert.That(folder.Files.Select(f => f.Name), Is.EqualTo(new[] { "patch" + extension }), "the folder lists the embroidery");
+
+    // A thread chart or a format without threads draws other colours, but always the same picture size.
+    var drawn = FormatRegistry.Read(file)!;
+    Assert.That((drawn.Width, drawn.Height), Is.EqualTo((23, 11)));
+    if (exactColors)
+      Assert.That(drawn.ToRgb24(), Is.EqualTo(picture.ToRgb24()));
+
+    foreach (var format in new[] { ImageFormat.Png, ImageFormat.Tiff, ImageFormat.Jpeg }) {
+      var outFolder = scratch.Sub(format.ToString());
+      var back = ConversionService.ConvertBatch([file], FormatRegistry.GetEntry(format)!, outFolder, overwrite: true);
+      Assert.That(back.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var converted = FormatRegistry.Read(outFolder.GetFiles().Single())!;
+      Assert.That((converted.Width, converted.Height), Is.EqualTo((23, 11)), format.ToString());
+      if (format != ImageFormat.Jpeg)
+        Assert.That(converted.ToRgb24(), Is.EqualTo(drawn.ToRgb24()), format.ToString());
+    }
+  }
+
   [Test]
   public void ConvertBatch_OpenTypeCffFontToAndFromPngTiffAndJpeg() {
     using var scratch = new ScratchFolder("batch-otf");
