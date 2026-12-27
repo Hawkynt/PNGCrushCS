@@ -86,6 +86,28 @@
     </None>
   </ItemGroup>
 
+  <!-- Electron-microscope and camera stacks laid out for the format tests and shared from there. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Spider\Fixtures\stack-of-5.spi" Link="Fixtures\stack-of-5.spi">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\DeltaVision\Fixtures\wzt-int16.dv" Link="Fixtures\wzt-int16.dv">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\PrincetonSpe\Fixtures\spe2-int16.spe" Link="Fixtures\spe2-int16.spe">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\ImagicStack\Fixtures\stack-intg.hed" Link="Fixtures\stack-intg.hed">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\ImagicStack\Fixtures\stack-intg.img" Link="Fixtures\stack-intg.img">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\TiaSeries\Fixtures\images-210_1.ser" Link="Fixtures\images-210_1.ser">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- A real OpenType/CFF font, built with fontTools for the format tests and shared from there. -->
   <ItemGroup>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\OpenTypeCff\Fixtures\hints-flex-seac.otf" Link="Fixtures\hints-flex-seac.otf">

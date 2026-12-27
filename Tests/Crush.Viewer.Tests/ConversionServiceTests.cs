@@ -1106,4 +1106,66 @@ public sealed class ConversionServiceTests {
       Assert.That(actual.ToRgb24(), Is.EqualTo(expected!.ToRgb24()));
   }
 
+  /// <summary>The numbers of the first section of a stack, as the format's own reader has them.</summary>
+  private static byte[] _FirstSection(ImageFormat format, FileInfo file) => format switch {
+    ImageFormat.DeltaVision => FileFormat.DeltaVision.DeltaVisionReader.FromFile(file) is var dv ? dv.Voxels[..(dv.Width * dv.Height * 2)] : [],
+    ImageFormat.PrincetonSpe => FileFormat.PrincetonSpe.PrincetonSpeReader.FromFile(file) is var spe ? spe.Data[..(spe.Width * spe.Height * 2)] : [],
+    ImageFormat.ImagicStack => FileFormat.ImagicStack.ImagicStackReader.FromFile(file) is var imagic ? imagic.Voxels[..(imagic.Width * imagic.Height * 2)] : [],
+    _ => [],
+  };
+
+  [TestCase(ImageFormat.Spider, "stack-of-5.spi", 5)]
+  [TestCase(ImageFormat.DeltaVision, "wzt-int16.dv", 6)]
+  [TestCase(ImageFormat.PrincetonSpe, "spe2-int16.spe", 2)]
+  [TestCase(ImageFormat.ImagicStack, "stack-intg.hed", 3)]
+  public void ConvertBatch_MicroscopeStackToAndFromPngTiffAndJpeg(ImageFormat stackFormat, string name, int sections) {
+    using var scratch = new ScratchFolder("batch-" + stackFormat);
+    var stackEntry = FormatRegistry.GetEntry(stackFormat)!;
+    Assert.That(FormatRegistry.SupportedWriteFormats, Does.Contain(stackEntry));
+
+    // Given a stack of sections whose numbers are measurements.
+    var stack = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", name));
+    Assert.That(FormatRegistry.DetectFromFile(stack), Is.EqualTo(stackFormat));
+    Assert.That(stackEntry.GetImageCount!(stack), Is.EqualTo(sections));
+    Assert.That(ThumbnailDecoder.Decode(stack, 96), Is.Not.Null);
+    var slice = FormatRegistry.Read(stack)!;
+
+    foreach (var format in new[] { ImageFormat.Png, ImageFormat.Tiff, ImageFormat.Jpeg }) {
+      // When it is converted to a picture, then the picture shows its first section.
+      var target = scratch.Sub("to-" + format);
+      var results = ConversionService.ConvertBatch([stack], FormatRegistry.GetEntry(format)!, target, overwrite: true);
+      Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var picture = target.GetFiles().OrderBy(f => f.Name, StringComparer.Ordinal).First();
+      var shown = FormatRegistry.Read(picture)!;
+      Assert.That((shown.Width, shown.Height), Is.EqualTo((slice.Width, slice.Height)), format.ToString());
+      if (format != ImageFormat.Jpeg)
+        Assert.That(shown.ToRgb24(), Is.EqualTo(slice.ToRgb24()), format.ToString());
+
+      // And when that picture is converted back, then the stack opens at the same size.
+      var stacks = scratch.Sub("from-" + format);
+      var back = ConversionService.ConvertBatch([picture], stackEntry, stacks, overwrite: true);
+      Assert.That(back.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var written = stacks.GetFiles("*" + stackEntry.PrimaryExtension).Single();
+      Assert.That(FormatRegistry.DetectFromFile(written), Is.EqualTo(stackFormat), format.ToString());
+      var again = FormatRegistry.Read(written)!;
+      Assert.That((again.Width, again.Height), Is.EqualTo((slice.Width, slice.Height)), format.ToString());
+
+      // A PNG carries the type and range along, so whole numbers come back as they were.
+      if (format == ImageFormat.Png)
+        Assert.That(_FirstSection(stackFormat, written), Is.EqualTo(_FirstSection(stackFormat, stack)), format.ToString());
+    }
+  }
+
+  [Test]
+  public void ConvertBatch_TiaSeriesToPng_ShowsEveryElementsSize() {
+    using var scratch = new ScratchFolder("batch-ser");
+    var series = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", "images-210_1.ser"));
+    Assert.That(FormatRegistry.DetectFromFile(series), Is.EqualTo(ImageFormat.TiaSeries));
+    Assert.That(FormatRegistry.GetEntry(ImageFormat.TiaSeries)!.GetImageCount!(series), Is.EqualTo(3));
+    Assert.That(ThumbnailDecoder.Decode(series, 96), Is.Not.Null);
+    var results = ConversionService.ConvertBatch([series], FormatRegistry.GetEntry(ImageFormat.Png)!, scratch.Sub("png"), overwrite: true);
+    Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
+    var shown = FormatRegistry.Read(scratch.Sub("png").GetFiles().Single())!;
+    Assert.That((shown.Width, shown.Height), Is.EqualTo((9, 6)));
+  }
 }
