@@ -124,8 +124,8 @@ public static class PesReader {
       }
 
       var flags = 0;
-      var dx = _ReadAxis(data, ref at, stitchEnd, ref flags);
-      var dy = _ReadAxis(data, ref at, stitchEnd, ref flags);
+      var dx = ReadPecAxis(data, ref at, stitchEnd, ref flags);
+      var dy = ReadPecAxis(data, ref at, stitchEnd, ref flags);
 
       var nextX = (long)x + dx;
       var nextY = (long)y + dy;
@@ -168,7 +168,69 @@ public static class PesReader {
     };
   }
 
-  private static int _ReadAxis(ReadOnlySpan<byte> data, ref int at, int end, ref int flags) {
+  /// <summary>
+  /// Reads the stitches of a PEC block the way pyembroidery's <c>read_pec_stitches</c> does, into the
+  /// DST stitch model: the formats that embed a PEC block (PHB, PHC) share this.
+  /// </summary>
+  /// <remarks>
+  /// <c>FE B0 xx</c> changes colour, <c>FF 00</c> ends. Otherwise an X and a Y follow, each one byte
+  /// (seven-bit signed) or, with the top bit set, two (twelve-bit signed) whose bit 0x10 marks a jump
+  /// and 0x20 a trim. A trim is recorded where the needle is, then the move as a jump. pyembroidery
+  /// also stops, without complaint, where the data runs out; <paramref name="endAtEndOfData"/> asks
+  /// for that, for the containers whose only sample ends that way.
+  /// </remarks>
+  /// <exception cref="InvalidDataException">The block ends before its end marker and <paramref name="endAtEndOfData"/> is not set.</exception>
+  internal static List<FileFormat.Dst.DstStitch> ReadPecStitches(ReadOnlySpan<byte> data, int at, string format, bool endAtEndOfData = false) {
+    var stitches = new List<FileFormat.Dst.DstStitch>();
+    var x = 0;
+    var y = 0;
+    while (true) {
+      if (at + 1 >= data.Length) {
+        if (endAtEndOfData)
+          break;
+        throw new InvalidDataException($"{format} PEC stitches end without an end marker; the file is truncated.");
+      }
+
+      if (data[at] == 0xFF && data[at + 1] == 0x00)
+        break;
+
+      if (data[at] == 0xFE && data[at + 1] == 0xB0) {
+        at += 3;
+        stitches.Add(new(x, y, FileFormat.Dst.DstCommand.ColorChange));
+        continue;
+      }
+
+      if (endAtEndOfData && !_HoldsWholeStitch(data, at))
+        break;
+
+      var flags = 0;
+      var dx = ReadPecAxis(data, ref at, data.Length, ref flags);
+      var dy = ReadPecAxis(data, ref at, data.Length, ref flags);
+      if ((flags & 0x10) == 0 && (flags & 0x20) != 0)
+        stitches.Add(new(x, y, FileFormat.Dst.DstCommand.Trim));
+
+      x += dx;
+      y += dy;
+      stitches.Add(new(x, y, (flags & 0x30) == 0 ? FileFormat.Dst.DstCommand.Stitch : FileFormat.Dst.DstCommand.Jump));
+    }
+
+    stitches.Add(new(x, y, FileFormat.Dst.DstCommand.End));
+    return stitches;
+  }
+
+  /// <summary>Reads one PEC axis value: seven bits signed, or twelve with the top bit set, whose bits 0x30 go to <paramref name="flags"/>.</summary>
+  /// <summary>Whether an X and a Y, each one or two bytes, fit before the end of the data.</summary>
+  private static bool _HoldsWholeStitch(ReadOnlySpan<byte> data, int at) {
+    for (var axis = 0; axis < 2; ++axis) {
+      if (at >= data.Length)
+        return false;
+      at += (data[at] & 0x80) == 0 ? 1 : 2;
+    }
+
+    return at <= data.Length;
+  }
+
+  internal static int ReadPecAxis(ReadOnlySpan<byte> data, ref int at, int end, ref int flags) {
     if (at >= end)
       throw new InvalidDataException("PES stitch axis runs past the end of the stitch block.");
 
