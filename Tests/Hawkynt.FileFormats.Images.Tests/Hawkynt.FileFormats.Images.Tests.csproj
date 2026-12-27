@@ -591,4 +591,28 @@
     </None>
   </ItemGroup>
 
+  <!-- Medical and scientific formats of batch 13 (m13-lab): fixtures with what the oracles read from them. -->
+  <ItemGroup>
+    <None Include="Formats\LabEyeIm\Fixtures\*.*">
+      <Link>LabEyeImFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Formats\Gould\Fixtures\*.*">
+      <Link>GouldFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Formats\Hips\Fixtures\*.*">
+      <Link>HipsFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Formats\Vista\Fixtures\*.*">
+      <Link>VistaFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Formats\Kontron\Fixtures\*.*">
+      <Link>KontronFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
 </Project>
