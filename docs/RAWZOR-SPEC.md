@@ -568,3 +568,24 @@ need separate evidence before extending this profile.
 The public Linux SDK dispatches uncompressed and lossless-JPEG DNG to
 ELF `0x16cb0` and `0x16d80`. Both callbacks report an unsupported format.
 On the original uncompressed [Pentax K10D](https://raw.pixls.us/getfile.php/2768/nice/Pentax%20-%20K10D%20-%2012bit%2012bit%20uncompressed%20%283%3A2%29.DNG) and [Leica M8](https://raw.pixls.us/getfile.php/2988/nice/Leica%20-%20M8%20-%208bit%208bit%20uncompressed%20%283%3A2%29.DNG) captures, native metadata extraction succeeds and native full reconstruction returns status 3.
+
+The public Windows `windows_x86`, `windows_x86_Z` and `windows_x64`
+builds give the same result under Wine. In each build, run the supplied
+`rwz_sdk_example.exe m INPUT OUTPUT` to extract metadata and
+`rwz_sdk_example.exe d INPUT OUTPUT` to reconstruct the RAW. Metadata
+extraction succeeds for both camera captures and for both envelopes of a
+synthetic 64 × 64 uncompressed DNG. The synthetic envelopes place the sensor
+strip either in the sensor section as literal bytes or inside the bzip2
+metadata. Full reconstruction fails for all four envelopes. The Linux SDK
+also returns status 3 when the metadata-only envelope has already filled
+every output byte, so matching file bytes alone cannot establish DNG support.
+The synthetic literal envelope is 8,497 bytes with SHA-256
+`f7432117138a7dc9ce0cca53881d2ff34d3402831d4d5fe5c2848c5603c7aa67`.
+The metadata-only envelope is 2,885 bytes with SHA-256
+`650d1e3190d8dd531eb0be4e270ba7b97378fd7ae2aee22858851f171972796c`.
+The same three executables restore the uncompressed 12-bit D700 reference
+above to SHA-256
+`0831d8103a2f2275e479095a75a1217b49e1d415ced439f43c331eb3927f2675`.
+The [historical compression measurements](https://www.squeezechart.com/bitmap.html)
+also report unavailable Rawzor 0.47 encoding for their DNG samples. These
+versions provide no verified writable DNG profile.
