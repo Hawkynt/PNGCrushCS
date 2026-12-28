@@ -1,0 +1,28 @@
+Font collection, WOFF and WOFF2 fixtures
+========================================
+
+From fontTools (https://github.com/fonttools/fonttools, Tests/ttx/data, MIT, see LICENSE-fontTools.txt):
+
+  TestTTC.ttc, TestTTCv2.ttc, TestWOFF.woff, TestWOFF2.woff2
+
+Made by make_fixtures.py with fontTools 4.69.1 and Google's woff2 (https://github.com/google/woff2, built from its
+main branch on 2026-12-28):
+
+    python3 make_fixtures.py LiberationSerif-Italic.ttf DIRECTORY-WITH-woff2_compress-AND-woff2_decompress
+
+  outlines.ttf          28 glyphs of Liberation Serif Italic 2.1.5, renamed "Fixture Outlines", under the SIL Open Font
+                        License 1.1 as the original is (see OFL-Liberation.txt): simple and composite glyphs with
+                        instructions, one marked as overlapping itself, one whose bounding box is not that of its points
+  outlines.woff         that font packed by fontTools, with metadata, private data and version 3.7
+  outlines-hmtx.woff2   the same, with side bearings left out of hmtx
+  outlines.woff2        that font packed by woff2_compress
+  cff.woff2             ..\..\OpenTypeCff\Fixtures\hints-flex-seac.otf packed by woff2_compress
+  shared.ttc            outlines.ttf twice under different names, and hints-flex-seac.otf, with shared tables, by fontTools
+  shared.woff2          that collection packed by woff2_compress
+
+Expectations:
+
+  tables.tsv            every table of every font: file, number of the font, version, tag, length, SHA-256, by font_tables.py
+                        through fontTools. WOFF2 files were unpacked by woff2_decompress first. The checksum adjustment in
+                        head is taken as zero, since it is for a whole file.
+  shared.N.sheet.png    the sheet of each font of shared.ttc, by ..\..\OpenTypeCff\Fixtures\fonttools_sheet.py

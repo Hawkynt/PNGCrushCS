@@ -12,6 +12,8 @@ bottom, ink black on white paper.
 
     python3 fonttools_sheet.py sheet FONT OUT.png      the sheet, as an RGB PNG
     python3 fonttools_sheet.py outlines FONT OUT.txt   every glyph's outline and advance, as text
+
+A number after OUT chooses the font of a collection; without one it is the first.
 """
 
 import struct
@@ -162,10 +164,10 @@ def write_sheet(font, path):
 
 
 def main(argv):
-    if len(argv) != 4 or argv[1] not in ("sheet", "outlines"):
+    if len(argv) not in (4, 5) or argv[1] not in ("sheet", "outlines"):
         sys.stderr.write(__doc__)
         return 2
-    font = TTFont(argv[2])
+    font = TTFont(argv[2], fontNumber=int(argv[4]) if len(argv) == 5 else 0)
     if argv[1] == "sheet":
         write_sheet(font, argv[3])
     else:

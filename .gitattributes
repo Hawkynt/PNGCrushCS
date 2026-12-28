@@ -135,3 +135,9 @@ Tests/Hawkynt.FileFormats.Images.Tests/Formats/CupsRaster/Fixtures/* -text
 
 # GIMP brush pipes: two lines of text in front of raw samples.
 *.gih binary
+
+# Fonts in their containers, and the texts beside them that say what they hold.
+*.ttc binary
+*.woff binary
+*.woff2 binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/FontCollection/Fixtures/* -text

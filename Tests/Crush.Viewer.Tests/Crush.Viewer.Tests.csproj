@@ -158,6 +158,14 @@
     </None>
   </ItemGroup>
 
+  <!-- The same fonts as a collection, in WOFF and in WOFF2, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\FontCollection\Fixtures\shared.*;..\Hawkynt.FileFormats.Images.Tests\Formats\FontCollection\Fixtures\outlines.*" Exclude="..\Hawkynt.FileFormats.Images.Tests\Formats\FontCollection\Fixtures\*.png">
+      <Link>Fixtures\Fonts\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- A real OpenType/CFF font, built with fontTools for the format tests and shared from there. -->
   <ItemGroup>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\OpenTypeCff\Fixtures\hints-flex-seac.otf" Link="Fixtures\hints-flex-seac.otf">

@@ -440,7 +440,10 @@ internal static class WriterOracleTool {
     ConformanceOracle.OpjDecompress => new[] { ".jp2", ".j2k", ".jpc", ".jpf", ".jpx", ".j2c" },
     ConformanceOracle.HeifDec => new[] { ".heic", ".heif", ".hif", ".avci" },
     ConformanceOracle.AvifDec => new[] { ".avif", ".avifs" },
-    ConformanceOracle.FontTools => new[] { ".otf", ".ttf" },
+    // WOFF2 is a Brotli stream, which fontTools hands to a module of its own that need not be there.
+    ConformanceOracle.FontTools => _fontToolsUnpacksBrotli.Value
+      ? new[] { ".otf", ".ttf", ".ttc", ".otc", ".woff", ".woff2" }
+      : new[] { ".otf", ".ttf", ".ttc", ".otc", ".woff" },
     ConformanceOracle.Basisu => new[] { ".basis" },
     // nibabel has readers for more; the renderer draws what these hold.
     ConformanceOracle.Nibabel => new[] { ".mgh", ".mgz", ".v", ".par" },
@@ -861,6 +864,9 @@ internal static class WriterOracleTool {
     var (exitCode, _) = _Run(python, ["-I", "-c", "import fontTools.ttLib, numpy"], ConformanceOracle.FontTools);
     return exitCode == 0 ? python : null;
   });
+
+  private static readonly Lazy<bool> _fontToolsUnpacksBrotli = new(static ()
+    => _FontToolsPython.Value is { } python && _Run(python, ["-I", "-c", "import brotli"], ConformanceOracle.FontTools).ExitCode == 0);
 
   private static string? _OnPath(string name) {
     var candidates = OperatingSystem.IsWindows() ? new[] { name + ".exe", name } : [name];
