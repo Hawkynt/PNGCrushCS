@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Product_Observational xmlns="http://pds.nasa.gov/pds4/pds/v1">
+  <Identification_Area><logical_identifier>urn:nasa:pds:made:data:axes</logical_identifier><title>Four axes and a bit mask</title></Identification_Area>
+  <File_Area_Observational>
+    <File><file_name>made-axes.dat</file_name></File>
+    <Array>
+      <offset unit="byte">3</offset>
+      <axes>4</axes>
+      <axis_index_order>Last Index Fastest</axis_index_order>
+      <Element_Array><data_type>UnsignedMSB2</data_type></Element_Array>
+      <Axis_Array><axis_name>Time</axis_name><elements>2</elements><sequence_number>1</sequence_number></Axis_Array>
+      <Axis_Array><axis_name>Band</axis_name><elements>3</elements><sequence_number>2</sequence_number></Axis_Array>
+      <Axis_Array><axis_name>Line</axis_name><elements>4</elements><sequence_number>3</sequence_number></Axis_Array>
+      <Axis_Array><axis_name>Sample</axis_name><elements>5</elements><sequence_number>4</sequence_number></Axis_Array>
+    </Array>
+    <Array_2D>
+      <offset unit="byte">3</offset>
+      <axes>2</axes>
+      <axis_index_order>Last Index Fastest</axis_index_order>
+      <Element_Array><data_type>UnsignedMSB2</data_type></Element_Array>
+      <Axis_Array><axis_name>Line</axis_name><elements>12</elements><sequence_number>1</sequence_number></Axis_Array>
+      <Axis_Array><axis_name>Sample</axis_name><elements>10</elements><sequence_number>2</sequence_number></Axis_Array>
+      <Special_Constants><missing_constant>32769</missing_constant></Special_Constants>
+      <Object_Statistics><bit_mask>0000111111111110</bit_mask></Object_Statistics>
+    </Array_2D>
+  </File_Area_Observational>
+</Product_Observational>

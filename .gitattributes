@@ -69,6 +69,9 @@ Tests/Hawkynt.FileFormats.Images.Tests/Formats/EsriRaster/Fixtures/* -text
 *.cub binary
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/Isis3/Fixtures/* -text
 
+# PDS4 fixtures: data beside labels, and labels the tests compare byte for byte.
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/Pds4/Fixtures/* -text
+
 # netCDF fixtures.
 *.nc binary
 

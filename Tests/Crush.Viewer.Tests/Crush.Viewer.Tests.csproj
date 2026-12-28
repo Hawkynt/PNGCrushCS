@@ -90,6 +90,14 @@
     </None>
   </ItemGroup>
 
+  <!-- A PDS4 product with a map, its data in a file beside the label, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Pds4\Fixtures\byte_pds4_cart_1g00_1950.*">
+      <Link>Fixtures\Pds4\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- A real netCDF file with two variables from GDAL's tests, shared from the format tests. -->
   <ItemGroup>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\NetCdf\Fixtures\two_vars_scale_offset.nc" Link="Fixtures\two_vars_scale_offset.nc">

@@ -688,6 +688,39 @@ public sealed class ConversionServiceTests {
   }
 
   [Test]
+  public void ConvertBatch_Pds4ProductToAndFromPngTiffAndJpeg() {
+    using var scratch = new ScratchFolder("batch-pds4");
+    var productEntry = FormatRegistry.GetEntry(ImageFormat.Pds4)!;
+    Assert.That(FormatRegistry.SupportedWriteFormats, Does.Contain(productEntry));
+
+    // Given a product whose label names the file with the data.
+    var source = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", "Pds4", "byte_pds4_cart_1g00_1950.xml"));
+    var values = FormatRegistry.Read(source)!;
+    Assert.That((values.Width, values.Height), Is.EqualTo((20, 20)));
+
+    foreach (var format in new[] { ImageFormat.Png, ImageFormat.Tiff, ImageFormat.Jpeg }) {
+      // When it is converted to a picture, then the picture shows the array.
+      var target = scratch.Sub("to-" + format);
+      var results = ConversionService.ConvertBatch([source], FormatRegistry.GetEntry(format)!, target, overwrite: true);
+      Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var picture = target.GetFiles().Single();
+      if (format != ImageFormat.Jpeg)
+        Assert.That(FormatRegistry.Read(picture)!.ToRgb24(), Is.EqualTo(values.ToRgb24()), format.ToString());
+
+      // And when that picture is converted to a product, then the product draws the same picture.
+      var products = scratch.Sub("from-" + format);
+      var back = ConversionService.ConvertBatch([picture], productEntry, products, overwrite: true);
+      Assert.That(back.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var written = products.GetFiles("*.xml").Single();
+      Assert.That(FormatRegistry.DetectFromFile(written), Is.EqualTo(ImageFormat.Pds4));
+      var again = FormatRegistry.Read(written)!;
+      Assert.That((again.Width, again.Height), Is.EqualTo((20, 20)));
+      if (format != ImageFormat.Jpeg)
+        Assert.That(again.ToRgb24(), Is.EqualTo(values.ToRgb24()), format.ToString());
+    }
+  }
+
+  [Test]
   public void ConvertBatch_NetCdfToAndFromPngTiffAndJpeg() {
     using var scratch = new ScratchFolder("batch-netcdf");
     var netCdf = FormatRegistry.GetEntry(ImageFormat.NetCdf)!;
