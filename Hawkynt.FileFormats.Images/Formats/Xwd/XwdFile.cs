@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using FileFormat.Core;
 
 namespace FileFormat.Xwd;
@@ -46,7 +47,7 @@ public readonly record struct XwdFile : IImageFormatReader<XwdFile>, IImageToRaw
 
     switch (file.BitsPerPixel) {
       case 32: {
-        var rowBytes = width * 4;
+        var rowBytes = (long)width * 4;
         var pixels = _StripRowPadding(file.PixelData, bytesPerLine, rowBytes, height);
         return new() {
           Width = width,
@@ -56,7 +57,7 @@ public readonly record struct XwdFile : IImageFormatReader<XwdFile>, IImageToRaw
         };
       }
       case 24: {
-        var rowBytes = width * 3;
+        var rowBytes = (long)width * 3;
         var pixels = _StripRowPadding(file.PixelData, bytesPerLine, rowBytes, height);
         return new() {
           Width = width,
@@ -118,7 +119,12 @@ public readonly record struct XwdFile : IImageFormatReader<XwdFile>, IImageToRaw
     };
   }
 
-  private static byte[] _StripRowPadding(byte[] data, int srcStride, int dstStride, int height) {
+  private static byte[] _StripRowPadding(byte[] data, int srcStride, long rowBytes, int height) {
+    // Held against the row first: a row has no more pixels than bytes for them, whatever width the header states.
+    if (rowBytes > srcStride)
+      throw new InvalidDataException($"The rows of the XWD file have {srcStride} bytes, and their pixels need {rowBytes}.");
+
+    var dstStride = (int)rowBytes;
     if (srcStride == dstStride)
       return data[..];
 
