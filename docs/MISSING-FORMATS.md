@@ -41,7 +41,7 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 | [Medical & scientific imaging](#medical--scientific-imaging) | [#516](https://github.com/Hawkynt/PNGCrushCS/issues/516) | 22 | 0 | 0 | 0 | 22 |
 | [GPU textures & game assets](#gpu-textures--game-assets) | [#517](https://github.com/Hawkynt/PNGCrushCS/issues/517) | 0 | 0 | 0 | 0 | 0 |
 | [Retro computer & legacy platforms](#retro-computer--legacy-platforms) | [#518](https://github.com/Hawkynt/PNGCrushCS/issues/518) | 83 | 0 | 0 | 0 | 83 |
-| [Vector, document & print](#vector-document--print) | [#519](https://github.com/Hawkynt/PNGCrushCS/issues/519) | 89 | 0 | 0 | 0 | 89 |
+| [Vector, document & print](#vector-document--print) | [#519](https://github.com/Hawkynt/PNGCrushCS/issues/519) | 87 | 0 | 0 | 0 | 87 |
 | [Fonts, text-mode & teletext](#fonts-text-mode--teletext) | [#520](https://github.com/Hawkynt/PNGCrushCS/issues/520) | 56 | 0 | 0 | 0 | 56 |
 | [Editor & application native](#editor--application-native) | [#521](https://github.com/Hawkynt/PNGCrushCS/issues/521) | 49 | 0 | 0 | 0 | 49 |
 | [Embroidery & industrial](#embroidery--industrial) | [#522](https://github.com/Hawkynt/PNGCrushCS/issues/522) | 10 | 0 | 0 | 0 | 10 |
@@ -52,7 +52,7 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 2 | 0 | 0 | 2 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 4 | 5 | 0 | 9 |
 | [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 0 | 0 | 0 |
-| **All** | | **423** | **74** | **184** | **0** | **681** |
+| **All** | | **421** | **74** | **184** | **0** | **679** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -322,12 +322,10 @@ Vector drawings, metafiles, page description, printer rasters, fax. Tracked in [
 
 | Format | Kind | Extensions / ids | Needs | Status | Priority | Issue |
 | --- | --- | --- | --- | --- | --- | --- |
-| CUPS Raster (v1/v2/v3) | Image | `.ras`, `.cups` | read + write | missing | medium | [#886](https://github.com/Hawkynt/PNGCrushCS/issues/886) |
 | EMF+ (EMF Plus) records | Image | `.emf`, `.emz` | read + write | missing | medium | [#887](https://github.com/Hawkynt/PNGCrushCS/issues/887) |
 | Lottie animation (Bodymovin JSON, dotLottie) | Image | `.json`, `.lottie` | read + write | missing | medium | [#888](https://github.com/Hawkynt/PNGCrushCS/issues/888) |
 | Microsoft Visio drawing (VSD, VSDX, VSS, VSSX, VSDM, VDX) | Image | `.vsd`, `.vsdx`, `.vsdm`, `.vss`, `.vssx`, `.vdx` | read + write | missing | medium | [#889](https://github.com/Hawkynt/PNGCrushCS/issues/889) |
 | OpenDocument Drawing / StarOffice XML Draw (ODG, OTG, FODG, SXD) | Image | `.odg`, `.otg`, `.fodg`, `.sxd`, `.std` | read + write | missing | medium | [#890](https://github.com/Hawkynt/PNGCrushCS/issues/890) |
-| PWG Raster (PWG 5102.4) | Image | `.pwg` | read + write | missing | medium | [#892](https://github.com/Hawkynt/PNGCrushCS/issues/892) |
 | 101 Clips image | Image | `.img` | read + write | missing | low | [#893](https://github.com/Hawkynt/PNGCrushCS/issues/893) |
 | Acorn ArtWorks | Image | `.aw` | read + write | missing | low | [#894](https://github.com/Hawkynt/PNGCrushCS/issues/894) |
 | Acorn RISC OS Draw file | Image | `.aff` | read + write | missing | low | [#895](https://github.com/Hawkynt/PNGCrushCS/issues/895) |

@@ -70,6 +70,7 @@ internal static class WriterOracleTool {
     ConformanceOracle.SimpleItk,
     ConformanceOracle.Vtk,
     ConformanceOracle.MrTrix,
+    ConformanceOracle.LibCups,
   ];
 
   /// <summary>Where <c>i_view64.exe</c> is, in the shape the platform running it wants.</summary>
@@ -223,6 +224,42 @@ internal static class WriterOracleTool {
                   + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
     """;
 
+  /// <summary>The Python program libcups is driven by: it reads the first page and draws it as a PNG.</summary>
+  /// <remarks>
+  /// libcups 2 gives the header out in the machine's byte order, and the samples too. Only the colour spaces the
+  /// writers here use are drawn: black ink, grey, RGB and RGB with opacity, in chunked colours.
+  /// </remarks>
+  internal const string LibCupsRenderer = """
+    import ctypes, ctypes.util, os, struct, sys, zlib
+    cups = ctypes.CDLL(ctypes.util.find_library("cups"))
+    cups.cupsRasterOpen.restype = ctypes.c_void_p
+    cups.cupsRasterReadHeader2.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
+    cups.cupsRasterReadPixels.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_uint]
+    raster = cups.cupsRasterOpen(os.open(sys.argv[1], os.O_RDONLY), 0)
+    header = ctypes.create_string_buffer(1796)
+    if not raster or not cups.cupsRasterReadHeader2(raster, header):
+        sys.exit("no page")
+    number = lambda at: struct.unpack_from("=I", header.raw, at)[0]
+    width, height, depth, stride, order, space = (number(at) for at in (372, 376, 384, 392, 396, 400))
+    kind = {0: 0, 3: 0, 18: 0, 1: 2, 19: 2, 20: 2, 2: 6}.get(space)
+    if kind is None or order != 0:
+        sys.exit("no picture of colour space %d" % space)
+    line = ctypes.create_string_buffer(stride)
+    rows = []
+    for y in range(height):
+        if cups.cupsRasterReadPixels(raster, line, stride) != stride:
+            sys.exit("line %d is missing" % y)
+        row = bytearray(line.raw)
+        if depth == 16 and sys.byteorder == "little":
+            row[0::2], row[1::2] = row[1::2], row[0::2]
+        rows.append(b"\x00" + (bytes(255 - b for b in row) if space == 3 else bytes(row)))
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+    with open(sys.argv[2], "wb") as out:
+        out.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, depth, kind, 0, 0, 0))
+                  + chunk(b"IDAT", zlib.compress(b"".join(rows))) + chunk(b"IEND", b""))
+    """;
+
   /// <summary>The Python program VTK is driven by: it reads image data and draws its first slice as a PNG.</summary>
   /// <remarks>Row 0 is y = 0; one component is grey, three are RGB and four RGBA.</remarks>
   internal const string VtkRenderer = """
@@ -314,6 +351,21 @@ internal static class WriterOracleTool {
     return exitCode == 0 ? python : null;
   });
 
+  /// <summary>A Python on a machine that has libcups, or null; <c>PYTHON</c> names one off the path.</summary>
+  private static readonly Lazy<string?> _libCupsPython = new(static () => {
+    var configured = Environment.GetEnvironmentVariable("PYTHON");
+    var python = !string.IsNullOrWhiteSpace(configured) && File.Exists(configured)
+      ? configured
+      : _OnPath("python3") ?? _OnPath("python");
+    if (python == null)
+      return null;
+
+    var (exitCode, _) = _Run(
+      python, ["-I", "-c", "import ctypes, ctypes.util; ctypes.CDLL(ctypes.util.find_library('cups') or 'missing').cupsRasterReadHeader2"],
+      ConformanceOracle.LibCups);
+    return exitCode == 0 ? python : null;
+  });
+
   /// <summary>Whether this machine's Python can import pyembroidery, asked once.</summary>
   private static readonly Lazy<bool> _pyEmbroideryImportable = new(static () => {
     var python = _OnPath(OperatingSystem.IsWindows() ? "python" : "python3");
@@ -358,6 +410,7 @@ internal static class WriterOracleTool {
     ConformanceOracle.SimpleItk => new[] { ".gipl" },
     ConformanceOracle.Vtk => new[] { ".vtk", ".vti" },
     ConformanceOracle.MrTrix => new[] { ".mif", ".mih" },
+    ConformanceOracle.LibCups => new[] { ".cups", ".pwg" },
     ConformanceOracle.Ghostscript => new[] {
       ".ps", ".ps1", ".ps2", ".ps3", ".prn", ".pdx",
       ".eps", ".epsf", ".epsi", ".epi", ".ept",
@@ -642,6 +695,7 @@ internal static class WriterOracleTool {
     ConformanceOracle.SimpleItk => ["-I", "-c", SimpleItkRenderer, input, output],
     ConformanceOracle.Vtk => ["-I", "-c", VtkRenderer, input, output],
     ConformanceOracle.MrTrix => ["-I", "-c", MrTrixRenderer, input, output, _MrConvert!],
+    ConformanceOracle.LibCups => ["-I", "-c", LibCupsRenderer, input, output],
     ConformanceOracle.Ghostscript => [
       "-dQUIET", "-dBATCH", "-dNOPAUSE", "-dSAFER",
       "-sDEVICE=png16m",
@@ -715,6 +769,9 @@ internal static class WriterOracleTool {
 
     if (oracle == ConformanceOracle.MrTrix)
       return _MrConvert == null ? null : _nibabelPython.Value;
+
+    if (oracle == ConformanceOracle.LibCups)
+      return _libCupsPython.Value;
 
     var (variable, name) = oracle switch {
       ConformanceOracle.Recoil2Png => ("RECOIL2PNG", "recoil2png"),

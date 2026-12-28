@@ -57,6 +57,16 @@
     </None>
   </ItemGroup>
 
+  <!-- Pages in CMYK and in sRGB that Ghostscript wrote, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\CupsRaster\Fixtures\gs-srgb8.pwg" Link="Fixtures\gs-srgb8.pwg">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\CupsRaster\Fixtures\gs-cmyk1-banded.cups" Link="Fixtures\gs-cmyk1-banded.cups">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- An Esri raster with fractions from GDAL's tests, shared from the format tests. -->
   <ItemGroup>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\EsriRaster\Fixtures\float32.*">

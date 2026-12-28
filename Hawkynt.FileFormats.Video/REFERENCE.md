@@ -9888,6 +9888,7 @@ A tool from outside this repository used as an independent conformance oracle.
 | `SimpleItk` | `84` | SimpleITK, the Python wrapping of ITK's image readers and writers. |
 | `Vtk` | `85` | VTK's own readers, through its Python wheel. |
 | `MrTrix` | `86` | MRtrix3, normally exercised through `mrconvert`. |
+| `LibCups` | `87` | libcups, the library of CUPS, through its raster functions. |
 
 #### `ConformanceOracles`
 

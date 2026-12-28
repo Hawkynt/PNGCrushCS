@@ -554,6 +554,38 @@ public sealed class ConversionServiceTests {
     }
   }
 
+  [TestCase(ImageFormat.CupsRaster, "gs-cmyk1-banded.cups")]
+  [TestCase(ImageFormat.PwgRaster, "gs-srgb8.pwg")]
+  public void ConvertBatch_PrinterRasterToAndFromPngTiffAndJpeg(ImageFormat kind, string name) {
+    using var scratch = new ScratchFolder("batch-" + kind);
+    var rasterEntry = FormatRegistry.GetEntry(kind)!;
+    Assert.That(FormatRegistry.SupportedWriteFormats, Does.Contain(rasterEntry));
+
+    // Given two pages that Ghostscript printed.
+    var raster = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", name));
+    var page = FormatRegistry.Read(raster)!;
+    Assert.That((page.Width, page.Height), Is.EqualTo((17, 9)));
+
+    foreach (var format in new[] { ImageFormat.Png, ImageFormat.Tiff, ImageFormat.Jpeg }) {
+      // When they are converted to a picture, then it shows the page.
+      var target = scratch.Sub("to-" + format);
+      var results = ConversionService.ConvertBatch([raster], FormatRegistry.GetEntry(format)!, target, overwrite: true);
+      Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var picture = target.GetFiles().First();
+      var shown = FormatRegistry.Read(picture)!;
+      if (format != ImageFormat.Jpeg)
+        Assert.That(shown.ToRgb24(), Is.EqualTo(page.ToRgb24()), format.ToString());
+
+      // And when that picture is converted to a raster, then the raster shows what the picture did.
+      var rasters = scratch.Sub("from-" + format);
+      var back = ConversionService.ConvertBatch([picture], rasterEntry, rasters, overwrite: true);
+      Assert.That(back.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var written = rasters.GetFiles().Single();
+      Assert.That(FormatRegistry.DetectFromFile(written), Is.EqualTo(kind));
+      Assert.That(FormatRegistry.Read(written)!.ToRgb24(), Is.EqualTo(shown.ToRgb24()), format.ToString());
+    }
+  }
+
   [Test]
   public void ConvertBatch_EsriRasterToAndFromPngTiffAndJpeg() {
     using var scratch = new ScratchFolder("batch-ehdr");

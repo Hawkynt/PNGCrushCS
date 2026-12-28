@@ -272,6 +272,9 @@ public enum ConformanceOracle {
 
   /// <summary>MRtrix3, normally exercised through <c>mrconvert</c>.</summary>
   MrTrix,
+
+  /// <summary>libcups, the library of CUPS, through its raster functions.</summary>
+  LibCups,
 }
 
 /// <summary>Display names and home pages for <see cref="ConformanceOracle"/>.</summary>
@@ -370,6 +373,7 @@ public static class ConformanceOracles {
     ConformanceOracle.SimpleItk => "SimpleITK",
     ConformanceOracle.Vtk => "VTK",
     ConformanceOracle.MrTrix => "MRtrix3",
+    ConformanceOracle.LibCups => "libcups",
     _ => oracle.ToString(),
   };
 
@@ -462,6 +466,7 @@ public static class ConformanceOracles {
     ConformanceOracle.SimpleItk => "https://simpleitk.org/",
     ConformanceOracle.Vtk => "https://vtk.org/",
     ConformanceOracle.MrTrix => "https://www.mrtrix.org/",
+    ConformanceOracle.LibCups => "https://openprinting.github.io/cups/",
     _ => null,
   };
 }
