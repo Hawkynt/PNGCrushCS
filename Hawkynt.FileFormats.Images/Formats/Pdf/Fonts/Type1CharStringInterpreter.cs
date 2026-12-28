@@ -11,7 +11,8 @@ namespace FileFormat.Pdf.Fonts;
 /// fonts: hints are dropped, closepath closes, flex is gathered from the seven moves between
 /// OtherSubrs 1 and 0 and drawn as its two curves, hint replacement (OtherSubr 3) hands its
 /// subroutine number back through <c>pop</c>. pdf.js converts to Type 2 and draws that; drawing
-/// directly gives the same outline without the round trip.
+/// directly gives the same outline without the round trip. OtherSubrs 14 to 18 blend the master
+/// designs of a multiple master font by its weight vector (Adobe Technical Note #5015, chapter 3).
 /// </remarks>
 internal sealed class Type1CharStringInterpreter {
 
@@ -23,6 +24,8 @@ internal sealed class Type1CharStringInterpreter {
   private readonly IReadOnlyList<byte[]?> _subrs;
   private readonly GlyphOutline _outline;
   private readonly double _offsetX, _offsetY;
+  private readonly IReadOnlyList<double> _weights;
+  private readonly bool _strict;
   private readonly double[] _stack = new double[64];
   private readonly Stack<double> _psStack = new();
   private readonly List<(double X, double Y)> _flexPoints = [];
@@ -32,11 +35,13 @@ internal sealed class Type1CharStringInterpreter {
   private bool _ended;
   private int _tokens;
 
-  public Type1CharStringInterpreter(IReadOnlyList<byte[]?> subrs, GlyphOutline outline, double offsetX, double offsetY) {
+  public Type1CharStringInterpreter(IReadOnlyList<byte[]?> subrs, GlyphOutline outline, double offsetX, double offsetY, IReadOnlyList<double>? weights = null, bool strict = false) {
     this._subrs = subrs;
     this._outline = outline;
     this._offsetX = offsetX;
     this._offsetY = offsetY;
+    this._weights = weights ?? [];
+    this._strict = strict;
   }
 
   /// <summary>The advance width set by hsbw or sbw, in font units.</summary>
@@ -47,6 +52,9 @@ internal sealed class Type1CharStringInterpreter {
 
   /// <summary>An accented character's parts: where the accent goes relative to the base, and both codes in StandardEncoding.</summary>
   public (double Adx, double Ady, int BaseCode, int AccentCode)? Seac { get; private set; }
+
+  /// <summary>How many numbers and operators have been run.</summary>
+  public int Steps => this._tokens;
 
   /// <summary>Runs the charstring.</summary>
   public void Run(byte[] code) => this._Parse(code, 0);
@@ -207,6 +215,12 @@ internal sealed class Type1CharStringInterpreter {
 
         default:
           // pdf.js warns and carries on over an unknown command, leaving the stack alone.
+          if (this._strict)
+            throw new InvalidDataException($"Type 1 charstring holds the unknown command {v}.");
+          break;
+
+        case 15: // an obsolete command of the oldest fonts, which takes two numbers and draws nothing
+          this._count = Math.Max(0, this._count - 2);
           break;
       }
     }
@@ -272,6 +286,8 @@ internal sealed class Type1CharStringInterpreter {
         break;
 
       default:
+        if (this._strict)
+          throw new InvalidDataException($"Type 1 charstring holds the unknown command 12 {op}.");
         break;
     }
   }
@@ -315,11 +331,29 @@ internal sealed class Type1CharStringInterpreter {
         this._psStack.Clear();
         break;
 
-      default:
-        // Hint replacement (3) and everything else hand their arguments back through pop, which
-        // for 3 gives the subroutine the following callsubr runs.
+      case >= 14 and <= 18: {
+        // One value of every result for the first master, then for every result how far each of the others is from it.
+        var results = number == 18 ? 6 : number - 13;
+        var masters = this._weights.Count;
+        if (masters < 2 || argCount != results * masters)
+          throw new InvalidDataException($"Type 1 charstring blends {argCount} numbers into {results} for {masters} master designs.");
+
         this._psStack.Clear();
-        for (var k = first; k < this._count; ++k)
+        for (var k = results - 1; k >= 0; --k) {
+          var value = s[first + k];
+          for (var master = 1; master < masters; ++master)
+            value += this._weights[master] * s[first + results + k * (masters - 1) + master - 1];
+          this._psStack.Push(value);
+        }
+
+        break;
+      }
+
+      default:
+        // Hint replacement (3) and everything else hand their arguments back through pop, the
+        // first of them first, which for 3 gives the subroutine the following callsubr runs.
+        this._psStack.Clear();
+        for (var k = this._count - 1; k >= first; --k)
           this._psStack.Push(s[k]);
         break;
     }

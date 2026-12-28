@@ -166,6 +166,14 @@
     </None>
   </ItemGroup>
 
+  <!-- One Type 1 font as .pfb and as .pfa, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Type1Font\Fixtures\plain.pf?">
+      <Link>Fixtures\Fonts\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- A real OpenType/CFF font, built with fontTools for the format tests and shared from there. -->
   <ItemGroup>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\OpenTypeCff\Fixtures\hints-flex-seac.otf" Link="Fixtures\hints-flex-seac.otf">

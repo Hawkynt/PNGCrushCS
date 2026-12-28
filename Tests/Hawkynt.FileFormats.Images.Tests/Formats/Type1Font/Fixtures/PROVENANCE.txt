@@ -1,0 +1,25 @@
+Type 1 font fixtures
+====================
+
+From fontTools (https://github.com/fonttools/fonttools, Tests/t1Lib/data, MIT, see LICENSE-fontTools.txt):
+
+  TestT1-Regular.pfa, TestT1-Regular.pfb      the same font with digits and with segments
+  TestT1-ellipsis-hinted.pfa                  a vertical tab between the encrypted part and the zeros, a hinted glyph
+  TestT1-weird-zeros.pfa                      zeros that do not stand in lines of 64
+
+Made from scratch by make_fixtures.py, which draws every glyph itself:
+
+  plain.pfb, plain.pfa, plain.t1, split.pfb   one font in segments, in digits, bare, and in more segments than it needs:
+                                              flex, hint replacement, seac, sbw, div, a glyph with an empty name, an open contour
+  open-iv.pfb, short-iv.pfb                   the same with charstrings that are not encrypted (lenIV -1) and that have no
+                                              bytes in front (lenIV 0); an encoding of its own, lines that end in CR
+  slanted.pfa                                 the same through a matrix that shrinks, slants and shifts
+  notdef-last.pfb                             .notdef stored behind the other glyphs, and no sbw, which fontTools passes over
+  no-trailer.t1                               nothing behind the encrypted part
+  masters.pfb                                 a multiple master font of two designs, weighted 0.25 and 0.75, with OtherSubrs 14 to 18
+
+Expectations:
+
+  *.outlines.txt        advance and outline of every glyph as FreeType 2.13.2 reads them, captured by make_fixtures.py
+                        through freetype-py 2.5.1
+  notdef-last.pfb.sheet.png   the sheet, by ..\..\OpenTypeCff\Fixtures\fonttools_sheet.py with fontTools 4.69.1

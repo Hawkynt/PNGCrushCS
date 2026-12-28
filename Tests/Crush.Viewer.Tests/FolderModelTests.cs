@@ -83,13 +83,13 @@ public sealed class FolderModelTests {
   [Test]
   public void Open_ListsFontsInTheirContainers() {
     using var scratch = new ScratchFolder("listing-fonts");
-    foreach (var name in new[] { "outlines.woff", "outlines.woff2", "shared.ttc" })
+    foreach (var name in new[] { "outlines.woff", "outlines.woff2", "plain.pfa", "plain.pfb", "shared.ttc" })
       File.Copy(Path.Combine(System.AppContext.BaseDirectory, "Fixtures", "Fonts", name), Path.Combine(scratch.Directory.FullName, name));
 
     var model = new FolderModel();
     model.Open(scratch.Directory);
 
-    Assert.That(model.Files.Select(f => f.Name), Is.EqualTo(new[] { "outlines.woff", "outlines.woff2", "shared.ttc" }));
+    Assert.That(model.Files.Select(f => f.Name), Is.EqualTo(new[] { "outlines.woff", "outlines.woff2", "plain.pfa", "plain.pfb", "shared.ttc" }));
   }
 
   [Test]

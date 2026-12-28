@@ -28,13 +28,18 @@ internal sealed class Type1FontProgram : IPdfFontProgram {
   private readonly GlyphOutline?[] _outlines;
   private readonly double[] _widths;
   private readonly bool[] _parsed;
+  private readonly List<double> _weights;
+  private readonly bool _strict;
 
-  private Type1FontProgram(List<string> names, List<byte[]> charStrings, List<byte[]?> subrs, double[] matrix, Dictionary<int, string> encoding) {
+  private Type1FontProgram(List<string> names, List<byte[]> charStrings, List<byte[]?> subrs, double[] matrix, Dictionary<int, string> encoding, List<double> weights, bool hasNotdef, bool strict) {
     this._names = names;
     this._charStrings = charStrings;
     this._subrs = subrs;
     this._matrix = matrix;
     this._encoding = encoding;
+    this._weights = weights;
+    this._strict = strict;
+    this.HasNotdef = hasNotdef;
     for (var gid = 0; gid < names.Count; ++gid)
       this._gidByName.TryAdd(names[gid], gid);
 
@@ -51,6 +56,12 @@ internal sealed class Type1FontProgram : IPdfFontProgram {
 
   /// <summary>The font matrix from the cleartext part.</summary>
   public IReadOnlyList<double> FontMatrix => this._matrix;
+
+  /// <summary>What each master design of a multiple master font weighs; empty for any other font.</summary>
+  public IReadOnlyList<double> WeightVector => this._weights;
+
+  /// <summary>Whether glyph zero is the font's own <c>.notdef</c> and not one put there because it has none.</summary>
+  public bool HasNotdef { get; }
 
   /// <summary>The name of a glyph, or null for an id out of range.</summary>
   public string? GlyphName(int glyphId) => (uint)glyphId < (uint)this._names.Count ? this._names[glyphId] : null;
@@ -85,19 +96,38 @@ internal sealed class Type1FontProgram : IPdfFontProgram {
     ArgumentNullException.ThrowIfNull(data);
 
     var (header, encrypted) = _Split(data, length1, length2);
+    return _Parse(header, _IsHex(encrypted) ? _DecryptHex(encrypted, _EexecKey, 4) : _Decrypt(encrypted, _EexecKey, 4), strict: false);
+  }
+
+  /// <summary>Reads a font program whose two parts have been taken apart already, refusing one that is damaged.</summary>
+  /// <param name="header">The cleartext part.</param>
+  /// <param name="plain">The private part, decrypted; the charstrings in it still have their own encryption.</param>
+  /// <exception cref="InvalidDataException">The parts are not a whole Type 1 program.</exception>
+  public static Type1FontProgram ParseStrict(byte[] header, byte[] plain) => _Parse(header, plain, strict: true);
+
+  /// <summary>Runs one glyph of a font read by <see cref="ParseStrict"/>, its outline and width in font units.</summary>
+  /// <exception cref="InvalidDataException">The charstring cannot be run.</exception>
+  public (GlyphOutline Outline, double Width, int Steps) FontUnitGlyph(int glyphId) {
+    var outline = new GlyphOutline();
+    var steps = 0;
+    var width = this._Interpret(glyphId, outline, 0, 0, 0, ref steps);
+    return (outline, width, steps);
+  }
+
+  private static Type1FontProgram _Parse(byte[] header, byte[] plain, bool strict) {
     var matrix = new double[] { 0.001, 0, 0, 0.001, 0, 0 };
     var encoding = new Dictionary<int, string>();
-    _ReadHeader(header, matrix, encoding);
+    var weights = new List<double>();
+    _ReadHeader(header, matrix, encoding, weights);
 
-    var plain = _IsHex(encrypted) ? _DecryptHex(encrypted, _EexecKey, 4) : _Decrypt(encrypted, _EexecKey, 4);
     var names = new List<string>();
     var charStrings = new List<byte[]>();
     var subrs = new List<byte[]?>();
-    _ReadPrivate(plain, names, charStrings, subrs);
+    var hasNotdef = _ReadPrivate(plain, names, charStrings, subrs, strict);
     if (names.Count == 0)
       throw new InvalidDataException("Type 1 font has no CharStrings.");
 
-    return new(names, charStrings, subrs, matrix, encoding);
+    return new(names, charStrings, subrs, matrix, encoding, weights, hasNotdef, strict);
   }
 
   private void _Ensure(int glyphId) {
@@ -108,7 +138,8 @@ internal sealed class Type1FontProgram : IPdfFontProgram {
     var m = this._matrix;
     try {
       var outline = new GlyphOutline();
-      var width = this._Interpret(glyphId, outline, 0, 0, 0);
+      var steps = 0;
+      var width = this._Interpret(glyphId, outline, 0, 0, 0, ref steps);
       this._outlines[glyphId] = outline.Transformed(m[0], m[1], m[2], m[3], m[4], m[5]);
       this._widths[glyphId] = width * m[0];
     } catch (InvalidDataException) {
@@ -118,19 +149,22 @@ internal sealed class Type1FontProgram : IPdfFontProgram {
     }
   }
 
-  private double _Interpret(int glyphId, GlyphOutline outline, double offsetX, double offsetY, int depth) {
-    var interpreter = new Type1CharStringInterpreter(this._subrs, outline, offsetX, offsetY);
+  private double _Interpret(int glyphId, GlyphOutline outline, double offsetX, double offsetY, int depth, ref int steps) {
+    var interpreter = new Type1CharStringInterpreter(this._subrs, outline, offsetX, offsetY, this._weights, this._strict);
     interpreter.Run(this._charStrings[glyphId]);
+    steps += interpreter.Steps;
 
     if (interpreter.Seac is { } seac && depth == 0) {
       var baseName = Type1StandardEncoding.NameOf(seac.BaseCode);
       var accentName = Type1StandardEncoding.NameOf(seac.AccentCode);
       var baseGid = baseName == null ? -1 : this.GlyphIdOfName(baseName);
       var accentGid = accentName == null ? -1 : this.GlyphIdOfName(accentName);
+      if (this._strict && (baseGid < 0 || accentGid < 0))
+        throw new InvalidDataException($"Type 1 glyph {this._names[glyphId]} is put together from characters {seac.BaseCode} and {seac.AccentCode}, which the font does not have.");
       if (baseGid >= 0)
-        this._Interpret(baseGid, outline, offsetX, offsetY, depth + 1);
+        this._Interpret(baseGid, outline, offsetX, offsetY, depth + 1, ref steps);
       if (accentGid >= 0)
-        this._Interpret(accentGid, outline, offsetX + seac.Adx, offsetY + seac.Ady, depth + 1);
+        this._Interpret(accentGid, outline, offsetX + seac.Adx, offsetY + seac.Ady, depth + 1, ref steps);
     }
 
     outline.Close();
@@ -183,7 +217,7 @@ internal sealed class Type1FontProgram : IPdfFontProgram {
     return (data[..eexec], data.AsSpan(bodyStart, bodyLength).ToArray());
   }
 
-  private static void _ReadHeader(byte[] header, double[] matrix, Dictionary<int, string> encoding) {
+  private static void _ReadHeader(byte[] header, double[] matrix, Dictionary<int, string> encoding, List<double> weights) {
     var lexer = new _Lexer(header);
     while (lexer.Next() is { } token) {
       if (token != "/")
@@ -195,6 +229,15 @@ internal sealed class Type1FontProgram : IPdfFontProgram {
           if (values.Count >= 6)
             for (var i = 0; i < 6; ++i)
               matrix[i] = values[i];
+          break;
+        }
+
+        case "WeightVector" when weights.Count == 0: {
+          // The procedures of such a font name it as well; only the definition is followed by an array.
+          var opening = lexer.Next();
+          lexer.PutBack();
+          if (opening == "[")
+            weights.AddRange(lexer.ReadNumberArray());
           break;
         }
 
@@ -223,7 +266,7 @@ internal sealed class Type1FontProgram : IPdfFontProgram {
             var codeText = lexer.Next();
             if (lexer.Next() != "/")
               continue;
-            var glyph = lexer.Next();
+            var glyph = lexer.Name();
             lexer.Next(); // put
             if (glyph != null && int.TryParse(codeText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var code) && (uint)code < 256)
               encoding[code] = glyph;
@@ -234,8 +277,8 @@ internal sealed class Type1FontProgram : IPdfFontProgram {
     }
   }
 
-  private static void _ReadPrivate(byte[] plain, List<string> names, List<byte[]> charStrings, List<byte[]?> subrs) {
-    var lexer = new _Lexer(plain);
+  private static bool _ReadPrivate(byte[] plain, List<string> names, List<byte[]> charStrings, List<byte[]?> subrs, bool strict) {
+    var lexer = new _Lexer(plain) { Strict = strict };
     var lenIV = 4;
     var subrsRead = false;
     var charStringsRead = false;
@@ -276,11 +319,16 @@ internal sealed class Type1FontProgram : IPdfFontProgram {
           lexer.Next(); // dict
           lexer.Next(); // dup
           lexer.Next(); // begin
-          while (lexer.Next() is { } word && word != "end") {
+          while (true) {
+            var word = lexer.Next();
+            if (word == null && strict)
+              throw new InvalidDataException("Type 1 font ends in the middle of its CharStrings.");
+            if (word is null or "end")
+              break;
             if (word != "/")
               continue;
 
-            var glyph = lexer.Next();
+            var glyph = lexer.Name();
             var length = (int)lexer.ReadNumber();
             lexer.Next(); // RD or -|
             var bytes = _CharString(lexer.ReadBinary(length), lenIV);
@@ -307,6 +355,10 @@ internal sealed class Type1FontProgram : IPdfFontProgram {
 
     names.Insert(0, ".notdef");
     charStrings.Insert(0, notdef ?? [139, 139, 13, 14]); // 0 0 hsbw endchar
+    if (strict && !charStringsRead)
+      throw new InvalidDataException("Type 1 font has no CharStrings.");
+
+    return notdef != null;
   }
 
   private static byte[] _CharString(byte[] encrypted, int lenIV) => lenIV < 0 ? encrypted : _Decrypt(encrypted, _CharStringKey, lenIV);
@@ -385,6 +437,9 @@ internal sealed class Type1FontProgram : IPdfFontProgram {
     private int _pos;
     private int _previous;
 
+    /// <summary>Whether a binary string that is cut off or has no length is refused.</summary>
+    public bool Strict { get; init; }
+
     public string? Next() {
       this._previous = this._pos;
       while (this._pos < data.Length) {
@@ -416,6 +471,15 @@ internal sealed class Type1FontProgram : IPdfFontProgram {
       return Encoding.Latin1.GetString(data, start, this._pos - start);
     }
 
+    /// <summary>The name after a slash; an empty one where white space follows, which is a name like any other to PostScript.</summary>
+    public string? Name() {
+      if (this._pos >= data.Length || !_IsWhitespace(data[this._pos]))
+        return this.Next();
+
+      this._previous = this._pos;
+      return string.Empty;
+    }
+
     public void PutBack() => this._pos = this._previous;
 
     public double ReadNumber() => double.TryParse(this.Next(), NumberStyles.Float, CultureInfo.InvariantCulture, out var value) ? value : 0;
@@ -432,6 +496,9 @@ internal sealed class Type1FontProgram : IPdfFontProgram {
     // The binary starts one byte after the RD token, which is the separator PostScript requires.
     public byte[] ReadBinary(int length) {
       var start = this._pos + 1;
+      if (this.Strict && (length <= 0 || length > data.Length - start))
+        throw new InvalidDataException($"Type 1 font states a charstring of {length} bytes {Math.Max(0, data.Length - start)} before its end.");
+
       if (length <= 0 || start >= data.Length) {
         this._pos = Math.Min(start, data.Length);
         return [];
