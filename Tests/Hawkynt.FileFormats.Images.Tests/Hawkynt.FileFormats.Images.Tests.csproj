@@ -75,6 +75,14 @@
     </None>
   </ItemGroup>
 
+  <!-- GIMP brush pipes from GIMP's data, from GIMP, from a generator and from this package's writer, with what GIMP makes of each. -->
+  <ItemGroup>
+    <None Include="Formats\GimpBrushPipe\Fixtures\*.*" Exclude="Formats\GimpBrushPipe\Fixtures\*.py">
+      <Link>GimpBrushPipeFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- CUPS and PWG rasters from libcups, Ghostscript and a generator, with what libcups and rasterview make of each. -->
   <ItemGroup>
     <None Include="Formats\CupsRaster\Fixtures\*.*" Exclude="Formats\CupsRaster\Fixtures\*.py">

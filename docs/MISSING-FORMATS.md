@@ -43,7 +43,7 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 | [Retro computer & legacy platforms](#retro-computer--legacy-platforms) | [#518](https://github.com/Hawkynt/PNGCrushCS/issues/518) | 83 | 0 | 0 | 0 | 83 |
 | [Vector, document & print](#vector-document--print) | [#519](https://github.com/Hawkynt/PNGCrushCS/issues/519) | 87 | 0 | 0 | 0 | 87 |
 | [Fonts, text-mode & teletext](#fonts-text-mode--teletext) | [#520](https://github.com/Hawkynt/PNGCrushCS/issues/520) | 56 | 0 | 0 | 0 | 56 |
-| [Editor & application native](#editor--application-native) | [#521](https://github.com/Hawkynt/PNGCrushCS/issues/521) | 49 | 0 | 0 | 0 | 49 |
+| [Editor & application native](#editor--application-native) | [#521](https://github.com/Hawkynt/PNGCrushCS/issues/521) | 48 | 0 | 0 | 0 | 48 |
 | [Embroidery & industrial](#embroidery--industrial) | [#522](https://github.com/Hawkynt/PNGCrushCS/issues/522) | 10 | 0 | 0 | 0 | 10 |
 | [Standard & broadcast video](#standard--broadcast-video) | [#523](https://github.com/Hawkynt/PNGCrushCS/issues/523) | 0 | 21 | 7 | 0 | 28 |
 | [Game & multimedia-title video](#game--multimedia-title-video) | [#524](https://github.com/Hawkynt/PNGCrushCS/issues/524) | 0 | 29 | 168 | 0 | 197 |
@@ -52,7 +52,7 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 2 | 0 | 0 | 2 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 4 | 5 | 0 | 9 |
 | [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 0 | 0 | 0 |
-| **All** | | **420** | **74** | **184** | **0** | **678** |
+| **All** | | **419** | **74** | **184** | **0** | **677** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -481,7 +481,6 @@ Paint/photo editor project files, brushes, albums, thumbnails, OS/UI resources. 
 | Adobe Photoshop brush (ABR) | Image | `.abr` | read + write | missing | medium | [#1039](https://github.com/Hawkynt/PNGCrushCS/issues/1039) |
 | Classic Mac OS icon/cursor/pattern resources (ICN#, icl4/icl8, ics#, cicn, crsr, CURS, ppat, PICT in .rsrc) | Image | `.rsrc`, `.r` | read + write | missing | medium | [#1040](https://github.com/Hawkynt/PNGCrushCS/issues/1040) |
 | CLIP STUDIO PAINT document (CLIP) / Manga Studio | Image | `.clip`, `.lip`, `.cmc` | read + write | missing | medium | [#1041](https://github.com/Hawkynt/PNGCrushCS/issues/1041) |
-| GIMP image hose / animated brush (GIH) | Image | `.gih` | read + write | missing | medium | [#1042](https://github.com/Hawkynt/PNGCrushCS/issues/1042) |
 | PaintTool SAI document (SAI, SAI2) | Image | `.sai`, `.sai2` | read + write | missing | medium | [#1043](https://github.com/Hawkynt/PNGCrushCS/issues/1043) |
 | Procreate document | Image | `.procreate` | read + write | missing | medium | [#1044](https://github.com/Hawkynt/PNGCrushCS/issues/1044) |
 | Adobe Fireworks PNG (editable layers) | Image | `.png`, `.fw.png` | read + write | missing | low | [#1045](https://github.com/Hawkynt/PNGCrushCS/issues/1045) |
