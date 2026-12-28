@@ -1,8 +1,9 @@
 # Iterated Systems ClearVideo packet specification
 
-The verified authoring profile uses the AVI `UCOD` tag, even display
-dimensions, 4:2:0 samples, DCT intra packets, and predictive packets
-with reference-copy flags or quadtrees. The broader ClearVideo family
+The verified authoring profile uses the AVI `UCOD` tag, a 150-byte
+version-5 format record, even display dimensions, 4:2:0 samples, DCT
+intra packets, and predictive packets with reference-copy flags or
+quadtrees. The broader ClearVideo family
 also includes RealMedia, QuickTime and several predictive block dialects.
 [ClearVideo format notes](https://wiki.multimedia.cx/index.php/UCOD).
 
@@ -19,12 +20,14 @@ zero or one displayed picture.
 
 | First byte | Packet |
 | --- | --- |
-| `02` | DCT intra picture; mark the AVI packet as a keyframe |
+| `22` | DCT intra picture. Mark the AVI packet as a keyframe. |
+| `02` | Alternate intra flag used by the FFmpeg-only vectors |
 | `00` | Predictive picture; requires a previous decoded picture |
 | `30` | No picture; keep the prior reference |
 
-The FFmpeg-compatible decoder selects intra when bit 1 is set, and no
-picture when the low seven bits are `0x30`. A `CLV1` QuickTime
+Use `22` for native version-5 writing. The FFmpeg-compatible decoder
+selects intra when bit 1 is set, and no picture when the low seven bits
+are `0x30`. A `CLV1` QuickTime
 packet has a prefix of `1 + 8*(first_byte + 1)` bytes before this
 type byte. Preserve that prefix when remuxing an existing packet.
 Fresh QuickTime prefix semantics remain outside the verified profile.
@@ -234,5 +237,106 @@ contains named PE resources of type `TABLE`, including `DCT`,
 `HUFF`, `CVLHUFF` and `VQ`. The archived encoder DLL exports
 the core shim rather than the Video for Windows `DriverProc` entry
 point. It expects host format records and encoder state. The original
-VfW encoder wrapper and a successful native authoring run remain
-unverified. [Vendor decoder wrapper](https://samples.ffmpeg.org/V-codecs/UCOD/official_UCOD/).
+VfW evaluation distribution registered `CLRVIDCD.DLL` for `VIDC.UCOD`.
+That wrapper and a successful native authoring run remain unverified.
+[Vendor decoder wrapper](https://samples.ffmpeg.org/V-codecs/UCOD/official_UCOD/),
+[contemporary description of the encoder](https://jmcgowan.com/avicodecs.html).
+
+## Native AVI format record
+
+The two archived eMajix ClearVideo 1.5 sample headers declare
+150-byte `strf` records with `biSize = 150` and compression `UCOD`.
+The AVI stream handler in these samples is lowercase `ucod`.
+The final eight words are little-endian 32-bit values.
+
+| Byte offset in `strf` | 512 × 272 sample | 704 × 384 sample | Decoder use |
+| ---: | ---: | ---: | --- |
+| 118 | 512 | 704 | Coded width |
+| 122 | 272 | 384 | Coded height |
+| 126 | 0 | 0 | Unresolved |
+| 130 | 1 | 1 | Copied into the core configuration |
+| 134 | 32 | 32 | Predictive tile side |
+| 138 | 0 | 0 | Unresolved |
+| 142 | 5 | 5 | Selects the predictive codebook layout |
+| 146 | 5 | 5 | Values 0 through 6 and `0x99` pass the wrapper's version check |
+
+Both samples have identical bytes 40 through 117. Preserve that
+extension when remuxing an original recording. The two 150-byte
+records can be reproduced by reading only bytes 172 through 321
+from the archived sample files. The archive's 320 × 240 and
+576 × 320 clips use the same six configuration words at offsets
+126 through 149.
+[ClearVideo 1.5 sample headers](https://samples.ffmpeg.org/V-codecs/UCOD/official_UCOD/).
+
+In `clrviddd.dll`, the format setup at `0x100027a0` also recognizes
+the legacy case where the 32-bit word at offset 28 of the bitmap
+header is 6. It supplies coded dimensions from the base header
+and a default 16-pixel tile. It uses the two base-header words
+at offsets 24 and 28 as the codebook selector and version check,
+respectively. The native wrapper initialization at `0x100030b0`
+maps the selector to the following settings.
+
+| Raw selector | Core packing value | Normalized selector | Predictive resource |
+| ---: | ---: | ---: | --- |
+| 0–2 | 0 | 2 | `HUFF` |
+| 3 | 1 | 0 | `HUFF` |
+| 4 | 1 | 1 | None loaded |
+| 5 | 1 | 2 | `HUFF` |
+| 6 | 3 | 6 | `CVLHUFF` |
+
+The wrapper loads `DCT` and `VQ` independently of that selection.
+
+## Native version-5 writer vectors
+
+For fresh files, set `biSize` to 150, the plane count to 1, bit count
+to 24, compression to `UCOD` and `biSizeImage` to width × height × 3.
+Zero the remainder of the base format record except the display
+dimensions. Zero bytes 40 through 117. Write the coded dimensions
+at offsets 118 and 122, using the same values as the display
+dimensions in this profile. Set the word at offset 130 to 1, offset
+134 to 16 or 32, and offsets 142 and 146 to 5. Zero offsets 126 and 138.
+
+Rebuild the eight writer vectors above using this record and replace
+their initial `02` bytes with `22`. Leave the predictive packets and
+the remainder of the intra packets unchanged. FFmpeg 9.1 produces
+the same planar bytes as in the original vectors. The Windows
+decoder returns the expected pixels in all eight cases. Its 24-bit
+output is bottom-up BGR. For the 18 × 20 case, hash the first 1,080
+visible bytes of each 1,200-byte output buffer. For the other cases,
+hash the entire output buffer for each picture.
+
+| Vector | Native visible output SHA-256 |
+| --- | --- |
+| 16 × 16 DC and copy, tile 16 | `ef5e1df3628a44f775cb9923142d841cedd07e7ebdf79541f3a8bb3a291c409a` |
+| 18 × 20 DC and copy, tile 16 | `d94306963f6da0786f07aa1f081dab214f695914e2fcdda67623da5001df6625` |
+| 32 × 32 DC and copy, tile 32 | `7ec9c0963763389de6c666bd25fe1ad9b3066284a9ec90ce8303fababf83e951` |
+| 48 × 32 DC and copy, tile 16 | `51ae12bf370fac4c4cf16d3a67312eac5356383f756381aaa7181344db0c394c` |
+| 16 × 16 normal AC | `f8ededbe3ad7635f3ac1beb78a6adbc1f6b384d346828f78387aff5c5fe1b3b8` |
+| 16 × 16 escaped AC | `e122e904f7e426bdb61190056507d03ff8bcd0192307ee4990c14a1417cb6550` |
+| 16 × 16 predictive bias | `53afe0d6e6ff77657cc04db7e044bafdee1a4cb342ec796e97a58d8d1dcab14b` |
+| 32 × 32 predictive motion | `add061cce83553784c0fb0f4f2a822d7e556217d0a24c6875ca2791fc98886d1` |
+
+Use the two DLLs in `ClearVideoDecoder.zip` as the native oracle.
+The wrapper SHA-256 is
+`75783252a0ccf5121a9dd7849ec826d5c4d77ca241e05e064c3eec662f6709a1`
+and the core SHA-256 is
+`4a48b9a4d91118ed6e31dc75fe681c7a13c43250c62a27d004dd983b96dd9b8b`.
+Register `clrviddd.dll` as a Video for Windows `vidc`/`UCOD`
+driver with `ICInstall` and open it with `ICOpen` in decompression
+mode. Keep `clrviddc.dll` by the wrapper. The wrapper obtains
+its codebooks through the driver module handle supplied by the
+normal registration path. Use the `ICM_DECOMPRESS_GET_FORMAT`,
+`ICM_DECOMPRESS_BEGIN`, `ICM_DECOMPRESS` and `ICM_DECOMPRESS_END`
+messages to retrieve 24-bit BGR. The first three video chunks of
+the 512 × 272 vendor sample also decode through this path and
+produce combined BGR SHA-256
+`2bb1221fb800195b0dd566475254726d4f74d18eca2ff602d5a369205fb15a0e`.
+[Archived Windows decoder](https://samples.ffmpeg.org/V-codecs/UCOD/official_UCOD/).
+
+Given a version-5 header and any of these authored inputs, when
+decoded by either implementation, then the visible picture matches
+that oracle's reference. Changing both version words to another
+value in 0 through 4 while retaining the version-5 intra packet
+did not reproduce the expected picture. The other selector rows,
+native encoder rate control and fresh QuickTime authoring remain
+unverified.
