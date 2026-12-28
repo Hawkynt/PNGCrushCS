@@ -176,13 +176,16 @@ internal static class WriterOracleTool {
   /// <remarks>
   /// Bytes and unsigned words are the samples as they are, which is what the probe pictures become. ECAT files are
   /// opened with nibabel's ECAT reader, which nibabel.load no longer picks; their scaled numbers, and the stored
-  /// numbers of PAR/REC files, are taken as bytes or words where they are whole numbers that fit.
+  /// numbers of PAR/REC files and the real values of MINC volumes, are taken as bytes or words where they are whole
+  /// numbers that fit. MINC has its dimensions in the order of the file, the slowest first. nibabel does not know
+  /// the name .mnc2, and reads vectors, which colours become, in MINC 2 only.
   /// </remarks>
   internal const string NibabelRenderer = """
     import struct, sys, zlib
     import nibabel, numpy
     import nibabel.ecat
     path = sys.argv[1]
+    colours = 1
     if path.lower().endswith(".v"):
         image = nibabel.ecat.load(path)
         voxels, stored = numpy.asanyarray(image.dataobj), image.get_data_dtype(0)
@@ -190,6 +193,11 @@ internal static class WriterOracleTool {
         image = nibabel.load(path)
         voxels = image.dataobj.get_unscaled()
         stored = voxels.dtype
+    elif path.lower().endswith((".mnc", ".mnc2")):
+        image = nibabel.load(path) if path.lower().endswith(".mnc") else nibabel.Minc2Image.from_file_map({"image": nibabel.FileHolder(path)})
+        voxels, stored = numpy.asanyarray(image.dataobj), image.get_data_dtype()
+        colours = 3 if voxels.ndim == 4 and voxels.shape[3] == 3 else 1
+        voxels = voxels.reshape((-1, voxels.shape[1], voxels.shape[2] * colours)).T
     else:
         voxels = numpy.asanyarray(nibabel.load(path).dataobj)
         stored = None
@@ -203,7 +211,7 @@ internal static class WriterOracleTool {
     def chunk(kind, data):
         return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
     with open(sys.argv[2], "wb") as out:
-        out.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, slice.itemsize * 8, 0, 0, 0, 0))
+        out.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width // colours, height, slice.itemsize * 8, colours - 1, 0, 0, 0))
                   + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
     """;
 
@@ -446,7 +454,7 @@ internal static class WriterOracleTool {
       : new[] { ".otf", ".ttf", ".ttc", ".otc", ".woff", ".pfb", ".pfa" },
     ConformanceOracle.Basisu => new[] { ".basis" },
     // nibabel has readers for more; the renderer draws what these hold.
-    ConformanceOracle.Nibabel => new[] { ".mgh", ".mgz", ".v", ".par" },
+    ConformanceOracle.Nibabel => new[] { ".mgh", ".mgz", ".v", ".par", ".mnc", ".mnc2" },
     ConformanceOracle.SimpleItk => new[] { ".gipl" },
     ConformanceOracle.Vtk => new[] { ".vtk", ".vti" },
     ConformanceOracle.MrTrix => new[] { ".mif", ".mih" },

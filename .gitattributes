@@ -76,6 +76,10 @@ Tests/Hawkynt.FileFormats.Images.Tests/Formats/Pds4/Fixtures/* -text
 *.h5 binary
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/Hdf5/Fixtures/* -text
 
+# MINC fixtures, and the table the tests compare line by line.
+*.mnc binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/Minc/Fixtures/* -text
+
 # netCDF fixtures.
 *.nc binary
 

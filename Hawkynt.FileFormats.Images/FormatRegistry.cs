@@ -435,7 +435,7 @@ public static class FormatRegistry {
   /// Formats that share another format's magic and are told apart only by structures past the 64-byte prefix: a
   /// camera raw built on TIFF is known by its directories, a MetaMorph stack by its UIC tags, a Windows library of fonts
   /// by its resources, a ZSK DSZ or DSB by the records after its DST header, a Wilcom EMB or a Melco OFM by the streams
-  /// of its compound file.
+  /// of its compound file, a MINC volume by the image inside its netCDF or HDF5 file.
   /// Where the prefix names the first format, the window is consulted as reading the whole file would be, and only
   /// one of the formats refining it may come out of it.
   /// </summary>
@@ -447,6 +447,8 @@ public static class FormatRegistry {
     (ImageFormat.Dst, 1 << 16, ImageFormat.ZskDsb),
     (ImageFormat.Fpx, 1 << 20, ImageFormat.WilcomEmb),
     (ImageFormat.Fpx, 1 << 20, ImageFormat.Ofm),
+    (ImageFormat.NetCdf, 1 << 20, ImageFormat.Minc),
+    (ImageFormat.Hdf5, 1 << 20, ImageFormat.Minc),
   ];
 
   private static ImageFormat _Refine(ImageFormat detected, Stream stream) {

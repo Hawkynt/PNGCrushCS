@@ -326,7 +326,7 @@ public sealed class NetCdfFile
   internal static NumberPlan Plan(RawImage image, Dictionary<string, string> entries, bool isClassic) {
     double? Number(string key) => NumberOf(entries, key);
 
-    var (channels, alpha, depth) = _Channels(image);
+    var (channels, alpha, depth) = SamplesOf(image);
     var full = depth == 32 ? 1d : (1 << depth) - 1;
     var (type, isUnsigned) = _TypeFor(channels, depth, entries, Number);
 
@@ -347,7 +347,7 @@ public sealed class NetCdfFile
         var isSpread = NetCdfNumbers.IsFloatingPoint(type) || type != NetCdfType.Byte && !isUnsigned && Taken().Min() < 0;
         if (isSpread && depth != 32) {
           (type, isUnsigned) = (NetCdfType.Short, true);
-          channels = _Channels(image).Channels;
+          channels = SamplesOf(image).Channels;
           known = _Taken(channels, null, type);
         }
 
@@ -468,7 +468,7 @@ public sealed class NetCdfFile
   }
 
   /// <summary>A picture's samples by channel, its opacity unless all of it is opaque, and how many bits a sample has: 8, 16 or 32.</summary>
-  private static (double[][] Channels, double[]? Alpha, int Depth) _Channels(RawImage image) {
+  internal static (double[][] Channels, double[]? Alpha, int Depth) SamplesOf(RawImage image) {
     var traits = RawPixelFormats.Get(image.Format);
     var isGray = image.IsIndexed && image.Format != PixelFormat.Indexed16 && _IsGrayPalette(image) || image.Format is
       PixelFormat.Gray8 or PixelFormat.Gray16 or PixelFormat.Gray10 or PixelFormat.GrayAlpha16 or PixelFormat.GrayAlpha32

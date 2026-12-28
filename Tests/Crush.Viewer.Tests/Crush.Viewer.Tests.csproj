@@ -105,6 +105,16 @@
     </None>
   </ItemGroup>
 
+  <!-- MINC volumes of both versions, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Minc\Fixtures\minc1_1_scale.mnc" Link="Fixtures\minc1_1_scale.mnc">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Minc\Fixtures\v2-vector.mnc" Link="Fixtures\v2-vector.mnc">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- A real netCDF file with two variables from GDAL's tests, shared from the format tests. -->
   <ItemGroup>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\NetCdf\Fixtures\two_vars_scale_offset.nc" Link="Fixtures\two_vars_scale_offset.nc">

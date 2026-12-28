@@ -792,6 +792,40 @@ public sealed class ConversionServiceTests {
     }
   }
 
+  [TestCase("minc1_1_scale.mnc", 20, 20)]
+  [TestCase("v2-vector.mnc", 7, 5)]
+  public void ConvertBatch_MincToAndFromPngTiffAndJpeg(string name, int width, int height) {
+    using var scratch = new ScratchFolder("batch-minc");
+    var entry = FormatRegistry.GetEntry(ImageFormat.Minc)!;
+    Assert.That(FormatRegistry.SupportedWriteFormats, Does.Contain(entry));
+
+    // Given a volume of several slices, in grey or in colour.
+    var source = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", name));
+    var first = FormatRegistry.Read(source)!;
+    Assert.That((first.Width, first.Height), Is.EqualTo((width, height)));
+
+    foreach (var format in new[] { ImageFormat.Png, ImageFormat.Tiff, ImageFormat.Jpeg }) {
+      // When it is converted to pictures, then the first shows the first slice.
+      var target = scratch.Sub("to-" + format);
+      var results = ConversionService.ConvertBatch([source], FormatRegistry.GetEntry(format)!, target, overwrite: true);
+      Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var picture = target.GetFiles().OrderBy(f => f.Name, StringComparer.Ordinal).First();
+      if (format != ImageFormat.Jpeg)
+        Assert.That(FormatRegistry.Read(picture)!.ToRgb24(), Is.EqualTo(first.ToRgb24()), format.ToString());
+
+      // And when that picture is converted back, then the volume draws the same picture.
+      var volumes = scratch.Sub("from-" + format);
+      var back = ConversionService.ConvertBatch([picture], entry, volumes, overwrite: true);
+      Assert.That(back.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var written = volumes.GetFiles("*.mnc").Single();
+      Assert.That(FormatRegistry.DetectFromFile(written), Is.EqualTo(ImageFormat.Minc));
+      var again = FormatRegistry.Read(written)!;
+      Assert.That((again.Width, again.Height), Is.EqualTo((width, height)));
+      if (format != ImageFormat.Jpeg)
+        Assert.That(again.ToRgb24(), Is.EqualTo(first.ToRgb24()), format.ToString());
+    }
+  }
+
   [Test]
   public void ConvertBatch_NetCdfToAndFromPngTiffAndJpeg() {
     using var scratch = new ScratchFolder("batch-netcdf");

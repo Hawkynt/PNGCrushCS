@@ -123,6 +123,14 @@
     </None>
   </ItemGroup>
 
+  <!-- MINC volumes from nibabel's and libminc's tests and from minc-tools, with what nibabel and libminc read of each. -->
+  <ItemGroup>
+    <None Include="Formats\Minc\Fixtures\*.*" Exclude="Formats\Minc\Fixtures\*.py">
+      <Link>MincFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- netCDF files from GDAL's tests, from the netCDF library, from GDAL and from this package's writer, with what each holds. -->
   <ItemGroup>
     <None Include="Formats\NetCdf\Fixtures\*.*" Exclude="Formats\NetCdf\Fixtures\*.py">
