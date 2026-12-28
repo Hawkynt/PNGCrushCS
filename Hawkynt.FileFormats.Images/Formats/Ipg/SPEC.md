@@ -25,11 +25,33 @@ start of the CRC field.
 
 The signature is `05 49 50 4b 30 31 01 00 00 00`. This consists
 of an MFC archive string of length five containing `IPK01`, then
-the 32-bit version 1. Next are two byte-length-prefixed strings
-containing the displayed name and author. The 17 reference files
-use one-byte length fields and single-byte text. A writer that
-preserves an existing tileset can retain these bytes exactly.
-Extended MFC string forms have not been verified for IPG.
+the 32-bit version 1. Next are two MFC archive strings containing
+the displayed name and author. The archive length code is shared
+by both fields.
+
+| Count | Length code |
+| ---: | --- |
+| 0 through 254 | One byte with the count |
+| 255 through 65,533 | `ff`, then the 16-bit count |
+| 65,534 and greater | `ff ff ff`, then the 32-bit count |
+
+For ANSI text, the count is the number of encoded bytes. For
+UTF-16LE text, write the marker `ff fe ff` before the length code
+and count UTF-16 code units. Neither text form has a terminator.
+The native ANSI reader converts UTF-16LE to the current Windows
+ANSI code page. Preserve the original serialized text form and
+payload when repacking. Validate the entire encoded byte range
+against the available input before reading it.
+
+The 17 bundled samples use one-byte lengths and ANSI text.
+The `mfc42.dll` bundled with Mindjongg 6.2 wrote and read ANSI
+strings of lengths 0, 1, 254, 255, 65,533, 65,534, 65,535 and
+65,536. It also read UTF-16LE strings at the same lengths and
+consumed exactly the declared code units before the next field.
+Native length prefixes at the two
+transitions are `fe`, `ff ff 00`, `ff fd ff` and
+`ff ff ff fe ff 00 00`. The verified DLL has SHA-256
+`6cd7105ea47eaed3b07fc1d9fdb30e2cc9c3707821e140f0f95e2cfbde1ea9bb`.
 
 A 72-byte fixed header follows, containing 18 32-bit words. Its
 first 12 words hold rendering settings. The last six words,
