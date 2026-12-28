@@ -120,3 +120,8 @@ Tests/Hawkynt.FileFormats.Images.Tests/Formats/Kontron/Fixtures/*.img binary
 
 # TkImg RAW fixtures open with seven text lines; a checkout that converts line endings would shift the samples.
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/TkImgRaw/Fixtures/*.raw binary
+
+# CUPS and PWG raster fixtures: samples in front of which a header of texts and numbers may look like text.
+*.cups binary
+*.pwg binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/CupsRaster/Fixtures/* -text

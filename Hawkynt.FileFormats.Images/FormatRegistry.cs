@@ -23,7 +23,9 @@ namespace Hawkynt.FileFormats.Images;
 public static class FormatRegistry {
 
   private static readonly Dictionary<ImageFormat, FormatEntry> _byFormat = new();
-  private static readonly Dictionary<string, ImageFormat> _byExtension = new(StringComparer.OrdinalIgnoreCase);
+
+  /// <summary>The format an extension names on its own: the first to claim it, except where a later one is better known by it.</summary>
+  private static readonly Dictionary<string, ImageFormat> _byExtension = new(StringComparer.OrdinalIgnoreCase) { [".ras"] = ImageFormat.SunRaster };
 
   /// <summary>Every format that claims an extension, in registration order.</summary>
   /// <remarks>
