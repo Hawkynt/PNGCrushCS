@@ -34,6 +34,43 @@ end-of-band marker. The signed magnitude is inverse-companded by the cubic
 curve and multiplied by quantisation. Reject duplicate bands, invalid runs,
 truncated blocks, unsupported geometry and unknown required parameters.
 
+The GoPro SDK reference outputs use a 16-bit lowpass and four channel
+sections. Each channel has three wavelet sections in coarse-to-fine
+order. The first wavelet section contains four subband sections
+(LL, LH, HL, HH). Each remaining one contains three (LH, HL, HH).
+LH is horizontal highpass followed by vertical lowpass. Optional
+large-section tags have magnitudes `0x2400` (channel), `0x2100`
+(wavelet), and `0x2000` (subband). Their lengths use the same
+24-bit count of four-byte segments as codeblocks and include child tags.
+
+The SDK writes the current channel number, subband number and
+lowpass precision ahead of each section. It also writes the current
+quantization ahead of channel and subband sections, and the packed
+prescale ahead of each channel section. A quantization update for a
+specific block belongs inside that subband section, before its
+codeblock. The initial quantization state is zero. It carries across
+channels and lowpass blocks, and the SDK emits a new highpass
+quantization tag only when its value changes. The header prescale in
+all 30 preset vectors is `0x2800`.
+The optional image identifier at magnitude `0x4004` has nine
+four-byte segments. It contains a 12-byte UMID label
+`06 0a 2b 34 01 01 01 05 01 01 01 20`, byte `0x13`,
+three instance bytes, 16 material bytes and a four-byte sequence.
+The reference encoder set the last 23 bytes to zero in these vectors.
+These fields describe image identity and do not affect coefficients.
+[GoPro VC-5 section writer](https://github.com/gopro/gpr/blob/446c736/source/lib/vc5_encoder/sections.c).
+
+For the SDK's exact highpass entropy packing, flatten the band row by
+row. For each run of zeros, look up the smaller of the remaining
+run length and 3071. The table entry for a length is the concatenation
+of Annex C zero-run codes chosen in descending run-length order.
+Stop before the first code that would make the entry longer than
+31 bits, emit the entry, and continue for the unconsumed zeros.
+Each nonzero magnitude uses its own code followed by a sign bit
+(zero for positive). Append the 26-bit end marker `0x03114ba3`
+and pad with zero bits to the next four-byte boundary.
+[GoPro VC-5 run table](https://github.com/gopro/gpr/blob/446c736/source/lib/vc5_encoder/codebooks.c).
+
 Reconstruct LL and three highpass bands from coarse to fine using Annex A
 vertical then horizontal filters; undo the packed prescale in the horizontal
 stage before the final divide-by-two. The default twelve-bit prescale is 0,2,2.
@@ -210,3 +247,106 @@ The native lowpass samples are encoded separately at the lowpass precision;
 the quantization tag can carry over from the previous highpass block.
 Managed writing currently selects per-band quantization automatically.
 [GoPro VC-5 encoder](https://github.com/gopro/gpr/blob/446c736/source/lib/vc5_encoder/vc5_encoder.c).
+
+### Native forward transform and coefficient rounding
+
+The GoPro SDK uses the following forward arithmetic for the six presets.
+The usual adaptive writer may make different transform and packing choices.
+
+1. Normalize the SDK inputs to indices in 0..4095. For RGGB14, discard
+   the low two bits. For the other four packings, unpack each 12-bit
+   sample directly. For each index `i`, compute
+   `4095 * log10(1 + 112*t) / log10(113)`, where `t` is the
+   single-precision quotient `i/4095`. Round the result to IEEE
+   single precision before truncating to an integer. This is the
+   forward Protune log table.
+2. With the log samples from a Bayer cell, define
+   `G = (G1+G2) >> 1`. The channels in stream order are
+   `G`, `(R-G+4096) >> 1`, `(B-G+4096) >> 1`, and
+   `(G1-G2+4096) >> 1`, each clamped to 0..4095. `G1` is the
+   green sample in the first row of the cell.
+3. Perform the three separable forward levels, finest to coarsest,
+   with horizontal prescale shifts 0, 2 and 2. At shift `s`,
+   horizontal lowpass of a pair `a,b` is
+   `(a+b+(1<<s)-1) >> s`. Horizontal highpass applies the filter
+   to samples individually rounded by `(v+(1<<s)-1) >> s`.
+   The vertical pass has no prescale. Its lowpass is the corresponding
+   sum of two rows. Pass each level's LL to the next level.
+4. The interior six-tap highpass weights are `-1 -1 8 -8 1 1`,
+   with the pair in the middle. At the left or top boundary, use
+   `5 -11 4 4 -1 -1` over the first six samples. At the right or
+   bottom boundary, use `1 1 -4 -4 11 -5` over the last six
+   samples. Add 4 to each weighted sum before arithmetic shift right
+   by three. When a stage has an odd width or height, extend that
+   axis by repeating the final sample or row before filtering.
+   Lowpass coefficients are unsigned 16-bit words, with zero
+   padding to four bytes when the coefficient count is odd.
+5. For divisor `q` and signed highpass coefficient `c`, the native
+   scalar quantizer uses `m = max(0, (q >> 1) - 1)` and
+   `k = floor(65536 / q)`. The coded magnitude before companding
+   is `((abs(c) + m) * k) >> 16`, with the original sign.
+6. Form the codec's cubic magnitude table by assigning Annex C
+   symbol `x` to the index `min(1023, x + floor(768*x^3/255^3))`
+   for each `x` from 1 through the greatest magnitude symbol.
+   Fill gaps with the preceding assigned symbol. Index the table
+   by the quantized magnitude, clamped to its supported range.
+   This lower-step lookup is distinct from choosing the nearest
+   reconstructed magnitude.
+
+The horizontal and vertical filter definitions and the numerical curves
+are available as MIT source. [GoPro RAW unpacking](https://github.com/gopro/gpr/blob/446c736/source/lib/vc5_encoder/raw.c),
+[forward filter](https://github.com/gopro/gpr/blob/446c736/source/lib/vc5_encoder/forward.c),
+[log table](https://github.com/gopro/gpr/blob/446c736/source/lib/vc5_common/logcurve.c),
+[cubic table](https://github.com/gopro/gpr/blob/446c736/source/lib/vc5_common/companding.c).
+
+### Native-preset conformance vectors
+
+Encode the 128 × 96 reference mosaic above with the SDK's default
+`vc5_encoder_parameters`, changing only dimensions, pitch, packing
+and quality. Export the VC-5 through the SDK decoder as RGGB14 or
+GBRG12. Each export is 24,576 bytes of little-endian 16-bit samples.
+For each preset, the three RGGB packings agree with each other and
+the two GBRG packings agree with each other. The managed decoder
+matched all 368,640 samples from these 30 independent inputs at
+the SDK export precision. A separate forward-filter probe applied
+the equations above and parsed the native band payloads. Every one
+of the 368,640 coefficients in 1,200 native codeblocks matched:
+the unsigned lowpass values and the signed companded highpass
+symbols, with each zero run expanded. Independently rebuilding
+the section headers and entropy from those coefficients also
+reproduced all 30 complete VC-5 elementary streams byte for byte.
+The Film Scan 1 RGGB stream is 4,032 bytes with SHA-256
+`2ec565edd6060fd94be656b89b4ea9276158302338a265b0732937dfb28586fe`.
+The GBRG stream is 4,328 bytes with SHA-256
+`e56ae322c9feba5a97cf2fcbca7ca8327b7aef5d8a5c40b57ca3dc10da009bd4`.
+
+The same probe reproduced 120 more SDK streams byte for byte,
+covering both phases, all six presets and the five input packings
+at 64 × 48, 98 × 100, 126 × 94 and 50 × 54. These include odd
+intermediate dimensions and an odd final lowpass count. With
+packed 12-bit input, use an even byte pitch. At widths congruent
+to two modulo four, add one padding byte at the end of every
+input row. The SDK's packed reader steps by `pitch / 2` words
+between the two rows in a Bayer pair. The unpadded odd pitch
+therefore shifts the second row by a byte. Use the specified
+Bayer samples when writing files from such input.
+
+| Preset | RGGB14 export SHA-256 | GBRG12 export SHA-256 |
+| --- | --- | --- |
+| Low | `83162cf7b09552e080f2cf7d4e24e570bcbb6fff5dd83bf62c74ce7440b37bb3` | `978fb82cb6ba239376efbde2e72d8f5d19c574c038397965b4239b4eedb9959b` |
+| Medium | `a1b1061cfd27e1640d31853d1548991760659ef02c68b89125143c93a3102745` | `b751e3167c09cf39b8f1ab043a15f2283b607b6452917716036fed623a9871e5` |
+| High | `b5ce71789121c9a589d8f0b2573408e5e4f0c571305ef0ed4085e3dbd632a552` | `781573da6c52f0807c3e7abc74a5872ca9730eafecd8862f18dc74d6b92e92b6` |
+| Film Scan 1 | `a177915fadc40e211c829d0a55cfd3f79ea9461ced68f467b1489c8a78080ce0` | `7a1a39f1b6d684a177874ac75bd4bf45a20b6d153410d5d287d327246f0dbbd2` |
+| Film Scan X | `1e4d2f6ca5a3e920d0a1bd88d35d0dd201e1008aec80c21e773ed39afb9d5150` | `5e71a035e9823dd5e25dd257830bb3569a8d834071ca8e7aebd3b4d89071eef7` |
+| Film Scan 2 | `ce79ffe32bef85b4e6dfcb9c0217ce21d5a516c6ce0351eaa07170a36b77fc22` | `a4adb88dab17d073bffa7ee5b5b4768a97317067777a9e7c5bd20c8dcab61afa` |
+
+Given a writer claiming native preset fidelity, encode the same mosaic
+and compare its decoded samples with the corresponding hash. Also
+compare all nine divisors in every channel. A writer that uses the
+native divisors with the existing adaptive forward transform still
+decodes consistently with GoPro and RawSpeed, but its decoded
+reference mosaic differs from the native encoder. On the aligned
+reference, that variant's observed same-input RMS difference is
+39.49–52.34 RGGB14 units or 10.92–13.98 GBRG12 units across the six
+presets. The native sections and padding also change encoded sizes,
+so file length alone is insufficient to diagnose coefficient fidelity.
