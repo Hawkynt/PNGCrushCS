@@ -47013,6 +47013,65 @@ Implements `IEquatable<TxdTexture>`.
 | --- | --- | --- |
 | `ToBytes` | `static byte[] ToBytes(TxdFile file)` |  |
 
+### Namespace `FileFormat.Type1Font`
+
+[`Type1Container`](#type1container) · [`Type1FontFile`](#type1fontfile) · [`Type1FontReader`](#type1fontreader) · [`Type1FontWriter`](#type1fontwriter) · [`Type1Glyph`](#type1glyph)
+
+#### `Type1Container`
+
+| Value | Numeric | Summary |
+| --- | --- | --- |
+| `Pfb` | `0` |  |
+| `Pfa` | `1` |  |
+| `Raw` | `2` |  |
+
+#### `Type1FontFile`
+
+Implements `IEquatable<Type1FontFile>`, `IImageFormatMetadata<Type1FontFile>`, `IImageFormatReader<Type1FontFile>`, `IImageFormatWriter<Type1FontFile>`, `IImageFromRawImage<Type1FontFile>`, `IImageInfoReader<Type1FontFile>`, `IImageToRawImage<Type1FontFile>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `ClearText` | `ReadOnlyMemory<byte> ClearText { get; }` |  |
+| `Container` | `Type1Container Container { get; init; }` |  |
+| `Encoding` | `IReadOnlyDictionary<int, string> Encoding { get; }` |  |
+| `FamilyName` | `string FamilyName { get; }` |  |
+| `FontMatrix` | `IReadOnlyList<double> FontMatrix { get; }` |  |
+| `FontName` | `string FontName { get; }` |  |
+| `Glyphs` | `IReadOnlyList<Type1Glyph> Glyphs { get; }` |  |
+| `PrivateText` | `ReadOnlyMemory<byte> PrivateText { get; }` |  |
+| `Trailer` | `ReadOnlyMemory<byte> Trailer { get; }` |  |
+| `WeightVector` | `IReadOnlyList<double> WeightVector { get; }` |  |
+| `FromRawImage` | `static Type1FontFile FromRawImage(RawImage image)` |  |
+| `ReadImageInfo` | `static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header)` |  |
+| `ToRawImage` | `static RawImage ToRawImage(Type1FontFile file)` |  |
+
+#### `Type1FontReader`
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FromBytes` | `static Type1FontFile FromBytes(byte[] data)` |  |
+| `FromFile` | `static Type1FontFile FromFile(FileInfo file)` |  |
+| `FromSpan` | `static Type1FontFile FromSpan(ReadOnlySpan<byte> data)` |  |
+| `FromStream` | `static Type1FontFile FromStream(Stream stream)` |  |
+
+#### `Type1FontWriter`
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FromGlyphs` | `static Type1FontFile FromGlyphs(IReadOnlyList<Type1Glyph> glyphs, int unitsPerEm = 1000, string fontName = null, string familyName = null, IReadOnlyDictionary<int, string> encoding = null)` |  |
+| `ToBytes` | `static byte[] ToBytes(Type1FontFile file)` |  |
+
+#### `Type1Glyph`
+
+Implements `IEquatable<Type1Glyph>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Type1Glyph` | `Type1Glyph(string Name, double AdvanceWidth, IReadOnlyList<IReadOnlyList<OpenTypeCffPoint>> Contours)` |  |
+| `AdvanceWidth` | `double AdvanceWidth { get; init; }` |  |
+| `Contours` | `IReadOnlyList<IReadOnlyList<OpenTypeCffPoint>> Contours { get; init; }` |  |
+| `Name` | `string Name { get; init; }` |  |
+
 ### Namespace `FileFormat.U01`
 
 [`U01File`](#u01file) · [`U01Reader`](#u01reader) · [`U01Writer`](#u01writer)
@@ -54065,134 +54124,135 @@ Implements `IEquatable<FormatEntry>`.
 | `TurboRascal` | `960` |  |
 | `TurboView` | `961` |  |
 | `Txd` | `962` |  |
-| `U01` | `963` |  |
-| `UfliEditor` | `964` |  |
-| `Uhdr` | `965` |  |
-| `UifliEditor` | `966` |  |
-| `Uimg` | `967` |  |
-| `UleadAlbumTemplate` | `968` |  |
-| `UleadImageLibrary` | `969` |  |
-| `UtahRle` | `970` |  |
-| `Utx` | `971` |  |
-| `UyvyRaw` | `972` |  |
-| `VFlashPtx` | `973` |  |
-| `VbxeSlideShow` | `974` |  |
-| `VdcBitmap` | `975` |  |
-| `Vector06c` | `976` |  |
-| `VentaFax` | `977` |  |
-| `VertiZontalInterlacing` | `978` |  |
-| `VerticalHiresInterlace` | `979` |  |
-| `Vic20` | `980` |  |
-| `Vicar` | `981` |  |
-| `Vidcom64` | `982` |  |
-| `VidiChrome` | `983` |  |
-| `VidigPaint` | `984` |  |
-| `Viff` | `985` |  |
-| `Vip` | `986` |  |
-| `Vips` | `987` |  |
-| `VirtualBoyTile` | `988` |  |
-| `Vista` | `989` |  |
-| `Vitec` | `990` |  |
-| `Vivid` | `991` |  |
-| `Vp3` | `992` |  |
-| `Vp4` | `993` |  |
-| `Vp8` | `994` |  |
-| `Vp8L` | `995` |  |
-| `Vrml` | `996` |  |
-| `Vtf` | `997` |  |
-| `VtkImage` | `998` |  |
-| `Vue` | `999` |  |
-| `Wad2` | `1000` |  |
-| `Wad3` | `1001` |  |
-| `Wal` | `1002` |  |
-| `Wbmp` | `1003` |  |
-| `WebP` | `1004` |  |
-| `WebShots` | `1005` |  |
-| `WestwoodShp` | `1006` |  |
-| `WhyPic` | `1007` |  |
-| `Wic` | `1008` |  |
-| `WigmoreArtist` | `1009` |  |
-| `WilcomEmb` | `1010` |  |
-| `WinFax` | `1011` |  |
-| `WinMips` | `1012` |  |
-| `WindowsFont` | `1013` |  |
-| `WizSolitaireDeck` | `1014` |  |
-| `Wmf` | `1015` |  |
-| `Woff` | `1016` |  |
-| `Woff2` | `1017` |  |
-| `WonderSwanTile` | `1018` |  |
-| `Word` | `1019` |  |
-| `WorldportFax` | `1020` |  |
-| `Wpg` | `1021` |  |
-| `Wsq` | `1022` |  |
-| `Wzl` | `1023` |  |
-| `X11Puzzle` | `1024` |  |
-| `X3f` | `1025` |  |
-| `XBin` | `1026` |  |
-| `XFliEditor` | `1027` |  |
-| `Xar` | `1028` |  |
-| `Xbm` | `1029` |  |
-| `XbmColor` | `1030` |  |
-| `XboxXpr` | `1031` |  |
-| `Xcf` | `1032` |  |
-| `Xcursor` | `1033` |  |
-| `XeroxDoodleBrush` | `1034` |  |
-| `Ximage` | `1035` |  |
-| `XionicsSmp` | `1036` |  |
-| `Xisf` | `1037` |  |
-| `XlPaint` | `1038` |  |
-| `Xld4` | `1039` |  |
-| `Xnb` | `1040` |  |
-| `Xpm` | `1041` |  |
-| `XvThumbnail` | `1042` |  |
-| `Xwd` | `1043` |  |
-| `Xxx` | `1044` |  |
-| `Xyz` | `1045` |  |
-| `Ybm` | `1046` |  |
-| `YoungPicasso` | `1047` |  |
-| `YuvRaw` | `1048` |  |
-| `ZeissBivas` | `1049` |  |
-| `ZeissCzi` | `1050` |  |
-| `ZeissLsm` | `1051` |  |
-| `ZengHsingZhs` | `1052` |  |
-| `Zinc` | `1053` |  |
-| `ZonerBrush` | `1054` |  |
-| `Zoom4` | `1055` |  |
-| `Zoomatic` | `1056` |  |
-| `Zpng` | `1057` |  |
-| `ZsStaffKid98` | `1058` |  |
-| `ZskDsb` | `1059` |  |
-| `ZskDsz` | `1060` |  |
-| `ZskZxy` | `1061` |  |
-| `Zx81` | `1062` |  |
-| `ZxArtStudio` | `1063` |  |
-| `ZxAttributes` | `1064` |  |
-| `ZxAttributesGigascreen` | `1065` |  |
-| `ZxBigFont` | `1066` |  |
-| `ZxBorderMulticolor` | `1067` |  |
-| `ZxBorderScreen` | `1068` |  |
-| `ZxChrd` | `1069` |  |
-| `ZxFlash` | `1070` |  |
-| `ZxFont` | `1071` |  |
-| `ZxGigascreen` | `1072` |  |
-| `ZxMlg` | `1073` |  |
-| `ZxMultiArtist` | `1074` |  |
-| `ZxMulticolor` | `1075` |  |
-| `ZxNext` | `1076` |  |
-| `ZxNextImage` | `1077` |  |
-| `ZxPaintbrush` | `1078` |  |
-| `ZxPaintyOne` | `1079` |  |
-| `ZxPaintyOneRaw` | `1080` |  |
-| `ZxRgb3` | `1081` |  |
-| `ZxSnapshot` | `1082` |  |
-| `ZxSpectrum` | `1083` |  |
-| `ZxTimex` | `1084` |  |
-| `ZxTimexUlaPlus` | `1085` |  |
-| `ZxTrefiBorderScreen` | `1086` |  |
-| `ZxTricolor` | `1087` |  |
-| `ZxUlaPlus` | `1088` |  |
-| `ZxUnoRadastan` | `1089` |  |
-| `ZzRough` | `1090` |  |
+| `Type1Font` | `963` |  |
+| `U01` | `964` |  |
+| `UfliEditor` | `965` |  |
+| `Uhdr` | `966` |  |
+| `UifliEditor` | `967` |  |
+| `Uimg` | `968` |  |
+| `UleadAlbumTemplate` | `969` |  |
+| `UleadImageLibrary` | `970` |  |
+| `UtahRle` | `971` |  |
+| `Utx` | `972` |  |
+| `UyvyRaw` | `973` |  |
+| `VFlashPtx` | `974` |  |
+| `VbxeSlideShow` | `975` |  |
+| `VdcBitmap` | `976` |  |
+| `Vector06c` | `977` |  |
+| `VentaFax` | `978` |  |
+| `VertiZontalInterlacing` | `979` |  |
+| `VerticalHiresInterlace` | `980` |  |
+| `Vic20` | `981` |  |
+| `Vicar` | `982` |  |
+| `Vidcom64` | `983` |  |
+| `VidiChrome` | `984` |  |
+| `VidigPaint` | `985` |  |
+| `Viff` | `986` |  |
+| `Vip` | `987` |  |
+| `Vips` | `988` |  |
+| `VirtualBoyTile` | `989` |  |
+| `Vista` | `990` |  |
+| `Vitec` | `991` |  |
+| `Vivid` | `992` |  |
+| `Vp3` | `993` |  |
+| `Vp4` | `994` |  |
+| `Vp8` | `995` |  |
+| `Vp8L` | `996` |  |
+| `Vrml` | `997` |  |
+| `Vtf` | `998` |  |
+| `VtkImage` | `999` |  |
+| `Vue` | `1000` |  |
+| `Wad2` | `1001` |  |
+| `Wad3` | `1002` |  |
+| `Wal` | `1003` |  |
+| `Wbmp` | `1004` |  |
+| `WebP` | `1005` |  |
+| `WebShots` | `1006` |  |
+| `WestwoodShp` | `1007` |  |
+| `WhyPic` | `1008` |  |
+| `Wic` | `1009` |  |
+| `WigmoreArtist` | `1010` |  |
+| `WilcomEmb` | `1011` |  |
+| `WinFax` | `1012` |  |
+| `WinMips` | `1013` |  |
+| `WindowsFont` | `1014` |  |
+| `WizSolitaireDeck` | `1015` |  |
+| `Wmf` | `1016` |  |
+| `Woff` | `1017` |  |
+| `Woff2` | `1018` |  |
+| `WonderSwanTile` | `1019` |  |
+| `Word` | `1020` |  |
+| `WorldportFax` | `1021` |  |
+| `Wpg` | `1022` |  |
+| `Wsq` | `1023` |  |
+| `Wzl` | `1024` |  |
+| `X11Puzzle` | `1025` |  |
+| `X3f` | `1026` |  |
+| `XBin` | `1027` |  |
+| `XFliEditor` | `1028` |  |
+| `Xar` | `1029` |  |
+| `Xbm` | `1030` |  |
+| `XbmColor` | `1031` |  |
+| `XboxXpr` | `1032` |  |
+| `Xcf` | `1033` |  |
+| `Xcursor` | `1034` |  |
+| `XeroxDoodleBrush` | `1035` |  |
+| `Ximage` | `1036` |  |
+| `XionicsSmp` | `1037` |  |
+| `Xisf` | `1038` |  |
+| `XlPaint` | `1039` |  |
+| `Xld4` | `1040` |  |
+| `Xnb` | `1041` |  |
+| `Xpm` | `1042` |  |
+| `XvThumbnail` | `1043` |  |
+| `Xwd` | `1044` |  |
+| `Xxx` | `1045` |  |
+| `Xyz` | `1046` |  |
+| `Ybm` | `1047` |  |
+| `YoungPicasso` | `1048` |  |
+| `YuvRaw` | `1049` |  |
+| `ZeissBivas` | `1050` |  |
+| `ZeissCzi` | `1051` |  |
+| `ZeissLsm` | `1052` |  |
+| `ZengHsingZhs` | `1053` |  |
+| `Zinc` | `1054` |  |
+| `ZonerBrush` | `1055` |  |
+| `Zoom4` | `1056` |  |
+| `Zoomatic` | `1057` |  |
+| `Zpng` | `1058` |  |
+| `ZsStaffKid98` | `1059` |  |
+| `ZskDsb` | `1060` |  |
+| `ZskDsz` | `1061` |  |
+| `ZskZxy` | `1062` |  |
+| `Zx81` | `1063` |  |
+| `ZxArtStudio` | `1064` |  |
+| `ZxAttributes` | `1065` |  |
+| `ZxAttributesGigascreen` | `1066` |  |
+| `ZxBigFont` | `1067` |  |
+| `ZxBorderMulticolor` | `1068` |  |
+| `ZxBorderScreen` | `1069` |  |
+| `ZxChrd` | `1070` |  |
+| `ZxFlash` | `1071` |  |
+| `ZxFont` | `1072` |  |
+| `ZxGigascreen` | `1073` |  |
+| `ZxMlg` | `1074` |  |
+| `ZxMultiArtist` | `1075` |  |
+| `ZxMulticolor` | `1076` |  |
+| `ZxNext` | `1077` |  |
+| `ZxNextImage` | `1078` |  |
+| `ZxPaintbrush` | `1079` |  |
+| `ZxPaintyOne` | `1080` |  |
+| `ZxPaintyOneRaw` | `1081` |  |
+| `ZxRgb3` | `1082` |  |
+| `ZxSnapshot` | `1083` |  |
+| `ZxSpectrum` | `1084` |  |
+| `ZxTimex` | `1085` |  |
+| `ZxTimexUlaPlus` | `1086` |  |
+| `ZxTrefiBorderScreen` | `1087` |  |
+| `ZxTricolor` | `1088` |  |
+| `ZxUlaPlus` | `1089` |  |
+| `ZxUnoRadastan` | `1090` |  |
+| `ZzRough` | `1091` |  |
 
 #### `MagicSignature`
 

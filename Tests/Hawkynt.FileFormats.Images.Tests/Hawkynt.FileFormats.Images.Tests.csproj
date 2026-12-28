@@ -614,6 +614,14 @@
     </None>
   </ItemGroup>
 
+  <!-- Type 1 fonts, with what FreeType reads of each. See Formats\Type1Font\Fixtures\PROVENANCE.txt. -->
+  <ItemGroup>
+    <None Include="Formats\Type1Font\Fixtures\*.*" Exclude="Formats\Type1Font\Fixtures\make_fixtures.py">
+      <Link>Fixtures\Type1Font\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <ItemGroup>
     <Using Include="NUnit.Framework" />
   </ItemGroup>

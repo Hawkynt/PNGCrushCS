@@ -442,8 +442,8 @@ internal static class WriterOracleTool {
     ConformanceOracle.AvifDec => new[] { ".avif", ".avifs" },
     // WOFF2 is a Brotli stream, which fontTools hands to a module of its own that need not be there.
     ConformanceOracle.FontTools => _fontToolsUnpacksBrotli.Value
-      ? new[] { ".otf", ".ttf", ".ttc", ".otc", ".woff", ".woff2" }
-      : new[] { ".otf", ".ttf", ".ttc", ".otc", ".woff" },
+      ? new[] { ".otf", ".ttf", ".ttc", ".otc", ".woff", ".pfb", ".pfa", ".woff2" }
+      : new[] { ".otf", ".ttf", ".ttc", ".otc", ".woff", ".pfb", ".pfa" },
     ConformanceOracle.Basisu => new[] { ".basis" },
     // nibabel has readers for more; the renderer draws what these hold.
     ConformanceOracle.Nibabel => new[] { ".mgh", ".mgz", ".v", ".par" },

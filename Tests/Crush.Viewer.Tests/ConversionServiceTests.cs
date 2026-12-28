@@ -457,18 +457,20 @@ public sealed class ConversionServiceTests {
     }
   }
 
-  [TestCase(ImageFormat.FontCollection, "shared.ttc")]
-  [TestCase(ImageFormat.Woff, "outlines.woff")]
-  [TestCase(ImageFormat.Woff2, "shared.woff2")]
-  public void ConvertBatch_FontContainersToAndFromPngTiffAndJpeg(ImageFormat container, string name) {
+  [TestCase(ImageFormat.FontCollection, "shared.ttc", 28)]
+  [TestCase(ImageFormat.Woff, "outlines.woff", 28)]
+  [TestCase(ImageFormat.Woff2, "shared.woff2", 28)]
+  [TestCase(ImageFormat.Type1Font, "plain.pfb", 11)]
+  [TestCase(ImageFormat.Type1Font, "plain.pfa", 11)]
+  public void ConvertBatch_FontContainersToAndFromPngTiffAndJpeg(ImageFormat container, string name, int glyphs) {
     using var scratch = new ScratchFolder("batch-fonts");
     var entry = FormatRegistry.GetEntry(container)!;
     Assert.That(FormatRegistry.SupportedWriteFormats, Does.Contain(entry));
 
-    // Given a font in its container, which opens as the sheet of its 28 glyphs.
+    // Given a font in its container, which opens as the sheet of its glyphs, sixteen to a row.
     var font = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", "Fonts", name));
     var sheet = FormatRegistry.Read(font)!;
-    Assert.That((sheet.Width, sheet.Height), Is.EqualTo((16 * 48, 2 * 48)));
+    Assert.That((sheet.Width, sheet.Height), Is.EqualTo((Math.Min(glyphs, 16) * 48, (glyphs + 15) / 16 * 48)));
 
     foreach (var format in new[] { ImageFormat.Png, ImageFormat.Tiff, ImageFormat.Jpeg }) {
       // When it is converted to a picture, then the picture is the sheet.

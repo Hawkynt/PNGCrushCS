@@ -141,3 +141,7 @@ Tests/Hawkynt.FileFormats.Images.Tests/Formats/CupsRaster/Fixtures/* -text
 *.woff binary
 *.woff2 binary
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/FontCollection/Fixtures/* -text
+
+# Type 1 fonts: PostScript in front, encrypted bytes behind it.
+*.pfb binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/Type1Font/Fixtures/* -text
