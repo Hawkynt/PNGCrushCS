@@ -760,6 +760,39 @@ public sealed class ConversionServiceTests {
   }
 
   [Test]
+  public void ConvertBatch_Hdf5ToAndFromPngTiffAndJpeg() {
+    using var scratch = new ScratchFolder("batch-hdf5");
+    var entry = FormatRegistry.GetEntry(ImageFormat.Hdf5)!;
+    Assert.That(FormatRegistry.SupportedWriteFormats, Does.Contain(entry));
+
+    // Given a file with an image in full colour and one with a palette.
+    var source = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", "ex_image2.h5"));
+    var first = FormatRegistry.Read(source)!;
+    Assert.That((first.Width, first.Height), Is.EqualTo((227, 149)));
+
+    foreach (var format in new[] { ImageFormat.Png, ImageFormat.Tiff, ImageFormat.Jpeg }) {
+      // When it is converted to pictures, then the first shows the first image.
+      var target = scratch.Sub("to-" + format);
+      var results = ConversionService.ConvertBatch([source], FormatRegistry.GetEntry(format)!, target, overwrite: true);
+      Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var picture = target.GetFiles().OrderBy(f => f.Name, StringComparer.Ordinal).First();
+      if (format != ImageFormat.Jpeg)
+        Assert.That(FormatRegistry.Read(picture)!.ToRgb24(), Is.EqualTo(first.ToRgb24()), format.ToString());
+
+      // And when that picture is converted back, then the file draws the same picture.
+      var files = scratch.Sub("from-" + format);
+      var back = ConversionService.ConvertBatch([picture], entry, files, overwrite: true);
+      Assert.That(back.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var written = files.GetFiles("*.h5").Single();
+      Assert.That(FormatRegistry.DetectFromFile(written), Is.EqualTo(ImageFormat.Hdf5));
+      var again = FormatRegistry.Read(written)!;
+      Assert.That((again.Width, again.Height), Is.EqualTo((227, 149)));
+      if (format != ImageFormat.Jpeg)
+        Assert.That(again.ToRgb24(), Is.EqualTo(first.ToRgb24()), format.ToString());
+    }
+  }
+
+  [Test]
   public void ConvertBatch_NetCdfToAndFromPngTiffAndJpeg() {
     using var scratch = new ScratchFolder("batch-netcdf");
     var netCdf = FormatRegistry.GetEntry(ImageFormat.NetCdf)!;

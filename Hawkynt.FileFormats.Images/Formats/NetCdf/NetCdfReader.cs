@@ -50,7 +50,7 @@ public static class NetCdfReader {
 
   private static NetCdfFile _Read(ReadOnlySpan<byte> data, bool isHeaderOnly) {
     if (data.Length >= 4 && data[0] == 0x89 && data[1..4].SequenceEqual("HDF"u8))
-      throw new InvalidDataException("This is a netCDF-4 file, which is HDF5 inside; only the classic netCDF formats are read.");
+      throw new InvalidDataException("This is a netCDF-4 file, which is HDF5 inside and read as such; only the classic netCDF formats are read here.");
     if (!IsClassic(data))
       throw new InvalidDataException("A classic netCDF file starts with CDF and a version of 1, 2 or 5.");
 

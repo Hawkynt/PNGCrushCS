@@ -75,6 +75,9 @@ public sealed class NetCdfFile
   /// <summary>The variables.</summary>
   public IReadOnlyList<NetCdfVariable> Variables { get; init; } = [];
 
+  /// <summary>Variables that are only there for others to refer to, and are not shown.</summary>
+  internal IReadOnlySet<NetCdfVariable>? Inherited { get; init; }
+
   /// <summary>The variables that are shown, as rasters.</summary>
   public IReadOnlyList<NetCdfRaster> Rasters => field ??= NetCdfRaster.FindAll(this);
 
@@ -111,8 +114,11 @@ public sealed class NetCdfFile
 
   private static bool _IsEight(NetCdfRaster raster) => raster.IsUnsigned && NetCdfNumbers.SizeOf(raster.Variable.Type) == 1;
 
-  public static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header) {
-    if (NetCdfReader.TryReadHeader(header) is not { Rasters: [var first, ..] } file)
+  public static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header) => NetCdfReader.TryReadHeader(header) is { } file ? InfoOf(file) : null;
+
+  /// <summary>What there is to know about the first picture, or <c>null</c> where there is none.</summary>
+  internal static ImageInfo? InfoOf(NetCdfFile file) {
+    if (file.Rasters is not [var first, ..])
       return null;
 
     var count = file.Rasters.Sum(static r => (long)_PicturesOf(r));
@@ -291,58 +297,82 @@ public sealed class NetCdfFile
       if (entry.Keyword.StartsWith(_KEYWORD_PREFIX, StringComparison.OrdinalIgnoreCase))
         entries[entry.Keyword[_KEYWORD_PREFIX.Length..]] = entry.Text;
 
-    double? Number(string key) => entries.TryGetValue(key, out var text) && NetCdfAttribute.TryParse(text, out var value) && double.IsFinite(value) ? value : null;
+    var plan = Plan(image, entries, true);
+    var order = (plan.Channels.Length, plan.Alpha != null) switch {
+      (1, false) => null,
+      (1, true) => _GRAY_ALPHA,
+      (_, false) => _RGB,
+      _ => _RGBA,
+    };
+    return _Build(image.Width, image.Height, plan.Alpha == null ? plan.Channels : [.. plan.Channels, plan.Alpha], plan.Type, plan.IsUnsigned, plan.Marker, order, entries, key => NumberOf(entries, key));
+  }
+
+  internal static double? NumberOf(Dictionary<string, string> entries, string key)
+    => entries.TryGetValue(key, out var text) && NetCdfAttribute.TryParse(text, out var value) && double.IsFinite(value) ? value : null;
+
+  /// <summary>The numbers a picture is stored as.</summary>
+  /// <param name="Channels">The samples of each colour.</param>
+  /// <param name="Alpha">The opacity, or <c>null</c> where all is opaque or the marker says what is not.</param>
+  /// <param name="Depth">How many bits a sample of the picture has: 8, 16 or 32.</param>
+  /// <param name="Type">What the samples are stored as.</param>
+  /// <param name="IsUnsigned">Whether they are without a sign.</param>
+  /// <param name="Marker">What stands for no data, or <c>null</c>.</param>
+  internal sealed record NumberPlan(double[][] Channels, double[]? Alpha, int Depth, NetCdfType Type, bool IsUnsigned, double? Marker);
+
+  /// <summary>Chooses how the samples of a picture are stored.</summary>
+  /// <param name="image">The picture.</param>
+  /// <param name="entries">What the picture says about where it came from.</param>
+  /// <param name="isClassic">Whether opacity shares the type of the samples, and values nobody wrote have a value of their own, as in a classic file.</param>
+  internal static NumberPlan Plan(RawImage image, Dictionary<string, string> entries, bool isClassic) {
+    double? Number(string key) => NumberOf(entries, key);
 
     var (channels, alpha, depth) = _Channels(image);
     var full = depth == 32 ? 1d : (1 << depth) - 1;
     var (type, isUnsigned) = _TypeFor(channels, depth, entries, Number);
-    var taken = _Taken(channels, alpha, type);
+
+    // Every value there is, which only some pictures need to know.
+    HashSet<double>? known = null;
+    HashSet<double> Taken() => known ??= _Taken(channels, alpha, type);
     double? marker = null;
     if (alpha != null) {
-      if (channels.Length == 1 && Array.TrueForAll(alpha, a => a == 0 || a == full) && _FindFree(taken, type, isUnsigned, Number(_NO_DATA)) is { } free) {
+      if (channels.Length == 1 && Array.TrueForAll(alpha, a => a == 0 || a == full) && _FindFree(Taken(), type, isUnsigned, Number(_NO_DATA)) is { } free) {
         marker = free;
         for (var i = 0; i < alpha.Length; ++i)
           if (alpha[i] == 0)
             channels[0][i] = free;
 
         alpha = null;
-      } else {
+      } else if (isClassic) {
         // Where the numbers are spread again to be shown, opacity runs from 0 to 1.
-        var isSpread = NetCdfNumbers.IsFloatingPoint(type) || type != NetCdfType.Byte && !isUnsigned && taken.Min() < 0;
+        var isSpread = NetCdfNumbers.IsFloatingPoint(type) || type != NetCdfType.Byte && !isUnsigned && Taken().Min() < 0;
         if (isSpread && depth != 32) {
           (type, isUnsigned) = (NetCdfType.Short, true);
           channels = _Channels(image).Channels;
-          taken = _Taken(channels, null, type);
+          known = _Taken(channels, null, type);
         }
 
         foreach (var value in alpha)
-          taken.Add(value);
+          Taken().Add(value);
       }
     }
 
     // Values nobody wrote have a value of their own in all types but bytes. A sample that has it needs another to stand for them.
-    if (marker == null && NetCdfNumbers.SizeOf(type) > 1) {
+    if (!isClassic) {
+      if (marker == null && Number(_NO_DATA) is { } stated && _IsFree(stated, Taken(), type, isUnsigned))
+        marker = stated;
+    } else if (marker == null && NetCdfNumbers.SizeOf(type) > 1) {
       var unwritten = NetCdfNumbers.FillValue(type);
       if (isUnsigned && unwritten < 0)
         unwritten += Math.Pow(2, NetCdfNumbers.SizeOf(type) * 8);
-      if (taken.Contains(type == NetCdfType.Float ? (float)unwritten : unwritten)) {
-        marker = _FindFree(taken, type, isUnsigned, Number(_NO_DATA));
+      if (Taken().Contains(type == NetCdfType.Float ? (float)unwritten : unwritten)) {
+        marker = _FindFree(Taken(), type, isUnsigned, Number(_NO_DATA));
         if (marker == null)
           (type, isUnsigned) = (NetCdfType.Int, false);
-      } else if (Number(_NO_DATA) is { } known && _IsFree(known, taken, type, isUnsigned))
-        marker = known;
+      } else if (Number(_NO_DATA) is { } stated && _IsFree(stated, Taken(), type, isUnsigned))
+        marker = stated;
     }
 
-    var order = (channels.Length, alpha != null) switch {
-      (1, false) => null,
-      (1, true) => _GRAY_ALPHA,
-      (_, false) => _RGB,
-      _ => _RGBA,
-    };
-    if (alpha != null)
-      channels = [.. channels, alpha];
-
-    return _Build(image.Width, image.Height, channels, type, isUnsigned, marker, order, entries, Number);
+    return new(channels, alpha, depth, type, isUnsigned, marker);
   }
 
   /// <summary>The values the samples have, leaving out the transparent pixels of a grey picture.</summary>
