@@ -98,6 +98,13 @@
     </None>
   </ItemGroup>
 
+  <!-- The HDF5 library's own example of an image with a palette and one in full colour, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Hdf5\Fixtures\ex_image2.h5" Link="Fixtures\ex_image2.h5">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- A real netCDF file with two variables from GDAL's tests, shared from the format tests. -->
   <ItemGroup>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\NetCdf\Fixtures\two_vars_scale_offset.nc" Link="Fixtures\two_vars_scale_offset.nc">

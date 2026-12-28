@@ -115,6 +115,14 @@
     </None>
   </ItemGroup>
 
+  <!-- HDF5 files from the tests of GDAL and the HDF5 library, from that library and from this package's writer, with what each holds. -->
+  <ItemGroup>
+    <None Include="Formats\Hdf5\Fixtures\*.*" Exclude="Formats\Hdf5\Fixtures\*.py">
+      <Link>Hdf5Fixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- netCDF files from GDAL's tests, from the netCDF library, from GDAL and from this package's writer, with what each holds. -->
   <ItemGroup>
     <None Include="Formats\NetCdf\Fixtures\*.*" Exclude="Formats\NetCdf\Fixtures\*.py">

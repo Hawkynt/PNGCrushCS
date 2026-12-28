@@ -72,6 +72,10 @@ Tests/Hawkynt.FileFormats.Images.Tests/Formats/Isis3/Fixtures/* -text
 # PDS4 fixtures: data beside labels, and labels the tests compare byte for byte.
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/Pds4/Fixtures/* -text
 
+# HDF5 fixtures, and tables the tests compare line by line.
+*.h5 binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/Hdf5/Fixtures/* -text
+
 # netCDF fixtures.
 *.nc binary
 
