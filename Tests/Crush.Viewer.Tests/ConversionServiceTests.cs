@@ -655,6 +655,39 @@ public sealed class ConversionServiceTests {
   }
 
   [Test]
+  public void ConvertBatch_Isis3CubeToAndFromPngTiffAndJpeg() {
+    using var scratch = new ScratchFolder("batch-isis3");
+    var cubeEntry = FormatRegistry.GetEntry(ImageFormat.Isis3)!;
+    Assert.That(FormatRegistry.SupportedWriteFormats, Does.Contain(cubeEntry));
+
+    // Given a cube whose label names the file with the samples.
+    var source = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", "Isis3", "isis3_detached.lbl"));
+    var values = FormatRegistry.Read(source)!;
+    Assert.That((values.Width, values.Height), Is.EqualTo((317, 30)));
+
+    foreach (var format in new[] { ImageFormat.Png, ImageFormat.Tiff, ImageFormat.Jpeg }) {
+      // When it is converted to a picture, then the picture shows the cube.
+      var target = scratch.Sub("to-" + format);
+      var results = ConversionService.ConvertBatch([source], FormatRegistry.GetEntry(format)!, target, overwrite: true);
+      Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var picture = target.GetFiles().Single();
+      if (format != ImageFormat.Jpeg)
+        Assert.That(FormatRegistry.Read(picture)!.ToRgb24(), Is.EqualTo(values.ToRgb24()), format.ToString());
+
+      // And when that picture is converted to a cube, then the cube draws the same picture.
+      var cubes = scratch.Sub("from-" + format);
+      var back = ConversionService.ConvertBatch([picture], cubeEntry, cubes, overwrite: true);
+      Assert.That(back.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var written = cubes.GetFiles("*.cub").Single();
+      Assert.That(FormatRegistry.DetectFromFile(written), Is.EqualTo(ImageFormat.Isis3));
+      var again = FormatRegistry.Read(written)!;
+      Assert.That((again.Width, again.Height), Is.EqualTo((317, 30)));
+      if (format != ImageFormat.Jpeg)
+        Assert.That(again.ToRgb24(), Is.EqualTo(values.ToRgb24()), format.ToString());
+    }
+  }
+
+  [Test]
   public void ConvertBatch_NetCdfToAndFromPngTiffAndJpeg() {
     using var scratch = new ScratchFolder("batch-netcdf");
     var netCdf = FormatRegistry.GetEntry(ImageFormat.NetCdf)!;

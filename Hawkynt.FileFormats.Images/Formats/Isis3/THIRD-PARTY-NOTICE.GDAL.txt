@@ -1,0 +1,41 @@
+The ISIS3 cube reader and writer in this folder follow the ISIS3 driver of GDAL
+(https://github.com/OSGeo/gdal, frmts/pds/isis3dataset.cpp and
+gcore/nasakeywordhandler.cpp, version 3.12.2): the keywords of a label and how it
+is written, the sample types, what a label may leave out, the layout of rows and
+tiles, samples in files of their own, special pixels and the geotransform.
+
+Copyright notices carried by those files:
+
+  Copyright (c) 2006-2007, Frank Warmerdam <warmerdam@pobox.com>
+  Copyright (c) 2008-2010, Even Rouault <even dot rouault at spatialys.com>
+  Copyright (c) 2017 Hobu Inc
+  Copyright (c) 2017, Dmitry Baryshnikov <polimax@mail.ru>
+  Copyright (c) 2017, NextGIS <info@nextgis.com>
+
+The original code of the driver is by Trent Hare (USGS), who placed it in the
+public domain.
+
+SPDX-License-Identifier: MIT
+
+Permission is hereby granted, free of charge, to any person obtaining a
+copy of this software and associated documentation files (the "Software"),
+to deal in the Software without restriction, including without limitation
+the rights to use, copy, modify, merge, publish, distribute, sublicense,
+and/or sell copies of the Software, and to permit persons to whom the
+Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included
+in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL
+THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+The special pixel values, and what ISIS takes for a measurement, are those of ISIS
+(https://github.com/DOI-USGS/ISIS3, SpecialPixel.h, CubeIoHandler.cpp and
+CubeTileHandler.cpp), which the United States Geological Survey and its
+contributors placed in the public domain (CC0 1.0).

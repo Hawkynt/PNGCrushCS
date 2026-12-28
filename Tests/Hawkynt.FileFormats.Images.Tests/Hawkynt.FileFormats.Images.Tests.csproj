@@ -99,6 +99,14 @@
     </None>
   </ItemGroup>
 
+  <!-- ISIS3 cubes from GDAL's and ISIS's tests, from GDAL and from this package's writer, with what each holds. -->
+  <ItemGroup>
+    <None Include="Formats\Isis3\Fixtures\*.*" Exclude="Formats\Isis3\Fixtures\*.py">
+      <Link>Isis3Fixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- netCDF files from GDAL's tests, from the netCDF library, from GDAL and from this package's writer, with what each holds. -->
   <ItemGroup>
     <None Include="Formats\NetCdf\Fixtures\*.*" Exclude="Formats\NetCdf\Fixtures\*.py">

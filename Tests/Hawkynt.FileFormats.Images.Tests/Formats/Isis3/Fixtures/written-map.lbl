@@ -1,0 +1,33 @@
+Object = IsisCube
+  Object = Core
+    StartByte   = 1
+    ^Core       = "written-map.cub"
+    Format      = BandSequential
+
+    Group = Dimensions
+      Samples = 3
+      Lines   = 2
+      Bands   = 1
+    End_Group
+
+    Group = Pixels
+      Type       = SignedWord
+      ByteOrder  = Lsb
+      Base       = 3396000.0
+      Multiplier = 0.5
+    End_Group
+  End_Object
+
+  Group = Mapping
+    ProjectionName   = Sinusoidal
+    TargetName       = Mars
+    UpperLeftCornerX = 1000.0 <meters>
+    UpperLeftCornerY = 2000.0 <meters>
+    PixelResolution  = 50.5 <meters/pixel>
+  End_Group
+End_Object
+
+Object = Label
+  Bytes = 65536
+End_Object
+End

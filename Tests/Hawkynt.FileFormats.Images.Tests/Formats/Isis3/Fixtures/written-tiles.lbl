@@ -1,0 +1,27 @@
+Object = IsisCube
+  Object = Core
+    StartByte   = 1
+    ^Core       = "written-tiles.cub"
+    Format      = Tile
+    TileSamples = 2
+    TileLines   = 2
+
+    Group = Dimensions
+      Samples = 5
+      Lines   = 3
+      Bands   = 2
+    End_Group
+
+    Group = Pixels
+      Type       = Real
+      ByteOrder  = Lsb
+      Base       = 0.0
+      Multiplier = 1.0
+    End_Group
+  End_Object
+End_Object
+
+Object = Label
+  Bytes = 65536
+End_Object
+End

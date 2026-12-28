@@ -65,6 +65,10 @@ Tests/Hawkynt.FileFormats.Images.Tests/Formats/Dst/Fixtures/*.pes binary
 *.flt binary
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/EsriRaster/Fixtures/* -text
 
+# ISIS3 fixtures: samples behind texts, and texts the tests compare byte for byte.
+*.cub binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/Isis3/Fixtures/* -text
+
 # netCDF fixtures.
 *.nc binary
 
