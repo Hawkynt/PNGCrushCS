@@ -57,6 +57,13 @@
     </None>
   </ItemGroup>
 
+  <!-- Coloured brushes that GIMP wrote, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\GimpBrushPipe\Fixtures\gimp-color.gih" Link="Fixtures\gimp-color.gih">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- Pages in CMYK and in sRGB that Ghostscript wrote, shared from the format tests. -->
   <ItemGroup>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\CupsRaster\Fixtures\gs-srgb8.pwg" Link="Fixtures\gs-srgb8.pwg">

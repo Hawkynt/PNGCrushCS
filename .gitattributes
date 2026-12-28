@@ -125,3 +125,6 @@ Tests/Hawkynt.FileFormats.Images.Tests/Formats/TkImgRaw/Fixtures/*.raw binary
 *.cups binary
 *.pwg binary
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/CupsRaster/Fixtures/* -text
+
+# GIMP brush pipes: two lines of text in front of raw samples.
+*.gih binary

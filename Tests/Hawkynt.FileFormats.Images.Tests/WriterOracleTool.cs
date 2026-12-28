@@ -71,6 +71,7 @@ internal static class WriterOracleTool {
     ConformanceOracle.Vtk,
     ConformanceOracle.MrTrix,
     ConformanceOracle.LibCups,
+    ConformanceOracle.Gimp,
   ];
 
   /// <summary>Where <c>i_view64.exe</c> is, in the shape the platform running it wants.</summary>
@@ -260,6 +261,42 @@ internal static class WriterOracleTool {
                   + chunk(b"IDAT", zlib.compress(b"".join(rows))) + chunk(b"IEND", b""))
     """;
 
+  /// <summary>The Python program that runs inside GIMP 3: it opens a file and draws the first layer as a PNG.</summary>
+  /// <remarks>GIMP hands a batch command no arguments, so the two names are put in by <see cref="_GimpCommand"/>.</remarks>
+  internal const string GimpRenderer = """
+    import struct, zlib
+    from gi.repository import Gegl, Gimp, Gio
+    layer = Gimp.file_load(Gimp.RunMode.NONINTERACTIVE, Gio.File.new_for_path(INPUT)).get_layers()[0]
+    width, height, depth = layer.get_width(), layer.get_height(), layer.get_bpp()
+    kind, name = {1: (0, "Y' u8"), 2: (4, "Y'A u8"), 3: (2, "R'G'B' u8"), 4: (6, "R'G'B'A u8")}[depth]
+    data = bytes(layer.get_buffer().get(Gegl.Rectangle.new(0, 0, width, height), 1.0, name, Gegl.AbyssPolicy.NONE))
+    rows = b"".join(b"\x00" + data[y * width * depth:(y + 1) * width * depth] for y in range(height))
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+    with open(OUTPUT, "wb") as out:
+        out.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, kind, 0, 0, 0))
+                  + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+    """;
+
+  /// <summary>The program with the names of both files, each as a Python literal.</summary>
+  private static string _GimpCommand(string input, string output) {
+    static string Literal(string text) => "'" + text.Replace("\\", "\\\\").Replace("'", "\\'") + "'";
+    return $"INPUT, OUTPUT = {Literal(input)}, {Literal(output)}\n{GimpRenderer}";
+  }
+
+  /// <summary>GIMP 3 without its window, from <c>GIMP</c> or the path, or null; earlier ones have another Python.</summary>
+  private static readonly Lazy<string?> _gimpConsole = new(static () => {
+    var configured = Environment.GetEnvironmentVariable("GIMP");
+    var gimp = !string.IsNullOrWhiteSpace(configured) && File.Exists(configured)
+      ? configured
+      : _OnPath("gimp-console-3") ?? _OnPath("gimp-console");
+    if (gimp == null)
+      return null;
+
+    var (exitCode, version) = _Run(gimp, ["--version"], ConformanceOracle.Gimp);
+    return exitCode == 0 && version.Contains(" 3.", StringComparison.Ordinal) ? gimp : null;
+  });
+
   /// <summary>The Python program VTK is driven by: it reads image data and draws its first slice as a PNG.</summary>
   /// <remarks>Row 0 is y = 0; one component is grey, three are RGB and four RGBA.</remarks>
   internal const string VtkRenderer = """
@@ -411,6 +448,8 @@ internal static class WriterOracleTool {
     ConformanceOracle.Vtk => new[] { ".vtk", ".vti" },
     ConformanceOracle.MrTrix => new[] { ".mif", ".mih" },
     ConformanceOracle.LibCups => new[] { ".cups", ".pwg" },
+    // GIMP opens far more; it takes seconds to start and is asked about its own format only.
+    ConformanceOracle.Gimp => new[] { ".gih" },
     ConformanceOracle.Ghostscript => new[] {
       ".ps", ".ps1", ".ps2", ".ps3", ".prn", ".pdx",
       ".eps", ".epsf", ".epsi", ".epi", ".ept",
@@ -696,6 +735,7 @@ internal static class WriterOracleTool {
     ConformanceOracle.Vtk => ["-I", "-c", VtkRenderer, input, output],
     ConformanceOracle.MrTrix => ["-I", "-c", MrTrixRenderer, input, output, _MrConvert!],
     ConformanceOracle.LibCups => ["-I", "-c", LibCupsRenderer, input, output],
+    ConformanceOracle.Gimp => ["-i", "-d", "-f", "-s", "--batch-interpreter=python-fu-eval", "-b", _GimpCommand(input, output), "--quit"],
     ConformanceOracle.Ghostscript => [
       "-dQUIET", "-dBATCH", "-dNOPAUSE", "-dSAFER",
       "-sDEVICE=png16m",
@@ -772,6 +812,9 @@ internal static class WriterOracleTool {
 
     if (oracle == ConformanceOracle.LibCups)
       return _libCupsPython.Value;
+
+    if (oracle == ConformanceOracle.Gimp)
+      return _gimpConsole.Value;
 
     var (variable, name) = oracle switch {
       ConformanceOracle.Recoil2Png => ("RECOIL2PNG", "recoil2png"),
