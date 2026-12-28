@@ -61,7 +61,7 @@ public static class ImageFormatDetector {
   private const int _TIFF_WINDOW = 1 << 20;
 
   /// <summary>How much of a file is read to find the signature of a format its extension alone does not name.</summary>
-  private const int _SIGNATURE_WINDOW = 1024;
+  private const int _SIGNATURE_WINDOW = 1 << 14;
 
   /// <summary>The formats known by their name or the file beside them before any signature, as the library knows them.</summary>
   private static ImageFormat _DetectByName(FileInfo file)
@@ -76,7 +76,7 @@ public static class ImageFormatDetector {
 
   /// <summary>The format an extension names; one better known for files that are no pictures needs its signature as well.</summary>
   private static ImageFormat _FromExtension(FileInfo file, Func<byte[]> prefix)
-    => DetectFromExtension(file) is var named && named is ImageFormat.DeltaVision or ImageFormat.NasaRasterMetafile or ImageFormat.MetaMorphStk && !_HasSignature(named, prefix())
+    => DetectFromExtension(file) is var named && named is ImageFormat.DeltaVision or ImageFormat.NasaRasterMetafile or ImageFormat.MetaMorphStk or ImageFormat.Pds4 && !_HasSignature(named, prefix())
       ? ImageFormat.Unknown
       : named;
 

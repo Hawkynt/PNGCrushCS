@@ -398,12 +398,13 @@ public static class FormatRegistry {
 
   /// <summary>
   /// Formats whose extension is better known for files that are no pictures: .dv for raw DV video, .rm for RealMedia,
-  /// .stk for game archives. The extension alone does not name them; their signature has to be there as well.
+  /// .stk for game archives, .xml for anything. The extension alone does not name them; their signature has to be there as well.
   /// </summary>
-  private static readonly HashSet<ImageFormat> _signatureRequired = [ImageFormat.DeltaVision, ImageFormat.NasaRasterMetafile, ImageFormat.MetaMorphStk];
+  private static readonly HashSet<ImageFormat> _signatureRequired = [ImageFormat.DeltaVision, ImageFormat.NasaRasterMetafile, ImageFormat.MetaMorphStk, ImageFormat.Pds4];
 
   /// <summary>How much of a file is read to find the signature of a format its extension alone does not name.</summary>
-  private const int _SIGNATURE_WINDOW = 1024;
+  /// <remarks>A PDS4 label opens with a list of its schemas, which takes one to three thousand bytes.</remarks>
+  private const int _SIGNATURE_WINDOW = 1 << 14;
 
   private static ImageFormat _FromExtension(string extension, Stream stream) {
     var named = DetectFromExtension(extension);

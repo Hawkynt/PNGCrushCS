@@ -107,6 +107,14 @@
     </None>
   </ItemGroup>
 
+  <!-- PDS4 products from GDAL's and pds4_tools' tests, from GDAL and from this package's writer, with what each holds. -->
+  <ItemGroup>
+    <None Include="Formats\Pds4\Fixtures\*.*" Exclude="Formats\Pds4\Fixtures\*.py">
+      <Link>Pds4Fixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- netCDF files from GDAL's tests, from the netCDF library, from GDAL and from this package's writer, with what each holds. -->
   <ItemGroup>
     <None Include="Formats\NetCdf\Fixtures\*.*" Exclude="Formats\NetCdf\Fixtures\*.py">
