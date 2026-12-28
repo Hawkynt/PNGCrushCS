@@ -65,6 +65,9 @@ Tests/Hawkynt.FileFormats.Images.Tests/Formats/Dst/Fixtures/*.pes binary
 *.flt binary
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/EsriRaster/Fixtures/* -text
 
+# netCDF fixtures.
+*.nc binary
+
 # SRTM fixtures are archives; a changed byte breaks them.
 *.hgt.gz binary
 *.hgt.zip binary

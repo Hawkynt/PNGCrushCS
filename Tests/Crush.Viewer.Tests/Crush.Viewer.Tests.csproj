@@ -75,6 +75,13 @@
     </None>
   </ItemGroup>
 
+  <!-- A real netCDF file with two variables from GDAL's tests, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\NetCdf\Fixtures\two_vars_scale_offset.nc" Link="Fixtures\two_vars_scale_offset.nc">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- A real Arc/Info ASCII grid from GDAL's tests, shared from the format tests. -->
   <ItemGroup>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\ArcInfoAsciiGrid\Fixtures\byte.tif.grd" Link="Fixtures\byte.tif.grd">

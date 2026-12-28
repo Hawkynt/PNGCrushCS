@@ -623,6 +623,39 @@ public sealed class ConversionServiceTests {
   }
 
   [Test]
+  public void ConvertBatch_NetCdfToAndFromPngTiffAndJpeg() {
+    using var scratch = new ScratchFolder("batch-netcdf");
+    var netCdf = FormatRegistry.GetEntry(ImageFormat.NetCdf)!;
+    Assert.That(FormatRegistry.SupportedWriteFormats, Does.Contain(netCdf));
+
+    // Given a file of two variables, which opens as the picture of the first.
+    var source = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", "two_vars_scale_offset.nc"));
+    var values = FormatRegistry.Read(source)!;
+    Assert.That((values.Width, values.Height), Is.EqualTo((21, 21)));
+
+    foreach (var format in new[] { ImageFormat.Png, ImageFormat.Tiff, ImageFormat.Jpeg }) {
+      // When it is converted to pictures, then the first one shows the first variable.
+      var target = scratch.Sub("to-" + format);
+      var results = ConversionService.ConvertBatch([source], FormatRegistry.GetEntry(format)!, target, overwrite: true);
+      Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var picture = target.GetFiles().OrderBy(f => f.Name, StringComparer.Ordinal).First();
+      if (format != ImageFormat.Jpeg)
+        Assert.That(FormatRegistry.Read(picture)!.ToRgb24(), Is.EqualTo(values.ToRgb24()), format.ToString());
+
+      // And when that picture is converted to netCDF, then the file draws the same picture.
+      var files = scratch.Sub("from-" + format);
+      var back = ConversionService.ConvertBatch([picture], netCdf, files, overwrite: true);
+      Assert.That(back.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var written = files.GetFiles("*.nc").Single();
+      Assert.That(FormatRegistry.DetectFromFile(written), Is.EqualTo(ImageFormat.NetCdf));
+      var again = FormatRegistry.Read(written)!;
+      Assert.That((again.Width, again.Height), Is.EqualTo((21, 21)));
+      if (format != ImageFormat.Jpeg)
+        Assert.That(again.ToRgb24(), Is.EqualTo(values.ToRgb24()), format.ToString());
+    }
+  }
+
+  [Test]
   public void ConvertBatch_ArcInfoAsciiGridToAndFromPngTiffAndJpeg() {
     using var scratch = new ScratchFolder("batch-aaigrid");
     var gridEntry = FormatRegistry.GetEntry(ImageFormat.ArcInfoAsciiGrid)!;
