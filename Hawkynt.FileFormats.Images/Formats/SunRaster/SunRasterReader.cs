@@ -35,6 +35,8 @@ public static class SunRasterReader {
     var mapLength = header.MapLength;
 
     var offset = SunRasterHeader.StructSize;
+    if (mapLength < 0 || mapLength > data.Length - offset)
+      throw new InvalidDataException($"The Sun Raster colour map is said to have {mapLength} bytes, more than the file.");
 
     // Read colormap
     byte[]? palette = null;
@@ -57,6 +59,15 @@ public static class SunRasterReader {
 
     // Read pixel data
     var remainingBytes = data.Length - offset;
+    var rasterType = (SunRasterType)type;
+
+    // A run paints at most 256 bytes from three and stored rows are what they are, so a header stating
+    // more than that of the data states a size the picture does not have. Allocated as stated, ten
+    // kilobytes asked for two gigabytes. A file that is cut off keeps being read as far as it goes.
+    var room = (rasterType == SunRasterType.ByteEncoded ? 256L : 2L) * remainingBytes + (1 << 20);
+    if (width <= 0 || height <= 0 || depth <= 0 || ((Int128)width * depth + 15) / 16 * 2 * height > room)
+      throw new InvalidDataException($"The Sun Raster states {width} x {height} at {depth} bits, more than its {remainingBytes} bytes of pixels can hold.");
+
     var rawPixelData = new byte[remainingBytes];
     data.Slice(offset, remainingBytes).CopyTo(rawPixelData.AsSpan(0));
 
@@ -66,7 +77,6 @@ public static class SunRasterReader {
     var expectedSize = paddedBytesPerRow * height;
 
     byte[] pixelData;
-    var rasterType = (SunRasterType)type;
     if (rasterType == SunRasterType.ByteEncoded)
       pixelData = SunRasterRleCompressor.Decompress(rawPixelData, expectedSize);
     else {
