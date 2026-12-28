@@ -605,6 +605,15 @@
     </None>
   </ItemGroup>
 
+  <!-- Font collections, WOFF and WOFF2 files from fontTools and Google's woff2, with the tables each holds. See
+       Formats\FontCollection\Fixtures\PROVENANCE.txt. -->
+  <ItemGroup>
+    <None Include="Formats\FontCollection\Fixtures\*.*" Exclude="Formats\FontCollection\Fixtures\make_fixtures.py">
+      <Link>Fixtures\FontCollection\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <ItemGroup>
     <Using Include="NUnit.Framework" />
   </ItemGroup>

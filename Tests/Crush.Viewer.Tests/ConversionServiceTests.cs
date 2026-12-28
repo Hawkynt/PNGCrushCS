@@ -457,6 +457,43 @@ public sealed class ConversionServiceTests {
     }
   }
 
+  [TestCase(ImageFormat.FontCollection, "shared.ttc")]
+  [TestCase(ImageFormat.Woff, "outlines.woff")]
+  [TestCase(ImageFormat.Woff2, "shared.woff2")]
+  public void ConvertBatch_FontContainersToAndFromPngTiffAndJpeg(ImageFormat container, string name) {
+    using var scratch = new ScratchFolder("batch-fonts");
+    var entry = FormatRegistry.GetEntry(container)!;
+    Assert.That(FormatRegistry.SupportedWriteFormats, Does.Contain(entry));
+
+    // Given a font in its container, which opens as the sheet of its 28 glyphs.
+    var font = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", "Fonts", name));
+    var sheet = FormatRegistry.Read(font)!;
+    Assert.That((sheet.Width, sheet.Height), Is.EqualTo((16 * 48, 2 * 48)));
+
+    foreach (var format in new[] { ImageFormat.Png, ImageFormat.Tiff, ImageFormat.Jpeg }) {
+      // When it is converted to a picture, then the picture is the sheet.
+      var target = scratch.Sub("to-" + format);
+      var results = ConversionService.ConvertBatch([font], FormatRegistry.GetEntry(format)!, target, overwrite: true);
+      Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var picture = target.GetFiles().First();
+      var converted = FormatRegistry.Read(picture)!;
+      Assert.That((converted.Width, converted.Height), Is.EqualTo((sheet.Width, sheet.Height)), format.ToString());
+      if (format != ImageFormat.Jpeg)
+        Assert.That(converted.ToRgb24(), Is.EqualTo(sheet.ToRgb24()), format.ToString());
+
+      // And when that picture is converted to the container, then it holds the font the TrueType writer makes of it.
+      var fonts = scratch.Sub("from-" + format);
+      foreach (var written in new[] { entry, FormatRegistry.GetEntry(ImageFormat.TrueType)! }) {
+        var back = ConversionService.ConvertBatch([picture], written, fonts, overwrite: true);
+        Assert.That(back.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      }
+
+      var file = fonts.GetFiles("*" + entry.PrimaryExtension).Single();
+      Assert.That(FormatRegistry.DetectFromFile(file), Is.EqualTo(container));
+      Assert.That(FormatRegistry.Read(file)!.ToRgb24(), Is.EqualTo(FormatRegistry.Read(fonts.GetFiles("*.ttf").Single())!.ToRgb24()), format.ToString());
+    }
+  }
+
   [Test]
   public void ConvertBatch_WindowsFontToAndFromPngTiffAndJpeg() {
     using var scratch = new ScratchFolder("batch-fnt");

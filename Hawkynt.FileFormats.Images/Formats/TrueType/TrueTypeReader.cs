@@ -50,7 +50,10 @@ public static class TrueTypeReader {
     return FromSpan(data);
   }
 
-  public static TrueTypeFile FromSpan(ReadOnlySpan<byte> data) {
+  public static TrueTypeFile FromSpan(ReadOnlySpan<byte> data) => FromSpan(data, int.MaxValue);
+
+  /// <summary>Reads a font but only its first outlines, which is all a sheet of a large one shows.</summary>
+  internal static TrueTypeFile FromSpan(ReadOnlySpan<byte> data, int outlines) {
     if (data.Length < 12)
       throw new InvalidDataException("A TrueType font is too short to hold a table directory.");
 
@@ -102,8 +105,9 @@ public static class TrueTypeReader {
     var glyf = RequiredTable(tables, "glyf", data);
     var offsets = _Offsets(loca, glyf, glyphCount, longOffsets == 1);
 
-    var glyphs = new List<TrueTypeGlyph>(glyphCount);
-    for (var index = 0; index < glyphCount; ++index)
+    outlines = Math.Min(outlines, glyphCount);
+    var glyphs = new List<TrueTypeGlyph>(outlines);
+    for (var index = 0; index < outlines; ++index)
       glyphs.Add(new(_Glyph(glyf, offsets, index, 0)));
 
     return new() { UnitsPerEm = unitsPerEm, GlyphCount = glyphCount, Glyphs = glyphs };
