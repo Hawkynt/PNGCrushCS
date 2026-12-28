@@ -27,10 +27,10 @@ zero or one displayed picture.
 
 Use `22` for native version-5 writing. The FFmpeg-compatible decoder
 selects intra when bit 1 is set, and no picture when the low seven bits
-are `0x30`. A `CLV1` QuickTime
-packet has a prefix of `1 + 8*(first_byte + 1)` bytes before this
-type byte. Preserve that prefix when remuxing an existing packet.
-Fresh QuickTime prefix semantics remain outside the verified profile.
+are `0x30`. When a packet is delivered to the decoder with the `CLV1`
+tag, a prefix of `1 + 8*(first_byte + 1)` bytes precedes the type byte.
+Preserve that prefix when remuxing an existing packet. The verified
+QuickTime profile uses `UCOD` and starts directly with the type byte.
 
 ## Intra picture
 
@@ -265,8 +265,11 @@ extension when remuxing an original recording. The two 150-byte
 records can be reproduced by reading only bytes 172 through 321
 from the archived sample files. The archive's 320 × 240 and
 576 × 320 clips use the same six configuration words at offsets
-126 through 149.
+126 through 149. The archived 160 × 120 ClearVideo 1.1 recording
+uses the final eight words `160, 120, 0, 1, 16, 0, 5, 4`, so the
+codebook selector and version check are separate fields.
 [ClearVideo 1.5 sample headers](https://samples.ffmpeg.org/V-codecs/UCOD/official_UCOD/).
+[ClearVideo 1.1 sample header](https://samples.ffmpeg.org/V-codecs/UCOD/).
 
 In `clrviddd.dll`, the format setup at `0x100027a0` also recognizes
 the legacy case where the 32-bit word at offset 28 of the bitmap
@@ -338,5 +341,36 @@ decoded by either implementation, then the visible picture matches
 that oracle's reference. Changing both version words to another
 value in 0 through 4 while retaining the version-5 intra packet
 did not reproduce the expected picture. The other selector rows,
-native encoder rate control and fresh QuickTime authoring remain
-unverified.
+native encoder rate control and playback in the original QuickTime
+component remain unverified.
+
+## QuickTime UCOD authoring
+
+The original flattened `jgc.cv.mov.windows` and `CLV1_tony.mov`
+both declare `UCOD` in 170-byte visual sample entries. Their sampled
+video packets begin directly with `22` or `00`. The sampled intra
+packets' big-endian size at offsets 1 through 4 equals their
+sample length. Preserve the entire visual sample entry when
+remuxing an original recording.
+[Original QuickTime sample](https://samples.ffmpeg.org/V-codecs/UCOD/),
+[additional QuickTime samples](https://samples.ffmpeg.org/V-codecs/UCOD/noextradata/).
+
+For fresh files in the tested profile, use a standard 86-byte
+QuickTime visual sample entry with type `UCOD` and append one
+118-byte `glbl` child. Its payload is bytes 40 through 149 of the
+corresponding 150-byte AVI format record. The little-endian tile
+side is therefore at payload offset 94. Copy each intra or
+predictive packet into its own QuickTime sample with the same
+bytes. Mark the intra samples in the sync-sample table.
+
+Remux each of the eight version-5 AVI fixtures with its intra
+sample marked as a keyframe in the AVI index using
+`ffmpeg -v error -i input.avi -c:v copy -an -tag:v UCOD output.mov`.
+FFmpeg 9.1 reconstructs the same planar bytes as from the AVI
+fixtures and preserves the keyframe flags. The managed decoder
+also returns the same planar bytes
+when given the 110-byte `glbl` payload as its codec configuration.
+A reader receiving the whole visual sample entry must extract this
+payload before selecting the tile side. In particular, the
+32-pixel fixture requires the stored value 32 even though the
+legacy visual sample entries above use the 16-pixel default.
