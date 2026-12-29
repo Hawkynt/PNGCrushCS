@@ -206,46 +206,7 @@ registered encoder and still requires per-profile coverage.
 | GoPro GPR | [GoPro `gpr_tools` authoring spec](https://github.com/Hawkynt/PNGCrushCS/pull/1972) includes six quality presets, five input packings and five geometries with byte-exact elementary streams. Bind the native transform and packed-row rules to the exposed writer options and retain DNG metadata as structured fields. |
 | Nintendo GX2 GTX | [GTX specification](../Hawkynt.FileFormats.Images/Formats/Gtx/SPEC.md) records native texture preservation, RGBA8 and version coverage. Verify each texture format, swizzle/mipmap layout and metadata combination for fresh raster authoring. |
 | NXV | [NXV capture evidence](https://github.com/Hawkynt/PNGCrushCS/pull/1972) covers 1.0.0 native byte comparisons and the documented 3.0.1 layout. Original 3.0.2/4.0.0 recordings or early converters remain necessary to specify those writers. |
-| Rawzor | [Rawzor specification](https://github.com/Hawkynt/PNGCrushCS/pull/1972) covers 19 Canon CIFF identities and all six Nikon D700 modes. Older archive payloads and remaining sensor callbacks need independent captures. DNG metadata extraction succeeds while full reconstruction fails in the tested SDKs. |
-
-### Rawzor 0.47 with Canon CR2
-
-The public Linux x64 [Rawzor SDK](https://www.squeezechart.com/sdk.7z)
-contains `rwz_sdk.so` with SHA-256
-`ecb5fa294b9d258ba9148d471f91294ebb899d4c2971d112da29930abba71b66`.
-REA and Ghidra 12.1.4 recovered the dispatch at ELF `0x3a350`. Trace the
-indirect sensor call at `0x3a394` after reconstructing the metadata. The
-full-size Bayer and subsampled sRAW paths select distinct callbacks.
-Addresses below are ELF addresses. Ghidra adds `0x100000` at its default
-image base for this binary.
-
-| Original camera file | SHA-256 | Callback | Strip offset / length | Lossless JPEG SOF3 | TIFF `0xc640` |
-| --- | --- | --- | --- | --- | --- |
-| [EOS 350D](https://www.rawsamples.ch/raws/canon/350d/RAW_CANON_350D.CR2) | `e496788ece326162723b1ade9bb55b61c56d59738400892166e044d1e5ddc175` | `0x1e9e0` | 462,977 / 6,254,086 | 1,758 × 2,328, 12 bits, two `1×1` components | `1, 1758, 1758` |
-| [EOS 40D RAW 1.0.3](https://www.rawsamples.ch/raws/canon/40d/RAW_CANON_40D_RAW_V103.CR2) | `b2079d0b03140872d747742e123f6476ffe39bd113b1f9af706d472dc632bc24` | `0x1e9e0` | 1,402,056 / 9,928,200 | 1,972 × 2,622, 14 bits, two `1×1` components | `1, 1952, 1992` |
-| [EOS 40D sRAW 1.0.3](https://www.rawsamples.ch/raws/canon/40d/RAW_CANON_40D_SRAW_V103.CR2) | `152382ce4dbf644899d12b41b4c577f07638aa3ec5745ac344c36bad93826125` | `0x1e0e0` | 1,475,980 / 5,324,885 | 1,944 × 1,296, 15 bits, components `2×1`, `1×1`, `1×1` | `3, 976, 960` |
-
-Read the raw IFD offset at byte 12 and find the strip from TIFF tags `0x0111`
-and `0x0117`. In all three strips, SOI is followed by DHT, SOF3, SOS,
-scan bytes and EOI. SOS selects predictor 1 and point transform 0. The
-full-size strips use DC table 0 for component 1 and table 1 for component 2.
-The sRAW strip uses DC table 1 for both subsampled chroma components.
-The SOF3 width in a two-component strip counts sample pairs. Keep the
-slice widths in the source coordinate system used by each callback.
-[CR2 marker and slice reference](https://github.com/lclevy/canon_cr2/blob/main/readme.md).
-
-For a metadata-only probe, write a 62-byte version-47 envelope, set both
-remaining section offsets to the end of metadata, and set the original
-size to the source file length. In the metadata prefix set all four range
-values to that length, the auxiliary size to zero, and record the
-uncompressed and bzip2-compressed sizes. Compress the complete original
-file as the metadata body. `m_rwz_get_meta_only` returned 0 and reproduced
-all bytes for all three probes. The full-decode traces stopped before
-consuming a sensor stream. This establishes callback selection and native
-JPEG layout. To complete a writer profile, derive each callback's model
-reset and sample traversal, encode the omitted sensor stream, and verify
-that `m_rwz_decompress` restores the original CR2 including the entropy
-scan, marker bytes and metadata.
+| Rawzor | [Canon CR2](RAWZOR-CR2.md) covers byte-exact EOS 350D RAW, EOS 40D RAW and EOS 40D sRAW. The [earlier specification](https://github.com/Hawkynt/PNGCrushCS/pull/1972) covers 19 Canon CIFF identities and all six Nikon D700 modes. Older Rawzor releases, other camera callbacks and full DNG reconstruction remain open. |
 
 ## Writer oracle checks
 
