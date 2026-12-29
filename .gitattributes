@@ -144,6 +144,10 @@ Tests/Hawkynt.FileFormats.Images.Tests/Formats/CupsRaster/Fixtures/* -text
 # GIMP brush pipes: two lines of text in front of raw samples.
 *.gih binary
 
+# Photoshop brushes, and the tables of what other tools make of them.
+*.abr binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/PhotoshopBrush/Fixtures/*.tsv text eol=lf
+
 # Fonts in their containers, and the texts beside them that say what they hold.
 *.ttc binary
 *.woff binary
