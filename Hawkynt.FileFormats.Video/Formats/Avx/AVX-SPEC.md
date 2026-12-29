@@ -1,4 +1,6 @@
-# Jack Orlando AVX — documented packet subset
+# Jack Orlando AVX
+
+Tracking [#1296](https://github.com/Hawkynt/PNGCrushCS/issues/1296).
 
 Sources: [MultimediaWiki](https://wiki.multimedia.cx/index.php/Jack_Orlando_AVX), [format investigator's 2024 report](https://codecs.multimedia.cx/2024/08/implementing-jack-orlando-animation-support/), [2021 observations](https://codecs.multimedia.cx/2021/03/looking-at-avx-format/). [NihAV Game Tool 0.6.0](https://nihav.org/game_tool.html) is the independent reader (GPL-3.0, behavior only).
 
