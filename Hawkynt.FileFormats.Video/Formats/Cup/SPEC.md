@@ -1,6 +1,6 @@
 # Humongous Entertainment CUP (#1281)
 
-Sources: [MultimediaWiki](https://wiki.multimedia.cx/index.php/Humongous_CUP), [ScummVM CUP player](https://github.com/scummvm/scummvm/blob/master/engines/scumm/he/cup_player_he.cpp) (GPL-3.0-or-later, behaviour only), [NihAV game tool](https://nihav.org/game_tool.html) (GPL-3.0, intended oracle), [sample corpus](https://samples.ffmpeg.org/game-formats/cup/). No compatible implementation was located. No source code is reused.
+Sources: [MultimediaWiki](https://wiki.multimedia.cx/index.php/Humongous_CUP), [ScummVM CUP player](https://github.com/scummvm/scummvm/blob/master/engines/scumm/he/cup_player_he.cpp) (GPL-3.0-or-later, behaviour only), [NihAV game tool](https://nihav.org/game_tool.html) (GPL-3.0, rung-2 oracle), [sample corpus](https://samples.ffmpeg.org/game-formats/cup/). No compatible implementation was located. No source code is reused.
 
 ## Container contract
 
@@ -15,7 +15,7 @@ Sources: [MultimediaWiki](https://wiki.multimedia.cx/index.php/Humongous_CUP), [
 
 Given a constructed BEAN with HEAD, RGBS, SFXB and DATA/BLOK records, when demuxed, then stream geometry, bank, palette commands, rate-dependent packet times and opaque bytes survive a packet-copy remux. Given a damaged signature, detection does not claim CUP. Given a truncated final block, preceding blocks remain available and the next read fails.
 
-WRLE, explicit FRAM types, timing-affecting TOIL execution, device-exact audio mixing and newly encoded CUP remain unsupported. NihAV comparisons, real sample compatibility and fixture output have not been verified. In particular the documented BLOK hierarchy must be checked against the real corpus; no oracle claim is made.
+WRLE, explicit FRAM types, timing-affecting TOIL execution, device-exact audio mixing and newly encoded CUP remain unsupported by the managed writer. The fresh authoring profile below was verified against NihAV. Original player compatibility remains to be verified.
 
 
 ## Picture decoding contract
@@ -44,3 +44,38 @@ An empty BLOK represents an unchanged picture with a positive display interval. 
 ## External verification and named refusals
 
 Set CUP_SAMPLES to the sample corpus directory, NIHAV_GAME_TOOL to the built NihAV game-tool executable and FFMPEG to FFmpeg. The opt-in CupRealSampleOracleTests and EncoderOracleTests CUP case compare every real picture (RGB24), PCM at 11025 Hz, exact packet-copy output and the independently decoded remux. These tests are not evidence of success until executed. The PCM comparison may expose timing/resampling differences that need investigation. WRLE and explicit FRAM types are named refusals because MultimediaWiki lists them but provides no decoding rules, and the ScummVM CUP player does not implement those modes; no verified independent description has been retrieved. Game-specific TOIL actions and sound waits are deliberately refused outside supported offline picture extraction. No encoder of new CUP pictures is supplied because the issue explicitly defines CUP as a read-only playback format; existing packets can be saved without re-encoding.
+
+## Fresh-file authoring profile
+
+Emit HEAD, a full RGBS, the optional SFXB, and one DATA containing the BLOKs in playback order. The verified profile uses FRAM with flags `0x82` so rectangle and update presence are explicit. Encode each row with skip runs of 1–127 pixels, repeat runs of 1–64, or literal runs of 1–64. Use row length zero for unchanged rows. For a first independent picture, draw the entire canvas and include a palette. New files can use only this form for all pixel values and use the same commands with smaller rectangles for deltas. Treat palette replacement and draws in one BLOK as a single display update.
+
+SRLE is useful when edits are sparse and the most frequent individual pixel values fit a 32-entry lookup. Process raster positions from the origin. Use short skip codes, the extended skip up to 65,536 positions, lookup singles, and repeat codes up to 256 pixels. Split longer operations. Write the full canvas extent and the actual inclusive update rectangle. Fill unused lookup slots with zero.
+
+For a Tri-LZ wrapper, select literal or reference tokens over the complete command including its header. A repeated segment can read overlapping bytes from the same ring being filled. References hold 2–17 bytes. Select nonzero offsets for ordinary copies, then clear the terminal flag and write one zero reference word. Write both DATA offsets after laying out the bit flags, literals and reference words. Only wrap a command when required by the requested dialect or when it saves bytes.
+
+A plain effect bank uses one LE u32 offset per sample, so the first contiguous DATA begins at offset `8 + 4*N` measured from the beginning of OFFS. The tested start command has flags zero, effect number one, reserved word zero and terminal word `0x8000`. Preserve the exact flags, reserved word, rate, bank organization, and unknown chunks in native remuxes. The verified fresh profile uses short unsigned 8-bit PCM effects. TALK banks, looping, restarts, TOIL and device mixing require separate oracle tests.
+
+## Reproducible authoring fixture
+
+Use an 8 × 3 canvas, 40 ms per tick, with palette entry i equal to `(i, 3*i mod 256, 255-i)`. Add one 441-byte plain PCM sample filled with 128. Build these three BLOKs. The FRAM rows below give the body bytes after each LE u16 byte count.
+
+| Block | Commands in order |
+| --- | --- |
+| 0 | FRAM at (0,0,7,2) with rows `1c 01 02 03 04 05 06 07 08`, `1e 0d`, empty. SNDE `00 00 00 00 01 00 00 00 00 80`. |
+| 1 | SRLE at (1,1,7,2), lookup 23 followed by 31 zeros, extent 24, operations `01 08 00 02 16 63 04 06 02 4d 0f`. RATE 80. |
+| 2 | FRAM at (1,0,5,0) with row `05 04 5b 5c 03`. RGBS replaces entry 23 with (121,13,141), copying every other entry. RATE 40. |
+
+The compressed variant replaces the third FRAM with an LZSS chunk whose body is `4c5a4844000000100020000018000000444154410000002a0b0000001a000000effa034652414d18820105050005045b5c030018001800180000`. This includes three length-three copies from the zero-initialized ring and a terminator.
+
+| Fixture | Bytes | File SHA-256 |
+| --- | ---: | --- |
+| Direct | 2242 | `4317a777498636d42b0668ee501731aa6a5b2d8902739330cd769de2316f43f2` |
+| Tri-LZ | 2284 | `fa00c757bebb147fe5a1af56492ddbe31a68a38acd4b8817e34aaa9d64575637` |
+
+NihAV Game Tool 0.6.0 decoded both with `-ifmt cup input.cup -ofmt imgseq frame-%02d.ppm` and `-ifmt cup input.cup -ofmt wav audio.wav`. The middle display interval produced two identical 40 ms pictures. The expected raw RGB24 SHA-256 values in display order are:
+
+- `a084d173fa88e207e50c299c0425e817b5a071f2edc0dfea81bf7e1578a84388`
+- `ae0cc887f48ce8a6db5f6fe982f40cc6d84306f9881b76c6dc4edfe2d89853b4`, twice
+- `4baf97d58a1b514013429fed2a45472ece28bb8385132ab7794f315ca65636aa`
+
+The WAV contains 1764 mono 11025 Hz unsigned PCM samples, all 128. Its sample payload SHA-256 is `be376c0f4d00dc9a14a101666be4428636f2a78183303eaed536f9224a11a4dc`. Test nonzero samples separately before drawing conclusions about mixing or source-sample timing. ScummVM's parser uses a BLOK tag as an interval boundary and schedules it before parsing subsequent commands. This fixture establishes the NihAV timing profile.
