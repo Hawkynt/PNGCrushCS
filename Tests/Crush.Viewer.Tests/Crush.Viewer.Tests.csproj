@@ -64,6 +64,13 @@
     </None>
   </ItemGroup>
 
+  <!-- Made-up Photoshop brushes, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\PhotoshopBrush\Fixtures\version-6-1.abr" Link="Fixtures\version-6-1.abr">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- Pages in CMYK and in sRGB that Ghostscript wrote, shared from the format tests. -->
   <ItemGroup>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\CupsRaster\Fixtures\gs-srgb8.pwg" Link="Fixtures\gs-srgb8.pwg">

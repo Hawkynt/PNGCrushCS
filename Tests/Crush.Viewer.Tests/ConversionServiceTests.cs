@@ -625,6 +625,38 @@ public sealed class ConversionServiceTests {
     }
   }
 
+  [Test]
+  public void ConvertBatch_PhotoshopBrushToAndFromPngTiffAndJpeg() {
+    using var scratch = new ScratchFolder("batch-abr");
+    var brushEntry = FormatRegistry.GetEntry(ImageFormat.PhotoshopBrush)!;
+    Assert.That(FormatRegistry.SupportedWriteFormats, Does.Contain(brushEntry));
+
+    // Given a set of two brushes.
+    var set = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", "version-6-1.abr"));
+    Assert.That(FormatRegistry.DetectFromFile(set), Is.EqualTo(ImageFormat.PhotoshopBrush));
+    var brush = FormatRegistry.Read(set)!;
+    Assert.That((brush.Width, brush.Height), Is.EqualTo((5, 6)));
+
+    foreach (var format in new[] { ImageFormat.Png, ImageFormat.Tiff, ImageFormat.Jpeg }) {
+      // When they are converted to pictures, then the first shows the first brush.
+      var target = scratch.Sub("to-" + format);
+      var results = ConversionService.ConvertBatch([set], FormatRegistry.GetEntry(format)!, target, overwrite: true);
+      Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var picture = target.GetFiles().OrderBy(f => f.Name, StringComparer.Ordinal).First();
+      var shown = FormatRegistry.Read(picture)!;
+      if (format != ImageFormat.Jpeg)
+        Assert.That(shown.ToRgba32(), Is.EqualTo(brush.ToRgba32()), format.ToString());
+
+      // And when that picture is converted to a brush, then the brush shows what the picture did.
+      var sets = scratch.Sub("from-" + format);
+      var back = ConversionService.ConvertBatch([picture], brushEntry, sets, overwrite: true);
+      Assert.That(back.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var written = sets.GetFiles().Single();
+      Assert.That(FormatRegistry.DetectFromFile(written), Is.EqualTo(ImageFormat.PhotoshopBrush));
+      Assert.That(FormatRegistry.Read(written)!.ToRgba32(), Is.EqualTo(shown.ToRgba32()), format.ToString());
+    }
+  }
+
   [TestCase(ImageFormat.CupsRaster, "gs-cmyk1-banded.cups")]
   [TestCase(ImageFormat.PwgRaster, "gs-srgb8.pwg")]
   public void ConvertBatch_PrinterRasterToAndFromPngTiffAndJpeg(ImageFormat kind, string name) {

@@ -83,6 +83,14 @@
     </None>
   </ItemGroup>
 
+  <!-- Photoshop brushes from Photoshop, from a generator and from this package's writer, with what GIMP and ag-psd make of each. -->
+  <ItemGroup>
+    <None Include="Formats\PhotoshopBrush\Fixtures\*.*" Exclude="Formats\PhotoshopBrush\Fixtures\*.py;Formats\PhotoshopBrush\Fixtures\*.js">
+      <Link>PhotoshopBrushFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- CUPS and PWG rasters from libcups, Ghostscript and a generator, with what libcups and rasterview make of each. -->
   <ItemGroup>
     <None Include="Formats\CupsRaster\Fixtures\*.*" Exclude="Formats\CupsRaster\Fixtures\*.py">

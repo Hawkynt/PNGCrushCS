@@ -269,15 +269,35 @@ internal static class WriterOracleTool {
                   + chunk(b"IDAT", zlib.compress(b"".join(rows))) + chunk(b"IEND", b""))
     """;
 
-  /// <summary>The Python program that runs inside GIMP 3: it opens a file and draws the first layer as a PNG.</summary>
+  /// <summary>The Python program that runs inside GIMP 3: it opens a file and draws the first layer or brush as a PNG.</summary>
   /// <remarks>GIMP hands a batch command no arguments, so the two names are put in by <see cref="_GimpCommand"/>.</remarks>
   internal const string GimpRenderer = """
-    import struct, zlib
-    from gi.repository import Gegl, Gimp, Gio
-    layer = Gimp.file_load(Gimp.RunMode.NONINTERACTIVE, Gio.File.new_for_path(INPUT)).get_layers()[0]
-    width, height, depth = layer.get_width(), layer.get_height(), layer.get_bpp()
-    kind, name = {1: (0, "Y' u8"), 2: (4, "Y'A u8"), 3: (2, "R'G'B' u8"), 4: (6, "R'G'B'A u8")}[depth]
-    data = bytes(layer.get_buffer().get(Gegl.Rectangle.new(0, 0, width, height), 1.0, name, Gegl.AbyssPolicy.NONE))
+    import os, shutil, struct, zlib
+    import gi
+    gi.require_version("Babl", "0.1")
+    from gi.repository import Babl, Gegl, Gimp, Gio
+    def samples(buffer, width, height, name):
+        return bytes(buffer.get(Gegl.Rectangle.new(0, 0, width, height), 1.0, name, Gegl.AbyssPolicy.NONE))
+    if INPUT.lower().endswith(".abr"):
+        # GIMP has no picture for these: the file becomes one of its brush files for a moment, and paint is drawn black.
+        known = {brush.get_id() for brush in Gimp.brushes_get_list("")}
+        folder = os.path.join(Gimp.directory(), "brushes")
+        os.makedirs(folder, exist_ok=True)
+        copy = os.path.join(folder, "oracle-%d.abr" % os.getpid())
+        shutil.copyfile(INPUT, copy)
+        try:
+            Gimp.brushes_refresh()
+            brush = min((b for b in Gimp.brushes_get_list("") if b.get_id() not in known), key=lambda b: b.get_id())
+            width, height, depth, kind = brush.get_info().width, brush.get_info().height, 1, 0
+            mask = brush.get_mask(width, height, Babl.format("Y' u8"))
+            data = bytes(255 - paint for paint in samples(mask, width, height, "Y' u8"))
+        finally:
+            os.remove(copy)
+    else:
+        layer = Gimp.file_load(Gimp.RunMode.NONINTERACTIVE, Gio.File.new_for_path(INPUT)).get_layers()[0]
+        width, height, depth = layer.get_width(), layer.get_height(), layer.get_bpp()
+        kind, name = {1: (0, "Y' u8"), 2: (4, "Y'A u8"), 3: (2, "R'G'B' u8"), 4: (6, "R'G'B'A u8")}[depth]
+        data = samples(layer.get_buffer(), width, height, name)
     rows = b"".join(b"\x00" + data[y * width * depth:(y + 1) * width * depth] for y in range(height))
     def chunk(kind, data):
         return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
@@ -459,8 +479,8 @@ internal static class WriterOracleTool {
     ConformanceOracle.Vtk => new[] { ".vtk", ".vti" },
     ConformanceOracle.MrTrix => new[] { ".mif", ".mih" },
     ConformanceOracle.LibCups => new[] { ".cups", ".pwg" },
-    // GIMP opens far more; it takes seconds to start and is asked about its own format only.
-    ConformanceOracle.Gimp => new[] { ".gih" },
+    // GIMP opens far more; it takes seconds to start and is asked about brushes only.
+    ConformanceOracle.Gimp => new[] { ".gih", ".abr" },
     ConformanceOracle.Ghostscript => new[] {
       ".ps", ".ps1", ".ps2", ".ps3", ".prn", ".pdx",
       ".eps", ".epsf", ".epsi", ".epi", ".ept",
