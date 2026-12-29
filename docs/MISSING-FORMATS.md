@@ -38,7 +38,7 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 | [Modern & standard still-image codecs](#modern--standard-still-image-codecs) | [#513](https://github.com/Hawkynt/PNGCrushCS/issues/513) | 32 | 0 | 0 | 0 | 32 |
 | [Camera RAW & sensor data](#camera-raw--sensor-data) | [#514](https://github.com/Hawkynt/PNGCrushCS/issues/514) | 4 | 0 | 0 | 0 | 4 |
 | [Geospatial & remote sensing](#geospatial--remote-sensing) | [#515](https://github.com/Hawkynt/PNGCrushCS/issues/515) | 74 | 0 | 0 | 0 | 74 |
-| [Medical & scientific imaging](#medical--scientific-imaging) | [#516](https://github.com/Hawkynt/PNGCrushCS/issues/516) | 21 | 0 | 0 | 0 | 21 |
+| [Medical & scientific imaging](#medical--scientific-imaging) | [#516](https://github.com/Hawkynt/PNGCrushCS/issues/516) | 20 | 0 | 0 | 0 | 20 |
 | [GPU textures & game assets](#gpu-textures--game-assets) | [#517](https://github.com/Hawkynt/PNGCrushCS/issues/517) | 0 | 0 | 0 | 0 | 0 |
 | [Retro computer & legacy platforms](#retro-computer--legacy-platforms) | [#518](https://github.com/Hawkynt/PNGCrushCS/issues/518) | 82 | 0 | 0 | 0 | 82 |
 | [Vector, document & print](#vector-document--print) | [#519](https://github.com/Hawkynt/PNGCrushCS/issues/519) | 87 | 0 | 0 | 0 | 87 |
@@ -52,7 +52,7 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 2 | 0 | 0 | 2 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 4 | 5 | 0 | 9 |
 | [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 0 | 0 | 0 |
-| **All** | | **408** | **74** | **184** | **0** | **666** |
+| **All** | | **407** | **74** | **184** | **0** | **665** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -193,7 +193,6 @@ Medical volumes, microscopy, whole-slide, astronomy and lab instruments. Tracked
 
 | Format | Kind | Extensions / ids | Needs | Status | Priority | Issue |
 | --- | --- | --- | --- | --- | --- | --- |
-| Leica LIF (Leica Image File) | Image | `.lif`, `.lof`, `.xlef` | read + write | partial | medium | [#707](https://github.com/Hawkynt/PNGCrushCS/issues/707) |
 | 3DHISTECH MIRAX (MRXS) | Image | `.mrxs` | read + write | missing | low | [#712](https://github.com/Hawkynt/PNGCrushCS/issues/712) |
 | AFNI BRIK/HEAD | Image | `.BRIK`, `.HEAD`, `.BRIK.gz` | read + write | missing | low | [#713](https://github.com/Hawkynt/PNGCrushCS/issues/713) |
 | Andor SIF (Solis) | Image | `.sif` | read + write | missing | low | [#715](https://github.com/Hawkynt/PNGCrushCS/issues/715) |

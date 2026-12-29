@@ -71,6 +71,7 @@ internal static class WriterOracleTool {
     ConformanceOracle.Vtk,
     ConformanceOracle.MrTrix,
     ConformanceOracle.LibCups,
+    ConformanceOracle.LifFile,
     ConformanceOracle.Gimp,
     ConformanceOracle.Deark,
   ];
@@ -231,6 +232,25 @@ internal static class WriterOracleTool {
         return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
     with open(sys.argv[2], "wb") as out:
         out.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, slice.itemsize * 8, 0, 0, 0, 0))
+                  + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+    """;
+
+  /// <summary>The Python program liffile is driven by: it reads the first image and draws its first plane as a PNG.</summary>
+  internal const string LifFileRenderer = """
+    import struct, sys, zlib
+    import liffile, numpy
+    with liffile.LifFile(sys.argv[1]) as file:
+        image = file.images[0]
+        samples, colours = image.asarray(), 3 if "S" in image.sizes else 1
+    if samples.dtype.newbyteorder("=") not in ("uint8", "uint16"):
+        sys.exit("no picture of %s" % samples.dtype)
+    plane = samples.reshape((-1,) + samples.shape[-3 if colours == 3 else -2:])[0]
+    height, width = plane.shape[:2]
+    rows = b"".join(b"\x00" + row.astype(row.dtype.newbyteorder(">")).tobytes() for row in plane)
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+    with open(sys.argv[2], "wb") as out:
+        out.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, plane.itemsize * 8, colours - 1, 0, 0, 0))
                   + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
     """;
 
@@ -396,6 +416,8 @@ internal static class WriterOracleTool {
 
   private static readonly Lazy<string?> _vtkPython = new(static () => _PythonWith("VTK_PYTHON", "vtk", ConformanceOracle.Vtk));
 
+  private static readonly Lazy<string?> _lifFilePython = new(static () => _PythonWith("LIFFILE_PYTHON", "liffile", ConformanceOracle.LifFile));
+
   /// <summary><c>mrconvert</c>, from <c>MRCONVERT</c> or the path, or null.</summary>
   private static string? _MrConvert {
     get {
@@ -480,6 +502,7 @@ internal static class WriterOracleTool {
     ConformanceOracle.Vtk => new[] { ".vtk", ".vti" },
     ConformanceOracle.MrTrix => new[] { ".mif", ".mih" },
     ConformanceOracle.LibCups => new[] { ".cups", ".pwg" },
+    ConformanceOracle.LifFile => new[] { ".lif", ".lof", ".xlef", ".xlif", ".xlcf" },
     // GIMP opens far more; it takes seconds to start and is asked about brushes only.
     ConformanceOracle.Gimp => new[] { ".gih", ".abr" },
     // Deark opens far more, and names what it writes differently for each; the names are known for resource forks.
@@ -776,6 +799,7 @@ internal static class WriterOracleTool {
     ConformanceOracle.Vtk => ["-I", "-c", VtkRenderer, input, output],
     ConformanceOracle.MrTrix => ["-I", "-c", MrTrixRenderer, input, output, _MrConvert!],
     ConformanceOracle.LibCups => ["-I", "-c", LibCupsRenderer, input, output],
+    ConformanceOracle.LifFile => ["-I", "-c", LifFileRenderer, input, output],
     ConformanceOracle.Gimp => ["-i", "-d", "-f", "-s", "--batch-interpreter=python-fu-eval", "-b", _GimpCommand(input, output), "--quit"],
     ConformanceOracle.Deark => ["-q", "-m", "macrsrc", "-od", Path.GetDirectoryName(output)!, "-o", "deark", input],
     ConformanceOracle.Ghostscript => [
@@ -854,6 +878,9 @@ internal static class WriterOracleTool {
 
     if (oracle == ConformanceOracle.LibCups)
       return _libCupsPython.Value;
+
+    if (oracle == ConformanceOracle.LifFile)
+      return _lifFilePython.Value;
 
     if (oracle == ConformanceOracle.Gimp)
       return _gimpConsole.Value;

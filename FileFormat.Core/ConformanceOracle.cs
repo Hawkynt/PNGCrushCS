@@ -275,6 +275,9 @@ public enum ConformanceOracle {
 
   /// <summary>libcups, the library of CUPS, through its raster functions.</summary>
   LibCups,
+
+  /// <summary>liffile, the Python library for the image files of Leica's microscopes.</summary>
+  LifFile,
 }
 
 /// <summary>Display names and home pages for <see cref="ConformanceOracle"/>.</summary>
@@ -374,6 +377,7 @@ public static class ConformanceOracles {
     ConformanceOracle.Vtk => "VTK",
     ConformanceOracle.MrTrix => "MRtrix3",
     ConformanceOracle.LibCups => "libcups",
+    ConformanceOracle.LifFile => "liffile",
     _ => oracle.ToString(),
   };
 
@@ -467,6 +471,7 @@ public static class ConformanceOracles {
     ConformanceOracle.Vtk => "https://vtk.org/",
     ConformanceOracle.MrTrix => "https://www.mrtrix.org/",
     ConformanceOracle.LibCups => "https://openprinting.github.io/cups/",
+    ConformanceOracle.LifFile => "https://github.com/cgohlke/liffile",
     _ => null,
   };
 }

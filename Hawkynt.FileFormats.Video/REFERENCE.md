@@ -9889,6 +9889,7 @@ A tool from outside this repository used as an independent conformance oracle.
 | `Vtk` | `85` | VTK's own readers, through its Python wheel. |
 | `MrTrix` | `86` | MRtrix3, normally exercised through `mrconvert`. |
 | `LibCups` | `87` | libcups, the library of CUPS, through its raster functions. |
+| `LifFile` | `88` | liffile, the Python library for the image files of Leica's microscopes. |
 
 #### `ConformanceOracles`
 
