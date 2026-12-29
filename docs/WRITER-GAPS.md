@@ -63,7 +63,7 @@ semantics independently of raster digitization.
 | `SinarSti` | [CaptureShop exposure layout](../Hawkynt.FileFormats.Images/Formats/SinarSti/SPEC.md) | Each capture plane and exposure/calibration record. Verify single/multi-shot serialization, preview layout and private fields in CaptureShop. |
 | `SonyArq` | [Pixel-shift ARQ layout](../Hawkynt.FileFormats.Images/Formats/SonyArq/SPEC.md) | Four component planes, capture offsets, camera maker information and calibration. Verify alignment/order and compression variants from Imaging Edge output. |
 | `Source2Texture` | [Resource layout](../Hawkynt.FileFormats.Images/Formats/Source2Texture/SPEC.md), [Workshop authoring](https://www.source2.wiki/CommunityGuides/animatedTextures) | Texture resource, mip chain, faces or array slices, compression and color metadata. Compile Workshop vectors covering resource-block, format and flag combinations. |
-| `TiaSeries` | [SER layout](../Hawkynt.FileFormats.Images/Formats/TiaSeries/SPEC.md) | Typed signals or image series, axes, units, calibration and per-element tags. Verify byte order, offset widths and data/tag-type combinations. |
+| `TiaSeries` | [SER layout](../Hawkynt.FileFormats.Images/Formats/TiaSeries/SPEC.md) | RosettaSciIO verifies both versions, both ranks, both tag kinds and all ten sample types. Two real series repack exactly with preserved sidecar metadata. Fresh EMI document authoring remains open. |
 | `TitleMaker` | [Structured title writer](../Hawkynt.FileFormats.Images/Formats/TitleMaker/SPEC.md) | Title elements, text, GIF streams and resources. Use the existing structured writer for domain inputs and specify any raster-to-title mapping separately. |
 
 ### Stitch and embroidery entries
