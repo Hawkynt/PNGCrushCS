@@ -13,9 +13,9 @@ EGG (Saturn) uses big-endian integers and a 2048-byte file header:
 
 Each EGG frame occupies exactly 20 KiB (10 sectors), including its six 32-bit plane-data offsets. The container has no audio. The demuxer preserves the entire coded frame (including offsets and padding) without interpreting the internal coding. It exposes stream zero with codec id `egg`, and an ordinal packet walk; dimensions, time base and key-frame flags are not inferred from undocumented fields. An incomplete frame or bytes beyond the declared frames are invalid, reported on iteration rather than discarding earlier complete packets.
 
-YQS (PC) uses little-endian integers. Its first sector contains a 16-bit frame count and 32-bit audio sample rate, followed by padding. Each variable-length frame has a 32-bit size, six 32-bit plane offsets and 32-bit audio offset and size. Audio uses IMA ADPCM. The exact length/alignment and offset origins require reference confirmation before registering a reader; there is no documented identifying magic. Do not detect by extension alone or invent a signature.
+YQS (PC) uses little-endian integers and a 2048-byte file header. The tested reader uses a u16 frame count at offset 0 and a u16 audio rate at offset 2. A published layout lists a u32 rate. Set the upper word to zero in fresh files and preserve it in native copies. There is no magic. Explicit input selection or validated frame structure is needed to distinguish YQS from unrelated files.
 
-Both variants use YUV plane coding, not indexed-colour palette updates. Luma uses 8x8, 4x4 and 2x2 subdivisions; chroma uses 4x4 and 2x2. The smallest luma units can use a vector codebook. EGG permits skips and horizontal/vertical vector flips; YQS has distinct mode assignments. The sources do not establish all codebook boundaries, dimensions, timing, audio framing or colour conversion details needed for a verified codec. No decoder or production writer is claimed in this increment. The issue's writing section explicitly limits writing to test fixtures; new playable fixtures require independent validation.
+Both variants use 320 × 200 five-bit luma and two 160 × 100 five-bit chroma planes in the tested reader, with 15 pictures per second. The repository currently exposes opaque EGG packets. The verified fresh picture format below also defines a YQS stream and its audio. Original platform timing and renderer behavior require native checks.
 
 ### Packet-copy test fixture
 
@@ -40,6 +40,59 @@ A test-only EGG assembler accepts complete 20480-byte packets for video stream z
 - [NihAV game tool](https://nihav.org/game_tool.html) 0.6.0 (GPL-3.0; oracle only, not a code source); both formats listed since 0.4.0.
 - [Saturn sample directory](https://samples.ffmpeg.org/game-formats/egg/) — foxi.egg, radi.egg and titl.egg are listed but binary files and oracle archive could not be downloaded here.
 
-Run the oracle on all Saturn samples and acquire a PC sample before asserting dimensions, time base, frame offsets, decoding or YQS demux parity. Compare YUV planes before RGB conversion; check audio only for YQS. Synthetic packet tests are not oracle evidence.
+The fresh fixtures below exercise the NihAV reader. Real Saturn and PC playback, corpus coverage and native metadata require separate comparisons.
 
 Opt-in corpus validation: set `EGG_SAMPLES` to the directory containing `*.egg` files and `NA_GAME_TOOL` to the path to the NihAV executable. The external test invokes `-f egg` on the original and packet-copy fixture, with bounded execution time and temporary output cleanup. It is inconclusive when the inputs or tool are unavailable.
+
+## Frame authoring
+
+Use a 2048-byte sector boundary for every frame. In EGG, begin with the six BE u32 offsets, followed by 32 luma codebook entries of four bytes each. Payloads start at or beyond `0x98`. Write 20,480 bytes per frame including the header and final padding. In YQS, write a LE u32 total frame size including itself, the six LE u32 offsets, then LE u32 audio offset and byte count. Follow the 36-byte prefix by the same 128-byte luma codebook. Payloads start at or beyond `0xA4`. Pad to a multiple of 2048. NihAV admits YQS frame sizes from 2048 through 131,072 bytes.
+
+Offsets are relative to the frame start and are ordered Y samples, Y flags, U samples, U flags, V samples, V flags, followed by YQS audio when present. For each tested fresh file the sections follow in that order. Bounds-check all offsets and slices. In native remuxes retain original padding, codebooks, offsets, audio state and opaque header bytes. No descriptive text or separate metadata index has been identified.
+
+Pack every three five-bit sample values into bits 0–4, 5–9 and 10–14 of a 16-bit word in the dialect's byte order. Leave bit 15 zero. Codebook samples are stored as bytes in row-major order. EGG stores control bits least-significant first in big-endian u32 words. YQS stores these bits least-significant first within bytes. Pad a partial flag word or byte with zero bits.
+
+### Plane commands
+
+Traverse top-level blocks in raster order and child quadrants top left, top right, bottom left, bottom right. The reference starts with Y=0, U=15 and V=15. Skips retain existing component values. An independent frame must populate all needed component blocks or establish their starting values separately.
+
+| Block | Control sequence |
+| --- | --- |
+| Luma 8 × 8 or chroma 4 × 4 | `0` preserves it. `10` fills it with one plane sample. `11` splits it into four quadrants, each preceded by a presence bit. |
+| Present luma 4 × 4 | `0` fills it with one sample. `1` splits it into 2 × 2 units. |
+| EGG luma 2 × 2 | `00` holds, `01` fills with one sample, `10` reads four samples in raster order, and `11vh` reads one codebook index and flips vertically if v is one and horizontally if h is one. |
+| YQS luma 2 × 2 | A zero presence bit holds. After a one, read a two-bit integer with the low bit first. Mode 0 fills, mode 1 selects one codebook entry, mode 2 reads four samples in raster order and mode 3 selects an entry and flips it vertically. Horizontal flips can be represented as another entry. |
+| Present chroma 2 × 2 | `0` fills with one sample. `1` reads four raster-order samples. |
+
+Author in the five-bit component domain. Every chroma sample covers a 2 × 2 luma region. Fill and skip modes can fit smooth or unchanged areas. Choose codebook entries for common 2 × 2 patterns and reserve literal modes for details. EGG's fixed 20 KiB packet budget can force approximation for complex images. Account for flag padding, codebook overhead and all three planes when selecting a partition.
+
+### PC audio
+
+Use a continuous mono IMA ADPCM predictor beginning at sample zero and step index zero. There are no per-chunk predictor headers. Feed high nibble then low nibble to the IMA state. The decoder uses signed difference magnitude `((2*m + 1)*step)>>3` for nibble magnitude m. A fresh encoder should use the same arithmetic and update the reconstructed state after each chosen nibble. A zero audio byte count carries no samples, and a zero file audio rate selects picture-only playback.
+
+At 22050 Hz and 15 fps, 735 coded bytes per picture represent 1470 samples. The NihAV reader emits at most one 2940-sample block after each picture as soon as it has enough decoded samples. Provide whole output pairs for this profile to avoid an incomplete tail. Preserve the native audio chunking and continuous state during a structural rewrite.
+
+## Independent fixtures
+
+Use four pictures and a shared codebook beginning `04 0b 11 1a 0b 04 1a 11` with 120 zero bytes after it. The stream recipes below concatenate bit lists in consumption order. Pack sample lists after appending two zero samples, padding their last word with zeros.
+
+- First picture Y flags are `11 11`, then the four 2 × 2 commands, then `10 10 10` for the other three quadrants and 999 repeated `10` top-level fills. For EGG use `1100 1110 10 01` as the four commands. For YQS use `110 111 101 100`. The Y sample list is `0,0,1,8,19,30,12,21,16,5` followed by 999 copies of 12.
+- First picture U and V both use `11 10 11 0 10` followed by 999 `10` fills. Each sample list is `15,13,16,17,18,14` followed by 999 copies of 15.
+- Second picture Y starts with `11 11`. Use `1101 1111 00 01` for EGG with samples `0,0,23` and `110 111 0 100` for YQS with samples `1,1,23`. Follow with three zero presence bits and 999 skipped blocks. U and V are all skipped.
+- Third picture only changes V. Use `10` and sample 20 for its first block and skip all other blocks. Fourth picture skips all planes.
+- YQS has 735 audio bytes in each frame. Set the first byte to `0x10` and all following bytes to zero. This single DC step verifies nibble order and predictor continuity without a music track.
+
+| File | Bytes | SHA-256 |
+| --- | ---: | --- |
+| EGG | 83968 | `34fe835451dd9043a966e0f5f1940dd5ffae3766362ea6ba0ff1b15fa6b1f2ae` |
+| YQS | 12288 | `aadadefabb51b682ced5788801086b9b349ecd93b663b0bf7f84786b34bb3433` |
+
+NihAV Game Tool 0.6.0 decoded both files to the same independently generated pictures. Use `-ifmt egg` or `-ifmt yqs` with `-ofmt imgseq frame-%02d.ppm`. The concatenated 320 × 200 RGB payloads have SHA-256 `b65a361c034c892d0c2fe99b2288cf2693cfc9ef1db5def24c7e1bf37c28003a`. These PPM files represent each RGB555 channel by shifting its five-bit value left by three. For this oracle, let u and v be the stored chroma values minus 15. Use the rows below, add 0.5, clamp to 0–31 and truncate for each RGB555 component.
+
+| Channel | Coefficient of Y | Coefficient of u | Coefficient of v |
+| --- | ---: | ---: | ---: |
+| R | 1.00309 | 0.964849 | 0.61786 |
+| G | 0.99677598 | −0.270706 | −0.644788 |
+| B | 1.0085 | −1.11049 | 1.6995699 |
+
+NihAV `-ifmt yqs input.yqs -ofmt wav output.wav` produced 5880 signed 16-bit mono samples at 22050 Hz, all 2. The little-endian PCM SHA-256 is `297bc187088bf120659b0f5657fe6ad272e31dac4a93358558537f6a078d15a0`. These fixtures establish the stated independent reader behavior. Original Saturn and PC applications, extra header fields and audio rates beyond the demonstrated profile remain open.
