@@ -658,6 +658,47 @@ public sealed class ConversionServiceTests {
   }
 
   [Test]
+  public void ConvertBatch_MacResourcesToAndFromPngTiffAndJpeg() {
+    using var scratch = new ScratchFolder("batch-rsrc");
+    var forkEntry = FormatRegistry.GetEntry(ImageFormat.MacResource)!;
+    Assert.That(FormatRegistry.SupportedWriteFormats, Does.Contain(forkEntry));
+
+    // Given a resource fork whose first picture is an icon with a mask.
+    var fork = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", "colour.rsrc"));
+    Assert.That(FormatRegistry.DetectFromFile(fork), Is.EqualTo(ImageFormat.MacResource));
+    var icon = FormatRegistry.Read(fork)!;
+    Assert.That((icon.Width, icon.Height), Is.EqualTo((32, 32)));
+
+    foreach (var format in new[] { ImageFormat.Png, ImageFormat.Tiff, ImageFormat.Jpeg }) {
+      // When it is converted to a picture, then the first shows that icon.
+      var target = scratch.Sub("to-" + format);
+      var results = ConversionService.ConvertBatch([fork], FormatRegistry.GetEntry(format)!, target, overwrite: true);
+      Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var picture = target.GetFiles().OrderBy(f => f.Name, StringComparer.Ordinal).First();
+      var shown = FormatRegistry.Read(picture)!;
+      if (format != ImageFormat.Jpeg)
+        Assert.That(_Visible(shown), Is.EqualTo(_Visible(icon)), format.ToString());
+
+      // And when that picture is converted to a resource fork, then the fork shows what the picture did.
+      var forks = scratch.Sub("from-" + format);
+      var back = ConversionService.ConvertBatch([picture], forkEntry, forks, overwrite: true);
+      Assert.That(back.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var written = forks.GetFiles().Single();
+      Assert.That(FormatRegistry.DetectFromFile(written), Is.EqualTo(ImageFormat.MacResource));
+      Assert.That(_Visible(FormatRegistry.Read(written)!), Is.EqualTo(_Visible(shown)), format.ToString());
+    }
+
+    static byte[] _Visible(FileFormat.Core.RawImage picture) {
+      var result = picture.ToRgba32().ToArray();
+      for (var i = 0; i < result.Length; i += 4)
+        if (result[i + 3] == 0)
+          result.AsSpan(i, 3).Clear();
+
+      return result;
+    }
+  }
+
+  [Test]
   public void ConvertBatch_PhotoshopBrushToAndFromPngTiffAndJpeg() {
     using var scratch = new ScratchFolder("batch-abr");
     var brushEntry = FormatRegistry.GetEntry(ImageFormat.PhotoshopBrush)!;
