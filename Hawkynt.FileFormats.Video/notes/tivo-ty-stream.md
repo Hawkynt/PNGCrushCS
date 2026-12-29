@@ -1,0 +1,3 @@
+# TiVo TY stream
+
+Rung 1: the record header layout, PES conventions and AC-3 padding rule were adapted from FFmpeg's LGPL-2.1-or-later [ty.c](https://ffmpeg.org/doxygen/trunk/ty_8c_source.html). Constructed records exercise split PES, continuation across chunks, PTS, captions and corrupt tables. No real-sample or external oracle results are claimed; compare the elementary streams and packet timing with FFmpeg using the [TiVo corpus](https://samples.ffmpeg.org/TiVo/). No public muxer is available. See the [specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Ty/SPEC.md).

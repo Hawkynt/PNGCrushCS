@@ -1,0 +1,5 @@
+# NuppelVideo RTJPEG
+
+The native packet and block syntax is specified in [RTJPEG.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Nuv/RTJPEG.md). The LGPL-2.1-or-later FFmpeg NUV and RTJPEG sources by Reimar Doeffinger informed the decoder; the attribution is kept with the code. The writer uses the repository's managed DCT and LZO1X helpers and emits raw, RTJPEG, LZO RTJPEG or LZO raw packets. The container writer emits native video-only NuppelVideo, not the full MythTV container feature set.
+
+Constructed unit vectors exercise quantizer changes, repeated blocks, all four compression modes, and MythTV geometry updates. EncoderOracleTests exercises native YUV420 output with FFmpeg. Set `NUV_SAMPLES` to a directory of original RTJPEG recordings to run the explicit real-sample comparison against FFmpeg, including `Today.nuv`, `mythtvexample.nuv` and `rtjpeg_frameheader.nuv` where available. Neither the real-sample run nor bit-exact integer IDCT agreement has been established; the oracle ledger consequently says `none`.
