@@ -37,7 +37,7 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | [Modern & standard still-image codecs](#modern--standard-still-image-codecs) | [#513](https://github.com/Hawkynt/PNGCrushCS/issues/513) | 32 | 0 | 0 | 0 | 32 |
 | [Camera RAW & sensor data](#camera-raw--sensor-data) | [#514](https://github.com/Hawkynt/PNGCrushCS/issues/514) | 4 | 0 | 0 | 0 | 4 |
-| [Geospatial & remote sensing](#geospatial--remote-sensing) | [#515](https://github.com/Hawkynt/PNGCrushCS/issues/515) | 73 | 0 | 0 | 0 | 73 |
+| [Geospatial & remote sensing](#geospatial--remote-sensing) | [#515](https://github.com/Hawkynt/PNGCrushCS/issues/515) | 72 | 0 | 0 | 0 | 72 |
 | [Medical & scientific imaging](#medical--scientific-imaging) | [#516](https://github.com/Hawkynt/PNGCrushCS/issues/516) | 20 | 0 | 0 | 0 | 20 |
 | [GPU textures & game assets](#gpu-textures--game-assets) | [#517](https://github.com/Hawkynt/PNGCrushCS/issues/517) | 0 | 0 | 0 | 0 | 0 |
 | [Retro computer & legacy platforms](#retro-computer--legacy-platforms) | [#518](https://github.com/Hawkynt/PNGCrushCS/issues/518) | 82 | 0 | 0 | 0 | 82 |
@@ -52,7 +52,7 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 2 | 0 | 0 | 2 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 4 | 5 | 0 | 9 |
 | [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 0 | 0 | 0 |
-| **All** | | **406** | **74** | **184** | **0** | **664** |
+| **All** | | **405** | **74** | **184** | **0** | **663** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -114,7 +114,6 @@ GIS rasters, elevation models, SAR and planetary imagery. Tracked in [#515](http
 | --- | --- | --- | --- | --- | --- | --- |
 | ECW (ER Mapper/ERDAS Enhanced Compression Wavelet, real codec) | Image | `.ecw` | read + write | missing | medium | [#622](https://github.com/Hawkynt/PNGCrushCS/issues/622) |
 | MrSID (Multi-resolution Seamless Image Database) pixel decoding beyond single-band MG3; header, metadata and georeferencing are read, and single-band 8-bit MG3 is decoded (exact on all 24 lossless OSGeo files against their source rasters: reversible 5/3 with ties-to-even, JPEG 2000 contexts in one raster pass per plane, MQ top planes, raw low planes; Formats/MrSid/SPEC.md); MG2 coding recovered (matches GDAL's statistics, 99.99% of pixels of published decodes) but ±1 at about 1 sample in 10⁴–10⁵, always at a rounding tie (float32-sized noise per wavelet level that no tested evaluation order reproduces); 4-band CMYK not reproduced; multi-band MG3 and MG4 use the same coding with the bands interleaved per block (verified bit for bit on a 5-band MG4 tile against its source), but the 3-band colour transform (wavelet-domain, close to YIQ) and the SDK's lossy reconstruction are not recovered, and no lossless multi-band file with its source was found; lossy MG3 reconstructed at the midpoint, not provably as the SDK does | Image | `.sid` | read + write | blocked | medium | [#626](https://github.com/Hawkynt/PNGCrushCS/issues/626) |
-| NITF 2.0 / NSIF 1.0 and compressed image segments (C1/C3/C4/C5/C8/M3...) | Image | `.ntf`, `.nitf`, `.nsf` | read + write | missing | medium | [#629](https://github.com/Hawkynt/PNGCrushCS/issues/629) |
 | ACE2 global DEM | Image | `.ace2` | read + write | missing | low | [#632](https://github.com/Hawkynt/PNGCrushCS/issues/632) |
 | ADRG (ARC Digitized Raster Graphics) | Image | `.gen`, `.thf`, `.img` | read + write | missing | low | [#633](https://github.com/Hawkynt/PNGCrushCS/issues/633) |
 | AIRSAR polarimetric | Image | `.dat`, `.stk` | read + write | missing | low | [#634](https://github.com/Hawkynt/PNGCrushCS/issues/634) |

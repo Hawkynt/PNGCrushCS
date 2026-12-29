@@ -171,6 +171,14 @@
     </None>
   </ItemGroup>
 
+  <!-- NITF files from GDAL's tests and JITC, written by GDAL, cjpeg and this package, with what GDAL or djpeg reads of each. -->
+  <ItemGroup>
+    <None Include="Formats\Nitf\Fixtures\*.*" Exclude="Formats\Nitf\Fixtures\*.py">
+      <Link>NitfFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- netCDF files from GDAL's tests, from the netCDF library, from GDAL and from this package's writer, with what each holds. -->
   <ItemGroup>
     <None Include="Formats\NetCdf\Fixtures\*.*" Exclude="Formats\NetCdf\Fixtures\*.py">
