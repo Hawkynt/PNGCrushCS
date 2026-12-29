@@ -9,7 +9,7 @@ EGG (Saturn) uses big-endian integers and a 2048-byte file header:
 | 0 | 4 | ASCII EGG followed by zero |
 | 4 | 4 | Variant marker 0x350 |
 | 8 | 4 | Frame count |
-| 12 | 2036 | Padding |
+| 12 | 2036 | Opaque sector extension and padding |
 
 Each EGG frame occupies exactly 20 KiB (10 sectors), including its six 32-bit plane-data offsets. The container has no audio. The demuxer preserves the entire coded frame (including offsets and padding) without interpreting the internal coding. It exposes stream zero with codec id `egg`, and an ordinal packet walk; dimensions, time base and key-frame flags are not inferred from undocumented fields. An incomplete frame or bytes beyond the declared frames are invalid, reported on iteration rather than discarding earlier complete packets.
 
@@ -38,9 +38,9 @@ A test-only EGG assembler accepts complete 20480-byte packets for video stream z
 - [MultimediaWiki EGG](https://wiki.multimedia.cx/index.php/EGG) — wire layout.
 - [Kostya Shishkov, 24 April 2025](https://codecs.multimedia.cx/2025/04/one-game-two-rare-letter-formats/) — endian distinction and coding.
 - [NihAV game tool](https://nihav.org/game_tool.html) 0.6.0 (GPL-3.0; oracle only, not a code source); both formats listed since 0.4.0.
-- [Saturn sample directory](https://samples.ffmpeg.org/game-formats/egg/) — foxi.egg, radi.egg and titl.egg are listed but binary files and oracle archive could not be downloaded here.
+- [Saturn sample directory](https://samples.ffmpeg.org/game-formats/egg/) — three video-only files independently decoded and structurally repacked.
 
-The fresh fixtures below exercise the NihAV reader. Real Saturn and PC playback, corpus coverage and native metadata require separate comparisons.
+The fresh fixtures and three original Saturn files below exercise the NihAV reader. Playback on the original Saturn and PC applications requires separate verification.
 
 Opt-in corpus validation: set `EGG_SAMPLES` to the directory containing `*.egg` files and `NA_GAME_TOOL` to the path to the NihAV executable. The external test invokes `-f egg` on the original and packet-copy fixture, with bounded execution time and temporary output cleanup. It is inconclusive when the inputs or tool are unavailable.
 
@@ -48,7 +48,7 @@ Opt-in corpus validation: set `EGG_SAMPLES` to the directory containing `*.egg` 
 
 Use a 2048-byte sector boundary for every frame. In EGG, begin with the six BE u32 offsets, followed by 32 luma codebook entries of four bytes each. Payloads start at or beyond `0x98`. Write 20,480 bytes per frame including the header and final padding. In YQS, write a LE u32 total frame size including itself, the six LE u32 offsets, then LE u32 audio offset and byte count. Follow the 36-byte prefix by the same 128-byte luma codebook. Payloads start at or beyond `0xA4`. Pad to a multiple of 2048. NihAV admits YQS frame sizes from 2048 through 131,072 bytes.
 
-Offsets are relative to the frame start and are ordered Y samples, Y flags, U samples, U flags, V samples, V flags, followed by YQS audio when present. For each tested fresh file the sections follow in that order. Bounds-check all offsets and slices. In native remuxes retain original padding, codebooks, offsets, audio state and opaque header bytes. No descriptive text or separate metadata index has been identified.
+Offsets are relative to the frame start and are ordered Y samples, Y flags, U samples, U flags, V samples, V flags, followed by YQS audio when present. The simplest verified fresh layout places sections in that order. The three original EGG files instead place the flag section first within each Y, U and V pair, with all six starts aligned to four bytes. Use that layout for matching their physical organization without changing offset-table order. Fresh EGG with that ordering, four-byte section alignment and the original sector extension also decoded successfully. Bounds-check all offsets and slices. In native remuxes retain original padding, codebooks, offsets, audio state and opaque header bytes. No descriptive text or separate metadata index has been identified.
 
 Pack every three five-bit sample values into bits 0–4, 5–9 and 10–14 of a 16-bit word in the dialect's byte order. Leave bit 15 zero. Codebook samples are stored as bytes in row-major order. EGG stores control bits least-significant first in big-endian u32 words. YQS stores these bits least-significant first within bytes. Pad a partial flag word or byte with zero bits.
 
@@ -95,4 +95,18 @@ NihAV Game Tool 0.6.0 decoded both files to the same independently generated pic
 | G | 0.99677598 | −0.270706 | −0.644788 |
 | B | 1.0085 | −1.11049 | 1.6995699 |
 
-NihAV `-ifmt yqs input.yqs -ofmt wav output.wav` produced 5880 signed 16-bit mono samples at 22050 Hz, all 2. The little-endian PCM SHA-256 is `297bc187088bf120659b0f5657fe6ad272e31dac4a93358558537f6a078d15a0`. These fixtures establish the stated independent reader behavior. Original Saturn and PC applications, extra header fields and audio rates beyond the demonstrated profile remain open.
+NihAV `-ifmt yqs input.yqs -ofmt wav output.wav` produced 5880 signed 16-bit mono samples at 22050 Hz, all 2. The little-endian PCM SHA-256 is `297bc187088bf120659b0f5657fe6ad272e31dac4a93358558537f6a078d15a0`. These fixtures establish the stated independent reader behavior. Original Saturn and PC applications, the sector extension semantics, and audio rates beyond the demonstrated profile remain open.
+
+## Original EGG sector layout
+
+The three archived Saturn files have identical bytes from offset 12 through the first sector. The first 32 extension bytes are `00 00 00 0a 00 00 02 df 00 00 56 22 00 00 00 10 00 00 00 00 1d 3e 43 00 00 00 00 00 00 00 05 be`, followed by 2,004 zero bytes. Preserve the full extension in native repacks. Its meaning is unverified. In every original frame, the offsets are distinct and ascend in the order Y flags, Y samples, U flags, U samples, V flags, V samples. The Y flags start at `0x98` in the first frame of all three files. The codebook samples are all within 0–31.
+
+Reconstructing the file and frame headers, codebook and the remaining frame bytes reproduced every original file byte for byte. NihAV decoded all 529 pictures. The hashes below are of raw `rgb555le` output produced through NihAV's AVI writer and FFmpeg.
+
+| Sample | Pictures | Raster SHA-256 |
+| --- | ---: | --- |
+| `foxi.egg` | 211 | `68d3c999ec1b54ded49e1815ffbbfa34e296f8622dc0d949f7c018a264fb4842` |
+| `radi.egg` | 174 | `7ddb0a81774b5328ad48dde17ac09cde189a88a7431296870543b8c8ef08330b` |
+| `titl.egg` | 144 | `5052a0dec49ea99cadff5d7a023e4327ca0a3cd302f3e1286ae34e8473fdb333` |
+
+The four-picture EGG fixture above also decodes identically when rebuilt with the original sector extension, flags first and zero alignment bytes after each sample section. That variant's file SHA-256 is `ad7b27b1fb8a361fa78df5d6c589b5052d9c96e329fd6e79245e69e317a216f3`.
