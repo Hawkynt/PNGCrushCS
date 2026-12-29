@@ -147,6 +147,16 @@
     </None>
   </ItemGroup>
 
+  <!-- NITF files with two images and with a mask, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Nitf\Fixtures\two_images_jp2.ntf" Link="Fixtures\two_images_jp2.ntf">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Nitf\Fixtures\i_3034f.ntf" Link="Fixtures\i_3034f.ntf">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- GRIB files of both editions, shared from the format tests. -->
   <ItemGroup>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Grib\Fixtures\ecc-regular_latlon_surface.grib1" Link="Fixtures\ecc-regular_latlon_surface.grib1">

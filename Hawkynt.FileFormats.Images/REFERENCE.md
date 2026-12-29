@@ -33887,29 +33887,141 @@ Implements `IEquatable<NistIHeadFile>`, `IImageFormatMetadata<NistIHeadFile>`, `
 
 ### Namespace `FileFormat.Nitf`
 
-[`NitfFile`](#nitffile) · [`NitfImageMode`](#nitfimagemode) · [`NitfReader`](#nitfreader) · [`NitfWriter`](#nitfwriter)
+[`NitfBand`](#nitfband) · [`NitfCompression`](#nitfcompression) · [`NitfExtension`](#nitfextension) · [`NitfFile`](#nitffile) · [`NitfImage`](#nitfimage) · [`NitfImageDefinition`](#nitfimagedefinition) · [`NitfInterleave`](#nitfinterleave) · [`NitfReader`](#nitfreader) · [`NitfSampleType`](#nitfsampletype) · [`NitfVersion`](#nitfversion) · [`NitfWriter`](#nitfwriter)
 
-#### `NitfFile`
+#### `NitfBand`
 
-Implements `IEquatable<NitfFile>`, `IImageFormatMetadata<NitfFile>`, `IImageFormatReader<NitfFile>`, `IImageFormatWriter<NitfFile>`, `IImageFromRawImage<NitfFile>`, `IImageToRawImage<NitfFile>`.
+Implements `IEquatable<NitfBand>`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
-| `Classification` | `char Classification { get; init; }` |  |
-| `Height` | `int Height { get; init; }` |  |
-| `Mode` | `NitfImageMode Mode { get; init; }` |  |
-| `PixelData` | `byte[] PixelData { get; init; }` |  |
-| `Title` | `string Title { get; init; }` |  |
-| `Width` | `int Width { get; init; }` |  |
-| `FromRawImage` | `static NitfFile FromRawImage(RawImage image)` |  |
-| `ToRawImage` | `static RawImage ToRawImage(NitfFile file)` |  |
+| `NitfBand` | `NitfBand(string Representation, string Subcategory, IReadOnlyList<byte[]> LookupTables)` |  |
+| `LookupTables` | `IReadOnlyList<byte[]> LookupTables { get; init; }` |  |
+| `Representation` | `string Representation { get; init; }` |  |
+| `Subcategory` | `string Subcategory { get; init; }` |  |
 
-#### `NitfImageMode`
+#### `NitfCompression`
 
 | Value | Numeric | Summary |
 | --- | --- | --- |
-| `Grayscale` | `0` |  |
-| `Rgb` | `1` |  |
+| `None` | `0` |  |
+| `Bilevel` | `1` |  |
+| `Aridpcm` | `2` |  |
+| `Jpeg` | `3` |  |
+| `VectorQuantization` | `4` |  |
+| `LosslessJpeg` | `5` |  |
+| `Jpeg2000` | `6` |  |
+| `Other` | `7` |  |
+
+#### `NitfExtension`
+
+Implements `IEquatable<NitfExtension>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `NitfExtension` | `NitfExtension(string Name, ReadOnlyMemory<byte> Data)` |  |
+| `Data` | `ReadOnlyMemory<byte> Data { get; init; }` |  |
+| `Name` | `string Name { get; init; }` |  |
+
+#### `NitfFile`
+
+Implements `IImageFormatMetadata<NitfFile>`, `IImageFormatReader<NitfFile>`, `IImageFormatWriter<NitfFile>`, `IImageFromRawImage<NitfFile>`, `IImageInfoReader<NitfFile>`, `IImageToRawImage<NitfFile>`, `IMultiImageFileFormat<NitfFile>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Classification` | `char Classification { get; }` |  |
+| `Date` | `string Date { get; }` |  |
+| `Extensions` | `IReadOnlyList<NitfExtension> Extensions { get; }` |  |
+| `Images` | `IReadOnlyList<NitfImage> Images { get; }` |  |
+| `OriginatingStation` | `string OriginatingStation { get; }` |  |
+| `OtherSegmentCount` | `int OtherSegmentCount { get; }` |  |
+| `Title` | `string Title { get; }` |  |
+| `Version` | `NitfVersion Version { get; }` |  |
+| `Create` | `static NitfFile Create(IReadOnlyList<NitfImageDefinition> images, NitfVersion version = 2, string title = "", char classification = 'U', string date = "", string originatingStation = "", IReadOnlyList<NitfExtension> extensions = null)` |  |
+| `FromRawImage` | `static NitfFile FromRawImage(RawImage image)` |  |
+| `ImageCount` | `static int ImageCount(NitfFile file)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
+| `ReadImageInfo` | `static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header)` |  |
+| `ToRawImage` | `static RawImage ToRawImage(NitfFile file)` |  |
+| `ToRawImage` | `static RawImage ToRawImage(NitfFile file, int index)` |  |
+
+#### `NitfImage`
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Bands` | `IReadOnlyList<NitfBand> Bands { get; }` |  |
+| `BitsPerSample` | `int BitsPerSample { get; }` |  |
+| `BlockHeight` | `int BlockHeight { get; }` |  |
+| `BlockWidth` | `int BlockWidth { get; }` |  |
+| `BlocksPerColumn` | `int BlocksPerColumn { get; }` |  |
+| `BlocksPerRow` | `int BlocksPerRow { get; }` |  |
+| `Category` | `string Category { get; }` |  |
+| `Classification` | `char Classification { get; }` |  |
+| `Comments` | `IReadOnlyList<string> Comments { get; }` |  |
+| `CompressionCode` | `string CompressionCode { get; }` |  |
+| `CompressionRate` | `string CompressionRate { get; }` |  |
+| `Compression` | `NitfCompression Compression { get; }` |  |
+| `CoordinateSystem` | `string CoordinateSystem { get; }` |  |
+| `CornerSystem` | `char CornerSystem { get; }` |  |
+| `CornerText` | `string CornerText { get; }` |  |
+| `Corners` | `IReadOnlyList<ValueTuple<double, double>> Corners { get; }` |  |
+| `Data` | `ReadOnlyMemory<byte> Data { get; }` |  |
+| `Date` | `string Date { get; }` |  |
+| `Extensions` | `IReadOnlyList<NitfExtension> Extensions { get; }` |  |
+| `GeoTransform` | `IReadOnlyList<double> GeoTransform { get; }` |  |
+| `HasMask` | `bool HasMask { get; }` |  |
+| `Height` | `int Height { get; }` |  |
+| `Id` | `string Id { get; }` |  |
+| `Interleave` | `NitfInterleave Interleave { get; }` |  |
+| `IsLeftJustified` | `bool IsLeftJustified { get; }` |  |
+| `Refusal` | `string Refusal { get; }` |  |
+| `Representation` | `string Representation { get; }` |  |
+| `SampleType` | `NitfSampleType SampleType { get; }` |  |
+| `SignificantBits` | `int SignificantBits { get; }` |  |
+| `Source` | `string Source { get; }` |  |
+| `Title` | `string Title { get; }` |  |
+| `Version` | `NitfVersion Version { get; }` |  |
+| `Width` | `int Width { get; }` |  |
+| `ReadBand` | `double[] ReadBand(int band, bool isImaginary = false)` |  |
+
+#### `NitfImageDefinition`
+
+Implements `IEquatable<NitfImageDefinition>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `NitfImageDefinition` | `NitfImageDefinition()` |  |
+| `Bands` | `IReadOnlyList<double[]> Bands { get; init; }` |  |
+| `BitsPerSample` | `int BitsPerSample { get; init; }` |  |
+| `BlockHeight` | `int BlockHeight { get; init; }` |  |
+| `BlockWidth` | `int BlockWidth { get; init; }` |  |
+| `Category` | `string Category { get; init; }` |  |
+| `Comments` | `IReadOnlyList<string> Comments { get; init; }` |  |
+| `Compression` | `NitfCompression Compression { get; init; }` |  |
+| `CornerSystem` | `char CornerSystem { get; init; }` |  |
+| `CornerText` | `string CornerText { get; init; }` |  |
+| `Date` | `string Date { get; init; }` |  |
+| `Extensions` | `IReadOnlyList<NitfExtension> Extensions { get; init; }` |  |
+| `Height` | `int Height { get; init; }` |  |
+| `Id` | `string Id { get; init; }` |  |
+| `Interleave` | `NitfInterleave Interleave { get; init; }` |  |
+| `Palette` | `byte[] Palette { get; init; }` |  |
+| `Quality` | `int Quality { get; init; }` |  |
+| `Representation` | `string Representation { get; init; }` |  |
+| `SampleType` | `NitfSampleType SampleType { get; init; }` |  |
+| `SignificantBits` | `int SignificantBits { get; init; }` |  |
+| `Source` | `string Source { get; init; }` |  |
+| `Title` | `string Title { get; init; }` |  |
+| `Width` | `int Width { get; init; }` |  |
+
+#### `NitfInterleave`
+
+| Value | Numeric | Summary |
+| --- | --- | --- |
+| `Block` | `0` |  |
+| `Pixel` | `1` |  |
+| `Row` | `2` |  |
+| `Sequential` | `3` |  |
 
 #### `NitfReader`
 
@@ -33919,6 +34031,24 @@ Implements `IEquatable<NitfFile>`, `IImageFormatMetadata<NitfFile>`, `IImageForm
 | `FromFile` | `static NitfFile FromFile(FileInfo file)` |  |
 | `FromSpan` | `static NitfFile FromSpan(ReadOnlySpan<byte> data)` |  |
 | `FromStream` | `static NitfFile FromStream(Stream stream)` |  |
+
+#### `NitfSampleType`
+
+| Value | Numeric | Summary |
+| --- | --- | --- |
+| `Unsigned` | `0` |  |
+| `Signed` | `1` |  |
+| `Real` | `2` |  |
+| `Complex` | `3` |  |
+
+#### `NitfVersion`
+
+| Value | Numeric | Summary |
+| --- | --- | --- |
+| `Nitf11` | `0` |  |
+| `Nitf20` | `1` |  |
+| `Nitf21` | `2` |  |
+| `Nsif10` | `3` |  |
 
 #### `NitfWriter`
 

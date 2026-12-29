@@ -965,6 +965,40 @@ public sealed class ConversionServiceTests {
     }
   }
 
+  [TestCase("two_images_jp2.ntf", 20, 20)]
+  [TestCase("i_3034f.ntf", 35, 18)]
+  public void ConvertBatch_NitfToAndFromPngTiffAndJpeg(string name, int width, int height) {
+    using var scratch = new ScratchFolder("batch-nitf");
+    var entry = FormatRegistry.GetEntry(ImageFormat.Nitf)!;
+    Assert.That(FormatRegistry.SupportedWriteFormats, Does.Contain(entry));
+
+    // Given a file with two images, or one with colours of a palette and a block that is not there.
+    var source = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", name));
+    var first = FormatRegistry.Read(source)!;
+    Assert.That((first.Width, first.Height), Is.EqualTo((width, height)));
+
+    foreach (var format in new[] { ImageFormat.Png, ImageFormat.Tiff, ImageFormat.Jpeg }) {
+      // When it is converted to pictures, then the first shows the first image.
+      var target = scratch.Sub("to-" + format);
+      var results = ConversionService.ConvertBatch([source], FormatRegistry.GetEntry(format)!, target, overwrite: true);
+      Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var picture = target.GetFiles().OrderBy(f => f.Name, StringComparer.Ordinal).First();
+      if (format != ImageFormat.Jpeg)
+        Assert.That(FormatRegistry.Read(picture)!.ToRgb24(), Is.EqualTo(first.ToRgb24()), format.ToString());
+
+      // And when that picture is converted back, then the image draws the same picture.
+      var images = scratch.Sub("from-" + format);
+      var back = ConversionService.ConvertBatch([picture], entry, images, overwrite: true);
+      Assert.That(back.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var written = images.GetFiles("*.ntf").Single();
+      Assert.That(FormatRegistry.DetectFromFile(written), Is.EqualTo(ImageFormat.Nitf));
+      var again = FormatRegistry.Read(written)!;
+      Assert.That((again.Width, again.Height), Is.EqualTo((width, height)));
+      if (format != ImageFormat.Jpeg)
+        Assert.That(again.ToRgb24(), Is.EqualTo(first.ToRgb24()), format.ToString());
+    }
+  }
+
   [TestCase("ecc-regular_latlon_surface.grib1", 16, 31)]
   [TestCase("gdal-two_bands_with_bitmap.grib2", 20, 20)]
   public void ConvertBatch_GribToAndFromPngTiffAndJpeg(string name, int width, int height) {
