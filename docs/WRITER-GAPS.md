@@ -121,7 +121,7 @@ and packet metadata. A native render or full-object writer is a distinct profile
 | `Braw` | [BRAW container](../Hawkynt.FileFormats.Video/Formats/Braw/FORMAT.md) | BMFF tracks, sample tables, proprietary sensor packets, timecode, lens, camera and ancillary JSON. Obtain controlled camera output or an authorized native authoring reference. |
 | `Cfast` | [CFAST](../Hawkynt.FileFormats.Video/Formats/Cfast/FORMAT.md) | Disney Animation Studio packet variants, palette/timing, geometry and native chunk headers. |
 | `Cfdf` | [DreamFactory container](../Hawkynt.FileFormats.Video/cfdf-format.md) | Linear v4 and D5 bank resources, offsets, shared payloads, sound and object metadata. Validate asset structure and output as distinct profiles. |
-| `Cfo` | [CFO](../Hawkynt.FileFormats.Video/Formats/Cfo/SPEC.md) | Palette and frame records, timing and sound commands with original ordering. Validate a fresh packet sequence in an independent reader. |
+| `Cfo` | [CFO](../Hawkynt.FileFormats.Video/Formats/Cfo/SPEC.md) | NihAV verifies copy, word delta, byte run and palette replacement in fresh streams. Preserve command-slot ordering and verify active commands in the game engine. |
 | `Clpi` | [CLPI tables](../Hawkynt.FileFormats.Video/Formats/Mpls/SPEC.md) | Clip-program/PID data, sequence and entry-point indexes, time-to-source-packet map, extensions and corresponding M2TS. |
 | `CreativeCmv` | [Creative CMV](../Hawkynt.FileFormats.Video/Formats/CreativeCmv/SPEC.md) | Leading WAVE record, JPEG picture layouts, cadence and dimensions. Verify encoder and recorder/player pairing independently. |
 | `Dhav` | [DHAV](../Hawkynt.FileFormats.Video/Formats/Dhav/SPEC.md) | Channel, subnumber, clock and packed calendar, extensions, checksum, optional preamble and footer. FFmpeg verifies two extension profiles and a clock wrap. DVR acceptance and the checksum rule remain open. |
@@ -181,7 +181,7 @@ registered encoder and still requires per-profile coverage.
 | Ecco LMS tiles | [LMS](../Hawkynt.FileFormats.Video/Formats/Lms/SPEC.md) | Tile order, palette/bank selection, motion and supported tile operands. |
 | EVA animation (T. Yamamoto) | [EVA](../Hawkynt.FileFormats.Video/Formats/Eva/eva-format.md) | EVA3/4/5 picture syntax and native bit-depth, nibble and delta choices. |
 | Gates of Skeldal MGIF | [MGIF](../Hawkynt.FileFormats.Video/Formats/Mgif/SPEC.md) | Independent reference for palette, differential commands and frame termination. |
-| Giga Link Video Codec (GLCC) | [GLCC](GLCC.md) | Native control modes and metadata. Build a controlled corpus using the vendor codec. |
+| Giga Link Video Codec (GLCC) | [GLCC reference spec](../Hawkynt.FileFormats.Video/Codecs/Glcc/SPEC.md) | The structured writer already emits video references. The vendor driver verifies Microsoft RLE inside those references. ACM verifies two PCM audio profiles. Complete AVI audio interleave and the DirectShow/DV path remain open. |
 | GTE Vantage animation | [Vantage](../Hawkynt.FileFormats.Video/Formats/Gav/SPEC.md) | Palette/indexed picture variants and original command selection. |
 | Highlander FMV Video | [Highlander](../Hawkynt.FileFormats.Video/Formats/HighlanderFmv/SPEC.md) | Picture bitstream and native frame parameters with the existing packet writer. |
 | Infinity IMM4 | [IMM4](../Hawkynt.FileFormats.Video/Codecs/Imm4/FORMAT.md), [archived decoder](https://samples.ffmpeg.org/drivers32/newcodecpack/) | Original encoder or recorder capture with representative block and field modes and codec-private data. |
