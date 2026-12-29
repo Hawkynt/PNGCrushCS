@@ -1,0 +1,3 @@
+# Lord of the Rings AV container
+
+The packet boundaries and initial audio prebuffer are specified in [FORMAT.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/LotrAv/FORMAT.md), using Michal Benes's LGPL-2.1-or-later engine and MultimediaWiki. Constructed packet tests are not independent oracle evidence; na_game_tool and retail clips remain unverified. The picture decoder uses two rotating buffers and the game's VGA component scaling; synthetic tests exercise current and previous picture references. Viewer tests exercise native save and conversion to AVI. Neither the tests nor the external oracle have been executed locally.

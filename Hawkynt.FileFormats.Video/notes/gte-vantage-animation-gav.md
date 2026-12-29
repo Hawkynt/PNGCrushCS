@@ -1,0 +1,3 @@
+# GTE Vantage animation (GAV)
+
+Independent implementation from [MultimediaWiki revision 16108](https://wiki.multimedia.cx/index.php/GTE_Vantage_animation), sourcing rung 4. No compatible source identified; [NihAV Game Tool](https://nihav.org/game_tool.html) is the incompatible-license oracle candidate, not copied. Constructed packet, palette and RLE fixtures exercise both palette modes and damaged data. No original files, oracle output, or performance measurement were obtained. Frame-length interpretation is provisional; the external index format is unknown and scanning replaces it. See [the specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Gav/SPEC.md).

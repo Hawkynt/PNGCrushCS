@@ -1,0 +1,3 @@
+# Kega Game Video (KGV1)
+
+Sourcing rung 1: Daniel Verkamp's LGPL-2.1-or-later FFmpeg `kgv1dec.c`, corroborated by the MultimediaWiki Kega Video packet description. See [the bitstream specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Kgv1.md). Unit vectors exercise each opcode; the AVI encoder test compares packed RGB555 words against FFmpeg. The optional `KGV1_SAMPLES` conformance test covers `kgv1.avi` and `strider-attract-mountain.avi` from the public sample directory. No real-sample measurement or speed result is claimed before execution. Corrupt packets are rejected instead of concealed; RGB24 is quantized on encode, and native five-bit samples are preserved exactly.

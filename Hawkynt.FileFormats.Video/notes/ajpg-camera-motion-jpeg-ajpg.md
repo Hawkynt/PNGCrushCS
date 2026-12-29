@@ -1,0 +1,3 @@
+# AJPG camera Motion JPEG (`AJPG`)
+
+See the [packet specification](../ajpg-spec.md). Rung 1: Jack Dunford's FFmpeg decoder proposal #22917 (LGPL-2.1-or-later, notice beside the codec) for the four-plane layout. Rung 2: static analysis of the vendor decoder `aoxdxipl.ax` for the 12-byte camera header, the table rules, the scan end without EOI and the BGGR filter layout; the same DLL under Wine is the oracle. Both public corpus files decode with a mean absolute difference below one level against the vendor's output; the vendor decoder reads the writer's packets. Not bit-exact: the vendor mirrors its picture, offsets it by a pixel and interpolates green differently.

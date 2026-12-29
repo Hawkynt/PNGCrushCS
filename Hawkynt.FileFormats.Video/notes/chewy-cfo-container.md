@@ -1,0 +1,3 @@
+# Chewy CFO container
+
+Rung 2: factual wire layout corroborated by [ScummVM's GPL-3.0-or-later CFO decoder](https://github.com/scummvm/scummvm/blob/master/engines/chewy/video/cfo_decoder.cpp) and [MultimediaWiki](https://wiki.multimedia.cx/index.php/CFO); no code copied. The reader reuses the FLIC decoder. Constructed packet, palette and truncation tests are not external conformance measurements. [NihAV game tool](https://nihav.org/game_tool.html) and real game files were not run. See the [wire contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Cfo/SPEC.md) for command/timing limitations.

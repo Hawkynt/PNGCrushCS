@@ -1,0 +1,3 @@
+# Manic Karts AMF Video
+
+See [AMF wire specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/amf-format.md). Independent implementation of the documented format (rung 4); NihAV is GPL-3.0 and is an oracle candidate only. No external code was copied. Constructed tests cover palette changes, delta RLE, PCM records, opaque records, BMP trailer and truncation. No independent output comparison or performance measurement has been performed. Nominal 10 fps and 11025 Hz clocks, palette initial state, and real-file compatibility remain unverified. No picture encoder or seek index; packet-copy mux only.

@@ -1,0 +1,3 @@
+# Interactive Pictures VID
+
+The packet envelope and raw/solid tile subset follow the [MultimediaWiki description](https://wiki.multimedia.cx/index.php/Interactive_Pictures_VID) (sourcing rung 4). [NihAV game tool](https://nihav.org/game_tool.html) is GPL-3.0 and no compatible source was found; its archive could not be retrieved. No upstream code was copied. Constructed tests cover palette updates and packet-copy round trips but are not independent oracle evidence. The remaining tile modes, PCM coding, keyframe classification and sample compatibility are unverified. See [the format specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/InteractivePicturesVid/SPEC.md).

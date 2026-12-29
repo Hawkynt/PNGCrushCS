@@ -1,0 +1,3 @@
+# Elige Tu Muerte FX (provisional)
+
+Rung 4: [MultimediaWiki](https://wiki.multimedia.cx/index.php/Elige_Tu_Muerte_FX); GPL-3.0 [NihAV 0.6.0](https://nihav.org/game_tool.html) is the intended independent oracle, not copied code. The [fourteen original files](https://discmaster.textfiles.com/browse/12498/PCMania%20CD38_1.iso/anima/muere) are catalogued but were not retrieved. Synthetic packet tests only; no external measurements, no mask framing or picture codec yet. See the [packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/EligeFx/SPEC.md).
