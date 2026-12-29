@@ -177,10 +177,10 @@ registered encoder and still requires per-profile coverage.
 | Dark Moon UM | [UM](../Hawkynt.FileFormats.Video/Formats/DarkMoonUm/SPEC.md) | Pixel opcode coverage and native frame boundaries with the existing packet writer. |
 | Data East Sega CD FMV | [Data East FMV](../Hawkynt.FileFormats.Video/data-east-sega-cd-spec.md) | Pixel/tile coding, palette and dialect selection across documented record families. |
 | Death Rally HAF | [HAF](../Hawkynt.FileFormats.Video/haf-format.md) | Frame-kind opcode inversion and palette/reference lifetime. |
-| DPEG | [DPEG](../Hawkynt.FileFormats.Video/Formats/Dpeg/SPEC.md) | Opcode modes and reference timing with a packet writer already present. |
+| DPEG | [DPEG](../Hawkynt.FileFormats.Video/Formats/Dpeg/SPEC.md) | NihAV verifies marker 0/7 tile opcodes, marker 3 square passes and mono ADPCM. Native indexes and stereo layout remain open. |
 | Ecco LMS tiles | [LMS](../Hawkynt.FileFormats.Video/Formats/Lms/SPEC.md) | Tile order, palette/bank selection, motion and supported tile operands. |
 | EVA animation (T. Yamamoto) | [EVA](../Hawkynt.FileFormats.Video/Formats/Eva/eva-format.md) | EVA3/4/5 picture syntax and native bit-depth, nibble and delta choices. |
-| Gates of Skeldal MGIF | [MGIF](../Hawkynt.FileFormats.Video/Formats/Mgif/SPEC.md) | Independent reference for palette, differential commands and frame termination. |
+| Gates of Skeldal MGIF | [MGIF](../Hawkynt.FileFormats.Video/Formats/Mgif/SPEC.md) | The original engine verifies width 14. NihAV verifies the width-13 profile and a palette change applied to a partial picture. Original text and audio interleave remain open. |
 | Giga Link Video Codec (GLCC) | [GLCC reference spec](../Hawkynt.FileFormats.Video/Codecs/Glcc/SPEC.md) | The structured writer already emits video references. The vendor driver verifies Microsoft RLE inside those references. ACM verifies two PCM audio profiles. Complete AVI audio interleave and the DirectShow/DV path remain open. |
 | GTE Vantage animation | [Vantage](../Hawkynt.FileFormats.Video/Formats/Gav/SPEC.md) | Palette/indexed picture variants and original command selection. |
 | Highlander FMV Video | [Highlander](../Hawkynt.FileFormats.Video/Formats/HighlanderFmv/SPEC.md) | Picture bitstream and native frame parameters with the existing packet writer. |
