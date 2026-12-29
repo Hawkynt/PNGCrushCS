@@ -147,6 +147,16 @@
     </None>
   </ItemGroup>
 
+  <!-- GRIB files of both editions, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Grib\Fixtures\ecc-regular_latlon_surface.grib1" Link="Fixtures\ecc-regular_latlon_surface.grib1">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Grib\Fixtures\gdal-two_bands_with_bitmap.grib2" Link="Fixtures\gdal-two_bands_with_bitmap.grib2">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- A real netCDF file with two variables from GDAL's tests, shared from the format tests. -->
   <ItemGroup>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\NetCdf\Fixtures\two_vars_scale_offset.nc" Link="Fixtures\two_vars_scale_offset.nc">

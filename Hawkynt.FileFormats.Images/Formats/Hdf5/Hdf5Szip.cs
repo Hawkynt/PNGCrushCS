@@ -40,7 +40,7 @@ internal static class Hdf5Szip {
     var result = new byte[length];
     for (int row = 0, done = 0; row < lines; ++row) {
       // Lines are filled up to whole blocks.
-      _ReadLine(ref bitsLeft, samples, block, blocks, depth, (options & _PREDICTED) != 0);
+      _ReadLine(ref bitsLeft, samples, block, blocks, depth, depth > 16 ? 5 : depth > 8 ? 4 : 3, (options & _PREDICTED) != 0);
       for (var i = 0; i < line && done < count; ++i, ++done) {
         var at = done * sizeOfSample;
         for (var b = 0; b < sizeOfSample; ++b)
@@ -60,8 +60,36 @@ internal static class Hdf5Szip {
     return together;
   }
 
-  private static void _ReadLine(ref Hdf5BitReader bits, uint[] samples, int block, int blocks, int depth, bool isPredicted) {
-    var sizeOfId = depth > 16 ? 5 : depth > 8 ? 4 : 3;
+  /// <summary>Reads numbers packed as CCSDS 121.0-B itself has them, without the size and the whole lines of Szip.</summary>
+  /// <param name="data">The bits.</param>
+  /// <param name="result">Receives the numbers.</param>
+  /// <param name="block">How many numbers a block has.</param>
+  /// <param name="blocks">How many blocks lie between two numbers stored as they are.</param>
+  /// <param name="depth">How many bits a number has.</param>
+  /// <param name="isPredicted">Whether the distances from one number to the next are packed.</param>
+  /// <param name="isRestricted">Whether up to four bits are packed with the smaller set of codes.</param>
+  /// <param name="isPadded">Whether each such interval starts at a whole byte.</param>
+  internal static void Decode(ReadOnlySpan<byte> data, Span<long> result, int block, int blocks, int depth, bool isPredicted, bool isRestricted, bool isPadded) {
+    if (block is 0 or > 256 || (block & 1) != 0 || blocks is 0 or > 4096 || depth is 0 or > 32)
+      throw new InvalidDataException($"Numbers of {depth} bits are packed by CCSDS 121.0-B in {blocks} blocks of {block}.");
+
+    var sizeOfId = depth > 16 ? 5 : depth > 8 ? 4 : !isRestricted || depth > 4 ? 3 : depth > 2 ? 2 : 1;
+    var bits = new Hdf5BitReader(data);
+    var samples = new uint[Math.Min(blocks, (result.Length + block - 1) / block) * block];
+    while (!result.IsEmpty) {
+      var count = Math.Min(samples.Length, result.Length);
+      var line = samples.AsSpan(0, (count + block - 1) / block * block);
+      _ReadLine(ref bits, line, block, line.Length / block, depth, sizeOfId, isPredicted);
+      for (var i = 0; i < count; ++i)
+        result[i] = line[i];
+
+      result = result[count..];
+      if (isPadded)
+        bits.Align();
+    }
+  }
+
+  private static void _ReadLine(ref Hdf5BitReader bits, Span<uint> samples, int block, int blocks, int depth, int sizeOfId, bool isPredicted) {
     var uncoded = (1 << sizeOfId) - 1;
     for (var b = 0; b < blocks;) {
       var at = b * block;
@@ -108,7 +136,7 @@ internal static class Hdf5Szip {
         if (zeros > blocks - b)
           throw new InvalidDataException("A chunk packed with Szip has more empty blocks than there is room for.");
 
-        samples.AsSpan(at, (b + zeros) * block - at).Clear();
+        samples.Slice(at, (b + zeros) * block - at).Clear();
         b += zeros;
         continue;
       }
@@ -121,7 +149,7 @@ internal static class Hdf5Szip {
   }
 
   /// <summary>Turns distances from the sample before, folded into numbers without a sign, back into samples.</summary>
-  private static void _AddUp(uint[] samples, int depth) {
+  private static void _AddUp(Span<uint> samples, int depth) {
     var most = (uint)((1UL << depth) - 1);
     var value = samples[0];
     for (var i = 1; i < samples.Length; ++i) {

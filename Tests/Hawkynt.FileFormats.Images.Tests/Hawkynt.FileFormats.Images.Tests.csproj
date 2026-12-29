@@ -163,6 +163,14 @@
     </None>
   </ItemGroup>
 
+  <!-- GRIB files from ecCodes' and GDAL's tests and made with ecCodes, with what both read of each. -->
+  <ItemGroup>
+    <None Include="Formats\Grib\Fixtures\*.*" Exclude="Formats\Grib\Fixtures\*.py">
+      <Link>GribFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- netCDF files from GDAL's tests, from the netCDF library, from GDAL and from this package's writer, with what each holds. -->
   <ItemGroup>
     <None Include="Formats\NetCdf\Fixtures\*.*" Exclude="Formats\NetCdf\Fixtures\*.py">
