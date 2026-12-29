@@ -117,7 +117,7 @@ and packet metadata. A native render or full-object writer is a distinct profile
 | Registry key | Starting evidence | Authoring boundary and required checks |
 | --- | --- | --- |
 | `AlienVirusAni` | [FLI variant reader](../Hawkynt.FileFormats.Video/Formats/AlienVirusAni/) | Alternate FLI magic, packet flavors and original subchunk extent recovery. Obtain authored frames for each native dialect. |
-| `Avx` | [AVX](../Hawkynt.FileFormats.Video/Formats/Avx/AVX-SPEC.md) | Fixed audio preamble, FLX records and payload order. Verify preamble and exact picture cadence against original video-only records. |
+| `Avx` | [AVX](../Hawkynt.FileFormats.Video/Formats/Avx/AVX-SPEC.md) | NihAV verifies all three picture modes, both audio depths and multiple FLX blocks. Native timing, opaque words and original stride variants remain open. |
 | `Braw` | [BRAW container](../Hawkynt.FileFormats.Video/Formats/Braw/FORMAT.md) | BMFF tracks, sample tables, proprietary sensor packets, timecode, lens, camera and ancillary JSON. Obtain controlled camera output or an authorized native authoring reference. |
 | `Cfast` | [CFAST](../Hawkynt.FileFormats.Video/Formats/Cfast/FORMAT.md) | Disney Animation Studio packet variants, palette/timing, geometry and native chunk headers. |
 | `Cfdf` | [DreamFactory container](../Hawkynt.FileFormats.Video/cfdf-format.md) | Linear v4 and D5 bank resources, offsets, shared payloads, sound and object metadata. Validate asset structure and output as distinct profiles. |
@@ -135,7 +135,7 @@ and packet metadata. A native render or full-object writer is a distinct profile
 | `Hxvs` | [HXVS/HXVT](../Hawkynt.FileFormats.Video/Formats/Hxvs/FORMAT.md) | AVC versus HEVC structure, optional A-law, record revision, clocks and channel flags. Verify native camera acceptance. |
 | `Ifv` | [IFV](../Hawkynt.FileFormats.Video/Formats/Ifv/SPEC.md) | DVR table and payload offsets, timing and keyframe flags. Rebuild index and test channel or configuration changes against the native reader. |
 | `IkarionMvi` | [MVI](../Hawkynt.FileFormats.Video/Formats/IkarionMvi/SPEC.md) | Record headers, palettes, sizes, picture order and associated sound semantics. Distinguish mux from playback rendering. |
-| `Imv` | [ICOM IMV](../Hawkynt.FileFormats.Video/Formats/Imv/IMV-SPEC.md) | Frame and block tables, clock/size metadata and audio or picture payloads as documented. Verify original reader limits. |
+| `Imv` | [ICOM IMV](../Hawkynt.FileFormats.Video/Formats/Imv/IMV-SPEC.md) | NihAV verifies two linked sectors, both raw modes, masked deltas and 22,050 Hz PCM. Native global metadata and other recording variants remain open. |
 | `Ingenient` | [Ingenient](../Hawkynt.FileFormats.Video/Formats/Ingenient/SPEC.md) | Per-frame lengths and geometry, wall-clock text and uninterpreted header words. FFmpeg verifies fresh JPEG sequences with varying secondary lengths and date text. The vendor header semantics remain open. |
 | `Iv8` | [IV8](../Hawkynt.FileFormats.Video/Formats/Iv8/SPEC.md) | IndigoVision packet kinds, clocks, record header aliases and proprietary recorder metadata. |
 | `Ksv` | [KSV1](../Hawkynt.FileFormats.Video/Formats/Ksv/SPEC.md) | File/record fields, start codes and timing. Verify native indexes and profile flags. |
