@@ -9776,6 +9776,7 @@ A tool from outside this repository used as an independent conformance oracle.
 | `Vtk` | `85` | VTK's own readers, through its Python wheel. |
 | `MrTrix` | `86` | MRtrix3, normally exercised through `mrconvert`. |
 | `LibCups` | `87` | libcups, the library of CUPS, through its raster functions. |
+| `LifFile` | `88` | liffile, the Python library for the image files of Leica's microscopes. |
 
 #### `ConformanceOracles`
 
@@ -28641,7 +28642,7 @@ Implements `IEquatable<LdPicFile>`, `IImageFormatMetadata<LdPicFile>`, `IImageFo
 
 ### Namespace `FileFormat.LeicaLif`
 
-[`LeicaLifChannel`](#leicalifchannel) · [`LeicaLifDimension`](#leicalifdimension) · [`LeicaLifFile`](#leicaliffile) · [`LeicaLifImage`](#leicalifimage) · [`LeicaLifReader`](#leicalifreader) · [`LeicaLifWriter`](#leicalifwriter)
+[`LeicaLifChannel`](#leicalifchannel) · [`LeicaLifDimension`](#leicalifdimension) · [`LeicaLifFile`](#leicaliffile) · [`LeicaLifImage`](#leicalifimage) · [`LeicaLifKind`](#leicalifkind) · [`LeicaLifMemoryBlock`](#leicalifmemoryblock) · [`LeicaLifReader`](#leicalifreader) · [`LeicaLifTile`](#leicaliftile) · [`LeicaLifWriter`](#leicalifwriter)
 
 #### `LeicaLifChannel`
 
@@ -28653,6 +28654,7 @@ Implements `IEquatable<LeicaLifChannel>`.
 | `BytesInc` | `long BytesInc { get; init; }` |  |
 | `ChannelTag` | `int ChannelTag { get; init; }` |  |
 | `DataType` | `int DataType { get; init; }` |  |
+| `DyeName` | `string DyeName { get; init; }` |  |
 | `LutName` | `string LutName { get; init; }` |  |
 | `Resolution` | `int Resolution { get; init; }` |  |
 | `SampleSize` | `int SampleSize { get; }` |  |
@@ -28670,6 +28672,7 @@ Implements `IEquatable<LeicaLifDimension>`.
 | `Length` | `double Length { get; init; }` |  |
 | `Origin` | `double Origin { get; init; }` |  |
 | `Unit` | `string Unit { get; init; }` |  |
+| `PositionOf` | `double PositionOf(int index)` |  |
 
 #### `LeicaLifFile`
 
@@ -28678,10 +28681,14 @@ Implements `IImageFormatMetadata<LeicaLifFile>`, `IImageFormatReader<LeicaLifFil
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `LeicaLifFile` | `LeicaLifFile()` |  |
+| `Blocks` | `IReadOnlyList<LeicaLifMemoryBlock> Blocks { get; init; }` |  |
+| `Files` | `IReadOnlyDictionary<string, byte[]> Files { get; init; }` |  |
 | `Header` | `string Header { get; init; }` |  |
 | `Height` | `int Height { get; }` |  |
 | `Images` | `IReadOnlyList<LeicaLifImage> Images { get; init; }` |  |
-| `IsObjectFile` | `bool IsObjectFile { get; init; }` |  |
+| `IsObjectFile` | `bool IsObjectFile { get; }` |  |
+| `Kind` | `LeicaLifKind Kind { get; init; }` |  |
+| `MissingFiles` | `IReadOnlyList<string> MissingFiles { get; init; }` |  |
 | `Version` | `int Version { get; init; }` |  |
 | `Width` | `int Width { get; }` |  |
 | `FromRawImage` | `static LeicaLifFile FromRawImage(RawImage image)` |  |
@@ -28689,6 +28696,7 @@ Implements `IImageFormatMetadata<LeicaLifFile>`, `IImageFormatReader<LeicaLifFil
 | `ReadImageInfo` | `static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header)` |  |
 | `ToRawImage` | `static RawImage ToRawImage(LeicaLifFile file)` |  |
 | `ToRawImage` | `static RawImage ToRawImage(LeicaLifFile file, int index)` |  |
+| `ToRawImage` | `static RawImage ToRawImage(LeicaLifImage image, long page)` |  |
 | `ToRawImage` | `static RawImage ToRawImage(LeicaLifImage image, long plane, int channel)` |  |
 
 #### `LeicaLifImage`
@@ -28697,6 +28705,7 @@ Implements `IImageFormatMetadata<LeicaLifFile>`, `IImageFormatReader<LeicaLifFil
 | --- | --- | --- |
 | `LeicaLifImage` | `LeicaLifImage()` |  |
 | `Channels` | `IReadOnlyList<LeicaLifChannel> Channels { get; init; }` |  |
+| `Description` | `string Description { get; init; }` |  |
 | `Dimensions` | `IReadOnlyList<LeicaLifDimension> Dimensions { get; init; }` |  |
 | `Height` | `int Height { get; }` |  |
 | `IsRgb` | `bool IsRgb { get; }` |  |
@@ -28707,8 +28716,29 @@ Implements `IImageFormatMetadata<LeicaLifFile>`, `IImageFormatReader<LeicaLifFil
 | `Path` | `string Path { get; init; }` |  |
 | `Planes` | `long Planes { get; }` |  |
 | `RowDimension` | `LeicaLifDimension RowDimension { get; }` |  |
+| `Tiles` | `IReadOnlyList<LeicaLifTile> Tiles { get; init; }` |  |
+| `TimeStamps` | `IReadOnlyList<DateTime> TimeStamps { get; init; }` |  |
 | `Width` | `int Width { get; }` |  |
 | `Dimension` | `LeicaLifDimension Dimension(int id)` |  |
+
+#### `LeicaLifKind`
+
+| Value | Numeric | Summary |
+| --- | --- | --- |
+| `Container` | `0` |  |
+| `ObjectFile` | `1` |  |
+| `Folder` | `2` |  |
+| `Description` | `3` |  |
+
+#### `LeicaLifMemoryBlock`
+
+Implements `IEquatable<LeicaLifMemoryBlock>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `LeicaLifMemoryBlock` | `LeicaLifMemoryBlock(string Id, byte[] Data)` |  |
+| `Data` | `byte[] Data { get; init; }` |  |
+| `Id` | `string Id { get; init; }` |  |
 
 #### `LeicaLifReader`
 
@@ -28716,14 +28746,30 @@ Implements `IImageFormatMetadata<LeicaLifFile>`, `IImageFormatReader<LeicaLifFil
 | --- | --- | --- |
 | `FromBytes` | `static LeicaLifFile FromBytes(byte[] data)` |  |
 | `FromFile` | `static LeicaLifFile FromFile(FileInfo file)` |  |
+| `FromParts` | `static LeicaLifFile FromParts(byte[] data, IReadOnlyDictionary<string, byte[]> files)` |  |
 | `FromSpan` | `static LeicaLifFile FromSpan(ReadOnlySpan<byte> data)` |  |
 | `FromStream` | `static LeicaLifFile FromStream(Stream stream)` |  |
+
+#### `LeicaLifTile`
+
+Implements `IEquatable<LeicaLifTile>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `LeicaLifTile` | `LeicaLifTile(int FieldX, int FieldY, double X, double Y, double Z)` |  |
+| `FieldX` | `int FieldX { get; init; }` |  |
+| `FieldY` | `int FieldY { get; init; }` |  |
+| `X` | `double X { get; init; }` |  |
+| `Y` | `double Y { get; init; }` |  |
+| `Z` | `double Z { get; init; }` |  |
 
 #### `LeicaLifWriter`
 
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `ToBytes` | `static byte[] ToBytes(LeicaLifFile file)` |  |
+| `ToProject` | `static LeicaLifFile ToProject(IReadOnlyList<LeicaLifImage> images, string name)` |  |
+| `WriteCompanions` | `static void WriteCompanions(LeicaLifFile file, FileInfo target)` |  |
 
 ### Namespace `FileFormat.Lepton`
 

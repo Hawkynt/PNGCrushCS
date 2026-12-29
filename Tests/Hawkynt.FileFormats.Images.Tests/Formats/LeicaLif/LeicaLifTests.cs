@@ -197,9 +197,10 @@ public sealed class LeicaLifTests {
 /// <remarks>
 /// Expected values captured with liffile 2026.2.16 (CPython 3.11, numpy 2.4): every page of every
 /// image in this reader's page order (rows Y, or the first axis after X; the other axes first-listed
-/// fastest; a page per channel), each page's samples hashed with SHA-256 (uint8 as stored), the
+/// fastest; a page per channel), each page's samples hashed with SHA-256 (16 bits with the high byte first), the
 /// lower-case hex digests concatenated and hashed again. The files are the readlif test artifacts
-/// (<c>tests/artifacts</c>) and the OME sample <c>PR2729_frameOrderCombinedScanTypes.lif</c>; point
+/// (<c>tests/artifacts</c>), the OME sample <c>PR2729_frameOrderCombinedScanTypes.lif</c>, and from Zenodo, with
+/// liffile 2026.12.12, records 14976703 (16 bits), 23474545 (colour) and 3896128 (colour in padded rows); point
 /// <c>LIF_CORPUS</c> at a folder holding them (subfolders are searched).
 /// </remarks>
 [TestFixture]
@@ -217,6 +218,9 @@ public sealed class LeicaLifCorpusTests {
     ("xz-example.lif", "xzt", "128x128", 40, "b546688acbe39469c44b6bfab0251a5208a0d077ae61da230610f26cadf894dd"),
     ("xz-example.lif", "xzy", "128x23", 256, "eaa08df1bea396e02b613a0d55a489daf3aa4a89b627a9a44f3c214c8d276790"),
     ("xz-example.lif", "xz", "512x512", 2, "27220b20ea180167019334ddc33963c28f41d7eeabb738e0da587fe108888be7"),
+    ("Convalaria_LambdaScan.lif", "Series001", "512x512", 29, "ca1309f315d673c12c8c6957b996fffda3e42af960e4458cb3b456ceac8a3fe9"),
+    ("LMD7_test_image.lif", "LMDPic__wol_11", "3072x2048", 1, "8f4438253fa13d4e78ae78317d0ea0e969df7a4bceecb237c699b2b029b8ce74"),
+    ("f01_c_013_Series004.lif", "Image010Snapshot All1", "910x910", 1, "399ba9e732ea37d0e6f2f8fddba097ad26df74408822c63a97dcd5ccb5bc8f52"),
   ];
 
   private static IEnumerable<TestCaseData> _Files()

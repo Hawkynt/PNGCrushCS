@@ -111,6 +111,17 @@
     </None>
   </ItemGroup>
 
+  <!-- A Leica container and a project of many files, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\LeicaLif\Fixtures\version1.lif" Link="Fixtures\LeicaLif\version1.lif">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\LeicaLif\Fixtures\project\**\*.*">
+      <Link>Fixtures\LeicaLif\project\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- A PDS4 product with a map, its data in a file beside the label, shared from the format tests. -->
   <ItemGroup>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Pds4\Fixtures\byte_pds4_cart_1g00_1950.*">

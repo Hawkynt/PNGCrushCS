@@ -1,0 +1,1 @@
+<?xml version="1.0"?><LMSDataContainerHeader Version="2"><Element Name="Rest.xlef" Visibility="1" CopyOption="1" UniqueID="id-Rest.xlef"><Data><Experiment IsSavedFlag="1"/></Data><Memory Size="0" MemoryBlockID="MemBlock_0"/><Children><Reference File="inner%20folder.xlcf" UUID=""/><Reference File="Metadata\not there.xlif" UUID=""/></Children></Element></LMSDataContainerHeader>

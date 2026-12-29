@@ -831,6 +831,40 @@ public sealed class ConversionServiceTests {
     }
   }
 
+  [TestCase("version1.lif", 6)]
+  [TestCase("project/Whole.xlef", 23)]
+  public void ConvertBatch_LeicaFilesToAndFromPngTiffAndJpeg(string name, int pages) {
+    using var scratch = new ScratchFolder("batch-leica");
+    var entry = FormatRegistry.GetEntry(ImageFormat.LeicaLif)!;
+    Assert.That(FormatRegistry.SupportedWriteFormats, Does.Contain(entry));
+
+    // Given a file with several planes, whole or with its samples in other files.
+    var source = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", "LeicaLif", name));
+    Assert.That(entry.LoadAllRawImages!(source), Has.Count.EqualTo(pages));
+    var first = FormatRegistry.Read(source)!;
+
+    foreach (var format in new[] { ImageFormat.Png, ImageFormat.Tiff, ImageFormat.Jpeg }) {
+      // When it is converted to pictures, then the first shows the first plane.
+      var target = scratch.Sub("to-" + format);
+      var results = ConversionService.ConvertBatch([source], FormatRegistry.GetEntry(format)!, target, overwrite: true);
+      Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var picture = target.GetFiles().OrderBy(f => f.Name, StringComparer.Ordinal).First();
+      if (format != ImageFormat.Jpeg)
+        Assert.That(FormatRegistry.Read(picture)!.ToRgb24(), Is.EqualTo(first.ToRgb24()), format.ToString());
+
+      // And when that picture is converted back, then the file draws the same picture.
+      var files = scratch.Sub("from-" + format);
+      var back = ConversionService.ConvertBatch([picture], entry, files, overwrite: true);
+      Assert.That(back.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var written = files.GetFiles("*.lif").Single();
+      Assert.That(FormatRegistry.DetectFromFile(written), Is.EqualTo(ImageFormat.LeicaLif));
+      var again = FormatRegistry.Read(written)!;
+      Assert.That((again.Width, again.Height), Is.EqualTo((first.Width, first.Height)));
+      if (format != ImageFormat.Jpeg)
+        Assert.That(again.ToRgb24(), Is.EqualTo(first.ToRgb24()), format.ToString());
+    }
+  }
+
   [Test]
   public void ConvertBatch_Pds4ProductToAndFromPngTiffAndJpeg() {
     using var scratch = new ScratchFolder("batch-pds4");

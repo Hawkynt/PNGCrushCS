@@ -131,6 +131,14 @@
     </None>
   </ItemGroup>
 
+  <!-- Leica files made without this package, projects of many files among them, with what liffile reads of each. -->
+  <ItemGroup>
+    <None Include="Formats\LeicaLif\Fixtures\**\*.*" Exclude="Formats\LeicaLif\Fixtures\*.py">
+      <Link>LeicaLifFixtures\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- PDS4 products from GDAL's and pds4_tools' tests, from GDAL and from this package's writer, with what each holds. -->
   <ItemGroup>
     <None Include="Formats\Pds4\Fixtures\*.*" Exclude="Formats\Pds4\Fixtures\*.py">

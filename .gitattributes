@@ -80,6 +80,11 @@ Tests/Hawkynt.FileFormats.Images.Tests/Formats/Hdf5/Fixtures/* -text
 *.mnc binary
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/Minc/Fixtures/* -text
 
+# Leica fixtures: samples, and XML and tables the tests compare byte for byte.
+*.lif binary
+*.lof binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/LeicaLif/Fixtures/** -text
+
 # netCDF fixtures.
 *.nc binary
 
