@@ -64,6 +64,13 @@
     </None>
   </ItemGroup>
 
+  <!-- A made-up PIC of the MSX, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\YanagisawaPic\Fixtures\msx-15.pic" Link="Fixtures\msx-15.pic">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- Made-up Photoshop brushes, shared from the format tests. -->
   <ItemGroup>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\PhotoshopBrush\Fixtures\version-6-1.abr" Link="Fixtures\version-6-1.abr">

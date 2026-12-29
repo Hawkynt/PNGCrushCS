@@ -40,7 +40,7 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 | [Geospatial & remote sensing](#geospatial--remote-sensing) | [#515](https://github.com/Hawkynt/PNGCrushCS/issues/515) | 74 | 0 | 0 | 0 | 74 |
 | [Medical & scientific imaging](#medical--scientific-imaging) | [#516](https://github.com/Hawkynt/PNGCrushCS/issues/516) | 21 | 0 | 0 | 0 | 21 |
 | [GPU textures & game assets](#gpu-textures--game-assets) | [#517](https://github.com/Hawkynt/PNGCrushCS/issues/517) | 0 | 0 | 0 | 0 | 0 |
-| [Retro computer & legacy platforms](#retro-computer--legacy-platforms) | [#518](https://github.com/Hawkynt/PNGCrushCS/issues/518) | 83 | 0 | 0 | 0 | 83 |
+| [Retro computer & legacy platforms](#retro-computer--legacy-platforms) | [#518](https://github.com/Hawkynt/PNGCrushCS/issues/518) | 82 | 0 | 0 | 0 | 82 |
 | [Vector, document & print](#vector-document--print) | [#519](https://github.com/Hawkynt/PNGCrushCS/issues/519) | 87 | 0 | 0 | 0 | 87 |
 | [Fonts, text-mode & teletext](#fonts-text-mode--teletext) | [#520](https://github.com/Hawkynt/PNGCrushCS/issues/520) | 52 | 0 | 0 | 0 | 52 |
 | [Editor & application native](#editor--application-native) | [#521](https://github.com/Hawkynt/PNGCrushCS/issues/521) | 47 | 0 | 0 | 0 | 47 |
@@ -52,7 +52,7 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 2 | 0 | 0 | 2 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 4 | 5 | 0 | 9 |
 | [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 0 | 0 | 0 |
-| **All** | | **410** | **74** | **184** | **0** | **668** |
+| **All** | | **409** | **74** | **184** | **0** | **667** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -227,7 +227,6 @@ Nothing in this category is missing any more.
 
 | Format | Kind | Extensions / ids | Needs | Status | Priority | Issue |
 | --- | --- | --- | --- | --- | --- | --- |
-| Yanagisawa PIC (X68000, PC-88VA, FM Towns, MSX YPIC) | Image | `.pic` | read + write | missing | medium | [#784](https://github.com/Hawkynt/PNGCrushCS/issues/784) |
 | Alpha Microsystems BMP | Image | `.bmp` | read + write | missing | low | [#785](https://github.com/Hawkynt/PNGCrushCS/issues/785) |
 | AMI BIOS logo (GRFX) | Image | `.grfx`, `.grf` | read + write | missing | low | [#786](https://github.com/Hawkynt/PNGCrushCS/issues/786) |
 | AMOS Picture Packer (stand-alone .bin) | Image | `.bin` | read + write | missing | low | [#787](https://github.com/Hawkynt/PNGCrushCS/issues/787) |

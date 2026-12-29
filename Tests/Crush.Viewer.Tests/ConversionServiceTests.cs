@@ -626,6 +626,38 @@ public sealed class ConversionServiceTests {
   }
 
   [Test]
+  public void ConvertBatch_YanagisawaPicToAndFromPngTiffAndJpeg() {
+    using var scratch = new ScratchFolder("batch-pic");
+    var picEntry = FormatRegistry.GetEntry(ImageFormat.YanagisawaPic)!;
+    Assert.That(FormatRegistry.SupportedWriteFormats, Does.Contain(picEntry));
+
+    // Given a picture of an MSX.
+    var pic = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", "msx-15.pic"));
+    Assert.That(FormatRegistry.DetectFromFile(pic), Is.EqualTo(ImageFormat.YanagisawaPic));
+    var picture = FormatRegistry.Read(pic)!;
+    Assert.That((picture.Width, picture.Height), Is.EqualTo((256, 212)));
+
+    foreach (var format in new[] { ImageFormat.Png, ImageFormat.Tiff, ImageFormat.Jpeg }) {
+      // When it is converted, then it looks the same.
+      var target = scratch.Sub("to-" + format);
+      var results = ConversionService.ConvertBatch([pic], FormatRegistry.GetEntry(format)!, target, overwrite: true);
+      Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var converted = target.GetFiles().Single();
+      if (format != ImageFormat.Jpeg)
+        Assert.That(FormatRegistry.Read(converted)!.ToRgba32(), Is.EqualTo(picture.ToRgba32()), format.ToString());
+
+      // And when that is converted back, then nothing is lost but what JPEG had changed already.
+      var back = scratch.Sub("from-" + format);
+      results = ConversionService.ConvertBatch([converted], picEntry, back, overwrite: true);
+      Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var written = back.GetFiles().Single();
+      Assert.That(FormatRegistry.DetectFromFile(written), Is.EqualTo(ImageFormat.YanagisawaPic));
+      if (format != ImageFormat.Jpeg)
+        Assert.That(FormatRegistry.Read(written)!.ToRgba32(), Is.EqualTo(picture.ToRgba32()), format.ToString());
+    }
+  }
+
+  [Test]
   public void ConvertBatch_PhotoshopBrushToAndFromPngTiffAndJpeg() {
     using var scratch = new ScratchFolder("batch-abr");
     var brushEntry = FormatRegistry.GetEntry(ImageFormat.PhotoshopBrush)!;
