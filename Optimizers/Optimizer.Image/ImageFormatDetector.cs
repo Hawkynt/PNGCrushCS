@@ -33,7 +33,8 @@ public static class ImageFormatDetector {
     }
 
     var result = DetectFromSignature(header);
-    return result == ImageFormat.Tiff ? _RefineTiff(_Prefix(file, _TIFF_WINDOW))
+    return result == ImageFormat.Tiff ? _RefineTiff(_Prefix(file, _CONTENT_WINDOW))
+      : result is ImageFormat.NetCdf or ImageFormat.Hdf5 ? _RefineContainer(result, _Prefix(file, _CONTENT_WINDOW))
       : result != ImageFormat.Unknown ? result
       : _FromExtension(file, () => _Prefix(file, _SIGNATURE_WINDOW));
   }
@@ -50,15 +51,16 @@ public static class ImageFormatDetector {
       return SharedExtensionDetection.Detect(fileBytes, shared, _HEADER_LENGTH, FormatRegistry.MagicMatch, ImageFormat.Unknown);
 
     var result = DetectFromSignature(fileBytes.AsSpan(0, Math.Min(fileBytes.Length, _HEADER_LENGTH)));
-    return result == ImageFormat.Tiff ? _RefineTiff(fileBytes[..Math.Min(fileBytes.Length, _TIFF_WINDOW)])
+    return result == ImageFormat.Tiff ? _RefineTiff(fileBytes[..Math.Min(fileBytes.Length, _CONTENT_WINDOW)])
+      : result is ImageFormat.NetCdf or ImageFormat.Hdf5 ? _RefineContainer(result, fileBytes[..Math.Min(fileBytes.Length, _CONTENT_WINDOW)])
       : result != ImageFormat.Unknown ? result
       : _FromExtension(file, () => fileBytes[..Math.Min(fileBytes.Length, _SIGNATURE_WINDOW)]);
   }
 
   private const int _HEADER_LENGTH = 132;
 
-  /// <summary>How much of a TIFF is read to find the UIC tags that make it a MetaMorph stack.</summary>
-  private const int _TIFF_WINDOW = 1 << 20;
+  /// <summary>How much of a TIFF is read to find the UIC tags that make it a MetaMorph stack, and of netCDF and HDF5 to find a MINC volume.</summary>
+  private const int _CONTENT_WINDOW = 1 << 20;
 
   /// <summary>How much of a file is read to find the signature of a format its extension alone does not name.</summary>
   private const int _SIGNATURE_WINDOW = 1 << 14;
@@ -73,6 +75,9 @@ public static class ImageFormatDetector {
 
   /// <summary>A MetaMorph stack is a TIFF of one directory; taken for a plain one, all planes but the first would be lost.</summary>
   private static ImageFormat _RefineTiff(byte[] prefix) => _HasSignature(ImageFormat.MetaMorphStk, prefix) ? ImageFormat.MetaMorphStk : ImageFormat.Tiff;
+
+  /// <summary>A MINC volume is a netCDF or an HDF5 file; taken for a plain one, its slices would be shown without their scales.</summary>
+  private static ImageFormat _RefineContainer(ImageFormat container, byte[] prefix) => _HasSignature(ImageFormat.Minc, prefix) ? ImageFormat.Minc : container;
 
   /// <summary>The format an extension names; one better known for files that are no pictures needs its signature as well.</summary>
   private static ImageFormat _FromExtension(FileInfo file, Func<byte[]> prefix)
