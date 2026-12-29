@@ -72,6 +72,7 @@ internal static class WriterOracleTool {
     ConformanceOracle.MrTrix,
     ConformanceOracle.LibCups,
     ConformanceOracle.Gimp,
+    ConformanceOracle.Deark,
   ];
 
   /// <summary>Where <c>i_view64.exe</c> is, in the shape the platform running it wants.</summary>
@@ -481,6 +482,8 @@ internal static class WriterOracleTool {
     ConformanceOracle.LibCups => new[] { ".cups", ".pwg" },
     // GIMP opens far more; it takes seconds to start and is asked about brushes only.
     ConformanceOracle.Gimp => new[] { ".gih", ".abr" },
+    // Deark opens far more, and names what it writes differently for each; the names are known for resource forks.
+    ConformanceOracle.Deark => new[] { ".rsrc" },
     ConformanceOracle.Ghostscript => new[] {
       ".ps", ".ps1", ".ps2", ".ps3", ".prn", ".pdx",
       ".eps", ".epsf", ".epsi", ".epi", ".ept",
@@ -660,6 +663,13 @@ internal static class WriterOracleTool {
       return Path.Combine(unpackDirectory, Path.GetFileNameWithoutExtension(input) + "_unpacked_rgba_RGBA32_0_0000.png");
     }
 
+    // deark numbers its files: a colour icon comes second, behind the same in black and white.
+    if (oracle == ConformanceOracle.Deark) {
+      var extractDirectory = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+      Directory.CreateDirectory(extractDirectory);
+      return Path.Combine(extractDirectory, "deark.001.cicn.png");
+    }
+
     if (oracle != ConformanceOracle.LibreOffice)
       return Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".png");
 
@@ -673,7 +683,7 @@ internal static class WriterOracleTool {
   private static void _DeleteOutput(ConformanceOracle oracle, string output) {
     try { File.Delete(output); } catch { /* best effort */ }
 
-    if (oracle is ConformanceOracle.LibreOffice or ConformanceOracle.Basisu)
+    if (oracle is ConformanceOracle.LibreOffice or ConformanceOracle.Basisu or ConformanceOracle.Deark)
       try { Directory.Delete(Path.GetDirectoryName(output)!, recursive: true); } catch { /* best effort */ }
   }
 
@@ -767,6 +777,7 @@ internal static class WriterOracleTool {
     ConformanceOracle.MrTrix => ["-I", "-c", MrTrixRenderer, input, output, _MrConvert!],
     ConformanceOracle.LibCups => ["-I", "-c", LibCupsRenderer, input, output],
     ConformanceOracle.Gimp => ["-i", "-d", "-f", "-s", "--batch-interpreter=python-fu-eval", "-b", _GimpCommand(input, output), "--quit"],
+    ConformanceOracle.Deark => ["-q", "-m", "macrsrc", "-od", Path.GetDirectoryName(output)!, "-o", "deark", input],
     ConformanceOracle.Ghostscript => [
       "-dQUIET", "-dBATCH", "-dNOPAUSE", "-dSAFER",
       "-sDEVICE=png16m",
@@ -859,6 +870,7 @@ internal static class WriterOracleTool {
       ConformanceOracle.FFmpeg => ("FFMPEG", "ffmpeg"),
       ConformanceOracle.LibreOffice => ("LIBREOFFICE", "soffice"),
       ConformanceOracle.Basisu => ("BASISU", "basisu"),
+      ConformanceOracle.Deark => ("DEARK", "deark"),
       ConformanceOracle.Ghostscript => ("GHOSTSCRIPT", OperatingSystem.IsWindows() ? "gswin64c" : "gs"),
       ConformanceOracle.Gdal => ("GDAL_TRANSLATE", "gdal_translate"),
       _ => (null, null),

@@ -91,6 +91,14 @@
     </None>
   </ItemGroup>
 
+  <!-- Resource forks from a generator and from this package's writer, with what rsrcdump and deark make of each. -->
+  <ItemGroup>
+    <None Include="Formats\MacResource\Fixtures\*.*" Exclude="Formats\MacResource\Fixtures\*.py">
+      <Link>MacResourceFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- Photoshop brushes from Photoshop, from a generator and from this package's writer, with what GIMP and ag-psd make of each. -->
   <ItemGroup>
     <None Include="Formats\PhotoshopBrush\Fixtures\*.*" Exclude="Formats\PhotoshopBrush\Fixtures\*.py;Formats\PhotoshopBrush\Fixtures\*.js">
