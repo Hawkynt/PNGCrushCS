@@ -48,4 +48,31 @@ Use `ffmpeg -v error -i input.avi -an -fps_mode passthrough -pix_fmt yuv420p -f 
 
 The archived x86 `vcmimm4.dll` identifies itself as IMM4Decoder, with ICINFO flags `0xA8`, driver version zero and ICM version `0x0104`. Its SHA-256 is `dba32cdc375545b2116b002dbc0455f2a23b4ff0f78f6e39074f471b91d60848`. In isolated Wine, the compression open returned a handle and compression query, format and maximum-size messages each returned `-1`. Ghidra inspection at DriverProc RVA `0x19D0` confirms the absence of a compression path in this build. REA reported incomplete cleanup, so the static observations were checked through headless Ghidra.
 
-The vendor decode dispatch admits values 0 and 1 at packet byte 8. Its preset 4 passes 704 × 480 to the decode core, and smaller coded heights go through a separate conversion path. The DLL requests 16-bit BI_RGB output. Those observations define a distinct native compatibility target. Byte 8 value 2 and the FFmpeg preset-4 geometry are specific to the FFmpeg-compatible profile here. Native pixel equivalence, the packet prefix semantics and recorder-specific options remain open. [Archived Windows decoder](https://samples.ffmpeg.org/drivers32/newcodecpack/vcmimm4.dll).
+The vendor decode dispatch admits values 0 and 1 at packet byte 8. Use one of the tested coded/display pairs below. The native preset 4 uses 704 × 480. The archived driver returns a positive-height 16-bit BI_RGB DIB, with 704 pixels and 1408 bytes per row in these fixtures. It writes the first four stored rows as zero. For 352-wide coded pictures it doubles each horizontal output sample. Short coded heights are expanded into the two output fields. For full-height pictures the driver converts two source regions into alternating output rows. These display conversions are part of the Windows driver path. FFmpeg returns the coded planar geometry and applies its own preset-4 mapping. [Archived Windows decoder](https://samples.ffmpeg.org/drivers32/newcodecpack/vcmimm4.dll).
+
+### Verified native geometry
+
+Use a 40-byte AVI input bitmap header with one plane, source bit count 24 and IMM4 compression. Set the input bitmap's width and height to the display dimensions. Write a key packet with quantizer high and low zero, no coded AC, flags zero and DC bytes `80,110,160,190,128,128` in every macroblock. Follow it with a predicted skip-only packet at the same coded dimensions. Both header byte 8 values produced identical output in the two packets for every selector shown here. Each hash covers one complete bottom-up little-endian BI_RGB picture.
+
+| Byte 10 | Coded geometry | Bitmap geometry | Native raster SHA-256 |
+| ---: | --- | --- | --- |
+| 1 | 352 × 240 | 704 × 480 | `c16083608abb69891362750f8dc6ea308cc9d859c09b560c1a6b9a725e1a834c` |
+| 2 | 704 × 240 | 704 × 480 | `3001d95953ee21b0e5b5cfd98c265912b420f6218caf76702b2908dfdadb5015` |
+| 4 | 704 × 480 | 704 × 480 | `130428e470f2865a2e0d7a5e3fa1afb5148415b9d15657f4d67bbd8255a4a80c` |
+| 17 | 352 × 288 | 704 × 576 | `15dcfa826b748ff1686c7b7502810475e468eb231585f6f573319e9b80ca4999` |
+| 18 | 704 × 288 | 704 × 576 | `ac7e81f7a8ec9337580fd4eaa71b2bc56616f5342513ed7145b382449b7dcd6e` |
+| 0 | 704 × 576 | 704 × 576 | `d897920df99503ac62cad195fc88872ea7f7d1290c40723286fc13e377e3651f` |
+
+### Verified native prediction
+
+Use byte 8 zero, selector 1 and the bitmap geometry above. Fill all key-picture macroblocks with DC bytes `110,110,110,110,128,128` at high/low zero, flags zero and no AC. In the predicted packet change only macroblock 36, zero-based in the coded macroblock raster. For residual mode 0 use mask `0x20`, flag one and a single last coefficient with run zero and level +7. For modes 1–4 use mask zero and replacement DC bytes `40,65,215,230,128,128`. Use flag one in mode 3. Follow with an all-skip packet at high/low zero.
+
+All predicted variants produced visible changes and the last skip picture matched the key picture byte for byte. Modes 1–4 produced equal output for a given quantizer in this fixture. The second picture's BI_RGB SHA-256 values are:
+
+| Quantizer high, low | Mode 0 residual | Modes 1–4 replacement |
+| --- | --- | --- |
+| 0, 0 | `883731016b46af0c7a8d1e181d714358a654cdd8b2bde15983d53b2bfee704b4` | `dbc50660924f4bfdd5d9903f5baa2e0821075ee26ebf76860ee741290f2664ae` |
+| 1, 8 | `fdeba8c5a4c8da2ff3319e385ff1d15f11ee0fdd13ca75a21d047739d5747ea2` | `df82c642d373c0fdbb25b2d774767359986fcc9e4416bf786267ddd6118301be` |
+| 2, 5 | `4f840a21093a1cb0ae4abcaa35c8f17d402d1960a3a9c46fce3d43467d715244` | `82cb8acf8631cfe515fde593c6a83b1309363e0b7ede69e44dee9cb479a1edfe` |
+
+Capture with `ICM_DECOMPRESS_GET_FORMAT`, `ICM_DECOMPRESS_BEGIN`, and one `ICM_DECOMPRESS` per frame. Mark predicted packets with `ICDECOMPRESS_NOTKEYFRAME`. The output conversion can change pixels elsewhere along a modified row. Compare the full native raster against the fixture hash and the coded YUV separately against the software reference. The packet prefix semantics, recorder-specific metadata and native behavior beyond these tested quantizers and packet classes remain open.
