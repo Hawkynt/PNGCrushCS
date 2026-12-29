@@ -148,6 +148,10 @@ Tests/Hawkynt.FileFormats.Images.Tests/Formats/CupsRaster/Fixtures/* -text
 *.abr binary
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/PhotoshopBrush/Fixtures/*.tsv text eol=lf
 
+# PIC files by Yanagisawa's format, and the tables of what other tools make of them.
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/YanagisawaPic/Fixtures/*.pic binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/YanagisawaPic/Fixtures/*.tsv text eol=lf
+
 # Fonts in their containers, and the texts beside them that say what they hold.
 *.ttc binary
 *.woff binary

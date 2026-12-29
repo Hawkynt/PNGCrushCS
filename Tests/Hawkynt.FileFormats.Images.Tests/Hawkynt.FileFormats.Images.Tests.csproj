@@ -83,6 +83,14 @@
     </None>
   </ItemGroup>
 
+  <!-- Yanagisawa's PIC of every kind, from a generator and from xv, with what RECOIL, xv and wuimg make of each. -->
+  <ItemGroup>
+    <None Include="Formats\YanagisawaPic\Fixtures\*.*" Exclude="Formats\YanagisawaPic\Fixtures\*.py">
+      <Link>YanagisawaPicFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- Photoshop brushes from Photoshop, from a generator and from this package's writer, with what GIMP and ag-psd make of each. -->
   <ItemGroup>
     <None Include="Formats\PhotoshopBrush\Fixtures\*.*" Exclude="Formats\PhotoshopBrush\Fixtures\*.py;Formats\PhotoshopBrush\Fixtures\*.js">

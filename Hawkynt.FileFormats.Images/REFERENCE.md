@@ -51962,6 +51962,67 @@ Implements `IEquatable<XyzFile>`, `IImageFormatMetadata<XyzFile>`, `IImageFormat
 | --- | --- | --- |
 | `ToBytes` | `static byte[] ToBytes(XyzFile file)` |  |
 
+### Namespace `FileFormat.YanagisawaPic`
+
+[`YanagisawaPicFile`](#yanagisawapicfile) · [`YanagisawaPicModel`](#yanagisawapicmodel) · [`YanagisawaPicReader`](#yanagisawapicreader) · [`YanagisawaPicWriter`](#yanagisawapicwriter)
+
+#### `YanagisawaPicFile`
+
+Implements `IEquatable<YanagisawaPicFile>`, `IImageFormatMetadata<YanagisawaPicFile>`, `IImageFormatReader<YanagisawaPicFile>`, `IImageFormatWriter<YanagisawaPicFile>`, `IImageFromRawImage<YanagisawaPicFile>`, `IImageInfoReader<YanagisawaPicFile>`, `IImageToRawImage<YanagisawaPicFile>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `YanagisawaPicFile` | `YanagisawaPicFile()` |  |
+| `MaximumExtent` | `const int MaximumExtent` |  |
+| `MaximumPixels` | `const int MaximumPixels` |  |
+| `ColorCodes` | `int[] ColorCodes { get; init; }` |  |
+| `Comment` | `byte[] Comment { get; init; }` |  |
+| `Depth` | `int Depth { get; init; }` |  |
+| `Dummy` | `byte[] Dummy { get; init; }` |  |
+| `HasPalette` | `bool HasPalette { get; }` |  |
+| `Height` | `int Height { get; init; }` |  |
+| `HorizontalAspect` | `byte HorizontalAspect { get; init; }` |  |
+| `IsPaired` | `bool IsPaired { get; }` |  |
+| `Mode` | `int Mode { get; init; }` |  |
+| `Model` | `YanagisawaPicModel Model { get; init; }` |  |
+| `PaletteBits` | `int PaletteBits { get; init; }` |  |
+| `Palette` | `int[] Palette { get; init; }` |  |
+| `PixelAspectRatio` | `double PixelAspectRatio { get; }` |  |
+| `VerticalAspect` | `byte VerticalAspect { get; init; }` |  |
+| `Width` | `int Width { get; init; }` |  |
+| `X` | `short X { get; init; }` |  |
+| `Y` | `short Y { get; init; }` |  |
+| `FromRawImage` | `static YanagisawaPicFile FromRawImage(RawImage image)` |  |
+| `FromRawImage` | `static YanagisawaPicFile FromRawImage(RawImage image, YanagisawaPicModel model, int depth, int mode = 0)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
+| `ReadImageInfo` | `static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header)` |  |
+| `ToRawImage` | `static RawImage ToRawImage(YanagisawaPicFile file)` |  |
+
+#### `YanagisawaPicModel`
+
+| Value | Numeric | Summary |
+| --- | --- | --- |
+| `X68000` | `0` |  |
+| `Pc88Va` | `1` |  |
+| `FmTowns` | `2` |  |
+| `Macintosh` | `3` |  |
+| `Generic` | `15` |  |
+
+#### `YanagisawaPicReader`
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FromBytes` | `static YanagisawaPicFile FromBytes(byte[] data)` |  |
+| `FromFile` | `static YanagisawaPicFile FromFile(FileInfo file)` |  |
+| `FromSpan` | `static YanagisawaPicFile FromSpan(ReadOnlySpan<byte> data)` |  |
+| `FromStream` | `static YanagisawaPicFile FromStream(Stream stream)` |  |
+
+#### `YanagisawaPicWriter`
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `ToBytes` | `static byte[] ToBytes(YanagisawaPicFile file)` |  |
+
 ### Namespace `FileFormat.Ybm`
 
 [`YbmFile`](#ybmfile) · [`YbmReader`](#ybmreader) · [`YbmWriter`](#ybmwriter)
@@ -54590,51 +54651,52 @@ Implements `IEquatable<FormatEntry>`.
 | `Xwd` | `1047` |  |
 | `Xxx` | `1048` |  |
 | `Xyz` | `1049` |  |
-| `Ybm` | `1050` |  |
-| `YoungPicasso` | `1051` |  |
-| `YuvRaw` | `1052` |  |
-| `ZeissBivas` | `1053` |  |
-| `ZeissCzi` | `1054` |  |
-| `ZeissLsm` | `1055` |  |
-| `ZengHsingZhs` | `1056` |  |
-| `Zinc` | `1057` |  |
-| `ZonerBrush` | `1058` |  |
-| `Zoom4` | `1059` |  |
-| `Zoomatic` | `1060` |  |
-| `Zpng` | `1061` |  |
-| `ZsStaffKid98` | `1062` |  |
-| `ZskDsb` | `1063` |  |
-| `ZskDsz` | `1064` |  |
-| `ZskZxy` | `1065` |  |
-| `Zx81` | `1066` |  |
-| `ZxArtStudio` | `1067` |  |
-| `ZxAttributes` | `1068` |  |
-| `ZxAttributesGigascreen` | `1069` |  |
-| `ZxBigFont` | `1070` |  |
-| `ZxBorderMulticolor` | `1071` |  |
-| `ZxBorderScreen` | `1072` |  |
-| `ZxChrd` | `1073` |  |
-| `ZxFlash` | `1074` |  |
-| `ZxFont` | `1075` |  |
-| `ZxGigascreen` | `1076` |  |
-| `ZxMlg` | `1077` |  |
-| `ZxMultiArtist` | `1078` |  |
-| `ZxMulticolor` | `1079` |  |
-| `ZxNext` | `1080` |  |
-| `ZxNextImage` | `1081` |  |
-| `ZxPaintbrush` | `1082` |  |
-| `ZxPaintyOne` | `1083` |  |
-| `ZxPaintyOneRaw` | `1084` |  |
-| `ZxRgb3` | `1085` |  |
-| `ZxSnapshot` | `1086` |  |
-| `ZxSpectrum` | `1087` |  |
-| `ZxTimex` | `1088` |  |
-| `ZxTimexUlaPlus` | `1089` |  |
-| `ZxTrefiBorderScreen` | `1090` |  |
-| `ZxTricolor` | `1091` |  |
-| `ZxUlaPlus` | `1092` |  |
-| `ZxUnoRadastan` | `1093` |  |
-| `ZzRough` | `1094` |  |
+| `YanagisawaPic` | `1050` |  |
+| `Ybm` | `1051` |  |
+| `YoungPicasso` | `1052` |  |
+| `YuvRaw` | `1053` |  |
+| `ZeissBivas` | `1054` |  |
+| `ZeissCzi` | `1055` |  |
+| `ZeissLsm` | `1056` |  |
+| `ZengHsingZhs` | `1057` |  |
+| `Zinc` | `1058` |  |
+| `ZonerBrush` | `1059` |  |
+| `Zoom4` | `1060` |  |
+| `Zoomatic` | `1061` |  |
+| `Zpng` | `1062` |  |
+| `ZsStaffKid98` | `1063` |  |
+| `ZskDsb` | `1064` |  |
+| `ZskDsz` | `1065` |  |
+| `ZskZxy` | `1066` |  |
+| `Zx81` | `1067` |  |
+| `ZxArtStudio` | `1068` |  |
+| `ZxAttributes` | `1069` |  |
+| `ZxAttributesGigascreen` | `1070` |  |
+| `ZxBigFont` | `1071` |  |
+| `ZxBorderMulticolor` | `1072` |  |
+| `ZxBorderScreen` | `1073` |  |
+| `ZxChrd` | `1074` |  |
+| `ZxFlash` | `1075` |  |
+| `ZxFont` | `1076` |  |
+| `ZxGigascreen` | `1077` |  |
+| `ZxMlg` | `1078` |  |
+| `ZxMultiArtist` | `1079` |  |
+| `ZxMulticolor` | `1080` |  |
+| `ZxNext` | `1081` |  |
+| `ZxNextImage` | `1082` |  |
+| `ZxPaintbrush` | `1083` |  |
+| `ZxPaintyOne` | `1084` |  |
+| `ZxPaintyOneRaw` | `1085` |  |
+| `ZxRgb3` | `1086` |  |
+| `ZxSnapshot` | `1087` |  |
+| `ZxSpectrum` | `1088` |  |
+| `ZxTimex` | `1089` |  |
+| `ZxTimexUlaPlus` | `1090` |  |
+| `ZxTrefiBorderScreen` | `1091` |  |
+| `ZxTricolor` | `1092` |  |
+| `ZxUlaPlus` | `1093` |  |
+| `ZxUnoRadastan` | `1094` |  |
+| `ZzRough` | `1095` |  |
 
 #### `MagicSignature`
 
