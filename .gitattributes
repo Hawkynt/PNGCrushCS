@@ -85,6 +85,13 @@ Tests/Hawkynt.FileFormats.Images.Tests/Formats/Minc/Fixtures/* -text
 *.lof binary
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/LeicaLif/Fixtures/** -text
 
+# GRIB fixtures, and the table the tests compare line by line.
+*.grib binary
+*.grib1 binary
+*.grib2 binary
+*.grb2 binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/Grib/Fixtures/* -text
+
 # netCDF fixtures.
 *.nc binary
 

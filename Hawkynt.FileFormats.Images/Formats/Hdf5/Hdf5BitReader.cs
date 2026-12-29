@@ -26,6 +26,9 @@ internal ref struct Hdf5BitReader(ReadOnlySpan<byte> data) {
     return (uint)(this._bits >> this._count & (1UL << count) - 1);
   }
 
+  /// <summary>Goes on at the next whole byte.</summary>
+  public void Align() => this._count -= this._count & 7;
+
   /// <summary>Counts the zeros before the next one, and takes that one too.</summary>
   public int CountZeros() {
     var result = 0;

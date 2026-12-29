@@ -1,0 +1,789 @@
+1.1	Pressure	Pa
+1.2	Pressure reduced to MSL	Pa
+1.3	Pressure tendency	Pa/s
+1.4	Potential vorticity	K m^2 kg^-1 s^-1
+1.5	ICAO Standard Atmosphere Reference Height	m
+1.6	Geopotential	m^2/s^2
+1.7	Geopotential height	gpm
+1.8	Geometric height	m
+1.9	Standard deviation of height	m
+1.10	Total ozone	Dobson
+1.11	Temperature	K
+1.12	Virtual temperature	K
+1.13	Potential temperature	K
+1.14	Pseudo-adiabatic potential temperature or equivalent potential temperature	K
+1.15	Maximum temperature	K
+1.16	Minimum temperature	K
+1.17	Dew point temperature	K
+1.18	Dew point depression (or deficit)	K
+1.19	Lapse rate	K/m
+1.20	Visibility	m
+1.21	Radar Spectra (1)
+1.22	Radar Spectra (2)
+1.23	Radar Spectra (3)
+1.24	Parcel lifted index (to 500 hPa)	K
+1.25	Temperature anomaly	K
+1.26	Pressure anomaly	Pa
+1.27	Geopotential height anomaly	gpm
+1.28	Wave Spectra (1)
+1.29	Wave Spectra (2)
+1.30	Wave Spectra (3)
+1.31	Wind direction (from which blowing)	deg
+1.32	Wind speed	m/s
+1.33	u-component of wind	m/s
+1.34	v-component of wind	m/s
+1.35	Stream function	m^2/s
+1.36	Velocity potential	m^2/s
+1.37	Montgomery stream function	m^2/s^2
+1.38	Sigma coordinate vertical velocity	1/s
+1.39	Vertical velocity (pressure)	Pa/s
+1.40	Vertical velocity (geometric)	m/s
+1.41	Absolute vorticity	1/s
+1.42	Absolute divergence	1/s
+1.43	Relative vorticity	1/s
+1.44	Relative divergence	1/s
+1.45	Vertical u-component shear	1/s
+1.46	Vertical v-component shear	1/s
+1.47	Direction of current	deg
+1.48	Speed of current	m/s
+1.49	u-component of current	m/s
+1.50	v-component of current	m/s
+1.51	Specific humidity	kg/kg
+1.52	Relative humidity	%
+1.53	Humidity mixing ratio	kg/kg
+1.54	Precipitable water	kg/m^2
+1.55	Vapor pressure	Pa
+1.56	Saturation deficit	Pa
+1.57	Evaporation	kg/m^2
+1.58	Cloud Ice	kg/m^2
+1.59	Precipitation rate	kg/m^2/s
+1.60	Thunderstorm probability	%
+1.61	Total precipitation	kg/m^2
+1.62	Large scale precipitation (non-conv.)	kg/m^2
+1.63	Convective precipitation	kg/m^2
+1.64	Snowfall rate water equivalent	kg/m^2/s
+1.65	Water equiv. of accum. snow depth	kg/m^2
+1.66	Snow depth	m
+1.67	Mixed layer depth	m
+1.68	Transient thermocline depth	m
+1.69	Main thermocline depth	m
+1.70	Main thermocline anomaly	m
+1.71	Total cloud cover	%
+1.72	Convective cloud cover	%
+1.73	Low cloud cover	%
+1.74	Medium cloud cover	%
+1.75	High cloud cover	%
+1.76	Cloud water	kg/m^2
+1.77	Best lifted index (to 500 hPa)	K
+1.78	Convective snow	kg/m^2
+1.79	Large scale snow	kg/m^2
+1.80	Water Temperature	K
+1.81	Land cover (land=1; sea=0)	proportion
+1.82	Deviation of sea level from mean	m
+1.83	Surface roughness	m
+1.84	Albedo	%
+1.85	Soil temperature	K
+1.86	Soil moisture content	kg/m^2
+1.87	Vegetation	%
+1.88	Salinity	kg/kg
+1.89	Density	kg/m^3
+1.90	Water runoff	kg/m^2
+1.91	Ice cover (ice=1; no ice=0)	proportion
+1.92	Ice thickness	m
+1.93	Direction of ice drift	deg
+1.94	Speed of ice drift	m/s
+1.95	u-component of ice drift	m/s
+1.96	v-component of ice drift	m/s
+1.97	Ice growth rate	m/s
+1.98	Ice divergence	1/s
+1.99	Snow melt	kg/m^2
+1.100	Significant height of combined wind waves and swell	m
+1.101	Direction of wind waves (from which)	deg
+1.102	Significant height of wind waves	m
+1.103	Mean period of wind waves	s
+1.104	Direction of swell waves	deg
+1.105	Significant height of swell waves	m
+1.106	Mean period of swell waves	s
+1.107	Primary wave direction	deg
+1.108	Primary wave mean period	s
+1.109	Secondary wave direction	deg
+1.110	Secondary wave mean period	s
+1.111	Net short-wave radiation flux (surface)	W/m^2
+1.112	Net long wave radiation flux (surface)	W/m^2
+1.113	Net short-wave radiation flux (top of atmosphere)	W/m^2
+1.114	Net long wave radiation flux (top of atmosphere)	W/m^2
+1.115	Long wave radiation flux	W/m^2
+1.116	Short wave radiation flux	W/m^2
+1.117	Global radiation flux	W/m^2
+1.118	Brightness temperature	K
+1.119	Radiance (with respect to wave number)	W/m/sr
+1.120	Radiance (with respect to wave length)	W/m^3/sr
+1.121	Latent heat net flux	W/m^2
+1.122	Sensible heat net flux	W/m^2
+1.123	Boundary layer dissipation	W/m^2
+1.124	Momentum flux; u component	N/m^2
+1.125	Momentum flux; v component	N/m^2
+1.126	Wind mixing energy	J
+1.127	Image data
+2.0.0.0	Temperature	K
+2.0.0.1	Virtual temperature	K
+2.0.0.2	Potential temperature	K
+2.0.0.3	Pseudo-adiabatic potential temperature	K
+2.0.0.4	Maximum temperature	K
+2.0.0.5	Minimum temperature	K
+2.0.0.6	Dew point temperature	K
+2.0.0.7	Dew point depression	K
+2.0.0.8	Lapse rate	K/m
+2.0.0.9	Temperature anomaly	K
+2.0.0.10	Latent heat net flux	W/(m^2)
+2.0.0.11	Sensible heat net flux	W/(m^2)
+2.0.0.12	Heat index	K
+2.0.0.13	Wind chill factor	K
+2.0.0.14	Minimum dew point depression	K
+2.0.0.15	Virtual potential temperature	K
+2.0.0.16	Snow phase change heat flux	W/m^2
+2.0.0.17	Skin temperature	K
+2.0.0.18	Snow Temperature (top of snow)	K
+2.0.0.19	Turbulent Transfer Coefficient for Heat	Numeric
+2.0.0.20	Turbulent Diffusion Coefficient for Heat	m^2/s
+2.0.0.21	Apparent Temperature	K
+2.0.0.22	Temperature Tendency due to Short-Wave Radiation	K/s
+2.0.0.23	Temperature Tendency due to Long-Wave Radiation	K/s
+2.0.0.24	Temperature Tendency due to Short-Wave Radiation, Clear Sky	K/s
+2.0.0.25	Temperature Tendency due to Long-Wave Radiation, Clear Sky	K/s
+2.0.0.26	Temperature Tendency due to parameterizations	K/s
+2.0.0.27	Wet Bulb Temperature	K
+2.0.0.28	Unbalanced Component of Temperature	K
+2.0.0.29	Temperature Advection	K/s
+2.0.1.0	Specific humidity	kg/kg
+2.0.1.1	Relative humidity	%
+2.0.1.2	Humidity mixing ratio	kg/kg
+2.0.1.3	Precipitable water	kg/(m^2)
+2.0.1.4	Vapor pressure	Pa
+2.0.1.5	Saturation deficit	Pa
+2.0.1.6	Evaporation	kg/(m^2)
+2.0.1.7	Precipitation rate	kg/(m^2 s)
+2.0.1.8	Total precipitation	kg/(m^2)
+2.0.1.9	Large scale precipitation	kg/(m^2)
+2.0.1.10	Convective precipitation	kg/(m^2)
+2.0.1.11	Snow depth	m
+2.0.1.12	Snowfall rate water equivalent	kg/(m^2 s)
+2.0.1.13	Water equivalent of accumulated snow depth	kg/(m^2)
+2.0.1.14	Convective snow	kg/(m^2)
+2.0.1.15	Large scale snow	kg/(m^2)
+2.0.1.16	Snow melt	kg/(m^2)
+2.0.1.17	Snow age	day
+2.0.1.18	Absolute humidity	kg/(m^3)
+2.0.1.19	Precipitation type	1=Rain; 2=Thunderstorm; 3=Freezing Rain; 4=Mixed/ice; 5=snow; 255=missing
+2.0.1.20	Integrated liquid water	kg/(m^2)
+2.0.1.21	Condensate	kg/kg
+2.0.1.22	Cloud mixing ratio	kg/kg
+2.0.1.23	Ice water mixing ratio	kg/kg
+2.0.1.24	Rain mixing ratio	kg/kg
+2.0.1.25	Snow mixing ratio	kg/kg
+2.0.1.26	Horizontal moisture convergence	kg/(kg s)
+2.0.1.27	Maximum relative humidity	%
+2.0.1.28	Maximum absolute humidity	kg/(m^3)
+2.0.1.29	Total snowfall	m
+2.0.1.30	Precipitable water category	undefined
+2.0.1.31	Hail	m
+2.0.1.32	Graupel (snow pellets)	kg/kg
+2.0.1.33	Categorical rain	0=no; 1=yes
+2.0.1.34	Categorical freezing rain	0=no; 1=yes
+2.0.1.35	Categorical ice pellets	0=no; 1=yes
+2.0.1.36	Categorical snow	0=no; 1=yes
+2.0.1.37	Convective precipitation rate	kg/(m^2*s)
+2.0.1.38	Horizontal moisture divergence	kg/(kg*s)
+2.0.1.39	Percent frozen precipitation	%
+2.0.1.40	Potential evaporation	kg/m^2
+2.0.1.41	Potential evaporation rate	W/m^2
+2.0.1.42	Snow cover	%
+2.0.1.43	Rain fraction of total cloud water
+2.0.1.44	Rime factor
+2.0.1.45	Total column integrated rain	kg/m^2
+2.0.1.46	Total column integrated snow	kg/m^2
+2.0.1.47	Large scale water precipitation	kg/m^2
+2.0.1.48	Convective water precipitation	kg/m^2
+2.0.1.49	Total water precipitation	kg/m^2
+2.0.1.50	Total snow precipitation	kg/m^2
+2.0.1.51	Total column water	kg/m^2
+2.0.1.52	Total precipitation rate	kg/(m^2*s)
+2.0.1.53	Total snowfall rate water equivalent	kg/(m^2*s)
+2.0.1.54	Large scale precipitation rate	kg/(m^2*s)
+2.0.1.55	Convective snowfall rate water equivalent	kg/(m^2*s)
+2.0.1.56	Large scale snowfall rate water equivalent	kg/(m^2*s)
+2.0.1.57	Total snowfall rate	m/s
+2.0.1.58	Convective snowfall rate	m/s
+2.0.1.59	Large scale snowfall rate	m/s
+2.0.1.60	Snow depth water equivalent	kg/m^2
+2.0.1.61	Snow density	kg/m^3
+2.0.1.62	Snow evaporation	kg/m^2
+2.0.1.64	Total column integrated water vapour	kg/m^2
+2.0.1.65	Rain precipitation rate	kg/(m^2*s)
+2.0.1.66	Snow precipitation rate	kg/(m^2*s)
+2.0.1.67	Freezing rain precipitation rate	kg/(m^2*s)
+2.0.1.68	Ice pellets precipitation rate	kg/(m^2*s)
+2.0.1.69	Total Column Integrate Cloud Water	kg/m^2
+2.0.1.70	Total Column Integrate Cloud Ice	kg/m^2
+2.0.1.71	Hail Mixing Ratio	kg/kg
+2.0.1.72	Total Column Integrate Hail	kg/m^2
+2.0.1.73	Hail Prepitation Rate	kg/(m^2*s)
+2.0.1.74	Total Column Integrate Graupel	kg/m^2
+2.0.1.75	Graupel (Snow Pellets) Prepitation Rate	kg/(m^2*s)
+2.0.1.76	Convective Rain Rate	kg/(m^2*s)
+2.0.1.77	Large Scale Rain Rate	kg/(m^2*s)
+2.0.1.78	Total Column Integrate Water (All components including precipitation)	kg/m^2
+2.0.1.79	Evaporation Rate	kg/(m^2*s)
+2.0.1.80	Total Condensate	kg/kg
+2.0.1.81	Total Column-Integrate Condensate	kg/m^2
+2.0.1.82	Cloud Ice Mixing Ratio	kg/kg
+2.0.1.83	Specific Cloud Liquid Water Content	kg/kg
+2.0.1.84	Specific Cloud Ice Water Content	kg/kg
+2.0.1.85	Specific Rain Water Content	kg/kg
+2.0.1.86	Specific Snow Water Content	kg/kg
+2.0.1.87	Stratiform Precipitation Rate	kg/(m^2*s)
+2.0.1.88	Categorical Convective Precipitation	0=No; 1=Yes; 2-191=Reserved; 192-254=Reserved; 255=missing
+2.0.1.90	Total Kinematic Moisture Flux	kg/kg(m/s)
+2.0.1.91	U-component (zonal) Kinematic Moisture Flux	kg/kg(m/s)
+2.0.1.92	V-component (meridional) Kinematic Moisture Flux	kg/kg(m/s)
+2.0.1.93	Relative Humidity With Respect to Water	%
+2.0.1.94	Relative Humidity With Respect to Ice	%
+2.0.1.95	Freezing or Frozen Precipitation Rate	kg/(m^2*s)
+2.0.1.96	Mass Density of Rain	kg/m^3
+2.0.1.97	Mass Density of Snow	kg/m^3
+2.0.1.98	Mass Density of Graupel	kg/m^3
+2.0.1.99	Mass Density of Hail	kg/m^3
+2.0.1.100	Specific Number Concentration of Rain	kg^-1
+2.0.1.101	Specific Number Concentration of Snow	kg^-1
+2.0.1.102	Specific Number Concentration of Graupel	kg^-1
+2.0.1.103	Specific Number Concentration of Hail	kg^-1
+2.0.1.104	Number Density of Rain	m^-3
+2.0.1.105	Number Density of Snow	m^-3
+2.0.1.106	Number Density of Graupel	m^-3
+2.0.1.107	Number Density of Hail	m^-3
+2.0.1.108	Specific Humidity Tendency due to Parameterizations	kg/kg(s)
+2.0.1.109	Mass Density of Liquid Water Coating on Hail Expressed as Mass of Liquid Water per Unit Volume of Air	kg/m^3
+2.0.1.110	Specific Mass of Liquid Water Coating on Hail Expressed as Mass of Liquid Water per Unit Mass of Moist Air	kg/kg
+2.0.1.111	Mass Mixing Ratio of Liquid Water Coating on Hail Expressed as Mass of Liquid Water per Unit Mass of Dry Air	kg/kg
+2.0.1.112	Mass Density of Liquid Water Coating on Graupel Expressed as Mass of Liquid Water per Unit Volume of Air	kg/m^3
+2.0.1.113	Specific Mass of Liquid Water Coating on Graupel Expressed as Mass of Liquid Water per Unit Mass of Moist Air	kg/kg
+2.0.1.114	Mass Mixing Ratio of Liquid Water Coating on Graupel Expressed as Mass of Liquid Water per Unit Mass of Dry Air	kg/kg
+2.0.1.115	Mass Density of Liquid Water Coating on Snow Expressed as Mass of Liquid Water per Unit Volume of Air	kg/m^3
+2.0.1.116	Specific Mass of Liquid Water Coating on Snow Expressed as Mass of Liquid Water per Unit Mass of Moist Air	kg/kg
+2.0.1.117	Mass Mixing Ratio of Liquid Water Coating on Snow Expressed as Mass of Liquid Water per Unit Mass of Dry Air	kg/kg
+2.0.1.118	Unbalanced Component of Specific Humidity	kg/kg
+2.0.1.119	Unbalanced Component of Specific Cloud Liquid Water content	kg/kg
+2.0.1.120	Unbalanced Component of Specific Cloud Ice Water content	kg/kg
+2.0.1.121	Fraction of Snow Cover	Proportion
+2.0.2.0	Wind direction (from which blowing)	deg true
+2.0.2.1	Wind speed	m/s
+2.0.2.2	u-component of wind	m/s
+2.0.2.3	v-component of wind	m/s
+2.0.2.4	Stream function	(m^2)/s
+2.0.2.5	Velocity potential	(m^2)/s
+2.0.2.6	Montgomery stream function	(m^2)/(s^2)
+2.0.2.7	Sigma coordinate vertical velocity	1/s
+2.0.2.8	Vertical velocity (pressure)	Pa/s
+2.0.2.9	Vertical velocity (geometric)	m/s
+2.0.2.10	Absolute vorticity	1/s
+2.0.2.11	Absolute divergence	1/s
+2.0.2.12	Relative vorticity	1/s
+2.0.2.13	Relative divergence	1/s
+2.0.2.14	Potential vorticity	K(m^2)/(kg s)
+2.0.2.15	Vertical u-component shear	1/s
+2.0.2.16	Vertical v-component shear	1/s
+2.0.2.17	Momentum flux; u component	N/(m^2)
+2.0.2.18	Momentum flux; v component	N/(m^2)
+2.0.2.19	Wind mixing energy	J
+2.0.2.20	Boundary layer dissipation	W/(m^2)
+2.0.2.21	Maximum wind speed	m/s
+2.0.2.22	Wind speed (gust)	m/s
+2.0.2.23	u-component of wind (gust)	m/s
+2.0.2.24	v-component of wind (gust)	m/s
+2.0.2.25	Vertical speed shear	1/s
+2.0.2.26	Horizontal momentum flux	N/(m^2)
+2.0.2.27	U-component storm motion	m/s
+2.0.2.28	V-component storm motion	m/s
+2.0.2.29	Drag coefficient
+2.0.2.30	Frictional velocity	m/s
+2.0.2.31	Turbulent Diffusion Coefficient for Momentum	(m^2)/s
+2.0.2.32	Eta Coordinate Vertical Velocity	1/s
+2.0.2.33	Wind Fetch	m
+2.0.2.34	Normal Wind Component	m/s
+2.0.2.35	Tangential Wind Component	m/s
+2.0.2.36	Amplitude Function for Rossby Wave Envelope for Meridional Wind	m/s
+2.0.2.37	Northward Turbulent Surface Stress	1/(m^2)
+2.0.2.38	Eastward Turbulent Surface Stress	1/(m^2)
+2.0.2.39	Eastward Wind Tendency Due to Parameterizations	m/(s^2)
+2.0.2.40	Northward Wind Tendency Due to Parameterizations	m/(s^2)
+2.0.2.41	U-Component of Geostrophic Wind	m/s
+2.0.2.42	V-Component of Geostrophic Wind	m/s
+2.0.2.43	Geostrophic Wind Direction	deg true
+2.0.2.44	Geostrophic Wind Speed	m/s
+2.0.2.45	Unbalanced Component of Divergence	1/s
+2.0.2.46	Vorticity Advection	1/(s^2)
+2.0.3.0	Pressure	Pa
+2.0.3.1	Pressure reduced to MSL	Pa
+2.0.3.2	Pressure tendency	Pa/s
+2.0.3.3	ICAO Standard Atmosphere Reference Height	m
+2.0.3.4	Geopotential	(m^2)/(s^2)
+2.0.3.5	Geopotential height	gpm
+2.0.3.6	Geometric height	m
+2.0.3.7	Standard deviation of height	m
+2.0.3.8	Pressure anomaly	Pa
+2.0.3.9	Geopotential height anomaly	gpm
+2.0.3.10	Density	kg/(m^3)
+2.0.3.11	Altimeter setting	Pa
+2.0.3.12	Thickness	m
+2.0.3.13	Pressure altitude	m
+2.0.3.14	Density altitude	m
+2.0.3.15	5-wave geopotential height	gpm
+2.0.3.16	Zonal flux of gravity wave stress	N/(m^2)
+2.0.3.17	Meridional flux of gravity wave stress	N/(m^2)
+2.0.3.18	Planetary boundary layer height	m
+2.0.3.19	5-wave geopotential height anomaly	gpm
+2.0.3.20	Standard deviation of sub-grid scale orography	m
+2.0.3.21	Angle of sub-gridscale orography	rad
+2.0.3.22	Slope of sub-gridscale orography	Numeric
+2.0.3.23	Gravity wave dissipation	W/m^2
+2.0.3.24	Anisotrophy of sub-gridscale orography	Numeric
+2.0.3.25	Natural Logarithm of Pressure in Pa	Numeric
+2.0.3.26	Exner Pressure	Numeric
+2.0.3.27	Updraught Mass Flux	kg/(m^2*s)
+2.0.3.28	Downdraught Mass Flux	kg/(m^2*s)
+2.0.3.29	Updraught Detrainment Rate	kg/(m^3*s)
+2.0.3.30	Downdraught Detrainment Rate	kg/(m^3*s)
+2.0.3.31	Unbalanced Component of Logarithm of Surface Pressure
+2.0.4.0	Net short-wave radiation flux (surface)	W/(m^2)
+2.0.4.1	Net short-wave radiation flux (top of atmosphere)	W/(m^2)
+2.0.4.2	Short wave radiation flux	W/(m^2)
+2.0.4.3	Global radiation flux	W/(m^2)
+2.0.4.4	Brightness temperature	K
+2.0.4.5	Radiance (with respect to wave number)	W/(m sr)
+2.0.4.6	Radiance (with respect to wave length)	W/(m^3 sr)
+2.0.4.7	Downward short-wave radiation flux	W/(m^2)
+2.0.4.8	Upward short-wave radiation flux	W/(m^2)
+2.0.4.9	Net short wave radiation flux	W/(m^2)
+2.0.4.10	Photosynthetically active radiation	W/(m^2)
+2.0.4.11	Net short-wave radiation flux; clear sky	W/(m^2)
+2.0.4.12	Downward UV radiation	W/(m^2)
+2.0.4.13	Direct Short Wave Radiation Flux	W/(m^2)
+2.0.4.14	Diffuse Short Wave Radiation Flux	W/(m^2)
+2.0.4.50	UV index (under clear sky)	Numeric
+2.0.4.51	UV index	W/(m^2)
+2.0.4.52	Downward Short-Wave Radiation Flux, Clear Sky	W/(m^2)
+2.0.4.53	Upward Short-Wave Radiation Flux, Clear Sky	W/(m^2)
+2.0.5.0	Net long wave radiation flux (surface)	W/(m^2)
+2.0.5.1	Net long wave radiation flux (top of atmosphere)	W/(m^2)
+2.0.5.2	Long wave radiation flux	W/(m^2)
+2.0.5.3	Downward long-wave radiation flux	W/(m^2)
+2.0.5.4	Upward long-wave radiation flux	W/(m^2)
+2.0.5.5	Net long wave radiation flux	W/(m^2)
+2.0.5.6	Net long-wave radiation flux; clear sky	W/(m^2)
+2.0.5.7	Brightness Temperature	K
+2.0.5.8	Downward Long-Wave Radiation Flux, Clear Sky	W/(m^2)
+2.0.6.0	Cloud Ice	kg/(m^2)
+2.0.6.1	Total cloud cover	%
+2.0.6.2	Convective cloud cover	%
+2.0.6.3	Low cloud cover	%
+2.0.6.4	Medium cloud cover	%
+2.0.6.5	High cloud cover	%
+2.0.6.6	Cloud water	kg/(m^2)
+2.0.6.7	Cloud amount	%
+2.0.6.8	Cloud type	0=clear; 1=Cumulonimbus; 2=Stratus; 3=Stratocumulus; 4=Cumulus; 5=Altostratus; 6=Nimbostratus; 7=Altocumulus; 8=Cirrostratus; 9=Cirrocumulus; 10=Cirrus; 11=Cumulonimbus (fog); 12=Stratus (fog); 13=Stratocumulus (fog); 14=Cumulus (fog); 15=Altostratus (fog); 16=Nimbostratus (fog); 17=Altocumulus (fog); 18=Cirrostratus (fog); 19=Cirrocumulus (fog); 20=Cirrus (fog); 191=unknown; 255=missing
+2.0.6.9	Thunderstorm maximum tops	m
+2.0.6.10	Thunderstorm coverage	0=none; 1=isolated (1%-2%); 2=few (3%-15%); 3=scattered (16%-45%); 4=numerous (> 45%); 255=missing
+2.0.6.11	Cloud base	m
+2.0.6.12	Cloud top	m
+2.0.6.13	Ceiling	m
+2.0.6.14	Non-convective cloud cover	%
+2.0.6.15	Cloud work function	J/kg
+2.0.6.16	Convective cloud efficiency
+2.0.6.17	Total condensate	kg/kg
+2.0.6.18	Total column-integrated cloud water	kg/(m^2)
+2.0.6.19	Total column-integrated cloud ice	kg/(m^2)
+2.0.6.20	Total column-integrated condensate	kg/(m^2)
+2.0.6.21	Ice fraction of total condensate
+2.0.6.22	Cloud cover	%
+2.0.6.23	Cloud ice mixing ratio	kg/kg
+2.0.6.24	Sunshine	Numeric
+2.0.6.25	Horizontal extent of cumulonimbus (CB)	%
+2.0.6.26	Height of Convective Cloud Base	m
+2.0.6.27	Height of Convective Cloud Top	m
+2.0.6.28	Number Concentration of Cloud Droplets	1/kg
+2.0.6.29	Number Concentration of Cloud Ice	1/kg
+2.0.6.30	Number Density of Cloud Droplets	1/(m^3)
+2.0.6.31	Number Density of Cloud Ice	1/(m^3)
+2.0.6.32	Fraction of Cloud Cover	Numeric
+2.0.6.33	SunShine Duration	s
+2.0.6.34	Surface Long Wave Effective Total Cloudiness	Numeric
+2.0.6.35	Surface Short Wave Effective Total Cloudiness	Numeric
+2.0.6.36	Fraction of Stratiform Precipitation Cover	Proportion
+2.0.6.37	Fraction of Convective Precipitation Cover	Proportion
+2.0.6.38	Mass Density of Cloud Droplets	kg/(m^3)
+2.0.6.39	Mass Density of Cloud Ice	kg/(m^3)
+2.0.6.40	Mass Density of Convective Cloud Water Droplets	kg/(m^3)
+2.0.6.47	Volume Fraction of Cloud Water Droplets	Numeric
+2.0.6.48	Volume Fraction of Cloud Ice Particles	Numeric
+2.0.6.49	Volume Fraction of Cloud (Ice and/or Water)	Numeric
+2.0.7.0	Parcel lifted index (to 500 hPa)	K
+2.0.7.1	Best lifted index (to 500 hPa)	K
+2.0.7.2	K index	K
+2.0.7.3	KO index	K
+2.0.7.4	Total totals index	K
+2.0.7.5	Sweat index	numeric
+2.0.7.6	Convective available potential energy	J/kg
+2.0.7.7	Convective inhibition	J/kg
+2.0.7.8	Storm relative helicity	J/kg
+2.0.7.9	Energy helicity index	numeric
+2.0.7.10	Surface lifted index	K
+2.0.7.11	Best (4-layer) lifted index	K
+2.0.7.12	Richardson number
+2.0.7.13	Showalter Index	K
+2.0.7.15	Updraft Helicity	m^2/s^2
+2.0.7.16	Bulk Richardson Number
+2.0.7.17	Gradient Richardson Number
+2.0.7.18	Flux Richardson Number
+2.0.7.19	Convective Available Potential Energy Shear	m^2/s^2
+2.0.13.0	Aerosol type	0=Aerosol not present; 1=Aerosol present; 255=missing
+2.0.14.0	Total ozone	Dobson
+2.0.14.1	Ozone mixing ratio	kg/kg
+2.0.14.2	Total column integrated ozone	Dobson
+2.0.15.0	Base spectrum width	m/s
+2.0.15.1	Base reflectivity	dB
+2.0.15.2	Base radial velocity	m/s
+2.0.15.3	Vertically-integrated liquid	kg/m
+2.0.15.4	Layer maximum base reflectivity	dB
+2.0.15.5	Precipitation	kg/(m^2)
+2.0.15.6	Radar spectra (1)
+2.0.15.7	Radar spectra (2)
+2.0.15.8	Radar spectra (3)
+2.0.15.9	Reflectivity of Cloud Droplets	dB
+2.0.15.10	Reflectivity of Cloud Ice	dB
+2.0.15.11	Reflectivity of Snow	dB
+2.0.15.12	Reflectivity of Rain	dB
+2.0.15.13	Reflectivity of Graupel	dB
+2.0.15.14	Reflectivity of Hail	dB
+2.0.15.15	Hybrid Scan Reflectivity	dB
+2.0.15.16	Hybrid Scan Reflectivity Height	m
+2.0.16.0	Equivalent radar reflectivity for rain	mm^6/m^3
+2.0.16.1	Equivalent radar reflectivity for snow	mm^6/m^3
+2.0.16.2	Equivalent radar reflectivity for parameterized convection	mm^6/m^3
+2.0.16.3	Echo Top	m
+2.0.16.4	Reflectivity	dB
+2.0.16.5	Composity reflectivity	dB
+2.0.17.0	Lightning Strike Density	m^2/s
+2.0.17.1	Lightning Potential Index (LPI) (see Note)	J/kg
+2.0.18.0	Air concentration of Caesium 137	Bq/(m^3)
+2.0.18.1	Air concentration of Iodine 131	Bq/(m^3)
+2.0.18.2	Air concentration of radioactive pollutant	Bq/(m^3)
+2.0.18.3	Ground deposition of Caesium 137	Bq/(m^2)
+2.0.18.4	Ground deposition of Iodine 131	Bq/(m^2)
+2.0.18.5	Ground deposition of radioactive pollutant	Bq/(m^2)
+2.0.18.6	Time-integrated air concentration of caesium pollutant	(Bq s)/(m^3)
+2.0.18.7	Time-integrated air concentration of iodine pollutant	(Bq s)/(m^3)
+2.0.18.8	Time-integrated air concentration of radioactive pollutant	(Bq s)/(m^3)
+2.0.18.10	Air Concentration	Bq/(m^3)
+2.0.18.11	Wet Deposition	Bq/(m^2)
+2.0.18.12	Dry Deposition	Bq/(m^2)
+2.0.18.13	Total Deposition (Wet + Dry)	Bq/(m^2)
+2.0.18.14	Specific Activity Concentration	Bq/kg
+2.0.18.15	Maximum of Air Concentration in Layer	Bq/(m^3)
+2.0.18.16	Height of Maximum of Air Concentration	m
+2.0.18.17	Column-Integrated Air Concentration	Bq/(m^2)
+2.0.18.18	Column-Averaged Air Concentration in Layer	Bq/(m^3)
+2.0.19.0	Visibility	m
+2.0.19.1	Albedo	%
+2.0.19.2	Thunderstorm probability	%
+2.0.19.3	Mixed layer depth	m
+2.0.19.4	Volcanic ash	0=not present; 1=present; 255=missing
+2.0.19.5	Icing top	m
+2.0.19.6	Icing base	m
+2.0.19.7	Icing	0=None; 1=Light; 2=Moderate; 3=Severe; 255=missing
+2.0.19.8	Turbulance top	m
+2.0.19.9	Turbulence base	m
+2.0.19.10	Turbulance	0=None(smooth); 1=Light; 2=Moderate; 3=Severe; 4=Extreme; 255=missing
+2.0.19.11	Turbulent kinetic energy	J/kg
+2.0.19.12	Planetary boundary layer regime	0=Reserved; 1=Stable; 2=Mechanically driven turbulence; 3=Forced convection; 4=Free convection; 255=missing
+2.0.19.13	Contrail intensity	0=Contrail not present; 1=Contrail present; 255=missing
+2.0.19.14	Contrail engine type	0=Low bypass; 1=High bypass; 2=Non bypass; 255=missing
+2.0.19.15	Contrail top	m
+2.0.19.16	Contrail base	m
+2.0.19.17	Maximum snow albedo	%
+2.0.19.18	Snow free albedo	%
+2.0.19.19	Snow albedo	%
+2.0.19.20	Icing	%
+2.0.19.21	In-Cloud Turbulence	%
+2.0.19.22	Clear Air Turbulence	%
+2.0.19.23	Supercooled Large Droplet Probability	%
+2.0.19.24	Convective Turbulent Kinetic Energy	J/kg
+2.0.19.25	Weather Interpretation ww (WMO)
+2.0.19.26	Convective Outlook	0=No Risk Area; 1=Reserved; 2=General Thunderstorm Risk Area; 3=Reserved; 4=Slight Risk Area; 5=Reserved; 6=Moderate Risk Area;  7=Reserved; 8=High Risk Area; 9-10=Reserved; 11=Dry Thunderstorm (Dry Lightning) Risk Area; 12-13=Reserved; 14=Critical Risk Area; 15-17=Reserved18=Extremely Critical Risk Area; 255=missing
+2.0.19.27	Icing Scenario	0=None; 1=General, 2=Convective 3=Stratiform; 4=Freezing; 5-191=Reserved; 255=missing
+2.0.19.28	Mountain Wave Turbulence (Eddy Dissipation Rate)	m^(2/3)/s
+2.0.19.29	Clear Air Turbulence (CAT) (Eddy Dissipation Rate)	m^(2/3)/s
+2.0.19.30	Eddy Dissipation Parameter	m^(2/3)/s
+2.0.19.31	Maximum of Eddy Dissipation Parameter in Layer	m^(2/3)/s
+2.0.19.32	Highest Freezing Level	m
+2.0.19.33	Visibility Through Liquid Fog	m
+2.0.19.34	Visibility Through Ice Fog	m
+2.0.19.35	Visibility Through Blowing Snow	m
+2.0.20.0	Mass Density (Concentration)	kg/(m^3)
+2.0.20.1	Column-Integrated Mass Density	kg/(m^2)
+2.0.20.2	Mass Mixing Ratio (Mass Fraction in Air)	kg/kg
+2.0.20.3	Atmosphere Emission Mass Flux	kg/(m^2*s)
+2.0.20.4	Atmosphere Net Production Mass Flux	kg/(m^2*s)
+2.0.20.5	Atmosphere Net Production and Emission Mass Flux	kg/(m^2*s)
+2.0.20.6	Surface Dry Deposition Mass Flux	kg/(m^2*s)
+2.0.20.7	Surface Wet Deposition Mass Flux	kg/(m^2*s)
+2.0.20.8	Atmosphere Re-Emission Mass Flux	kg/(m^2*s)
+2.0.20.9	Wet Deposition by Large-Scale Precipitation Mass Flux	kg/(m^2*s)
+2.0.20.10	Wet Deposition by Convective Precipitation Mass Flux	kg/(m^2*s)
+2.0.20.11	Sedimentation Mass Flux	kg/(m^2*s)
+2.0.20.12	Dry Deposition Mass Flux	kg/(m^2*s)
+2.0.20.13	Transfer From Hydrophobic to Hydrophilic	kg(kg*s)
+2.0.20.14	Transfer From SO2 (Sulphur Dioxide) to SO4 (Sulphate)	kg(kg*s)
+2.0.20.15	Dry deposition velocity	m/s
+2.0.20.16	Mass mixing ratio with respect to dry air	kg/kg
+2.0.20.17	Mass mixing ratio with respect to wet air	kg/kg
+2.0.20.50	Amount in Atmosphere	mol
+2.0.20.51	Concentration in Air	mol/(m^3)
+2.0.20.52	Volume Mixing Ratio (Fraction in Air)	mol/mol
+2.0.20.53	Chemical Gross Production Rate of Concentration	mol/(m^3*s)
+2.0.20.54	Chemical Gross Destruction Rate of Concentration	mol/(m^3*s)
+2.0.20.55	Surface Flux	mol/(m^2*s)
+2.0.20.56	Changes of Amount in Atmosphere	mol/s
+2.0.20.57	Total Yearly Average Burden of the Atmosphere	mol
+2.0.20.58	Total Yearly Average Atmospheric Loss	mol/s
+2.0.20.59	Aerosol Number Concentration	1/(m^3)
+2.0.20.60	Aerosol Specific Number Concentration	1/kg
+2.0.20.61	Maximum of Mass Density	kg(/m^3)
+2.0.20.62	Height of Mass Density	m
+2.0.20.63	Column-Averaged Mass Density in Layer	kg/(m^3)
+2.0.20.64	Mole fraction with respect to dry air	mol/mol
+2.0.20.65	Mole fraction with respect to dry air	mol/mol
+2.0.20.66	Column-integrated in-cloud scavenging rate by precipitation	kg/(m^2 s)
+2.0.20.67	Column-integrated below-cloud scavenging rate by precipitation	kg/(m^2 s)
+2.0.20.68	Column-integrated release rate from evaporating precipitation	kg/(m^2 s)
+2.0.20.69	Column-integrated in-cloud scavenging rate by large-scale precipitation	kg/(m^2 s)
+2.0.20.70	Column-integrated below-cloud scavenging rate by large-scale precipitation	kg/(m^2 s)
+2.0.20.71	Column-integrated release rate from evaporating large-scale precipitation	kg/(m^2 s)-
+2.0.20.72	Column-integrated in-cloud scavenging rate by convective precipitation	kg/(m^2 s)
+2.0.20.73	Column-integrated below-cloud scavenging rate by convective precipitation	kg/(m^2 s)
+2.0.20.74	Column-integrated release rate from evaporating convective precipitation	kg/(m^2 s)
+2.0.20.75	Wildfire flux	kg/(m^2 s)
+2.0.20.100	Surface Area Density (Aerosol)	1/m
+2.0.20.101	Vertical Visual Range	m
+2.0.20.102	Atmosphere Optical Thickness	Numeric
+2.0.20.103	Single Scattering Albedo	Numeric
+2.0.20.104	Asymmetry Factor	Numeric
+2.0.20.105	Aerosol Extinction Coefficient	1/m
+2.0.20.106	Aerosol Absorption Coefficient	1/m
+2.0.20.107	Aerosol Lidar Backscatter from Satellite	1/(m*sr)
+2.0.20.108	Aerosol Lidar Backscatter from the Ground	1/(m*sr)
+2.0.20.109	Aerosol Lidar Extinction from Satellite	1/m
+2.0.20.110	Aerosol Lidar Extinction from the Ground	1/m
+2.0.20.111	Angstrom Exponent	Numeric
+2.0.20.112	Scattering Aerosol Optical Thickness	Numeric
+2.0.190.0	Arbitrary text string	CCITTIA5
+2.0.191.0	Seconds prior to initial reference time (defined in Section 1)	s
+2.0.191.1	Geographical Latitude	deg N
+2.0.191.2	Geographical Longitude	deg E
+2.0.191.3	Days Since Last Observation	d
+2.0.253.0	Arbitrary text string	CCITTIA5
+2.1.0.0	Flash flood guidance	kg/(m^2)
+2.1.0.1	Flash flood runoff	kg/(m^2)
+2.1.0.2	Remotely sensed snow cover	50=no-snow/no-cloud; 100=Clouds; 250=Snow; 255=missing
+2.1.0.3	Elevation of snow covered terrain	0-90=elevation in increments of 100m; 254=clouds; 255=missing
+2.1.0.4	Snow water equivalent percent of normal	%
+2.1.0.5	Baseflow-groundwater runoff	kg/(m^2)
+2.1.0.6	Storm surface runoff	kg/(m^2)
+2.1.1.0	Conditional percent precipitation amount fractile for an overall period	kg/(m^2)
+2.1.1.1	Percent precipitation in a sub-period of an overall period	%
+2.1.1.2	Probability of 0.01 inch of precipitation	%
+2.2.0.0	Land cover (1=land; 2=sea)	Proportion
+2.2.0.1	Surface roughness	m
+2.2.0.2	Soil temperature	K
+2.2.0.3	Soil moisture content	kg/(m^2)
+2.2.0.4	Vegetation	%
+2.2.0.5	Water runoff	kg/(m^2)
+2.2.0.6	Evapotranspiration	1/(kg^2 s)
+2.2.0.7	Model terrain height	m
+2.2.0.8	Land use	1=Urban land; 2=agriculture; 3=Range Land; 4=Deciduous forest; 5=Coniferous forest; 6=Forest/wetland; 7=Water; 8=Wetlands; 9=Desert; 10=Tundra; 11=Ice; 12=Tropical forest; 13=Savannah
+2.2.0.9	Volumetric soil moisture content	Proportion
+2.2.0.10	Ground heat flux	W/(m^2)
+2.2.0.11	Moisture availability	%
+2.2.0.12	Exchange coefficient	(kg/(m^3))(m/s)
+2.2.0.13	Plant canopy surface water	kg/(m^2)
+2.2.0.14	Blackadar's mixing length scale	m
+2.2.0.15	Canopy conductance	m/s
+2.2.0.16	Minimal stomatal resistance	s/m
+2.2.0.17	Wilting point	Proportion
+2.2.0.18	Solar parameter in canopy conductance	Proportion
+2.2.0.19	Temperature parameter in canopy conductance	Proportion
+2.2.0.20	Soil moisture parameter in canopy conductance	Proportion
+2.2.0.21	Humidity parameter in canopy conductance	Proportion
+2.2.0.22	Soil moisture	kg/m^3
+2.2.0.23	Column-integrated soil water	kg/m^2
+2.2.0.24	Heat flux	W/m^2
+2.2.0.25	Volumetric soil moisture	m^3/m^3
+2.2.0.26	Wilting point	kg/m^3
+2.2.0.27	Volumetric wilting moisture	m^3/m^3
+2.2.0.28	Leaf Area Index	Numeric
+2.2.0.29	Evergreen Forest Cover	Proportion
+2.2.0.30	Deciduous Forest Cover	Proportion
+2.2.0.31	Normalized Differential Vegetation Index (NDVI)	Numeric
+2.2.0.32	Root Depth of Vegetation	m
+2.2.0.33	Water Runoff and Drainage	kg/(m^2)
+2.2.0.34	Surface Water Runoff	kg/(m^2)
+2.2.0.35	Tile Class	0=Reserved; 1=Evergreen broadleaved forest; 2=Deciduous broadleaved closed forest; 3=Deciduous broadleaved open forest; 4=Evergreen needle-leaf forest; 5=Deciduous needle-leaf forest; 6=Mixed leaf trees; 7=Fresh water flooded trees; 8=Saline water flooded trees; 9=Mosaic tree/natural vegetation; 10=Burnt tree cover; 11=Evergreen shurbs closed-open;  12=Deciduous shurbs closed-open; 13=Herbaceous vegetation closed-open; 14=Sparse herbaceous or grass; 15=Flooded shurbs or herbaceous; 16=Cultivated and managed areas; 17=Mosaic crop/tree/natural vegetation; 18=Mosaic crop/shrub/grass; 19=Bare areas; 20=Water; 21=Snow and ice; 22=Artificial surface; 23=Ocean; 24=Irrigated croplands; 25=Rain fed croplands; 26=Mosaic cropland (50-70%)-vegetation (20-50%); 27=Mosaic vegetation (50-70%)-cropland (20-50%); 28=Closed broadleaved evergreen forest; 29=Closed needle-leaved evergreen forest; 30=Open needle-leaved deciduous forest; 31=Mixed broadleaved and needle-leave forest; 32=Mosaic shrubland (50-70%)-grassland (20-50%); 33=Mosaic grassland (50-70%)-shrubland (20-50%); 34=Closed to open shrubland; 35=Sparse vegetation; 36=Closed to open forest regularly flooded; 37=Closed forest or shrubland permanently flooded; 38=Closed to open grassland regularly flooded; 39=Undefined;
+2.2.0.36	Tile Fraction	Proportion
+2.2.0.37	Tile Percentage	%
+2.2.0.38	Soil Volumetric Ice Content (Water Equivalent)	m^3/m^3
+2.2.3.0	Soil type	1=Sand; 2=Loamy sand; 3=Sandy loam; 4=Silt loam; 5=Organic (redefined); 6=Sandy clay loam; 7=Silt clay loam; 8=Clay loam; 9=Sandy clay; 10=Silty clay; 11=Clay
+2.2.3.1	Upper layer soil temperature	K
+2.2.3.2	Upper layer soil moisture	kg/(m^3)
+2.2.3.3	Lower layer soil moisture	kg/(m^3)
+2.2.3.4	Bottom layer soil temperature	K
+2.2.3.5	Liquid volumetric soil moisture (non-frozen)	Proportion
+2.2.3.6	Number of soil layers in root zone	Numeric
+2.2.3.7	Transpiration stress-onset (soil moisture)	Proportion
+2.2.3.8	Direct evaporation cease (soil moisture)	Proportion
+2.2.3.9	Soil porosity	Proportion
+2.2.3.10	Liquid volumetric soil moisture (non-frozen)	m^3/m^3
+2.2.3.11	Volumetric transpiration stress-onset (soil moisture)	m^3/m^3
+2.2.3.12	Transpiration stress-onset (soil moisture)	kg/m^3
+2.2.3.13	Volumetric direct evaporation cease (soil moisture)	m^3/m^3
+2.2.3.14	Direct evaporation cease (soil moisture)	kg/m^3
+2.2.3.15	Soil porosity	m^3/m^3
+2.2.3.16	Volumetric saturation of soil moisture	m^3/m^3
+2.2.3.17	Saturation of soil moisture	kg/m^3
+2.2.3.18	Soil Temperature	K
+2.2.3.19	Soil Moisture	kg/(m^3)
+2.2.3.20	Column-Integrated Soil Moisture	kg/(m^2)
+2.2.3.21	Soil Ice	kg/(m^3)
+2.2.3.22	Column-Integrated Soil Ice	kg/(m^2)
+2.2.3.23	Liquid Water in Snow Pack	kg/(m^2)
+2.2.3.24	Frost Index	kg/day
+2.2.3.25	Snow Depth at Elevation Bands	kg/(m^2)
+2.2.3.26	Soil Heat Flux	W/(m^2)
+2.2.3.27	Soil Depth	m
+2.3.0.0	Scaled radiance	Numeric
+2.3.0.1	Scaled albedo	Numeric
+2.3.0.2	Scaled brightness temperature	Numeric
+2.3.0.3	Scaled precipitable water	Numeric
+2.3.0.4	Scaled lifted index	Numeric
+2.3.0.5	Scaled cloud top pressure	Numeric
+2.3.0.6	Scaled skin temperature	Numeric
+2.3.0.7	Cloud mask	0=clear over water; 1=clear over land; 2=cloud
+2.3.0.8	Pixel scene type	0=No scene; 1=needle; 2=broad-leafed; 3=Deciduous needle; 4=Deciduous broad-leafed; 5=Deciduous mixed; 6=Closed shrub; 7=Open shrub; 8=Woody savannah; 9=Savannah; 10=Grassland; 11=wetland; 12=Cropland; 13=Urban; 14=crops; 15=snow; 16=Desert; 17=Water; 18=Tundra; 97=Snow on land; 98=Snow on water; 99=Sun-glint; 100=General cloud; 101=fog Stratus; 102=Stratocumulus; 103=Low cloud; 104=Nimbotratus; 105=Altostratus; 106=Medium cloud; 107=Cumulus; 108=Cirrus; 109=High cloud; 110=Unknown cloud
+2.3.0.9	Fire detection indicator	0=No fire detected; 1=Possible fire detected; 2=Probable fire detected
+2.3.1.0	Estimated precipitation	kg/(m^2)
+2.3.1.1	Instantaneous rain rate	kg/(m^2*s)
+2.3.1.2	Cloud top height	kg/(m^2*s)
+2.3.1.3	Cloud top height quality indicator	0=Nominal cloud top height quality; 1=Fog in segment; 2=Poor quality height estimation; 3=Fog in segment and poor quality height estimation
+2.3.1.4	Estimated u component of wind	m/s
+2.3.1.5	Estimated v component of wind	m/s
+2.3.1.6	Number of pixels used	Numeric
+2.3.1.7	Solar zenith angle	Degree
+2.3.1.8	Relative azimuth angle	Degree
+2.3.1.9	Reflectance in 0.6 micron channel	%
+2.3.1.10	Reflectance in 0.8 micron channel	%
+2.3.1.11	Reflectance in 1.6 micron channel	%
+2.3.1.12	Reflectance in 3.9 micron channel	%
+2.3.1.13	Atmospheric divergence	1/s
+2.3.1.14	Cloudy Brightness Temperature	K
+2.3.1.15	Clear Sky Brightness Temperature	K
+2.3.1.16	Cloudy Radiance (with respect to wave number)	W/(m*sr)
+2.3.1.17	Clear Sky Radiance (with respect to wave number)	W/(m*sr)
+2.3.1.19	Wind Speed	m/s
+2.3.1.20	Aerosol Optical Thickness at 0.635 µm
+2.3.1.21	Aerosol Optical Thickness at 0.810 µm
+2.3.1.22	Aerosol Optical Thickness at 1.640 µm
+2.3.1.23	Angstrom Coefficient
+2.3.1.27	Bidirectional Reflecance Factor	Numeric
+2.3.1.28	Brightness Temperature	K
+2.3.1.29	Scaled Radiance	Numeric
+2.10.0.0	Wave spectra (1)
+2.10.0.1	Wave spectra (2)
+2.10.0.2	Wave spectra (3)
+2.10.0.3	Significant height of combined wind waves and swell	m
+2.10.0.4	Direction of wind waves	Degree true
+2.10.0.5	Significant height of wind waves	m
+2.10.0.6	Mean period of wind waves	s
+2.10.0.7	Direction of swell waves	Degree true
+2.10.0.8	Significant height of swell waves	m
+2.10.0.9	Mean period of swell waves	s
+2.10.0.10	Primary wave direction	Degree true
+2.10.0.11	Primary wave mean period	s
+2.10.0.12	Secondary wave direction	Degree true
+2.10.0.13	Secondary wave mean period	s
+2.10.0.14	Direction of Combined Wind Waves and Swell	Degree true
+2.10.0.15	Mean Period of Combined Wind Waves and Swell	s
+2.10.0.16	Coefficient of Drag With Waves
+2.10.0.17	Friction Velocity	m/s
+2.10.0.18	Wave Stress	N/(m^2)
+2.10.0.19	Normalised Waves Stress
+2.10.0.20	Mean Square Slope of Waves
+2.10.0.21	U-component Surface Stokes Drift	m/s
+2.10.0.22	V-component Surface Stokes Drift	m/s
+2.10.0.23	Period of Maximum Individual Wave Height	s
+2.10.0.24	Maximum Individual Wave Height	m
+2.10.0.25	Inverse Mean Wave Frequency	s
+2.10.0.26	Inverse Mean Frequency of The Wind Waves	s
+2.10.0.27	Inverse Mean Frequency of The Total Swell	s
+2.10.0.28	Mean Zero-Crossing Wave Period	s
+2.10.0.29	Mean Zero-Crossing Period of The Wind Waves	s
+2.10.0.30	Mean Zero-Crossing Period of The Total Swell	s
+2.10.0.31	Wave Directional Width
+2.10.0.32	Directional Width of The Wind Waves
+2.10.0.33	Directional Width of The Total Swell
+2.10.0.34	Peak Wave Period	s
+2.10.0.35	Peak Period of The Wind Waves	s
+2.10.0.36	Peak Period of The Total Swell	s
+2.10.0.37	Altimeter Wave Height	m
+2.10.0.38	Altimeter Corrected Wave Height	m
+2.10.0.39	Altimeter Range Relative Correction
+2.10.0.40	10 Metre Neutral Wind Speed Over Waves	m/s
+2.10.0.41	10 Metre Wind Direction Over Waves	Degree true
+2.10.0.42	Wave Energy Spectrum	s/((m^2)*rad)
+2.10.0.43	Kurtosis of The Sea Surface Elevation Due to Waves
+2.10.0.44	Benjamin-Feir Index
+2.10.0.45	Spectral Peakedness Factor	1/s
+2.10.1.0	Current direction	Degree true
+2.10.1.1	Current speed	m/s
+2.10.1.2	u-component of current	m/s
+2.10.1.3	v-component of current	m/s
+2.10.1.4	Rip Current Occurrence Probability	%
+2.10.2.0	Ice cover	Proportion
+2.10.2.1	Ice thinkness	m
+2.10.2.2	Direction of ice drift	Degree true
+2.10.2.3	Speed of ice drift	m/s
+2.10.2.4	u-component of ice drift	m/s
+2.10.2.5	v-component of ice drift	m/s
+2.10.2.6	Ice growth rate	m/s
+2.10.2.7	Ice divergence	1/s
+2.10.2.8	Ice temperature	K
+2.10.2.9	Module of Ice Internal Pressure	Pa*m
+2.10.2.10	Zonal Vector Component of Vertically Integrated Ice Internal Pressure	Pa*m
+2.10.2.11	Meridional Vector Component of Vertically Integrated Ice Internal Pressure	Pa*m
+2.10.2.12	Compressive Ice Strength	N/m
+2.10.3.0	Water temperature	K
+2.10.3.1	Deviation of sea level from mean	m
+2.10.3.2	Heat Exchange Coefficient
+2.10.4.0	Main thermocline depth	m
+2.10.4.1	Main thermocline anomaly	m
+2.10.4.2	Transient thermocline depth	m
+2.10.4.3	Salinity	kg/kg
+2.10.4.4	Ocean Vertical Heat Diffusivity	m^2/s
+2.10.4.5	Ocean Vertical Salt Diffusivity	m^2/s
+2.10.4.6	Ocean Vertical Momentum Diffusivity	m^2/s
+2.10.4.7	Bathymetry	m
+2.10.4.11	Shape Factor With Respect To Salinity Profile
+2.10.4.12	Shape Factor With Respect To Temperature Profile In Thermocline
+2.10.4.13	Attenuation Coefficient Of Water With Respect to Solar Radiation	1/m
+2.10.4.14	Water Depth	m
+2.10.4.15	Water Temperature	K
+2.10.191.0	Seconds prior to initial reference time (defined in Section 1)	s
+2.10.191.1	Meridonal Overturning Stream Function	m^3/s
+2.10.191.3	Days Since Last Observation	d
