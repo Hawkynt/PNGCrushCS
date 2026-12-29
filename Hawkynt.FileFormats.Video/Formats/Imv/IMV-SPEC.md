@@ -60,11 +60,79 @@ explicitly describes writing as read-only, and no interoperable writer is establ
 - https://github.com/vs-sr-dev/vis-sherlockholmes-doc/blob/master/docs/04-imv-format.md
 - https://github.com/vs-sr-dev/vis-sherlockholmes-doc/blob/master/docs/06-imv-sound.md
   (independent measurements on 157 files, factual fields only; no code reused).
-- https://nihav.org/game_tool.html (GPL-3.0 oracle, archive retrieval failed).
+- [NihAV Game Tool 0.6.0](https://nihav.org/game_tool.html) (GPL-3.0, behavior only).
 - https://samples.ffmpeg.org/game-formats/sherlockholmes/readme.txt describes
   SCENES.MC as a multi-scene DOS file, not a standalone IMV clip.
 
-No real IMV bytes or oracle output have been checked here. Synthetic tests
-exercise only the documented container layout. Full picture decoding, comparison
-of PCM and frames with NihAV, alternate audio layouts, fixture writing and
-viewer playback/conversion remain unverified or unimplemented.
+## Verified IMV authoring profile
+
+For linked segments, set the first type-2 header's link to a positive
+absolute 2,048-byte sector number. The final type-2 header has link zero.
+A block with a positive length includes its ten-byte common header. Set
+its backlink to the full length of the preceding block in that segment.
+For a type-4, type-8 or type-0x20 picture at the end of a linked segment,
+author a zero as the length and keep the rest of the block. The following
+sector determines the block's extent. Pad after the last complete picture
+syntax to reach the sector. A zero word at the end of the final segment
+is a terminator. The current reader stops at a zero length, so this
+last-picture convention needs reader support for a complete round trip.
+
+After the type at byte 8 of a picture record, put a 32-bit picture
+ordinal at byte 10 and a 16-bit audio boundary at byte 14. For the
+verified 22,050 Hz and 15 fps profile, set this boundary to 1,488.
+The next 1,470 bytes are unsigned 8-bit mono PCM. Follow them with two
+opaque bytes, zero in this profile. The picture payload then starts at
+byte 1,488. A value of zero at offset 14 omits both audio and the two
+following bytes in NihAV. The end-of-link size convention and clear
+separation at 1,488 are required even when an existing demuxer retains
+the two opaque bytes with the video payload.
+
+Use these picture payloads with the known stream dimensions.
+
+| Type | Payload |
+| --- | --- |
+| `0x08` | `width × height` palette indices in row order |
+| `0x20` | 16-bit `width × height + 2`, all indices in row order, then 16-bit first palette index, 16-bit entry count and that many RGB triples |
+| `0x04` | Eight-pixel groups. The mask's high bit selects the first pixel. Write one index for each set bit, including zero as a valid replacement. To skip whole groups write `05 02` and a little-endian 16-bit group count. |
+
+For fresh deltas with an update mask of `05`, include one unchanged
+position in the mask and repeat its prior index. This avoids the reserved
+escape byte without altering the picture. Intra type `0x08` retains the active
+palette. Type `0x40` is a standalone palette update starting at index
+0. Its first four payload bytes are opaque. Interpret the following
+bytes as up to 256 RGB triples. The verified profile uses six-bit VGA
+components, expanded as `(value << 2) | (value >> 4)`. Preserve the
+original palette values in the writer.
+
+### Independent verification
+
+Use 16 × 2 pixels, 15 fps, 22,050 Hz and three pictures. The first
+segment links to sector 1. Its type-1 block declares three pictures and
+zeros in the unused fields. Add type `0x40` with four zero bytes and
+32 entries `(i, 2*i, 63-i)` for `i = 0..31`. End the first segment with
+an implicit-length type-8 picture whose indices are 0 through 31 and
+whose ordinal is 0. Pad with zeros to byte 2,048.
+
+The second type-2 header uses link zero. Its type-0x20 picture has
+ordinal 1, indices 31 through 0 and a two-entry palette update starting
+at index 16 with RGB6 values `(61, 12, 23)` and `(5, 50, 6)`. At ordinal 2,
+write type `0x04` with picture payload `05 02 01 00 80 10 01 11`.
+This changes the indices at positions 8 and 23 to 16 and 17. End with
+a zero four-byte word. For all three records set each PCM byte to `80`.
+
+The 5,120-byte result has SHA-256
+`5b7458a41c639849cfedb7daec7f4c8e8ffa203e2603b9e754bdf780c5a99c25`.
+`na_game_tool -ifmt imv input.imv -ofmt imgseq output-%02d.ppm`
+recovered all three expected images. Use `-ofmt wav output.wav` for audio.
+The reader returned exactly 4,410 PCM samples, all `80`.
+
+| Output | SHA-256 |
+| --- | --- |
+| Initial raw picture RGB24 | `e2fc651f557cd792d920712d5dad270e8a806cf28c1e96c468db68e378730e7c` |
+| Second raw picture with embedded palette RGB24 | `8e0920f8fcface781ad2ff1db7eda1b92ef459038807ca204aacacea99b43806` |
+| Masked delta RGB24 | `0e1b63b4f8396a2d5d56d1e7d0ed9fd8e284732e39d236bd99a0da5d757acddb` |
+| Unsigned 8-bit PCM | `39d66e01b177bd853bbd148d863aa1d96ed996fc585469528cadaec042777d89` |
+
+This establishes the synthetic profile through an independent reader.
+Original VIS/DOS playback, other audio layouts and control fields in the
+type-200 global block still need real sample or native producer evidence.
