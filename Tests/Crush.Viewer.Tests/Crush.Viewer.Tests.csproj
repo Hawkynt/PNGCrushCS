@@ -174,6 +174,19 @@
     </None>
   </ItemGroup>
 
+  <!-- Text screens, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\TextScreens\Fixtures\colours.adf" Link="Fixtures\colours.adf">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\TextScreens\Fixtures\runs.idf" Link="Fixtures\runs.idf">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\TextScreens\Fixtures\plain.bin" Link="Fixtures\plain.bin">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- A painting of Procreate, shared from the format tests. -->
   <ItemGroup>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Procreate\Fixtures\Mask_Test_File.procreate" Link="Fixtures\Mask_Test_File.procreate">

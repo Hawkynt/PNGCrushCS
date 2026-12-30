@@ -42,7 +42,7 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 | [GPU textures & game assets](#gpu-textures--game-assets) | [#517](https://github.com/Hawkynt/PNGCrushCS/issues/517) | 0 | 0 | 0 | 0 | 0 |
 | [Retro computer & legacy platforms](#retro-computer--legacy-platforms) | [#518](https://github.com/Hawkynt/PNGCrushCS/issues/518) | 82 | 0 | 0 | 0 | 82 |
 | [Vector, document & print](#vector-document--print) | [#519](https://github.com/Hawkynt/PNGCrushCS/issues/519) | 83 | 0 | 0 | 0 | 83 |
-| [Fonts, text-mode & teletext](#fonts-text-mode--teletext) | [#520](https://github.com/Hawkynt/PNGCrushCS/issues/520) | 52 | 0 | 0 | 0 | 52 |
+| [Fonts, text-mode & teletext](#fonts-text-mode--teletext) | [#520](https://github.com/Hawkynt/PNGCrushCS/issues/520) | 49 | 0 | 0 | 0 | 49 |
 | [Editor & application native](#editor--application-native) | [#521](https://github.com/Hawkynt/PNGCrushCS/issues/521) | 45 | 0 | 0 | 0 | 45 |
 | [Embroidery & industrial](#embroidery--industrial) | [#522](https://github.com/Hawkynt/PNGCrushCS/issues/522) | 10 | 0 | 0 | 0 | 10 |
 | [Standard & broadcast video](#standard--broadcast-video) | [#523](https://github.com/Hawkynt/PNGCrushCS/issues/523) | 0 | 21 | 7 | 0 | 28 |
@@ -52,7 +52,7 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 2 | 0 | 0 | 2 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 4 | 5 | 0 | 9 |
 | [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 0 | 0 | 0 |
-| **All** | | **400** | **74** | **184** | **0** | **658** |
+| **All** | | **396** | **74** | **184** | **0** | **654** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -407,11 +407,9 @@ Bitmap/outline fonts, ANSI/text-mode art, teletext. Tracked in [#520](https://gi
 | Acorn RISC OS font (outline/bitmap) | Image |  | read + write | missing | low | [#987](https://github.com/Hawkynt/PNGCrushCS/issues/987) |
 | Amiga bitmap font (.font + size files) | Image | `.font` | read + write | missing | low | [#988](https://github.com/Hawkynt/PNGCrushCS/issues/988) |
 | ANSImation (animated ANSI) | Image | `.ans` | read + write | missing | low | [#989](https://github.com/Hawkynt/PNGCrushCS/issues/989) |
-| Artworx Data Format (ADF) | Image | `.adf` | read + write | missing | low | [#990](https://github.com/Hawkynt/PNGCrushCS/issues/990) |
 | Atari ST 8x16 system font | Image | `.fnt` | read + write | missing | low | [#991](https://github.com/Hawkynt/PNGCrushCS/issues/991) |
 | AutoCAD shape/font (SHX / SHP) | Image | `.shx`, `.shp` | read + write | missing | low | [#992](https://github.com/Hawkynt/PNGCrushCS/issues/992) |
 | AVATAR/0 (Advanced Video Attribute Terminal Assembler and Recreator) | Image | `.avt` | read + write | missing | low | [#993](https://github.com/Hawkynt/PNGCrushCS/issues/993) |
-| Binary Text (BIN) ANSI-art screen dump | Image | `.bin` | read + write | missing | low | [#994](https://github.com/Hawkynt/PNGCrushCS/issues/994) |
 | Bitstream Speedo font | Image | `.spd` | read + write | missing | low | [#995](https://github.com/Hawkynt/PNGCrushCS/issues/995) |
 | Blazing Paddles font (Atari 8-bit) | Image | `.chr` | read + write | missing | low | [#996](https://github.com/Hawkynt/PNGCrushCS/issues/996) |
 | Borland BGI stroked font (CHR) | Image | `.chr` | read + write | missing | low | [#997](https://github.com/Hawkynt/PNGCrushCS/issues/997) |
@@ -430,7 +428,6 @@ Bitmap/outline fonts, ANSI/text-mode art, teletext. Tracked in [#520](https://gi
 | GNU Unifont HEX | Image | `.hex` | read + write | missing | low | [#1010](https://github.com/Hawkynt/PNGCrushCS/issues/1010) |
 | GRASP font | Image | `.set`, `.fnt` | read + write | missing | low | [#1011](https://github.com/Hawkynt/PNGCrushCS/issues/1011) |
 | GRUB 2 PFF2 font | Image | `.pf2` | read + write | missing | low | [#1012](https://github.com/Hawkynt/PNGCrushCS/issues/1012) |
-| iCEDraw (IDF) | Image | `.idf` | read + write | missing | low | [#1013](https://github.com/Hawkynt/PNGCrushCS/issues/1013) |
 | Image 72 font (PC) | Image | `.fnt` | read + write | missing | low | [#1014](https://github.com/Hawkynt/PNGCrushCS/issues/1014) |
 | ImageMagick TXT pixel enumeration | Image | `.txt` | read + write | missing | low | [#1015](https://github.com/Hawkynt/PNGCrushCS/issues/1015) |
 | Instant Graphics and Sound (IG/IGS) | Image | `.ig`, `.igs` | read + write | missing | low | [#1016](https://github.com/Hawkynt/PNGCrushCS/issues/1016) |

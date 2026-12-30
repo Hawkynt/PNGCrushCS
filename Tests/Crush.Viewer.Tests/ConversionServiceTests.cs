@@ -1147,6 +1147,39 @@ public sealed class ConversionServiceTests {
     }
   }
 
+  [TestCase("colours.adf", ImageFormat.Artworx)]
+  [TestCase("runs.idf", ImageFormat.IceDraw)]
+  [TestCase("plain.bin", ImageFormat.BinaryText)]
+  public void ConvertBatch_TextScreenToAndFromPngTiffAndJpeg(string name, ImageFormat screen) {
+    using var scratch = new ScratchFolder("batch-text-screen");
+    var entry = FormatRegistry.GetEntry(screen)!;
+    Assert.That(FormatRegistry.SupportedWriteFormats, Does.Contain(entry));
+
+    var source = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", name));
+    var first = FormatRegistry.Read(source)!;
+    foreach (var format in new[] { ImageFormat.Png, ImageFormat.Tiff, ImageFormat.Jpeg }) {
+      // When it is converted to a picture, then that shows the screen.
+      var target = scratch.Sub("to-" + format);
+      var results = ConversionService.ConvertBatch([source], FormatRegistry.GetEntry(format)!, target, overwrite: true);
+      Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var picture = target.GetFiles().Single();
+      Assert.That((FormatRegistry.Read(picture)!.Width, FormatRegistry.Read(picture)!.Height), Is.EqualTo((first.Width, first.Height)));
+      if (format != ImageFormat.Jpeg)
+        Assert.That(FormatRegistry.Read(picture)!.ToRgb24(), Is.EqualTo(first.ToRgb24()), format.ToString());
+
+      // And when that picture is converted back, then the screen shows it again, exactly unless it went through JPEG.
+      var screens = scratch.Sub("from-" + format);
+      var back = ConversionService.ConvertBatch([picture], entry, screens, overwrite: true);
+      Assert.That(back.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var written = screens.GetFiles("*" + entry.PrimaryExtension).Single();
+      Assert.That(FormatRegistry.DetectFromFile(written), Is.EqualTo(screen));
+      var again = FormatRegistry.Read(written)!;
+      Assert.That((again.Width, again.Height), Is.EqualTo((first.Width, first.Height)));
+      if (format != ImageFormat.Jpeg)
+        Assert.That(again.ToRgb24(), Is.EqualTo(first.ToRgb24()), format.ToString());
+    }
+  }
+
   [TestCase("cropped-pictures.vsdx")]
   [TestCase("Visio5TextFieldsWithUnits.vsd")]
   public void ConvertBatch_VisioToAndFromPngTiffAndJpeg(string name) {
