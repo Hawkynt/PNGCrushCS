@@ -618,7 +618,8 @@ Boxes, with a 64-bit payload length as the last field of the box header:
 | `44 03 00 01` + length | codestream (`mercator_new.sid`, the MG4 file) |
 
 The MG3 files store metadata, then the georeference box (if any), then the codestream. The MG4 file stores the
-codestream first. Every codestream payload begins `01 02 00 00 00 00 00 00`.
+codestream first. The modern codestream begins with `01 02` and an
+eight-byte plane count.
 
 ### MG3 codestream
 
@@ -629,7 +630,7 @@ exactly to the start of its index, the index entry count equals the stored count
 file's slot count and its present/absent slots, and decoding the 24 lossless files gives their source rasters exactly
 (every sample of every file). `mercator_new.sid`, GDAL's MG3 fixture, follows the same rules.
 
-**Payload header** (after `01 02 00 00 00 00 00 00`, all big-endian):
+**Payload header** (offsets from the initial `01 02`, all big-endian):
 
 | Offset in payload | Size | Field |
 | --- | --- | --- |
@@ -1058,7 +1059,7 @@ The same layout is used in all generations:
 
 | Field | Size |
 | --- | --- |
-| length = key length + 12 + 4 · dimension count | 4 |
+| Record length = key length + 12 + 4 · dimension count | 4 |
 | key | up to the NUL |
 | NUL | 1 |
 | type | 4 |
@@ -1067,9 +1068,13 @@ The same layout is used in all generations:
 | each dimension | 4 |
 | elements | count × size; strings NUL-terminated |
 
-The record length covers the key and the fields up to the dimensions, not the elements (a record of two dimensions
-was seen once: `IMAGE::INPUT_LUT`, 3×256 bytes, in the USGS `atl_grd8bit.sid`), so a record of an unknown type cannot
-be skipped. The reader stops there and sets `HasUnreadMetadata`.
+The record length counts the key bytes, the type and count fields, and
+the dimension lengths. The length excludes the key's NUL, the initial
+length word, and the elements. The element count is stored separately
+from the shape. A two-dimensional `IMAGE::INPUT_LUT` in the USGS
+`atl_grd8bit.sid` contains 3 × 256 bytes. Without a known element type,
+the end of the record cannot be computed from its length. Preserve the
+rest of that metadata segment as opaque bytes.
 
 | Type | Values | Settled by |
 | --- | --- | --- |
@@ -1083,13 +1088,169 @@ be skipped. The reader stops there and sets `HasUnreadMetadata`.
 
 Types 4, 8 and 9 have not been seen. The list starts with `IMAGE::SOM` and ends with `IMAGE::EOM` (both `uint16` 1).
 GeoTIFF keys appear as `GEOTIFF_NUM::<code>::<name>` (value) and `GEOTIFF_CHAR::<name>` (value name).
-`IMAGE::COLOR_SCHEME` is 0 in the RGB MG3 file, 3 in both grey files and 13 in the four-band MG4 file, whose
-`IMAGE::MODIFICATIONS` reads `COMPRESSED CROPPED OPAQUE-ALPHA`. The code-to-colour-space mapping is not known, so
-the reader reports 1 band as grey, 3 as RGB and any other count as "N bands".
+The [GeoExpress 10 command-line manual](https://doc.lizardtech.com/docs/GeoExpress/10/pdf/GeoExpress%20Command%20Line%20User%20Manual.pdf#page=48)
+lists `IMAGE::COLOR_SCHEME` values 0 for RGB, 2 for CMYK, 3 for grey,
+and 10 for multispectral. The four-band MG4 sample carries value 13
+and the modifications `COMPRESSED CROPPED OPAQUE-ALPHA`. Preserve
+other color codes and use the explicit band layout for encoding.
+The manual lists `IMAGE::DATA_TYPE` values 0 for unsigned 8-bit, 1
+for float32 and 2 for unsigned 16-bit. `IMAGE::DEFAULT_DATA_VALUE`
+uses one sample value per band in that sample type. Older 8-bit
+files can carry `IMAGE::NO_DATA_VALUE` for the background samples.
 
 When there is no georeference box, the georeferencing comes from `IMAGE::XY_ORIGIN` (the centre of the top-left
 pixel) together with `IMAGE::X_RESOLUTION` and `IMAGE::Y_RESOLUTION`. Both resolutions are stored as positive
 distances, and rows run south, which reproduces GDAL's geotransform for `mercator.sid`.
+
+## Raster authoring and metadata rewrites
+
+### MG3 and MG4 raster planes
+
+A verified reversible profile starts from separate sample bands and
+applies the integer 5/3 transform to each band, rows first then columns.
+For a transformed-color layout, apply the integer YIQ lifting to the
+coefficient triplets before splitting them into the subband blocks.
+Keep alpha and near-infrared samples as separate bands. At 16 bits,
+start from the full unsigned samples without bias or shifting. The
+checked layout uses blocks of up to 64 × 64 coefficients, including
+partial right and bottom blocks and one coarsest LL block.
+
+1. Enumerate the slots and band order from [the modern codestream](#mg3-codestream).
+   Give every slot and band 32 plane positions even if its block is a
+   placeholder. An all-zero block uses those positions without emitting
+   a plane. The global plane number of bit `b` in slot `s`, band `c`
+   with `N` bands is `32 * (s*N + c) + 31 - b`.
+2. In each nonzero block, write planes from the highest set magnitude
+   bit through plane zero for lossless output. An all-zero lower plane
+   is still written if it falls in this range. Leaving it out at the
+   tail can trigger the lossy midpoint reconstruction.
+3. For the raw-plane profile, write one magnitude decision per
+   coefficient from left to right and top to bottom. Immediately after
+   the first significant decision for a coefficient, append its sign
+   XOR the predicted sign. Update significance before the next
+   coefficient. Pack the decisions most significant bit first with zero
+   bits at the end of the last byte.
+4. For each raw plane, the index token has flags `C0`, independent of
+   the variable-length size bits. Write the two-byte distortion field
+   before its packed data and put only the packed data length in the
+   token. Zero distortion fields were accepted in the checked raw-plane
+   fixtures. The distortion field must retain its meaningful value for
+   streams that will be optimized by distortion-based plane selection.
+5. Emit skip tokens for the unused plane positions between packets
+   and after the last packet through the full slot count. End an
+   entirely zero raster with a single skip covering every position.
+   Write `01 02`, the u64 plane packet count, then the u64 offset to
+   the index measured from the first `01`. Append the packet stream,
+   followed by the index. The first packet starts at offset 18.
+6. Write the raster dimensions, band count, sample depth and levels
+   in the fixed header, with the appropriate generation and band
+   coding fields. Wrap the payload in its codestream box, maintaining
+   the chosen profile's box order. The checked modern profile uses
+   `44 03 00 01` for both MG3 and MG4. Preserve unknown fixed header
+   fields from a matching base profile.
+
+The following probes use the repository decoder to recover every band
+in the originally supplied band order, including near infrared.
+Bands other than alpha use the low `depth` bits of
+`(x*(71+17*b) + y*(47+53*b) + x*y*(13+5*b) + 1021*b) XOR (128*x+61*y)`
+for zero-based coordinates and band index. Alpha is zero at
+`(x+y) mod 3 = 0` and the maximum sample value elsewhere. The zero
+fixture supplies zero everywhere.
+
+| Generation and layout | Size | Depth | Levels | Slots | Raw planes |
+| --- | --- | ---: | ---: | ---: | ---: |
+| MG3 grey, all zero | 33 × 25 | 8 | 2 | 9 | 0 |
+| MG3 grey, delayed block rows | 19 × 4111 | 8 | 7 | 272 | 1593 |
+| MG3 transformed RGB | 261 × 259 | 8 | 3 | 57 | 1052 |
+| MG4 transformed RGB + alpha | 129 × 131 | 8 | 3 | 21 | 481 |
+| MG4 transformed RGB + NIR + alpha | 257 × 263 | 8 | 4 | 51 | 1445 |
+| MG4 untransformed RGB + NIR + alpha | 129 × 129 | 8 | 2 | 14 | 368 |
+| MG4 untransformed RGB + NIR + alpha | 127 × 131 | 16 | 3 | 17 | 1017 |
+
+### Optimization by plane removal
+
+To reduce an existing modern codestream without repeating the
+analysis transform, choose a retained prefix of each block's planes,
+possibly empty. Copy each retained plane's flag, two-byte distortion
+field and payload from the source. Lower MQ planes depend on the
+arithmetic contexts of preceding coded planes, so retain every
+preceding plane of the same block. Rebuild the index using the
+original global plane numbers and new packet lengths. Recompute the
+u64 packet count, index offset and box length. The fixed header and
+metadata can be taken from the target template.
+
+For the [OSGeo native MG3 pairs](https://download.osgeo.org/gdal/data/mrsid/),
+the plane selection recovered from each lossy file gives an exact
+reconstruction of both native codestreams from their lossless files.
+The native `mercator` stream retains 158 of 854 packets and has 24,193
+payload bytes. The native `utm11-27` stream retains 117 of 555 and has
+24,743 payload bytes. Each retained mode, distortion field and payload
+matches its source, and the rebuilt skips and index lengths match
+the native lossy output byte for byte. Choosing the selection to
+meet a requested quality, bitrate or region policy is a separate
+optimization step.
+
+### Metadata preservation and edits
+
+In MG2 with tail metadata, a similarly located rewrite can change the
+length of the metadata records without moving the compressed raster
+or changing its pointers. The `FF D0` segment points at
+`FF D1 00 01 00 00`. Keep that prefix, write the metadata records,
+then end with `FF D2 FF A1`. Keep other header segments and preserve
+the coded region exactly.
+
+For the checked MG2 profile with no optional header segments, adding
+metadata inserts a six-byte `FF D0` locator after the subband table,
+sets the u16 field at offset 5 to 1, and places the new metadata
+segment just before the original `FF A1`. The inserted locator moves
+the coded region by six bytes. Update each absolute reference into
+that region, including the header length, detail-directory offsets,
+nonzero band offsets, and entropy subblock offsets in the Huffman
+blocks. Do not adjust zero offsets or subband coordinates.
+Removing the only metadata segment reverses the relocation and clears
+the flag. This removal and restoration reproduces the original
+21,774-byte `mercator.sid` exactly and updates 42 absolute fields
+in each direction. More optional header segments need their own
+relocation rules.
+
+In MG3 and MG4, copy the codestream box payload and the untouched
+boxes exactly. For a resized metadata box write the 64-bit box length
+as the payload size and its first u32 as payload size minus four.
+Keep the next four bytes `00 01 00 00` and finish with
+`FF FF FF FF`. Update the outside box size if a varied payload
+moves later boxes. The codestream's internal index offset is relative
+to its payload, so moving the entire box leaves that offset valid.
+Preserve repeated metadata keys and unrecognized records on structural
+round trips. Use the same key encoding and element type when editing
+known records.
+
+For a north-up raster, keep `IMAGE::XY_ORIGIN`, `IMAGE::X_RESOLUTION`
+and `IMAGE::Y_RESOLUTION` consistent with the georeference box if
+present. The stored origin is the center of the upper-left pixel,
+and both resolution metadata values are positive distances. For
+width `w`, height `h`, origin `(x,y)` and signed step `(dx,dy)`, the
+second center in the box is `(x + (w-1)*dx, y + (h-1)*dy)`. Write
+`dx` and `dy` with their signs to the box. In the verified north-up
+profile, `dx` is positive and `dy` is negative. Use the upper-left
+pixel center for the world-file equivalent.
+
+The raw-plane fixtures use a georeference box with origin
+`(123.25,456.75)` and steps `(0.5,-0.25)`. The metadata rewrite
+vectors use the same georeference, plus all seven known metadata
+types. They include an empty string, a Latin-1 character, signed
+and unsigned limits, and a 2 × 3 byte array. Existing codestream
+bytes and all decoded pixels survive the changed metadata in the
+MG2 and MG3 `mercator` files, both native MG3 lossless/lossy pairs,
+and the [Indiana MG4 tile](https://gisimageryingov.s3.amazonaws.com/imagerymrsid/statewide/2021/SPE/06in/IN2021_00701998_06.sid).
+The Indiana rewrite retains the original codestream-first order and
+recovers exactly the same 25 million RGBA pixels as before the edit.
+The native OSGeo lossless `mercator` and its rewrite both match the
+source GeoTIFF at every pixel.
+
+The GeoExpress manual documents block sizes 5–64 for MG3 and MG4.
+The raw-plane vectors cover size 64. Fresh MG2 Huffman coding, native GeoExpress acceptance of new raw
+planes, general MQ encoder parameter choices, alternative block
+sizes, composite mosaics and other sample types remain open.
 
 ## Oracle search
 
@@ -1129,5 +1290,5 @@ downloaded or run), and what each held:
   and 9.
 * MG3/MG4 composite (mosaic) files, 16-bit MG4 rasters in layouts other than `05 01`, floating-point MG4 rasters,
   and lossless MG4 files. No sample of any of them was available.
-* Writing. Even with the coding known, the only encoder is Extensis' commercial GeoExpress, and the DSDK licence
-  forbids using the DSDK for developing encoders. There is nothing to verify a writer against.
+* Authoring beyond the verified raster and metadata profiles above, including the remaining producer validation,
+  coding and parameter cases.
