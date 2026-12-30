@@ -83,6 +83,9 @@ internal sealed class EmfFace(TrueTypeFontProgram program, TrueTypeFontProgram s
   /// <summary>Where the line under text lies, how thick it is, and where the one through it lies.</summary>
   public const double Underline = 0.106, LineWidth = 0.073, StrikeOut = -0.259;
 
+  /// <summary>Whether the face has a character of its own.</summary>
+  public bool Knows(int code) => _Lookup(program, code) > 0;
+
   /// <summary>How wide a character is.</summary>
   public double Advance(int code) {
     var (font, glyph) = this._Find(code);

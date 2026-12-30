@@ -194,3 +194,7 @@ Tests/Hawkynt.FileFormats.Images.Tests/Formats/Type1Font/Fixtures/* -text
 # Procreate documents, and pixels of the pictures Procreate made of them.
 *.procreate binary
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/Procreate/Fixtures/*.tsv text eol=lf
+
+# Lottie animations: packages, and JSON that must stay as it is.
+*.lottie binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/Lottie/Fixtures/*.json -text

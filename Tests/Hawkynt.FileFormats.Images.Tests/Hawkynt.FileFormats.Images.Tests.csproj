@@ -131,6 +131,14 @@
     </None>
   </ItemGroup>
 
+  <!-- Lottie animations, with what lottie-web shows of them. -->
+  <ItemGroup>
+    <None Include="Formats\Lottie\Fixtures\*.*">
+      <Link>LottieFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- A document of Procreate, and pixels of others with what it made of them. -->
   <ItemGroup>
     <None Include="Formats\Procreate\Fixtures\*.*">
