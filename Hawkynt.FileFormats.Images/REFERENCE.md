@@ -9777,8 +9777,6 @@ A tool from outside this repository used as an independent conformance oracle.
 | `MrTrix` | `86` | MRtrix3, normally exercised through `mrconvert`. |
 | `LibCups` | `87` | libcups, the library of CUPS, through its raster functions. |
 | `LifFile` | `88` | liffile, the Python library for the image files of Leica's microscopes. |
-| `JpegXsReference` | `89` | The JPEG XS reference software of ISO/IEC 21122-5. |
-| `SvtJpegXs` | `90` | SVT-JPEG-XS, Intel's encoder and decoder. |
 
 #### `ConformanceOracles`
 
@@ -27804,7 +27802,7 @@ Implements `IEquatable<JpegXrFile>`, `IImageFormatMetadata<JpegXrFile>`, `IImage
 
 ### Namespace `FileFormat.JpegXs`
 
-[`JpegXsColorModel`](#jpegxscolormodel) · [`JpegXsComponent`](#jpegxscomponent) · [`JpegXsFile`](#jpegxsfile) · [`JpegXsReader`](#jpegxsreader) · [`JpegXsWriter`](#jpegxswriter)
+[`JpegXsColorModel`](#jpegxscolormodel) · [`JpegXsComponent`](#jpegxscomponent) · [`JpegXsFile`](#jpegxsfile) · [`JpegXsReader`](#jpegxsreader)
 
 #### `JpegXsColorModel`
 
@@ -27828,12 +27826,11 @@ Implements `IEquatable<JpegXsComponent>`.
 
 #### `JpegXsFile`
 
-Implements `IEquatable<JpegXsFile>`, `IImageFormatMetadata<JpegXsFile>`, `IImageFormatReader<JpegXsFile>`, `IImageFormatWriter<JpegXsFile>`, `IImageFromRawImage<JpegXsFile>`, `IImageInfoReader<JpegXsFile>`, `IImageToRawImage<JpegXsFile>`.
+Implements `IEquatable<JpegXsFile>`, `IImageFormatMetadata<JpegXsFile>`, `IImageFormatReader<JpegXsFile>`, `IImageInfoReader<JpegXsFile>`, `IImageToRawImage<JpegXsFile>`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `BayerPattern` | `RawCfaPattern? BayerPattern { get; init; }` |  |
-| `BitsPerPixel` | `double BitsPerPixel { get; init; }` |  |
 | `ColorInfo` | `RawImageColorInfo ColorInfo { get; init; }` |  |
 | `ColorModel` | `JpegXsColorModel ColorModel { get; init; }` |  |
 | `Comments` | `IReadOnlyList<ValueTuple<int, byte[]>> Comments { get; init; }` |  |
@@ -27846,7 +27843,6 @@ Implements `IEquatable<JpegXsFile>`, `IImageFormatMetadata<JpegXsFile>`, `IImage
 | `Planes` | `ushort[][] Planes { get; init; }` |  |
 | `Width` | `int Width { get; init; }` |  |
 | `Xmp` | `byte[] Xmp { get; init; }` |  |
-| `FromRawImage` | `static JpegXsFile FromRawImage(RawImage image)` |  |
 | `ToRawImage` | `static RawImage ToRawImage(JpegXsFile file)` |  |
 
 #### `JpegXsReader`
@@ -27859,13 +27855,6 @@ Implements `IEquatable<JpegXsFile>`, `IImageFormatMetadata<JpegXsFile>`, `IImage
 | `FromStream` | `static JpegXsFile FromStream(Stream stream)` |  |
 | `MatchesHeader` | `static bool? MatchesHeader(ReadOnlySpan<byte> header)` |  |
 | `ReadImageInfo` | `static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> data)` |  |
-
-#### `JpegXsWriter`
-
-| Member | Signature | Summary |
-| --- | --- | --- |
-| `MaxDimension` | `const int MaxDimension` |  |
-| `ToBytes` | `static byte[] ToBytes(JpegXsFile file)` |  |
 
 ### Namespace `FileFormat.JpegXt`
 
