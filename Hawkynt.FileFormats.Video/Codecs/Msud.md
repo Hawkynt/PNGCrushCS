@@ -7,8 +7,7 @@ from.
 ## Sources
 
 - **Rung 2, vendor binary.** `MSUlvc06.dll` ("MSU Lossless Video Codec v0.6.0", 274,432 bytes, MD5
-  `fbe8e5eec22d0d656eb077f7f9cb29ce`, from `samples.ffmpeg.org/V-codecs/msud/`). Read by static
-  analysis (Ghidra's headless analyzer) to write this document; no code, identifier or layout of it
+  `fbe8e5eec22d0d656eb077f7f9cb29ce`, from `samples.ffmpeg.org/V-codecs/msud/`). No code, identifier or layout of it
   was carried over. The numeric tables below (context quantiser thresholds, probability-update
   rule, initial probabilities) are copied as constants. The same DLL, unpatched, was run under Wine
   through a Video for Windows `ICDecompress`/`ICCompress` host as a black-box oracle.

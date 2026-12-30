@@ -32,6 +32,8 @@ public static class XwdReader {
 
     if (header.HeaderSize < XwdHeader.StructSize)
       throw new InvalidDataException($"Invalid XWD header size: {header.HeaderSize}.");
+    if (header.HeaderSize > data.Length)
+      throw new InvalidDataException($"The XWD header states {header.HeaderSize} bytes, and the file has {data.Length}.");
 
     var width = (int)header.PixmapWidth;
     var height = (int)header.PixmapHeight;
@@ -55,14 +57,14 @@ public static class XwdReader {
     }
 
     var offset = (int)header.HeaderSize;
-    var numColors = (int)header.NumColors;
 
     // Read colormap entries
     byte[]? colormap = null;
-    if (numColors > 0) {
-      var colormapSize = numColors * _ColormapEntrySize;
-      if (data.Length < offset + colormapSize)
+    if (header.NumColors > 0) {
+      if ((data.Length - offset) / _ColormapEntrySize < header.NumColors)
         throw new InvalidDataException("Data too small for colormap entries.");
+
+      var colormapSize = (int)header.NumColors * _ColormapEntrySize;
 
       colormap = new byte[colormapSize];
       data.Slice(offset, colormapSize).CopyTo(colormap.AsSpan(0));
@@ -70,11 +72,12 @@ public static class XwdReader {
     }
 
     // Read pixel data
-    var bytesPerLine = (int)header.BytesPerLine;
-    var pixelDataSize = bytesPerLine * height;
+    var statedSize = (long)height * header.BytesPerLine;
+    if (data.Length - offset < statedSize)
+      throw new InvalidDataException($"Data too small for pixel data: expected {offset + statedSize} bytes, got {data.Length}.");
 
-    if (data.Length < offset + pixelDataSize)
-      throw new InvalidDataException($"Data too small for pixel data: expected {offset + pixelDataSize} bytes, got {data.Length}.");
+    var bytesPerLine = (int)header.BytesPerLine;
+    var pixelDataSize = (int)statedSize;
 
     var pixelData = new byte[pixelDataSize];
     data.Slice(offset, pixelDataSize).CopyTo(pixelData.AsSpan(0));

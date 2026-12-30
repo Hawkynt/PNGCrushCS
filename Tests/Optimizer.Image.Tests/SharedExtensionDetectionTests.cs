@@ -46,6 +46,29 @@ public sealed class SharedExtensionDetectionTests {
   }
 
   [Test]
+  public void ScientificFixturesAreDetectedAsTheLibraryDetectsThem() {
+    var files = new DirectoryInfo(Path.Combine(AppContext.BaseDirectory, "ScientificFixtures")).GetFiles();
+    Assert.That(files, Is.Not.Empty);
+    foreach (var file in files) {
+      var expected = Library.FormatRegistry.DetectFromFile(file).ToString();
+      Assert.That(ImageFormatDetector.Detect(file).ToString(), Is.EqualTo(expected), file.Name);
+      Assert.That(ImageFormatDetector.Detect(File.ReadAllBytes(file.FullName), file).ToString(), Is.EqualTo(expected), file.Name);
+    }
+  }
+
+  [TestCase(".rm")]
+  [TestCase(".dv")]
+  [TestCase(".stk")]
+  public void AnExtensionBetterKnownForOtherFilesDoesNotNameThem(string extension) {
+    var bytes = new byte[4096];
+    bytes[0] = 0x2E;
+    bytes[1] = 0x52;
+    var file = this._Write(bytes, extension);
+    Assert.That(ImageFormatDetector.Detect(file), Is.EqualTo(ImageFormat.Unknown));
+    Assert.That(ImageFormatDetector.Detect(bytes, file), Is.EqualTo(ImageFormat.Unknown));
+  }
+
+  [Test]
   public void PntIsNamedByContentNotByExtension() {
     foreach (var format in new[] { Library.ImageFormat.MacPaint, Library.ImageFormat.DeskMatePaint, Library.ImageFormat.PrismPaint }) {
       var bytes = SharedExtensionCases.Written(format)!;

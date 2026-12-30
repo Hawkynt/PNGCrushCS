@@ -1,7 +1,7 @@
 # Ikarion MVI container contract (#1284)
 
 References: [MultimediaWiki](https://wiki.multimedia.cx/index.php/Ikarion_MVI),
-[reverse-engineering notes, November 2025](https://codecs.multimedia.cx/2025/11/),
+[format notes, November 2025](https://codecs.multimedia.cx/2025/11/),
 [NihAV game tool](https://nihav.org/game_tool.html) (GPL-3.0, oracle only).
 No compatible implementation was located. Rung 4: independently implement the
 published format facts; the rung-2 source archive could not be retrieved.

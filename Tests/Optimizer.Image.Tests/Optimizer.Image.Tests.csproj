@@ -27,6 +27,16 @@
     <Compile Include="..\Hawkynt.FileFormats.Images.Tests\SharedExtensionCases.cs" Link="Shared\SharedExtensionCases.cs" />
   </ItemGroup>
 
+  <!-- Files known by their name, the file beside them or tags past the header, which the optimizer has to look for too. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\ImagicStack\Fixtures\*.hed;..\Hawkynt.FileFormats.Images.Tests\Formats\ImagicStack\Fixtures\*.img" LinkBase="ScientificFixtures" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\MetaMorphStk\Fixtures\*.stk" LinkBase="ScientificFixtures" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Gould\Fixtures\*.gould" LinkBase="ScientificFixtures" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\DeltaVision\Fixtures\*.dv" LinkBase="ScientificFixtures" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\NasaRasterMetafile\Fixtures\*.rm" LinkBase="ScientificFixtures" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Minc\Fixtures\*.mnc" LinkBase="ScientificFixtures" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <Using Include="NUnit.Framework" />
   </ItemGroup>

@@ -247,6 +247,7 @@ public sealed class RecoilConformanceTests {
     new(ImageFormat.HighresMedium, "HighresMedium", 640, 400, ".hrm"),
     new(ImageFormat.SuperHiresEditor, "Super Hires Editor", 96, 88, ".she"),
     new(ImageFormat.Afli, "AFLI-editor", 296, 200, ".afl"),
+    new(ImageFormat.YanagisawaPic, "Sharp X68000 PIC", 320, 200, ".pic"),
   ];
 
   [Test]

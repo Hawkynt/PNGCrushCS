@@ -3,7 +3,7 @@
 ## Evidence and scope
 
 - [MultimediaWiki CA2](https://wiki.multimedia.cx/index.php/CA2): a one-byte palette count, BRG triplets, 16-bit zero frame marker followed by 16-bit frame size, zero size terminates the file. Four independently coded column groups per picture; five RLE methods.
-- [Kostya's reverse-engineering notes, 2024-09-12](https://codecs.multimedia.cx/2024/09/a-look-on-some-of-psygnosis-formats/): four 80 × 200 planes interleaved to 320 × 200; pictures depend on the picture two positions earlier.
+- [Kostya's format notes, 2024-09-12](https://codecs.multimedia.cx/2024/09/a-look-on-some-of-psygnosis-formats/): four 80 × 200 planes interleaved to 320 × 200; pictures depend on the picture two positions earlier.
 - [NihAV game tool](https://nihav.org/game_tool.html) 0.6.0 (GPL-3.0, rung 2) is the independent oracle and settled the record size, the group order and the 16-bit command layout; no source is copied or translated. No compatible implementation was located. The public text is rung 4.
 - [Sample directory](https://sembiance.com/fileFormatSamples/video/ca2Video/) lists six files: BRIEFA1.CA2 (36,991 bytes), BVISOR.CA2 (334,750), GARV8B.CA2 (860,342), SUITIN.CA2 (1,054,483), T2.CA2 (852,305), and Z.CA2 (443,170). BRIEFA1, BVISOR and Z were inspected locally (not kept): every record size counts its four-byte prefix, sizes are little endian, and each file ends with eight zero bytes.
 

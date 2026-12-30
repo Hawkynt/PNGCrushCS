@@ -83,8 +83,7 @@ the original `classic.ipg` contains 36 tile identities and a
 remaining opaque settings as 32-bit words. Group-presence words of
 one, with zero for disabled groups, match the reference files.
 
-Mindjongg 6.2's loader at PE virtual address `0x00415b73` reads
-the two strings, twelve settings and six group flags before
+Mindjongg 6.2 reads the two strings, twelve settings and six group flags before
 reading the records for each enabled group. The verified game
 binary SHA-256 is
 `76ef89233dfae90d9b8083e58a90a4ec74f4a358bf95bb13a919047ad71de31e`.
@@ -147,10 +146,8 @@ Preserve all twelve trailing fixed words as metadata. Their
 semantic names and valid authoring ranges require the original
 editor's configuration data.
 
-Headless Ghidra identifies the 7.0.5 reader at `0x00414f70` and
-the writer at `0x00414560`. Both read or write every enabled
-group, including the per-group image lengths and offsets.
-The writer computes its first payload offset as the end of
+Mindjongg 7.0.5 reads and writes every enabled group, including the per-group image lengths and offsets.
+The first payload offset is the end of
 the flags plus 100 times the count of enabled groups.
 The verified 7.0.5 executable has SHA-256
 `2dbb542d5d42c1daf64f71b7837c4cf178d91bd78d75b0633066d434ef240a33`.

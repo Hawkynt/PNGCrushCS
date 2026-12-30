@@ -898,10 +898,9 @@ format writes fixed-width decimal text, which is why XnView reads a binary 3 as 
 planes". The note said it would stay that way until a real file turned up rather than be guessed at
 again. XnView cannot write one either, so it stays.
 
-NITF writes `NC` in the compression field and XnView still says "compressed images are not
-supported", so it is reading some other pair of bytes as that field. The subheader order and the
-166-byte security block both match NITF 2.1 as written, so the fault is somewhere the field order
-alone does not show, and there is no sample in the corpus and no tool here that will write one.
+NITF wrote `NC` in the compression field and XnView still said "compressed images are not supported".
+The writer has been replaced since, and GDAL reads what the new one makes. XnView has not been asked
+again.
 
 Seattle FilmWorks is the one that turned out to be about the reader rather than the writer, in both
 directions at once. ImageMagick rejects what we write — and it cannot read a genuine .sfw either:

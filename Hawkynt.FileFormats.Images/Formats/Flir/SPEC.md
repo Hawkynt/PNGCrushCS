@@ -1,7 +1,7 @@
 # FLIR radiometric thermal images
 
-Issue #609 explicitly specifies read-only support. A writer must not invent sensor counts,
-camera calibration, or identities. There is no registry write operation for this family.
+The implementation from issue #609 is read-only. The authoring profiles below take
+sensor counts, camera calibration and identities from caller data or an original file.
 
 Registered as two formats: `Flir` (FFF frames from `.fff`, `.seq`, `.csq` and radiometric
 JPEGs) and `FlirFpf` (`.fpf`).
@@ -107,8 +107,7 @@ T420 LE FFF, SampleSEQ (2 frames), test.seq (7) and SampleCSQ (8; frames 1–7 d
 CharLS from the streams the directories locate, because ExifTool reads only the first).
 Centre-pixel temperatures agree with flirpy's equations fed ExifTool's calibration within
 0.01 K for eight samples. ExifTool's own stripped `t/images/FLIR.jpg` (120×120 record, 8×8
-placeholder PNG) is refused. No FPF sample was available: FPF rests on the header tables
-and synthetic files.
+placeholder PNG) is refused. Native FPF and independently authored files are covered below.
 
 ## Sources and scope
 
@@ -125,5 +124,156 @@ published in Minkina and Dudzik, *Infrared Thermography: Errors and Uncertaintie
 and documented by [flirpy](https://github.com/LJMUAstroecology/flirpy/blob/main/src/flirpy/util/raw.py).
 The public flirpy BE/LE sample headers and ExifTool text dump corroborate the
 directory layout and raw 16-bit samples; other public samples are linked in issue #609.
-No external writer oracle is claimed. Unknown proprietary record semantics, AFF,
-and undocumented preview layouts are explicitly outside the pixel-decoding scope.
+Native FLIR application acceptance, AFF and undocumented preview writers remain open.
+
+
+## FPF authoring profile
+
+The checked native profile is version 2, little-endian, with 892 bytes before
+the raster. For new interoperable files use this profile, with positive
+16-bit dimensions and exactly width × height samples in top-down, tightly
+packed raster order. All numeric fields and pixels share the file's byte
+order. Use the complete 32-bit version word to choose endianness and accept
+versions 1 and 2 as distinct profiles. ExifTool recognizes version 2 with
+either byte order, including a declared 1024-byte pixel offset. Native
+producer evidence is available for little-endian version 2.
+
+The following table defines the version 2 header. Offsets are hexadecimal
+and relative to the file. String fields occupy 32 bytes including any
+terminator and padding. Preserve complete original fields on rewrite. For
+new text, write zero-terminated ASCII within the field width and zero-fill
+the rest. Preserve the bytes of any extension between 0x37c and the declared
+pixel offset.
+
+| Offset | Encoding | Meaning |
+| --- | --- | --- |
+| 000 | 32 bytes | ASCII `FPF Public Image Format`, then NUL and padding |
+| 020, 024 | u32 each | Version 2, byte offset of first sample |
+| 028, 02a | u16 each | Image type and sample type |
+| 02c, 02e | u16 each | Width and height |
+| 030, 034 | u32 each | External trigger count and sequence frame number |
+| 038–077 | 64 bytes | Reserved |
+| 078, 098, 0b8 | 32 bytes each | Camera model, part number and serial |
+| 0d8, 0dc | f32 each | Camera range minimum and maximum in kelvin |
+| 0e0, 100, 120 | 32 bytes each | Lens name, part number and serial |
+| 140, 160, 180 | 32 bytes each | Filter name, part number and serial |
+| 1a0–1df | 64 bytes | Reserved |
+| 1e0, 1e4 | f32 each | Emissivity fraction, object distance in metres |
+| 1e8, 1ec, 1f0 | f32 each | Reflected and atmospheric temperatures in kelvin, humidity fraction |
+| 1f4, 1f8 | f32 each | Computed and estimated atmospheric transmission fractions |
+| 1fc, 200, 204 | f32 each | Reference and external optics temperatures in kelvin, external optics transmission fraction |
+| 208–247 | 64 bytes | Reserved |
+| 248–263 | 7 × i32 | Year, month, day, hour, minute, second, millisecond. No time zone field |
+| 264–2a3 | 64 bytes | Reserved |
+| 2a4–2bb | 6 × f32 | Camera, calculated and actual scale pairs, minimum then maximum within each pair |
+| 2bc–37b | 192 bytes | Reserved |
+
+The tkimg and original sample's IDL definitions agree on the nonoverlapping
+filter field offsets. ExifTool 13.70 reads FilterPartNumber at 0x150, inside
+the preceding slot. A fixture with distinct strings at 0x140, 0x160 and 0x180
+returns an empty part number from that ExifTool version. Use 0x160 when
+writing the layout above.
+
+Pixel types 0 through 3 are u16, u32, IEEE binary32 and IEEE binary64.
+Serialize the selected type directly. Keep all bits of unchanged samples on
+rewrite, including exceptional float values and the sign of zero. Do not
+route typed values through the GrayF32 projection. Keep the numeric image
+type independently of pixel type. Version 1's producer documentation names
+type 0 temperature, 2 differential temperature, 4 object signal and 5
+differential object signal. ExifTool's interpretation of the version 2
+family labels numeric values 0–3 as temperature, differential temperature,
+object signal and differential object signal. Native evidence here settles
+only version 2 type 0 (temperature in kelvin). Require the caller to choose
+the other numeric values and their meaning explicitly. The documented
+version 1 date/time layout is four bytes longer than version 2. Version 1
+scale locations, native exports and the big-endian producer dialect still
+need original examples before offering them as named export profiles.
+
+### FPF acceptance data
+
+The original [FLIR A320 Researcher export](https://github.com/achristen/Flir-Public-Format/blob/master/example1.fpf)
+is 308,092 bytes, with SHA-256
+`5bcd2e319d5277a5793a39cb7e0e9ad0733f8b25c91cf8711f9eee2cc47f43e0`.
+It is version 2, image type 0, pixel type 2, 320 × 240, sequence frame 1.
+The timestamp fields decode to 2012-12-07 16:09:24.232. Its 76,800
+little-endian float words have SHA-256
+`608e5445ee23888d01e8a916e1431dfab2bbad2b7140e75dabe1b3de75b5d839`.
+TkImg's typed row readers return that raster exactly.
+
+Eight additional fixtures use dimensions 3 × 2, type codes 0 through 3,
+and both byte orders. Their typed payloads are as follows.
+
+| Pixel type | Samples in raster order |
+| --- | --- |
+| 0 | 0, 1, 32767, 32768, 65534, 65535 |
+| 1 | 0, 1, 2147483647, 2147483648, 4294967294, 4294967295 |
+| 2 | -20.125, -0.0, +0.0, 273.125, 308.75, 65535.25 |
+| 3 | -20.125, -0.0, +0.0, 273.125, 308.75, 1.0000000000000002 |
+
+For each fixture ExifTool 13.70 independently recognized geometry, type,
+byte order, 892- or 1024-byte offset, trigger/frame 7/23, camera model,
+emissivity, distance, humidity, timestamp with milliseconds, and the last
+scale field. The pinned [tkimg row readers](https://github.com/Starlink/tkimg/blob/8962052e0550882122eddd6c4a51534d279eb28a/base/tkimgMap.c)
+were exercised with that payload offset, byte order and type, and returned
+all six typed samples bit-for-bit. This was a headless row-level check.
+TkImg's full FPF plugin reads the fixed 892-byte little-endian header.
+
+## FFF and radiometric JPEG authoring
+
+Use a frame-relative directory and preserve each record's own byte
+order. A passthrough writer can keep the original file header, directory
+slots, alignment/gap bytes, each full record and any bytes beyond the last
+record. Given a replacement record, update its length and any offsets that
+move. Parent and object fields retain their original values. Preserve
+checksum fields in a byte-identical copy. The native samples below use zero
+record checksums, so zero is the verified profile for newly constructed
+records. A nonzero checksum's algorithm requires a separate oracle before
+rewriting a covered record. Keep the complete CameraInfo, palette,
+measurement and calibration records supplied with a matching sensor raster.
+Editing named calibration fields and preserving opaque records are separate
+choices available to the caller.
+
+For newly constructed 16-bit rasters, use a 32-byte RawData header with
+the word 2, width and height in the record byte order. Copy the remaining
+26 bytes from a matching source header when available. With subtype 2
+append the counts directly in that order. With subtype 3 and the observed
+little-endian RawData profile, encode a Gray16 PNG whose numeric samples
+are byte-reversed counts. PNG stores its own samples in network order.
+These two operations are both necessary for the independent reader to
+recover the caller's counts. Exact PNG chunk choices and compression level
+may vary. Subtype 4 JPEG-LS has read-side evidence from the original CSQ
+samples listed above. External authoring checks for subtype 4, every
+sequence producer dialect, and edited proprietary metadata remain open.
+
+To attach a complete FFF frame to a JPEG, choose fragments up to 65,525
+bytes each, at most 256 fragments. Prepend the six bytes
+`46 4c 49 52 00 00`, the fragment index, and the final index. Emit each
+as APP1 with a big-endian segment length of fragment length plus 10.
+Place the segments before the first scan, retaining unrelated JPEG
+segments and scan bytes when modifying an existing photo. To replace a
+thermal attachment, replace the original FLIR fragment set as a unit.
+The independent checks below used 24,000-byte fragments.
+
+### FFF and JPEG acceptance data
+
+The [Duo Pro R and T420 reference frames](https://github.com/LJMUAstroecology/flirpy/tree/main/test/test_data)
+provide big- and little-endian directories, respectively, and little-endian
+RawData and CameraInfo in both cases. Their directory offsets are both 64.
+The Duo Pro R directory has 14 slots, including 11 empty slots, with RawData,
+CameraInfo and a type 43 record. The T420 directory has two slots, CameraInfo
+then RawData. Byte-preserving assembly reproduced both original files.
+The original file SHA-256 values are
+`31d7c41c0c3a9fb56e82ae14dac35a0ad099fa001fb324417468433dbef32722`
+and `cef187364772bd7bb0a563505b44fc99dba791dfcc9971a370813497d0b88306`.
+
+Starting from the 64-byte T420 file header and CameraInfo record, two fresh
+directory slots at offset 64 describe CameraInfo (type 32, subtype 0,
+version 105, index 1) and RawData (type 1, version 100, index 2).
+CameraInfo starts at 128 and RawData immediately follows its 2,428 bytes.
+The RawData prefix comes from the original T420. Its 320 × 240 samples are
+`(1000 + 31*x + 79*y + 3*x*y) mod 60000`, with zero-based coordinates.
+Directory versions remain 100. Parent, object and checksum fields are zero.
+For both directory byte orders, ExifTool 13.70 extracted every count from
+both subtype 2 and subtype 3 as standalone FFF and again from multipart JPEG.
+Camera model metadata survived all eight cases. The JPEGs used seven APP1
+segments for subtype 2, and three for subtype 3.

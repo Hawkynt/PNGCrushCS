@@ -1,11 +1,13 @@
 The Leica LIF reader converts parts of liffile (https://github.com/cgohlke/liffile),
-version 2026.2.16:
+versions 2026.2.16 and 2026.12.12:
 
   liffile.py   LifFile._init (the 0x70/0x2A header block, the LOF object-file layout, the bare
                <Data> wrapper for old LOF files), LifMemoryBlock (version 1 and 2 memory block
                headers), LifImage._dimensions/_channels (DimensionDescription and
                ChannelDescription attributes, Resolution to sample size, DataType 0/1),
-               DIMENSION_ID, CHANNEL_TAG, LifImageSeries._image_iter (the element tree walk)
+               DIMENSION_ID, CHANNEL_TAG, LifImageSeries._image_iter (the element tree walk),
+               LifFile.children and LifMemoryFrame (the files of XLEF, XLCF and XLIF projects),
+               LifImage.timestamps, LifImage.tilescan
 
 Copyright (c) 2023-2026, Christoph Gohlke
 All rights reserved.

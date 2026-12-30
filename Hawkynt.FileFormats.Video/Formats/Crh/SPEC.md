@@ -4,7 +4,7 @@ Sources: [MultimediaWiki CRH](https://wiki.multimedia.cx/index.php/CRH),
 [NihAV game tool](https://nihav.org/game_tool.html) (GPL-3.0, oracle only),
 [author's variant note](https://codecs.multimedia.cx/2023/08/),
 [public sample directory](https://sembiance.com/fileFormatSamples/video/crhVideo/).
-No compatible implementation was found. No upstream implementation code is reused. The reverse-engineering author's
+No compatible implementation was found. No upstream implementation code is reused. The author's
 write-up establishes the codec concept (rung 3); MultimediaWiki supplies the
 field layout (rung 4); na_game_tool 0.6.0's `crh-de`/`crh-nc` decoder (GPL-3.0,
 rung 2) was read as a specification and run as the oracle for the encoder.

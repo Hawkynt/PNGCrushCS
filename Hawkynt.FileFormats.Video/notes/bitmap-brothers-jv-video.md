@@ -1,0 +1,3 @@
+# Bitmap Brothers JV video
+
+Sourcing rung 1: FFmpeg `libavcodec/jvdec.c`, Peter Ross (2011), LGPL-2.1-or-later. The packet preamble, BTC row orders, palette expansion and palette-only behaviour follow that decoder. The writer independently implements the inverse, using solid or recursive BTC pictures with a fresh palette; colours outside the exact six-bit RGB ladder are refused. Constructed unit vectors exercise every block depth, mask order, palette changes, repeat blocks, truncation and 1920x1080 geometry. No measurements or FFmpeg execution have yet been performed. Corpus: https://fate-suite.ffmpeg.org/jv/ and https://samples.ffmpeg.org/game-formats/jv/. Native JV container integration is tracked separately in #1202.

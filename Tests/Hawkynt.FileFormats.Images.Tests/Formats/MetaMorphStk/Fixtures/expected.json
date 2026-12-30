@@ -1,0 +1,297 @@
+{
+ "rgb8.stk": {
+  "shape": [
+   3,
+   4,
+   3
+  ],
+  "dtype": "uint8",
+  "sha256": "1b7d84e856beaf11104d175fd5bda6b5071ef4f04c49da978840c0ba214fdab3",
+  "planes": 1,
+  "name": "colour",
+  "units": "",
+  "xCalibration": null,
+  "yCalibration": null,
+  "zDistance": null,
+  "wavelengths": null,
+  "descriptions": [],
+  "stageLabels": null,
+  "stagePositions": [
+   1.5,
+   1.25
+  ],
+  "absoluteZ": null,
+  "created": null,
+  "createTime": null,
+  "imageProperty": "LED",
+  "bioFormats": {
+   "imageCount": 1,
+   "width": 4,
+   "height": 3,
+   "pixelType": "uint8",
+   "sha256": "e1c84cd1bc18769c90ae652f776c1caa4306a11b6c1d3d5dfa95be32c7a4373d"
+  }
+ },
+ "timeseries-float.stk": {
+  "shape": [
+   2,
+   2,
+   3
+  ],
+  "dtype": "float32",
+  "sha256": "4d998d2c056b86ff3a74f8937fe1b3fb8dec9d85e90cfca29535e23cd996f416",
+  "planes": 2,
+  "name": "",
+  "units": "pixel",
+  "xCalibration": null,
+  "yCalibration": null,
+  "zDistance": [
+   0.0,
+   0.0
+  ],
+  "wavelengths": null,
+  "descriptions": [],
+  "stageLabels": null,
+  "stagePositions": null,
+  "absoluteZ": null,
+  "created": [
+   "2020-05-31T00:00:00.000000000",
+   "2020-05-31T00:00:01.000000000"
+  ],
+  "createTime": null,
+  "imageProperty": null,
+  "bioFormats": {
+   "imageCount": 1,
+   "width": 3,
+   "height": 2,
+   "pixelType": "float",
+   "sha256": "875bd24ad31806b9bc3ac2096e7f10769e14eae905746490307fc156020b7c61"
+  }
+ },
+ "uint32.stk": {
+  "shape": [
+   2,
+   2,
+   2
+  ],
+  "dtype": "uint32",
+  "sha256": "50d3e7d1284042c39ff0dad7e36e1ec58eeef54858bc3f872a7ffe47470e615c",
+  "planes": 2,
+  "name": "",
+  "units": "",
+  "xCalibration": null,
+  "yCalibration": null,
+  "zDistance": [
+   0.0,
+   0.0
+  ],
+  "wavelengths": null,
+  "descriptions": [],
+  "stageLabels": null,
+  "stagePositions": null,
+  "absoluteZ": null,
+  "created": [
+   "2020-05-31T00:00:00.000000000",
+   "2020-05-31T00:00:00.000000000"
+  ],
+  "createTime": null,
+  "imageProperty": null,
+  "bioFormats": {
+   "imageCount": 1,
+   "width": 2,
+   "height": 2,
+   "pixelType": "uint32",
+   "sha256": "f4d13dbb701cc99023e9fce501f9d6e175723936fd73f232d143d5812c22be5d"
+  }
+ },
+ "written-float.stk": {
+  "shape": [
+   2,
+   2,
+   3
+  ],
+  "dtype": "float32",
+  "sha256": "3791eb20187ab00e47e601ef6ca4864999f3c017ee6985a434cfdf824a6495b4",
+  "planes": 2,
+  "name": "",
+  "units": "",
+  "xCalibration": null,
+  "yCalibration": null,
+  "zDistance": [
+   0.0,
+   0.0
+  ],
+  "wavelengths": [
+   0.0,
+   0.0
+  ],
+  "descriptions": [],
+  "stageLabels": null,
+  "stagePositions": null,
+  "absoluteZ": null,
+  "created": [
+   "1970-01-01T00:00:00.000000000",
+   "1970-01-01T00:00:00.000000000"
+  ],
+  "createTime": null,
+  "imageProperty": null,
+  "bioFormats": {
+   "imageCount": 2,
+   "width": 3,
+   "height": 2,
+   "pixelType": "float",
+   "sha256": "3791eb20187ab00e47e601ef6ca4864999f3c017ee6985a434cfdf824a6495b4"
+  }
+ },
+ "written-gray16x3.stk": {
+  "shape": [
+   3,
+   4,
+   6
+  ],
+  "dtype": "uint16",
+  "sha256": "f3a4b9763ab969ce20555c8ed540ec78b0468f4c59f35cddb08271888dd16001",
+  "planes": 3,
+  "name": "written",
+  "units": "um",
+  "xCalibration": 0.25,
+  "yCalibration": 0.2,
+  "zDistance": [
+   0.75,
+   0.75,
+   0.75
+  ],
+  "wavelengths": [
+   500.0,
+   550.0,
+   600.0
+  ],
+  "descriptions": [
+   "first",
+   "second",
+   "third"
+  ],
+  "stageLabels": [
+   "at 0",
+   "at 1",
+   "at 2"
+  ],
+  "stagePositions": null,
+  "absoluteZ": [
+   0.0,
+   0.5,
+   1.0
+  ],
+  "created": [
+   "2020-05-31T00:00:00.000000000",
+   "2020-05-31T00:00:00.500000000",
+   "2020-05-31T00:00:01.000000000"
+  ],
+  "createTime": null,
+  "imageProperty": null,
+  "bioFormats": {
+   "imageCount": 3,
+   "width": 6,
+   "height": 4,
+   "pixelType": "uint16",
+   "sha256": "f3a4b9763ab969ce20555c8ed540ec78b0468f4c59f35cddb08271888dd16001"
+  }
+ },
+ "written-rgb8.stk": {
+  "shape": [
+   3,
+   5,
+   3
+  ],
+  "dtype": "uint8",
+  "sha256": "6b2a4afa2f3d1ac435bca741d55e983745fe679b9b8b27d62992cd17d413248a",
+  "planes": 1,
+  "name": "",
+  "units": "",
+  "xCalibration": null,
+  "yCalibration": null,
+  "zDistance": [
+   0.0
+  ],
+  "wavelengths": [
+   0.0
+  ],
+  "descriptions": [],
+  "stageLabels": null,
+  "stagePositions": null,
+  "absoluteZ": null,
+  "created": [
+   "1970-01-01T00:00:00.000000000"
+  ],
+  "createTime": null,
+  "imageProperty": null,
+  "bioFormats": {
+   "imageCount": 1,
+   "width": 5,
+   "height": 3,
+   "pixelType": "uint8",
+   "sha256": "8e945fd01f580cde38f081005794cf2572c7cb0664c300deeaad14faaf14e539"
+  }
+ },
+ "zseries16.stk": {
+  "shape": [
+   3,
+   5,
+   7
+  ],
+  "dtype": "uint16",
+  "sha256": "3c2afb230ff3dbbfb2de6251d9f295905b45ceddc85ee903dca392051f6ea755",
+  "planes": 3,
+  "name": "made up stack",
+  "units": "um",
+  "xCalibration": 0.13,
+  "yCalibration": 0.17,
+  "zDistance": [
+   0.5,
+   0.5,
+   0.5
+  ],
+  "wavelengths": [
+   488.0,
+   561.0,
+   640.0
+  ],
+  "descriptions": [
+   "plane 0",
+   "plane 1",
+   "plane 2"
+  ],
+  "stageLabels": [
+   "stage 0",
+   "stage 1",
+   "stage 2"
+  ],
+  "stagePositions": [
+   10.0,
+   10.0,
+   11.0,
+   10.5,
+   12.0,
+   11.0
+  ],
+  "absoluteZ": [
+   0.0,
+   1.25,
+   2.5
+  ],
+  "created": [
+   "2000-02-02T15:06:02.783000000",
+   "2000-02-02T15:06:03.783000000",
+   "2000-02-02T15:06:04.783000000"
+  ],
+  "createTime": "2000-02-02T15:06:02.783000",
+  "imageProperty": null,
+  "bioFormats": {
+   "imageCount": 3,
+   "width": 7,
+   "height": 5,
+   "pixelType": "uint16",
+   "sha256": "3c2afb230ff3dbbfb2de6251d9f295905b45ceddc85ee903dca392051f6ea755"
+  }
+ }
+}

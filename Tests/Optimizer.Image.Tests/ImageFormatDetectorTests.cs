@@ -302,10 +302,19 @@ public sealed class ImageFormatDetectorTests {
     Assert.That(ImageFormatDetector.DetectFromSignature(header), Is.EqualTo(ImageFormat.Psp));
   }
 
-  [Test]
-  public void DetectFromSignature_NitfMagic_ReturnsNitf() {
-    ReadOnlySpan<byte> header = [0x4E, 0x49, 0x54, 0x46, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+  [TestCase("NITF01.10")]
+  [TestCase("NITF02.00")]
+  [TestCase("NITF02.10")]
+  [TestCase("NSIF01.00")]
+  public void DetectFromSignature_NitfProfileAndVersion_ReturnsNitf(string signature) {
+    var header = System.Text.Encoding.ASCII.GetBytes(signature.PadRight(16));
     Assert.That(ImageFormatDetector.DetectFromSignature(header), Is.EqualTo(ImageFormat.Nitf));
+  }
+
+  [Test]
+  public void DetectFromSignature_NitfWithoutVersion_IsNotNitf() {
+    ReadOnlySpan<byte> header = [0x4E, 0x49, 0x54, 0x46, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    Assert.That(ImageFormatDetector.DetectFromSignature(header), Is.Not.EqualTo(ImageFormat.Nitf));
   }
 
   [Test]

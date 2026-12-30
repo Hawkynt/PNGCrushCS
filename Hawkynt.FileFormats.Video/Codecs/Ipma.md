@@ -1,6 +1,6 @@
 # Imagination Pilots Matte Animation (Ipma / Ip20)
 
-Sources: [Daniel Marschall's reverse engineering and samples](https://misc.daniel-marschall.de/spiele/panic_in_the_park/ipma_codec/), [MultimediaWiki](https://wiki.multimedia.cx/index.php/Imagination_Pilots_Matte_Animation), [Apache-2.0 frame extractor](https://github.com/danielmarschall/ipe_artfile_utils/blob/master/ipma_frame_extractor.c). The original 16-bit VFW drivers and extracted sample frames are available on the first site. No external implementation text is incorporated. Sample redistribution rights are not established.
+Sources: [Daniel Marschall's format description and samples](https://misc.daniel-marschall.de/spiele/panic_in_the_park/ipma_codec/), [MultimediaWiki](https://wiki.multimedia.cx/index.php/Imagination_Pilots_Matte_Animation), [Apache-2.0 frame extractor](https://github.com/danielmarschall/ipe_artfile_utils/blob/master/ipma_frame_extractor.c). The original 16-bit VFW drivers and extracted sample frames are available on the first site. No external implementation text is incorporated. Sample redistribution rights are not established.
 
 ## Packet contract
 

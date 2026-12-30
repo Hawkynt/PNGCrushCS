@@ -19,7 +19,7 @@ The 51-byte video header starts with ASCII CMV001000. Following fields are unsig
 | 36 | Frames per second |
 | 39–50 | Reserved, observed 0x01 bytes |
 
-Offsets 15, 18 and the interpretation of 24 versus 36 are reverse-engineered, not vendor-confirmed; use the documented interpretation and refuse invalid geometry. Unknown fields are retained in the stream's codec-independent header, not interpreted. Stack dimensions must fit JPEG's 16-bit geometry and at most 16,777,216 pixels to bound decode memory.
+Offsets 15, 18 and the interpretation of 24 versus 36 are not vendor-confirmed; use the documented interpretation and refuse invalid geometry. Unknown fields are retained in the stream's codec-independent header, not interpreted. Stack dimensions must fit JPEG's 16-bit geometry and at most 16,777,216 pixels to bound decode memory.
 
 Each chunk starts with a 24-bit JPEG byte count; the rest of the fixed chunk is zero padding. Each JPEG contains vertically stacked frames, with width and frame height rounded up to the header's alignment values. Only the visible rectangle at the top left of each slot is displayed. The final chunk can contain fewer visible frames; do not emit its unused slots. Each visible frame is one video packet: the whole JPEG of its chunk (shared, not copied), a frame-based timestamp, duration one and the key-frame flag. The decoder selects the slot as the timestamp modulo the frames per chunk and reuses the decoded stack while consecutive packets reference the same JPEG. Audio packets precede video packets in storage order. Fixed chunk offsets permit seeking without an on-disk index.
 

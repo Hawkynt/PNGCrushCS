@@ -62,6 +62,28 @@ public sealed class SunRasterReaderTests {
     Assert.That(result.ColorMode, Is.EqualTo(SunRasterColorMode.Rgb24));
   }
 
+  /// <summary>A size field or colour map length gone wrong had gigabytes allocated for a file of a few hundred bytes.</summary>
+  [TestCase(SunRasterType.Standard, 20000, 30000, 0, 0)]
+  [TestCase(SunRasterType.ByteEncoded, 20000, 30000, 0, 0)]
+  [TestCase(SunRasterType.Standard, 65536, 65536, 0, 0)]
+  [TestCase(SunRasterType.Standard, -4, 3, 0, 0)]
+  [TestCase(SunRasterType.Standard, 4, 0, 0, 0)]
+  [TestCase(SunRasterType.Standard, 4, 3, 1, 0x7FFFFFF0)]
+  [TestCase(SunRasterType.Standard, 4, 3, 1, -3)]
+  [TestCase(SunRasterType.Standard, 4, 3, 2, 0x7FFFFFF0)]
+  [Category("Unit")]
+  public void FromBytes_StatingMoreThanTheFileCanHold_IsRefusedBeforeAllocating(SunRasterType type, int width, int height, int mapType, int mapLength) {
+    var data = _BuildMinimalRgb24SunRaster(4, 3);
+    new SunRasterHeader(
+      Magic: SunRasterHeader.MagicValue, Width: width, Height: height, Depth: 24, Length: 36,
+      Type: (int)type, MapType: mapType, MapLength: mapLength
+    ).WriteTo(data);
+
+    var before = GC.GetAllocatedBytesForCurrentThread();
+    Assert.That(() => SunRasterReader.FromBytes(data), Throws.TypeOf<InvalidDataException>());
+    Assert.That(GC.GetAllocatedBytesForCurrentThread() - before, Is.LessThan(1 << 20));
+  }
+
   private static byte[] _BuildMinimalRgb24SunRaster(int width, int height) {
     var bytesPerRow = width * 3;
     var paddedBytesPerRow = (bytesPerRow + 1) & ~1;

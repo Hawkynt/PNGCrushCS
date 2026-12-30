@@ -263,6 +263,21 @@ public enum ConformanceOracle {
 
   /// <summary>nibabel, the Python library for neuroimaging formats.</summary>
   Nibabel,
+
+  /// <summary>SimpleITK, the Python wrapping of ITK's image readers and writers.</summary>
+  SimpleItk,
+
+  /// <summary>VTK's own readers, through its Python wheel.</summary>
+  Vtk,
+
+  /// <summary>MRtrix3, normally exercised through <c>mrconvert</c>.</summary>
+  MrTrix,
+
+  /// <summary>libcups, the library of CUPS, through its raster functions.</summary>
+  LibCups,
+
+  /// <summary>liffile, the Python library for the image files of Leica's microscopes.</summary>
+  LifFile,
 }
 
 /// <summary>Display names and home pages for <see cref="ConformanceOracle"/>.</summary>
@@ -358,6 +373,11 @@ public static class ConformanceOracles {
     ConformanceOracle.ScummVm => "ScummVM",
     ConformanceOracle.VendorCodec => "vendor decoder (black box)",
     ConformanceOracle.Nibabel => "nibabel",
+    ConformanceOracle.SimpleItk => "SimpleITK",
+    ConformanceOracle.Vtk => "VTK",
+    ConformanceOracle.MrTrix => "MRtrix3",
+    ConformanceOracle.LibCups => "libcups",
+    ConformanceOracle.LifFile => "liffile",
     _ => oracle.ToString(),
   };
 
@@ -447,6 +467,11 @@ public static class ConformanceOracles {
     ConformanceOracle.ScummVm => "https://github.com/scummvm/scummvm/blob/master/video/coktel_decoder.cpp",
     ConformanceOracle.VendorCodec => "https://www.winehq.org/",
     ConformanceOracle.Nibabel => "https://nipy.org/nibabel/",
+    ConformanceOracle.SimpleItk => "https://simpleitk.org/",
+    ConformanceOracle.Vtk => "https://vtk.org/",
+    ConformanceOracle.MrTrix => "https://www.mrtrix.org/",
+    ConformanceOracle.LibCups => "https://openprinting.github.io/cups/",
+    ConformanceOracle.LifFile => "https://github.com/cgohlke/liffile",
     _ => null,
   };
 }

@@ -1,0 +1,25 @@
+Object = IsisCube
+  Object = Core
+    StartByte   = 1
+    ^Core       = "written-gray16.cub"
+    Format      = BandSequential
+
+    Group = Dimensions
+      Samples = 9
+      Lines   = 4
+      Bands   = 1
+    End_Group
+
+    Group = Pixels
+      Type       = UnsignedWord
+      ByteOrder  = Lsb
+      Base       = 0.0
+      Multiplier = 1.0
+    End_Group
+  End_Object
+End_Object
+
+Object = Label
+  Bytes = 65536
+End_Object
+End

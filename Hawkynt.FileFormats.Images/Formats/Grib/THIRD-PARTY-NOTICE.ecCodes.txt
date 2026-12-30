@@ -1,0 +1,13 @@
+The sections of GRIB 1 and GRIB 2 and all packings of their data are converted from ecCodes
+(https://github.com/ecmwf/eccodes, src/eccodes/accessor and definitions, version 2.50).
+
+  (C) Copyright 2005- ECMWF.
+
+  This product includes software developed at ECMWF (http://www.ecmwf.int).
+  Parts of the definitions provided by WMO (https://public.wmo.int/en)
+
+ecCodes is licensed under the terms of the Apache License, Version 2.0, which can be obtained at
+http://www.apache.org/licenses/LICENSE-2.0. It was converted to C# and changed for this package.
+
+In applying this licence, ECMWF does not waive the privileges and immunities granted to it by virtue of
+its status as an intergovernmental organisation nor does it submit to any jurisdiction.

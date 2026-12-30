@@ -9885,6 +9885,11 @@ A tool from outside this repository used as an independent conformance oracle.
 | `ScummVm` | `81` | ScummVM's Coktel Vision IMD decoder, built locally into a small harness around its frame functions; nothing of it is committed here. |
 | `VendorCodec` | `82` | The format vendor's own decoder or player component run as a black box: a Video for Windows codec under Wine in a small ICDecompress host, or the vendor's Java player classes in a small harness. The vendor binaries are never committed. |
 | `Nibabel` | `83` | nibabel, the Python library for neuroimaging formats. |
+| `SimpleItk` | `84` | SimpleITK, the Python wrapping of ITK's image readers and writers. |
+| `Vtk` | `85` | VTK's own readers, through its Python wheel. |
+| `MrTrix` | `86` | MRtrix3, normally exercised through `mrconvert`. |
+| `LibCups` | `87` | libcups, the library of CUPS, through its raster functions. |
+| `LifFile` | `88` | liffile, the Python library for the image files of Leica's microscopes. |
 
 #### `ConformanceOracles`
 
@@ -10717,6 +10722,7 @@ Reads and writes raw LZ4 blocks without the surrounding frame format.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
+| `DecodeInto` | `static int DecodeInto(ReadOnlySpan<byte> data, Span<byte> target, int produced)` | Decodes one complete raw LZ4 block into `target` at `produced` and returns how many bytes it produced. |
 | `PackLiteralOnly` | `static byte[] PackLiteralOnly(ReadOnlySpan<byte> data)` | Writes one valid raw LZ4 block containing only literals. |
 | `UnpackAtMost` | `static byte[] UnpackAtMost(ReadOnlySpan<byte> data, int maximumLength)` | Unpacks one raw LZ4 block whose length is only bounded, into at most `maximumLength` bytes. |
 | `Unpack` | `static byte[] Unpack(ReadOnlySpan<byte> data, int unpackedLength)` | Unpacks exactly one raw LZ4 block to exactly `unpackedLength` bytes. |
@@ -12714,7 +12720,9 @@ What colour a fill puts at a given place on the surface.
 | --- | --- | --- |
 | `VectorPaint` | `protected VectorPaint()` |  |
 | `IsUniform` | `virtual bool IsUniform { get; }` | Whether the paint is the same colour everywhere, which lets the filler skip the lookup. |
+| `Replaces` | `virtual bool Replaces { get; }` | Whether the paint takes the place of what is below it instead of being laid over it. |
 | `At` | `abstract Rgba32 At(double x, double y)` | The colour at a point on the surface, in pixels. |
+| `Onto` | `virtual Rgba32 Onto(double x, double y, Rgba32 below)` | The colour a replacing paint leaves at a point, given the one that is there. |
 | `Solid` | `static VectorPaint Solid(Rgba32 colour)` | One colour everywhere. |
 
 #### `VectorPath`
@@ -14287,11 +14295,12 @@ Implements `IVideoContainerReader<EvaContainer>`, `IVideoFormatMetadata<EvaConta
 
 | Member | Signature | Summary |
 | --- | --- | --- |
+| `AspectParameter` | `int AspectParameter { get; }` | The aspect byte of EVA5 in sixteenths (0x18 is 1.5), or zero for EVA3 and EVA4, which have none. |
 | `BitsPerPixel` | `int BitsPerPixel { get; }` | Declared colour depth in bits per pixel. |
 | `Comment` | `ReadOnlyMemory<byte> Comment { get; }` | The original comment bytes, excluding their DOS EOF terminator. |
 | `FileExtensions` | `static string[] FileExtensions { get; }` |  |
 | `FrameCount` | `int FrameCount { get; }` | The number of pictures declared in the file header. |
-| `FramesPerSecond` | `int FramesPerSecond { get; }` | Declared frames per second, or zero if unspecified. |
+| `FrameRate` | `Rational FrameRate { get; }` | Pictures per second: declared by EVA3 and EVA4, and in EVA5 the rate at which its sound blocks play. Unknown where the file has neither. |
 | `Height` | `int Height { get; }` | Picture height in pixels. |
 | `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
 | `Version` | `int Version { get; }` | The version stated by the signature (3, 4 or 5). |

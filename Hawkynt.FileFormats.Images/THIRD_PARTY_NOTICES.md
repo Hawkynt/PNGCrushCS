@@ -164,9 +164,9 @@ The PDF page renderer under `Formats/Pdf` is written from ISO 32000 except for t
 
 ## Iterated Systems fractal images (FIF / FTC)
 
-`Formats/Fif` is a conversion into C# of `fractalImageFormat.py` from the dexvert project (Sembiance), a decoder released under the Unlicense, corrected wherever it disagreed with the reference: Iterated Systems' own `DECO_32.DLL` 6.1, run under Wine and decompiled for the points of disagreement. The corrections are recorded in the code — per-region colour conversion and its edge clamp, doubled-precision error-UV interpolation, linear domain addressing, averaged FTT template sampling, the FTC 3.3 refined quantizers, and the deblocking filters. The writer is original.
+`Formats/Fif` is a conversion into C# of `fractalImageFormat.py` from the dexvert project (Sembiance), a decoder released under the Unlicense, corrected wherever it disagreed with the reference: Iterated Systems' own `DECO_32.DLL` 6.1, run under Wine. The corrections are recorded in the code — per-region colour conversion and its edge clamp, doubled-precision error-UV interpolation, linear domain addressing, averaged FTT template sampling, the FTC 3.3 refined quantizers, and the deblocking filters. The writer is original.
 
-`Formats/Fif/FifProgressiveTables.cs` holds the FIF1 prefix-code books, which are constants of the format: the 10136 bytes at `DECO_32.DLL` addresses `0x110310D0`–`0x11033867`, copied verbatim.
+`Formats/Fif/FifProgressiveTables.cs` holds the FIF1 prefix-code books, which are constants of the format: 10136 bytes, copied verbatim from `DECO_32.DLL`.
 
 ### dexvert license (Unlicense / public domain dedication)
 
@@ -238,3 +238,23 @@ Source: https://github.com/LJMUAstroecology/flirpy
 ## STOS memory banks and Picture Packer (Deark)
 
 `Formats/Stos` is converted from Deark 1.7.3 (commit `316a2c5`, MIT, Copyright (C) 2016-2026 Jason Summers): the STOS memory bank module `modules/mbk.c` and the three-stream picture bank unpacker `fmtutil_decompress_stos_pictbank` of `src/fmtutil-rle.c`. The licence text is in `Formats/Stos/THIRD-PARTY-NOTICE.Stos.txt`.
+
+## OpenDocument and StarOffice drawings (LibreOffice)
+
+`Formats/OpenDocumentDrawing` converts custom shapes, gradients, hatches, picture tiles, arrowheads, dashes, dimension lines and the laying out of text from LibreOffice (commit `1302b679`, `svx`, `drawinglayer`, `basegfx` and `xmloff`, Mozilla Public License 2.0). Which file went where and the licence text are in `Formats/OpenDocumentDrawing/THIRD-PARTY-NOTICE.LibreOffice.txt`.
+
+## Windows enhanced metafiles (LibreOffice, Wine)
+
+`Formats/Emf` converts what the EMF and EMF+ records mean from LibreOffice (commit `1302b679`, `emfio/source/reader` and `drawinglayer/source/tools/emfp*`, Mozilla Public License 2.0), and the widening of lines, the hatch patterns and the gradient ramps from the GDI+ of Wine 11.0 (`dlls/gdiplus`, LGPL-2.1-or-later). Which file went where, the copyright notices and the licence text are in `Formats/Emf/THIRD-PARTY-NOTICE.LibreOffice.txt` and `Formats/Emf/THIRD-PARTY-NOTICE.Wine.txt`.
+
+## Procreate documents (Silicate)
+
+`Formats/Procreate` converts the reading of the archive and of the tiles, the orientations and the first form of the blend modes from Silicate (MIT, Copyright (c) 2021-2026 An Tran, commit `920d484c`). The licence text is in `Formats/Procreate/THIRD-PARTY-NOTICE.Silicate.txt`.
+
+## JPEG XS (SVT-JPEG-XS, oxideav-jpegxs)
+
+`Formats/JpegXs` converts the reading of the codestream (packets, wavelet, transforms, output curves) from SVT-JPEG-XS (BSD-2-Clause-Patent, Copyright (c) 2024 Intel Corporation, commit `0ac67429`), and the boxes and the order of bands and packets from oxideav-jpegxs (MIT, Copyright (c) 2026 Karpelès Lab Inc., commit `763650ae`). The licence texts are in `Formats/JpegXs/THIRD-PARTY-NOTICE.SvtJpegXs.txt` and `Formats/JpegXs/THIRD-PARTY-NOTICE.OxideAvJpegXs.txt`.
+
+## Lottie animations (lottie-web, ThorVG)
+
+`Formats/Lottie` converts keyframes, shapes, modifiers and the layout of texts from lottie-web 5.13.0 (MIT, Copyright (c) 2015 Bodymovin), and the names and defaults of the JSON, slots, the widening of masks and the effects from ThorVG (MIT, Copyright (c) 2020 - 2026 ThorVG Project, commit `75f0860b`). The licence texts are in `Formats/Lottie/THIRD-PARTY-NOTICE.LottieWeb.txt` and `Formats/Lottie/THIRD-PARTY-NOTICE.ThorVG.txt`.

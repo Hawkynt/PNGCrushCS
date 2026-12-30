@@ -6,9 +6,8 @@ namespace FileFormat.Codecs;
 
 /// <summary>Decodes packed two-bit EVA3 pictures and the byte-oriented EVA4/5 delta RLE.</summary>
 /// <remarks>
-/// Original implementation of the four commands described by MultimediaWiki. The interpretation
-/// of packed pixels and the initial picture are provisional pending real-file verification;
-/// see Formats/Eva/eva-format.md. Other EVA5 colour depths are refused.
+/// Original implementation of the four commands in Formats/Eva/eva-format.md, which were checked with
+/// Yamamoto's own expander. Other EVA5 colour depths are refused.
 /// </remarks>
 public sealed class EvaVideoDecoder : IVideoCodecDecoder<EvaVideoDecoder> {
 
@@ -82,9 +81,12 @@ public sealed class EvaVideoDecoder : IVideoCodecDecoder<EvaVideoDecoder> {
       output += skip;
 
       if (mode == 3) {
-        if (input == source.Length)
-          throw new InvalidDataException("EVA RLE repeat command is missing its value.");
-        picture.Slice(output, count).Fill(source[input++]);
+        // The value is the byte before the cursor, also one the skip passed over; none follows the command.
+        if (count != 0) {
+          if (output == 0)
+            throw new InvalidDataException("EVA RLE repeat command has no byte before it.");
+          picture.Slice(output, count).Fill(picture[output - 1]);
+        }
       } else {
         if (count > source.Length - input)
           throw new InvalidDataException("EVA RLE literal command is truncated.");

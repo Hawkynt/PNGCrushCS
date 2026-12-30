@@ -1,0 +1,3 @@
+# Gunmetal SBV
+
+Packet framing is independently implemented from the [format description](https://wiki.multimedia.cx/index.php/Gunmetal_SBV), [format notes](https://codecs.multimedia.cx/2026/08/sbv-an-unusual-game-codec/) and [published TrID header bytes](https://file-extension.net/seeker/file_extension_sbv). See the [SBV specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Sbv/SPEC.md). No source code was reused. Constructed packet fixtures are not valid wavelet pictures; no oracle or performance measurements are claimed. NihAV 0.6.0 and complete game samples remain to be checked.

@@ -282,19 +282,11 @@ public sealed class VectorCanvas {
   public RawImage ToRawImage() {
     var pixels = new byte[this.Width * this.Height * 4];
     for (var i = 0; i < this._alpha.Length; ++i) {
-      var a = this._alpha[i];
-      if (a <= 0) {
-        pixels[i * 4 + 0] = this._clearedTo.R;
-        pixels[i * 4 + 1] = this._clearedTo.G;
-        pixels[i * 4 + 2] = this._clearedTo.B;
-        continue;
-      }
-
-      var scale = 1 / a;
-      pixels[i * 4 + 0] = _ToByte(this._red[i] * scale);
-      pixels[i * 4 + 1] = _ToByte(this._green[i] * scale);
-      pixels[i * 4 + 2] = _ToByte(this._blue[i] * scale);
-      pixels[i * 4 + 3] = _ToByte(a);
+      var colour = this._ColourAt(i);
+      pixels[i * 4 + 0] = colour.R;
+      pixels[i * 4 + 1] = colour.G;
+      pixels[i * 4 + 2] = colour.B;
+      pixels[i * 4 + 3] = colour.A;
     }
 
     return new() { Width = this.Width, Height = this.Height, Format = PixelFormat.Rgba32, PixelData = pixels };
@@ -327,6 +319,9 @@ public sealed class VectorCanvas {
   }
 
   private void _Scan(List<Edge> edges, FillRule rule, Action<int> onRow) {
+    // No row looks at an edge above or below the surface, and a drawing may well have most of its edges there.
+    edges.RemoveAll(edge => edge.Y1 <= 0 || edge.Y0 >= this.Height);
+
     double lowest = double.MaxValue, highest = double.MinValue;
     foreach (var edge in edges) {
       lowest = Math.Min(lowest, edge.Y0);
@@ -423,18 +418,41 @@ public sealed class VectorCanvas {
           continue;
       }
 
+      var at = row + x;
+      if (paint.Replaces) {
+        this._Replace(at, (float)coverage, paint.Onto(x + 0.5, y + 0.5, this._ColourAt(at)));
+        continue;
+      }
+
       var colour = paint.IsUniform ? uniform : paint.At(x + 0.5, y + 0.5);
       if (colour.A == 0)
         continue;
 
       var a = (float)coverage * (colour.A / 255f);
       var keep = 1 - a;
-      var at = row + x;
       this._red[at] = this._red[at] * keep + colour.R / 255f * a;
       this._green[at] = this._green[at] * keep + colour.G / 255f * a;
       this._blue[at] = this._blue[at] * keep + colour.B / 255f * a;
       this._alpha[at] = this._alpha[at] * keep + a;
     }
+  }
+
+  /// <summary>Puts a colour in the place of a pixel, as far as the shape covers it.</summary>
+  private void _Replace(int at, float coverage, Rgba32 colour) {
+    var a = colour.A / 255f;
+    var keep = 1 - coverage;
+    this._red[at] = this._red[at] * keep + colour.R / 255f * a * coverage;
+    this._green[at] = this._green[at] * keep + colour.G / 255f * a * coverage;
+    this._blue[at] = this._blue[at] * keep + colour.B / 255f * a * coverage;
+    this._alpha[at] = this._alpha[at] * keep + a * coverage;
+  }
+
+  /// <summary>A pixel of the surface, with the alpha divided back out.</summary>
+  private Rgba32 _ColourAt(int at) {
+    var a = this._alpha[at];
+    return a <= 0
+      ? new(this._clearedTo.R, this._clearedTo.G, this._clearedTo.B, 0)
+      : new(_ToByte(this._red[at] / a), _ToByte(this._green[at] / a), _ToByte(this._blue[at] / a), _ToByte(a));
   }
 
   private static void _AddSegmentQuad(VectorPath outline, double x0, double y0, double x1, double y1, double half) {

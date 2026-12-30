@@ -1,0 +1,3 @@
+# Legend Entertainment Q
+
+Rung 2: behavioral facts from NihAV's Q demuxer and the MultimediaWiki format description; no external implementation code was reused. See [the Q specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/LegendQ/SPEC.md). Synthetic header, palette, field, PCM and truncation tests cover the packet contract; no real-file or independent oracle measurement was executed. Full-frame decoding supports fill, masks, motion, prediction, mode 6/7 runs and version-7 compact colours; synthetic vectors only. Partial/interlaced picture decoding and picture encoding remain unsupported. Viewer integration has not been verified.

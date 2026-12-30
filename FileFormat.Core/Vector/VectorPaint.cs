@@ -18,6 +18,17 @@ public abstract class VectorPaint {
   /// <summary>Whether the paint is the same colour everywhere, which lets the filler skip the lookup.</summary>
   public virtual bool IsUniform => false;
 
+  /// <summary>Whether the paint takes the place of what is below it instead of being laid over it.</summary>
+  /// <remarks>
+  /// Copying transparent pixels and the raster operations of the Windows metafiles both need this:
+  /// the first leaves a hole where laying nothing over something would leave the something, and the
+  /// second computes its colour from the one that is there already.
+  /// </remarks>
+  public virtual bool Replaces => false;
+
+  /// <summary>The colour a replacing paint leaves at a point, given the one that is there.</summary>
+  public virtual Rgba32 Onto(double x, double y, Rgba32 below) => this.At(x, y);
+
   /// <summary>One colour everywhere.</summary>
   public static VectorPaint Solid(Rgba32 colour) => new SolidPaint(colour);
 

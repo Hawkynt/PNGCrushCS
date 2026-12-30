@@ -69,8 +69,44 @@ TBF and TAP have writers, the two formats an open implementation writes (pyembro
 `TbfWriter`, libembroidery's `writeTap`). A picture is digitized as for DST: one sewn segment per
 same-colour run, one block per colour. TBF changes to needle n before the n-th block and lists
 the colours as its threads; long moves are split into steps of at most 127. TAP is the DST
-writer's record part, so it carries no colours. The other formats are read-only: no open writer
-exists, and their headers (EXY, FXY, INB, ZHS, JPX, SPX) hold fields nobody has documented.
+writer's record part, so it carries no colours. EXY, FXY, INB, ZHS, JPX and SPX currently have readers. The JPX authoring profile is specified below.
+
+## Janome JPX authoring
+
+This profile covers the stitch-only and JPEG-preview variants published by Janome and Sew4Home. All multibyte fields are little-endian. The sample header has a 60-byte fixed part followed by two tables using the same thread-change count N. Offset zero is the stitch-stream position, with no leading magic.
+
+| Offset | Type | Field |
+| --- | --- | --- |
+| 0x00 | u32 | Stitch start, `80 + 52*N` |
+| 0x04, 0x08 | u32 each | Observed values 1 and 0 |
+| 0x0C | u32 | Optional absolute preview-record offset, zero for stitch-only |
+| 0x10 | 16 bytes | ASCII timestamp `yyyyMMddHHmmss` and two zero bytes |
+| 0x20 | u32 | Thread-change block count N, including the initial thread |
+| 0x24 | u32 | Number of 16-bit words in the stitch stream through the end marker |
+| 0x28 | u32 | Hoop selector. Observed 28, 29, 37 and 65535 |
+| 0x2C | 4 × u32 | Left, top, right, bottom distances from the stitch origin in tenths of a millimetre |
+| 0x3C | N × u32 | Janome JEF palette indices in sewing order |
+| 60 + 4*N | N × u32 | Record type values, all 13 in the verified profiles |
+| 60 + 8*N | u32 | Detailed thread record count, equal to N |
+| 64 + 8*N | N × 44 bytes | Detailed thread records, in sewing order |
+| 64 + 52*N | 16 bytes | ASCII `JANOME` and ten zero bytes |
+| 80 + 52*N | Variable | Stitch commands |
+
+The four extents are `max(0,-minX), max(0,-minY), max(0,maxX), max(0,maxY)` with X rightward and Y downward, the library coordinates. Every sampled pattern gives the same extents for its sewing points as for all positions including jumps. Keep a supplied hoop selector as metadata. These samples do not establish the full machine-specific hoop mapping.
+
+A detailed thread record contains a zero-based sequence index, a packed `0x09RRGGBB` word, a u32 thread catalogue number, and a 32-byte zero-padded name, observed ASCII. For fresh files use explicit thread metadata when available. Choose the nearest JEF palette index for the front table as in the paired JEF exports, and keep the original RGB for the detailed record. Preserve both tables even when their colors differ. Values beyond the observed name encoding and the `0x09` tag require other specimens.
+
+Use signed byte deltas in tenths of a millimetre, storing X and negative Y. Stitch deltas use a normal two-byte record. Keep the encoded X in −127 through 127 because `0x80` starts a control. Split larger steps into smaller moves of the same kind. A jump is `80 02 dx dy`. A color change is `80 01 00 00`. Write a separate jump if moving at the change, since the current JPX reader applies a combined move only when both deltas are nonzero. The observed end record is exactly `80 10`, two bytes. Count it as one word. Bound the reader to the stitch word count or the preview offset so a preview marker cannot become an accidental stitch. Preserve any post-terminator padding verbatim.
+
+For a preview, place `JPX 00` at the absolute offset in field `0x0C`. Here `JPX 00` means the three ASCII bytes followed by a literal zero. Write the JPEG byte length as u32, two zero u32 words, then the original JPEG from SOI through EOI. Compute the offset after writing optional stitch padding. Three samples place the preview header immediately after the end command. Tiger inserts two zero bytes and points past them. One stitch-only sample has two zero bytes after its end command. Preserve those distinctions and any unknown trailer data during a structural rewrite. Decode previews separately from stitch rendering.
+
+### Verified JPX behavior
+
+Given either observed JPX variant, a structural read and re-emission reproduces the original bytes. This was checked on nine publisher designs spanning thread counts 4, 6, 8, 16 and 30. The four designs with paired JEF files have identical stitch payloads through `80 10`. Pyembroidery 1.5.1 read the same stitch events and positions through both carriers with JEF trim inference disabled.
+
+Given a fresh 200-byte fixture with timestamp `20261229140000`, two thread rows and no preview, Pyembroidery reads the expected stitches, change, jump and end. Use hoop 37, extents (0,7,15,2), palette indices (2,1) and detailed rows (0,0x09FFFFFF,1,White) and (1,0x09000000,2,Black). The stitch stream is `0a fb 05 07 80 01 00 00 80 02 fa fe 04 f9 80 10`, representing stitch (10,5), stitch (15,−2), color change, jump (9,0), stitch (13,7) and end, with absolute coordinates. The file SHA-256 is `d47e8ba1f64f6656019b88afa1055dcf3083c3189d5bbfe51cbdd47866b9743a`. Adding two zero padding bytes and the 19,219-byte Bird JPEG yields an independently readable stitch stream with a preview record at offset 202. The resulting SHA-256 is `be7b033cc5c5950ef41ca361eca442b577b38135284db3eba1b7b479d207b8eb`.
+
+The stroke grammar comes from the MIT pyembroidery reader and paired JEF exports. The remaining fields are derived from published native files. Janome's documentation also describes Cutwork JPX. Cutter commands, enhanced object metadata and import on a physical machine require separate evidence. [Pyembroidery](https://github.com/EmbroidePy/pyembroidery) [Janome embroidery format overview](https://www.janome.com/create-learn/janome-embroidery-formats/) [Groovy designs](https://sew4home.com/feelin-groovy-machine-embroidery-set/) [Peace designs](https://sew4home.com/wp-content/uploads/sew4home_files/s4h-peace-pillow-set_download.htm).
 
 ## Wilcom EMB (`WilcomEmb`)
 

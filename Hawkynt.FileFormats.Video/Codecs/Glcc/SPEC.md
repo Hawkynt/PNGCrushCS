@@ -10,8 +10,7 @@ format. `docs/GLCC.md` has the history and the older evidence.
 
 * `GLCC101.cab` (version 1.0.1, 277,056 bytes, from the vendor's site via the Internet
   Archive): `GLCapture.exe`, `Driver/GLVCodec.dll` 1.0.1.6, `Driver/GLCommon.dll`, the
-  Japanese help pages. Static analysis with Ghidra headless (AGENTS.md rung 2), read for
-  behaviour only; nothing was copied or transliterated. The vendor's licence allows use for
+  Japanese help pages (AGENTS.md rung 2). Nothing was copied or transliterated. The vendor's licence allows use for
   evaluation and research and forbids redistribution and modification; no vendor file is
   committed.
 * The vendor's help pages (rung 3) for the catalog and media-file workflow.

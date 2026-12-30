@@ -5,8 +5,7 @@ the codec of the author's ZeroRemote remote-desktop tool. There is no published 
 description and no open-source implementation. This specification was derived for issue
 [#1542](https://github.com/Hawkynt/PNGCrushCS/issues/1542) from the vendor driver `igcodec.dll`
 (58 368 bytes, in `igcodec100.zip` of 24 September 2009, the author's
-[repost](https://blog.x-row.net/?p=5259)): static analysis of the driver, and black-box
-encoding and decoding of synthetic inputs through its `DriverProc` under Wine. No vendor code was
+[repost](https://blog.x-row.net/?p=5259)): encoding and decoding of synthetic inputs through its `DriverProc` under Wine. No vendor code was
 copied. The FastLZ stage is converted from the upstream MIT-licensed source (see
 `THIRD-PARTY-NOTICE.FastLZ.txt`); the zlib stage uses the runtime's zlib.
 

@@ -5,8 +5,8 @@ Scope: demux and packet-copy mux. Neither reader nor writer decodes the propriet
 ## Sources and evidence
 
 - [VGM layout](https://wiki.multimedia.cx/index.php?title=VGM&oldid=15527), documented from the vendor players by [Kostya Shishkov](https://codecs.multimedia.cx/2021/02/done-with-vgm-xvd/); [VGM Video codec identities](https://wiki.multimedia.cx/index.php/VGM_Video).
-- Rung 2, VGM1: the vendor's Java player applet (`jpl_dm2.zip`, classes `DMXDM2`, `StreamsHeadersDM2`, `StreamFrameDM2`), decompiled for reading only. Behaviour was written down here; no code was converted.
-- Rung 2, VGM2: static analysis of the vendor DirectShow splitter `VgmSplt.ax` (header, stream records, packet flags, system stream types, seek index). Behaviour only, no code or identifiers.
+- Rung 2, VGM1: the vendor's Java player applet (`jpl_dm2.zip`, classes `DMXDM2`, `StreamsHeadersDM2`, `StreamFrameDM2`). No code was converted.
+- Rung 2, VGM2: the vendor DirectShow splitter `VgmSplt.ax` (header, stream records, packet flags, system stream types, seek index). No code or identifiers were carried over.
 - [Native VGM/VG2 corpus](https://samples.ffmpeg.org/internets/bha-xvd-vg2/): cruise48.vgm (VGM1) and ten .vg2 files, used locally only.
 
 ## Wire contract
@@ -30,6 +30,6 @@ Writes VGM1 when every stream carries the VGM1 record it was read with, VGM2 oth
 
 - All eleven corpus files parse; remuxing each reproduces it byte for byte except bytes 4-7 where the source declared a zero file size.
 - VGM1: the vendor's own Java demuxer, driven in a small harness, reads cruise48.vgm and our remux of it and returns the same 2 streams and 926 packets (stream, time, size, SHA-256) as this reader.
-- VGM2: the vendor splitter is a DirectShow filter and was not run; its parsing rules come from static analysis only.
+- VGM2: the vendor splitter is a DirectShow filter and was not run, so its parsing rules are not verified against it.
 
 Unverified: meaning of VGM2 flags 0x08-0x40 and the secondary video size, the frame-number field of index entries, and playback by the original players of newly written (not remuxed) VGM2 files.

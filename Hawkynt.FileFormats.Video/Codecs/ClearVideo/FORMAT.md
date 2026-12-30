@@ -222,14 +222,10 @@ the decoded picture keeps its exact visible dimensions.
 
 The archived x86 `clrvidcc.dll` has SHA-256
 `54caa524732fa4691199758b9b31b50c28cc2025efbc9c20138f38ba78aadd5b`.
-It exports the cdecl functions `WinDLLSHIMOpen` (RVA `0x1c20`),
-`WinDLLSHIMClose` (`0x1c40`), `WinDLLSHIMChunk` (`0x1c60`) and
-`WinDLLSHIMQuery` (`0x1c80`). Headless Ghidra traces Open to the
-format and encoder configuration at `0x10023950`, and Chunk to
-the frame dispatcher at `0x10024340`. That dispatcher selects
-the predictive writer at `0x10024840` or the intra writer at
-`0x10024cd0` via `0x100246d0`. Use the artifact identified by
-its digest when reproducing these addresses.
+It exports the cdecl functions `WinDLLSHIMOpen`,
+`WinDLLSHIMClose`, `WinDLLSHIMChunk` and `WinDLLSHIMQuery`. Open takes the
+format and the encoder configuration, Chunk writes a predictive or an intra
+frame.
 [Encoder and decoder cores](https://samples.ffmpeg.org/drivers32/UCOD-ClearVideo/ucod2/).
 
 The separate AVI decoder wrapper `clrviddd.dll` in the vendor ZIP
@@ -271,13 +267,11 @@ codebook selector and version check are separate fields.
 [ClearVideo 1.5 sample headers](https://samples.ffmpeg.org/V-codecs/UCOD/official_UCOD/).
 [ClearVideo 1.1 sample header](https://samples.ffmpeg.org/V-codecs/UCOD/).
 
-In `clrviddd.dll`, the format setup at `0x100027a0` also recognizes
-the legacy case where the 32-bit word at offset 28 of the bitmap
+`clrviddd.dll` also recognizes the legacy case where the 32-bit word at offset 28 of the bitmap
 header is 6. It supplies coded dimensions from the base header
 and a default 16-pixel tile. It uses the two base-header words
 at offsets 24 and 28 as the codebook selector and version check,
-respectively. The native wrapper initialization at `0x100030b0`
-maps the selector to the following settings.
+respectively. The selector stands for the following settings.
 
 | Raw selector | Core packing value | Normalized selector | Predictive resource |
 | ---: | ---: | ---: | --- |

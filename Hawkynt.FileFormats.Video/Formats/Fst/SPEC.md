@@ -43,7 +43,7 @@ Packet copies retain the original header's unresolved fields; the descriptor tab
 
 - [MultimediaWiki FST](https://wiki.multimedia.cx/index.php/FutureVision_FST)
 - [MultimediaWiki soundtrack description](https://wiki.multimedia.cx/index.php/FutureVision_audio_formats#FST_Movie_Soundtrack)
-- [Native-player reverse engineering, March 2026](https://alexbevi.com/blog/2026/03/23/reverse-engineering-harvester-with-ghidra-and-codex-part-3-file-formats/) (CC BY 4.0; factual layout only; its displayed magic conflicts with the wiki and issue).
+- [Notes on the native player, March 2026](https://alexbevi.com/blog/2026/03/23/reverse-engineering-harvester-with-ghidra-and-codex-part-3-file-formats/) (CC BY 4.0; factual layout only; its displayed magic conflicts with the wiki and issue).
 - [Decoder author's observations](https://codecs.multimedia.cx/2021/01/a-look-on-futurevision-formats/)
 - [NihAV Game Tool](https://nihav.org/game_tool.html) (GPL-3.0 per issue; independent oracle only, no source reused).
 - [Public sample index](https://sembiance.com/fileFormatSamples/video/futureVisionFSTVideo/) lists nine FST files; seven Harvester movies (six 320x200, CREDITS.FST 640x480, all 15 fps with 22050 Hz 16-bit sound) were checked locally and are not committed.

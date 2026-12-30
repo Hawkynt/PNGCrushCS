@@ -33,9 +33,6 @@ public static class TrueTypeWriter {
     public bool HasContours => this.ContourCount != 0;
   }
 
-  /// <summary>One table of an sfnt, by its tag.</summary>
-  internal readonly record struct SfntTable(string Tag, byte[] Data);
-
   public static byte[] ToBytes(TrueTypeFile file) {
     var glyphs = _EncodeGlyphs(file, out var xMin, out var yMin, out var xMax, out var yMax, out var maxPoints, out var maxContours);
     var glyphCount = glyphs.Length;
@@ -412,10 +409,12 @@ public static class TrueTypeWriter {
   }
 
   /// <summary>Assembles tables into an sfnt: sorted by tag, aligned, checksummed, and the whole font's sum set in head.</summary>
-  internal static byte[] Sfnt(SfntTable[] tables, uint version) {
-    tables = (SfntTable[])tables.Clone();
-    Array.Sort(tables, static (left, right) => StringComparer.Ordinal.Compare(left.Tag, right.Tag));
-    var tableCount = tables.Length;
+  internal static byte[] Sfnt(SfntTable[] tables, uint version)
+    => SfntInOrder([.. tables.OrderBy(static table => table.Tag, StringComparer.Ordinal)], version);
+
+  /// <summary>Assembles an sfnt whose directory is sorted by tag while the tables themselves stay in the order given.</summary>
+  internal static byte[] SfntInOrder(IReadOnlyList<SfntTable> tables, uint version) {
+    var tableCount = tables.Count;
     var directoryLength = checked(12 + tableCount * 16);
     var offsets = new int[tableCount];
     var totalLength = directoryLength;
@@ -435,22 +434,32 @@ public static class TrueTypeWriter {
     _U16(font, 10, tableCount * 16 - power * 16);
 
     var headOffset = -1;
-    for (var i = 0; i < tableCount; ++i) {
+    var record = 12;
+    foreach (var i in Enumerable.Range(0, tableCount).OrderBy(i => tables[i].Tag, StringComparer.Ordinal)) {
       var table = tables[i];
-      var record = 12 + i * 16;
-      Encoding.ASCII.GetBytes(table.Tag).CopyTo(font, record);
-      _U32(font, record + 4, Checksum(table.Data));
+      table.Data.CopyTo(font.AsMemory(offsets[i]));
+      if (table.Tag == "head") {
+        headOffset = offsets[i];
+        _U32(font, headOffset + 8, 0);
+      }
+
+      Encoding.Latin1.GetBytes(table.Tag).CopyTo(font, record);
+      _U32(font, record + 4, Checksum(font.AsSpan(offsets[i], table.Data.Length)));
       _U32(font, record + 8, offsets[i]);
       _U32(font, record + 12, table.Data.Length);
-      table.Data.CopyTo(font, offsets[i]);
-      if (table.Tag == "head")
-        headOffset = offsets[i];
+      record += 16;
     }
 
     if (headOffset < 0)
       throw new InvalidOperationException("The TrueType writer assembled a font without its head table.");
     _U32(font, headOffset + 8, unchecked(_FontChecksum - Checksum(font)));
     return font;
+  }
+
+  /// <summary>The checksum of a table; that of <c>head</c> leaves out the adjustment it carries for the whole font.</summary>
+  internal static uint TableChecksum(SfntTable table) {
+    var sum = Checksum(table.Data.Span);
+    return table.Tag == "head" ? unchecked(sum - BinaryPrimitives.ReadUInt32BigEndian(table.Data.Span[8..])) : sum;
   }
 
   internal static uint Checksum(ReadOnlySpan<byte> data) {

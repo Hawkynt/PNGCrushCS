@@ -80,19 +80,19 @@ public static class OpenTypeCffWriter {
     }
 
     var tables = new[] {
-      new TrueTypeWriter.SfntTable("CFF ", cff),
-      new TrueTypeWriter.SfntTable("OS/2", TrueTypeWriter.Os2(file.UnitsPerEm, yMin, yMax, firstChar, lastChar, privateUse)),
-      new TrueTypeWriter.SfntTable("cmap", _Cmap(map)),
-      new TrueTypeWriter.SfntTable("head", TrueTypeWriter.Head(file.UnitsPerEm, xMin, yMin, xMax, yMax, longLoca: false)),
-      new TrueTypeWriter.SfntTable("hhea", TrueTypeWriter.Hhea(yMax, yMin, advances.Max(),
+      new SfntTable("CFF ", cff),
+      new SfntTable("OS/2", TrueTypeWriter.Os2(file.UnitsPerEm, yMin, yMax, firstChar, lastChar, privateUse)),
+      new SfntTable("cmap", _Cmap(map)),
+      new SfntTable("head", TrueTypeWriter.Head(file.UnitsPerEm, xMin, yMin, xMax, yMax, longLoca: false)),
+      new SfntTable("hhea", TrueTypeWriter.Hhea(yMax, yMin, advances.Max(),
         Enumerable.Range(0, glyphCount).Where(g => bounds[g].HasValue).Select(g => (int)sideBearings[g]).DefaultIfEmpty(0).Min(),
         Enumerable.Range(0, glyphCount).Where(g => bounds[g].HasValue).Select(g => advances[g] - (int)Math.Ceiling(bounds[g]!.Value.XMax)).DefaultIfEmpty(0).Min(),
         Enumerable.Range(0, glyphCount).Where(g => bounds[g].HasValue).Select(g => (int)Math.Ceiling(bounds[g]!.Value.XMax)).DefaultIfEmpty(0).Max(),
         glyphCount)),
-      new TrueTypeWriter.SfntTable("hmtx", _Hmtx(advances, sideBearings)),
-      new TrueTypeWriter.SfntTable("maxp", _Maxp(glyphCount)),
-      new TrueTypeWriter.SfntTable("name", TrueTypeWriter.Name(family, postScriptName)),
-      new TrueTypeWriter.SfntTable("post", TrueTypeWriter.Post(file.UnitsPerEm)),
+      new SfntTable("hmtx", _Hmtx(advances, sideBearings)),
+      new SfntTable("maxp", _Maxp(glyphCount)),
+      new SfntTable("name", TrueTypeWriter.Name(family, postScriptName)),
+      new SfntTable("post", TrueTypeWriter.Post(file.UnitsPerEm)),
     };
 
     return TrueTypeWriter.Sfnt(tables, OpenTypeCffFile.OttoTag);

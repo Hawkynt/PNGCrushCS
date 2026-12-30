@@ -1,0 +1,1 @@
+<?xml version="1.0"?><LMSDataContainerHeader Version="2"><Element Name="Jpeg.xlef" Visibility="1" CopyOption="1" UniqueID="id-Jpeg.xlef"><Data><Experiment IsSavedFlag="1"/></Data><Memory Size="0" MemoryBlockID="MemBlock_0"/><Children><Reference File="Metadata\jpeg.xlif" UUID="id-jpeg"/></Children></Element></LMSDataContainerHeader>

@@ -2,7 +2,7 @@
 
 ## Evidence and scope
 
-[MultimediaWiki](https://wiki.multimedia.cx/index.php/Cydonia_Paco) and [reverse-engineering notes](https://codecs.multimedia.cx/2024/10/) describe the container. [NihAV game tool](https://nihav.org/game_tool.html) is GPL-3.0; use as an external oracle, not as implementation code. No compatible source was located. [Public sample corpus](https://sembiance.com/fileFormatSamples/video/cydoniaPaco/) is available but has not been measured here.
+[MultimediaWiki](https://wiki.multimedia.cx/index.php/Cydonia_Paco) and [format notes](https://codecs.multimedia.cx/2024/10/) describe the container. [NihAV game tool](https://nihav.org/game_tool.html) is GPL-3.0; use as an external oracle, not as implementation code. No compatible source was located. [Public sample corpus](https://sembiance.com/fileFormatSamples/video/cydoniaPaco/) is available but has not been measured here.
 
 The packet-copy contract does not claim to encode Cydonia's compressed pictures or to reproduce game playback effects. It differs from the unrelated PACo format.
 
@@ -10,7 +10,7 @@ The packet-copy contract does not claim to encode Cydonia's compressed pictures 
 
 All multi-byte integers are little-endian. Four bytes ASCII Paco are followed by type 1, a 32-bit payload length of 7, and three unsigned 16-bit integers (width, height, declared frame count), followed by an audio-present byte. Width and height must be positive. Remaining records consist of a byte type, unsigned 32-bit payload length and exactly that many payload bytes; there is no padding or index. End of file terminates the walk. A second initialization record is invalid. No frame rate is stated by the header.
 
-Types 2 and 3 carry compressed video (codec ID cydonia); type 4 is palette data. Types 5 and 20 carry audio and silence respectively, with silence carrying a four-byte count. Type 21 and 30–35, 50, 60–61 are control records of incompletely understood semantics. Preserve every other type as opaque control data rather than silently discarding it. The published reverse-engineering notes infer 8-bit indexed video from a palette before the first frame; otherwise 16-bit video. The first audio block size can suggest 16-bit PCM geometry (22050 = 11025 Hz mono, 44100 = 22050 Hz mono, 88200 = 22050 Hz stereo); otherwise leave geometry unspecified. These are heuristics, not header fields.
+Types 2 and 3 carry compressed video (codec ID cydonia); type 4 is palette data. Types 5 and 20 carry audio and silence respectively, with silence carrying a four-byte count. Type 21 and 30–35, 50, 60–61 are control records of incompletely understood semantics. Preserve every other type as opaque control data rather than silently discarding it. The published format notes infer 8-bit indexed video from a palette before the first frame; otherwise 16-bit video. The first audio block size can suggest 16-bit PCM geometry (22050 = 11025 Hz mono, 44100 = 22050 Hz mono, 88200 = 22050 Hz stereo); otherwise leave geometry unspecified. These are heuristics, not header fields.
 
 ## Packet model
 

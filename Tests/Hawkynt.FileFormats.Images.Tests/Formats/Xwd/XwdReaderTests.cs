@@ -49,6 +49,32 @@ public sealed class XwdReaderTests {
     Assert.Throws<InvalidDataException>(() => XwdReader.FromBytes(data));
   }
 
+  [TestCase(8)]
+  [TestCase(24)]
+  [TestCase(32)]
+  [Category("Unit")]
+  public void ToRawImage_RowsShorterThanTheirPixels_AreRefusedWithoutRoomForThem(int bitsPerPixel) {
+    // Given a small dump whose width has a bit flipped, so that a row has far fewer bytes than pixels.
+    var data = _BuildValidXwd(4, 200, bitsPerPixel, bitsPerPixel == 8 ? 2 : 0);
+    BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(16), 4 | 1 << 20);
+
+    var before = GC.GetAllocatedBytesForCurrentThread();
+    Assert.Throws<InvalidDataException>(() => XwdFile.ToRawImage(XwdReader.FromBytes(data)));
+    Assert.That(GC.GetAllocatedBytesForCurrentThread() - before, Is.LessThan(1 << 20));
+  }
+
+  [TestCase(0, 0x7FFFFFFFu, TestName = "FromBytes_HeaderLongerThanTheFile_IsRefused")]
+  [TestCase(0, 0xFFFFFFFFu, TestName = "FromBytes_HeaderSizeBeyondInt32_IsRefused")]
+  [TestCase(48, 0x80000000u, TestName = "FromBytes_RowsThatOverflowToNothing_AreRefused")]
+  [TestCase(48, 0xFFFFFFFFu, TestName = "FromBytes_RowsBeyondInt32_AreRefused")]
+  [TestCase(76, 0x40000000u, TestName = "FromBytes_ColormapThatOverflowsToNothing_IsRefused")]
+  [Category("Unit")]
+  public void FromBytes_SizesBeyondTheFile_AreRefused(int offset, uint value) {
+    var data = _BuildValidXwd(4, 2, 24, 0);
+    BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(offset), value);
+    Assert.Throws<InvalidDataException>(() => XwdReader.FromBytes(data));
+  }
+
   [Test]
   [Category("Unit")]
   public void FromBytes_Valid24bpp() {

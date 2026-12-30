@@ -3,11 +3,11 @@
 ## Evidence and scope
 
 - [MultimediaWiki](https://wiki.multimedia.cx/index.php/Klondike_Moon_FMV) describes the initial VGA palette, 320 × 200 uncompressed indexed picture and subsequent RLE updates.
-- [Reverse-engineering report, April 2025](https://codecs.multimedia.cx/2025/04/) corroborates the raw initial picture and RLE coding.
+- [Format report, April 2025](https://codecs.multimedia.cx/2025/04/) corroborates the raw initial picture and RLE coding.
 - [NihAV game tool](https://nihav.org/game_tool.html) supports VID from version 0.4.0; the issue identifies 0.6.0 (GPL-3.0) as the oracle. Its archive was not retrievable during this investigation. No source was copied or translated.
 - [Sample directory](https://samples.ffmpeg.org/game-formats/klondike-moon-fmv/) lists CRYSZONE, MAINMENU and VENDOR triplets. Binary downloads were unavailable during this investigation.
 
-Sourcing rung 4: public reverse-engineering description. The incompatible rung-2 oracle is identified but could not be inspected or executed. No compatible implementation was located.
+Sourcing rung 4: public format description. The incompatible rung-2 oracle is identified but could not be inspected or executed. No compatible implementation was located.
 
 ## Documented byte layout
 

@@ -31,8 +31,8 @@ namespace FileFormat.TrueType;
 /// <c>true</c>. An <c>OTTO</c> font keeps its outlines in a <c>CFF </c> or <c>CFF2</c> table as
 /// Type 2 charstrings, which is a different language, and is read by
 /// <see cref="FileFormat.OpenTypeCff.OpenTypeCffFile"/> into the same sheet; this reader refuses it
-/// by name and points there. A <c>ttcf</c> collection is several fonts in one file, and is refused by
-/// name rather than half-read.
+/// by name and points there. A <c>ttcf</c> collection is several fonts in one file, and is read by
+/// <see cref="FileFormat.FontCollection.FontCollectionFile"/> with a sheet for each of them.
 /// <para/>
 /// Writing produces an unhinted OpenType font with the required metadata and metrics tables. The
 /// reader's outline model does not retain names, character mappings, instructions, or composite

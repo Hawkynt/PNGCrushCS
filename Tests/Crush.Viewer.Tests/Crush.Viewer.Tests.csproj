@@ -57,10 +57,163 @@
     </None>
   </ItemGroup>
 
+  <!-- Coloured brushes that GIMP wrote, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\GimpBrushPipe\Fixtures\gimp-color.gih" Link="Fixtures\gimp-color.gih">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- A made-up PIC of the MSX, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\YanagisawaPic\Fixtures\msx-15.pic" Link="Fixtures\msx-15.pic">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- Made-up colour icons, cursors and patterns of Mac OS, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\MacResource\Fixtures\colour.rsrc" Link="Fixtures\colour.rsrc">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- Made-up Photoshop brushes, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\PhotoshopBrush\Fixtures\version-6-1.abr" Link="Fixtures\version-6-1.abr">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- Pages in CMYK and in sRGB that Ghostscript wrote, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\CupsRaster\Fixtures\gs-srgb8.pwg" Link="Fixtures\gs-srgb8.pwg">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\CupsRaster\Fixtures\gs-cmyk1-banded.cups" Link="Fixtures\gs-cmyk1-banded.cups">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- An Esri raster with fractions from GDAL's tests, shared from the format tests. -->
   <ItemGroup>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\EsriRaster\Fixtures\float32.*">
       <Link>Fixtures\EsriRaster\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- An ISIS3 cube with its samples in a file beside the label, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Isis3\Fixtures\isis3_detached.*">
+      <Link>Fixtures\Isis3\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- A Leica container and a project of many files, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\LeicaLif\Fixtures\version1.lif" Link="Fixtures\LeicaLif\version1.lif">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\LeicaLif\Fixtures\project\**\*.*">
+      <Link>Fixtures\LeicaLif\project\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- A PDS4 product with a map, its data in a file beside the label, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Pds4\Fixtures\byte_pds4_cart_1g00_1950.*">
+      <Link>Fixtures\Pds4\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- The HDF5 library's own example of an image with a palette and one in full colour, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Hdf5\Fixtures\ex_image2.h5" Link="Fixtures\ex_image2.h5">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- MINC volumes of both versions, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Minc\Fixtures\minc1_1_scale.mnc" Link="Fixtures\minc1_1_scale.mnc">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Minc\Fixtures\v2-vector.mnc" Link="Fixtures\v2-vector.mnc">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- NITF files with two images and with a mask, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Nitf\Fixtures\two_images_jp2.ntf" Link="Fixtures\two_images_jp2.ntf">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Nitf\Fixtures\i_3034f.ntf" Link="Fixtures\i_3034f.ntf">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- JPEG XS codestreams, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\JpegXs\Fixtures\iso-high444-rct-12.jxsc" Link="Fixtures\iso-high444-rct-12.jxsc">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\JpegXs\Fixtures\iso-main422-10.jxsc" Link="Fixtures\iso-main422-10.jxsc">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- A Lottie package of two animations, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Lottie\Fixtures\multi_anim_theme.lottie" Link="Fixtures\multi_anim_theme.lottie">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- A painting of Procreate, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Procreate\Fixtures\Mask_Test_File.procreate" Link="Fixtures\Mask_Test_File.procreate">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- A drawing of two pages and one of StarOffice, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\OpenDocumentDrawing\Fixtures\TwoPages.odg" Link="Fixtures\TwoPages.odg">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\OpenDocumentDrawing\Fixtures\StarOffice.sxd" Link="Fixtures\StarOffice.sxd">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- Metafiles of EMF+ records, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Emf\Fixtures\Brushes.emf" Link="Fixtures\Brushes.emf">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Emf\Fixtures\TestEmfPlusFillClosedCurve.emf" Link="Fixtures\TestEmfPlusFillClosedCurve.emf">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- GRIB files of both editions, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Grib\Fixtures\ecc-regular_latlon_surface.grib1" Link="Fixtures\ecc-regular_latlon_surface.grib1">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Grib\Fixtures\gdal-two_bands_with_bitmap.grib2" Link="Fixtures\gdal-two_bands_with_bitmap.grib2">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- A real netCDF file with two variables from GDAL's tests, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\NetCdf\Fixtures\two_vars_scale_offset.nc" Link="Fixtures\two_vars_scale_offset.nc">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>
@@ -79,9 +232,57 @@
     </None>
   </ItemGroup>
 
+  <!-- Scientific volumes of GIPL, MRtrix, VTK, ECAT and PAR/REC, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Gipl\Fixtures\short.gipl" Link="Fixtures\short.gipl" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\MrTrix\Fixtures\uint16le-negative.mif" Link="Fixtures\uint16le-negative.mif" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\VtkImage\Fixtures\short-binary.vtk" Link="Fixtures\short-binary.vtk" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Ecat\Fixtures\short-neurological.v" Link="Fixtures\short-neurological.v" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\ParRec\Fixtures\phantom_EPI_asc_CLEAR_2_1.PAR" Link="Fixtures\phantom_EPI_asc_CLEAR_2_1.PAR" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\ParRec\Fixtures\phantom_EPI_asc_CLEAR_2_1.REC" Link="Fixtures\phantom_EPI_asc_CLEAR_2_1.REC" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <!-- A FreeSurfer volume nibabel wrote, shared from the format tests. -->
   <ItemGroup>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\FreeSurferMgh\Fixtures\short.mgz" Link="Fixtures\short.mgz">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- Electron-microscope and camera stacks laid out for the format tests and shared from there. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Spider\Fixtures\stack-of-5.spi" Link="Fixtures\stack-of-5.spi">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\DeltaVision\Fixtures\wzt-int16.dv" Link="Fixtures\wzt-int16.dv">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\PrincetonSpe\Fixtures\spe2-int16.spe" Link="Fixtures\spe2-int16.spe">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\ImagicStack\Fixtures\stack-intg.hed" Link="Fixtures\stack-intg.hed">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\ImagicStack\Fixtures\stack-intg.img" Link="Fixtures\stack-intg.img">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\TiaSeries\Fixtures\images-210_1.ser" Link="Fixtures\images-210_1.ser">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- The same fonts as a collection, in WOFF and in WOFF2, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\FontCollection\Fixtures\shared.*;..\Hawkynt.FileFormats.Images.Tests\Formats\FontCollection\Fixtures\outlines.*" Exclude="..\Hawkynt.FileFormats.Images.Tests\Formats\FontCollection\Fixtures\*.png">
+      <Link>Fixtures\Fonts\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- One Type 1 font as .pfb and as .pfa, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Type1Font\Fixtures\plain.pf?">
+      <Link>Fixtures\Fonts\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>

@@ -12,18 +12,14 @@ blocks separate pictures; only intervals 1, 2 and 4 are documented.
 
 ### Original converter header dialect
 
-Headless Ghidra identified the 512-byte header routine in NxvConverter
-4.10 at PE virtual address `0x0040fcd1` and in 4.20 at `0x004098b0`.
-REA independently located the 4.10 routine. The internal mode indices
-0, 1, 2 and 3 select `1.0.0`, `3.0.1`, `3.0.2` and `4.0.0`,
-respectively. The width and height bytes can swap according to a converter
-state flag, so the two stored bytes specify the display orientation.
+NxvConverter 4.10 and 4.20 write the same 512-byte header, for the versions
+`1.0.0`, `3.0.1`, `3.0.2` and `4.0.0`. The width and height bytes can be
+swapped, so the two stored bytes specify the display orientation.
 
-The routine fills bytes 33 through 511 with variable bytes. It chooses
-ten distinct offsets in the inclusive range 33 through 255 and writes
-those offsets to bytes 23 through 32 in selection order. The first two
-targets receive separate one-byte arguments. Targets three through ten
-receive eight bytes of converter state in memory order. Offset 491
+Bytes 33 through 511 are variable filler. Bytes 23 through 32 hold ten
+distinct offsets in the inclusive range 33 through 255. The first two targets
+hold one separate value each, targets three through ten hold eight bytes of
+converter settings in that order. Offset 491
 holds the constant `0x10`. The first target carries the interleave
 interval. The purpose of targets two through ten is unverified.
 Preserve the complete header when remuxing an original recording.
@@ -127,7 +123,7 @@ MP3-in-WAVE byte stream. It accepts intervals 1, 2 and 4.
 ## Provenance and limits
 
 Rung 4: [MultimediaWiki NXV](https://wiki.multimedia.cx/index.php?title=NXV&oldid=11519)
-and [MP4 Watch reverse engineering](https://www.improwis.com/projects/reveng_MP4_watch/).
+and [MP4 Watch notes](https://www.improwis.com/projects/reveng_MP4_watch/).
 No source code copied; no extra dependencies. Rung 2 for the header findings.
 The original 4.10 and 4.20 Windows binaries have SHA-256 digests
 `0819f267f99c7abac70c60f74bd6269023849efa6fb393360ace25434b267cb5` and
@@ -162,25 +158,20 @@ produced. The intermediate establishes an internal JPEG path in this build.
 
 ### Converter output and version boundaries
 
-Static inspection identifies the completion writer in 4.10 at
-`0x0041012c` and in 4.20 at `0x00409b50`. The 4.20 completion handler
-at `0x00409740` calls this writer. Both writers take the length-prefixed
+Converters 4.10 and 4.20 both take the length-prefixed
 JPEG intermediate, write `00dc` picture chunks and `01wb` audio chunks,
 and finalize a RIFF AVI header and `idx1` index. Pictures start with an
 eight-byte AVI chunk header and the complete chunk occupies
-`roundUp(8 + jpeg_length, 512)` bytes. The traced audio chunks have a
+`roundUp(8 + jpeg_length, 512)` bytes. The audio chunks have a
 384-byte payload in 4.10 and a 500-byte payload in 4.20, occupying one
 512-byte sector in both. Each sector ends in a big-endian audio sequence
-starting at one. AVI index entries use the unpadded payload sizes. These
-are static observations of the AVI writers. The Wine run reached the
-JPEG intermediate described above.
+starting at one. AVI index entries use the unpadded payload sizes. The AVI output has not been observed in
+a run. The Wine run reached the JPEG intermediate described above.
 
 The 4.10 installer release notes record JPEG support in converter 4.0
-and AVI output by converter 4.7. The version selectors in the old
-512-byte header routines establish the string spellings but do not
-establish that a release of the application emitted each named dialect.
+and AVI output by converter 4.7. The version strings are known from the converters, which does not establish that a release of the application emitted each named dialect.
 An original file starting with `NXV File` and version `3.0.2` or
-`4.0.0`, or a converter with a reachable writer for that layout, is
+`4.0.0`, or a converter that writes that layout, is
 needed to define the corresponding picture coding. The published 4×
 linear scaling suggestion for 3.0.2 remains a hypothesis. Leave its
 payload opaque and keep 4.0.0 unsupported until there is such evidence.

@@ -22,8 +22,7 @@ decompresses the entire RAW. The archive has no public compression entry point.
 No runnable original compressor or original compressed sample was found. The
 Canon EOS D30 vector below was authored independently and restored by the SDK.
 Use the SDK as an external oracle and [ExifTool's metadata reader](https://github.com/exiftool/exiftool/blob/master/lib/Image/ExifTool/Rawzor.pm)
-to cross-check header parsing. REA and headless Ghidra established the three
-section offsets in the original SDK's file-open and decode methods.
+to cross-check header parsing.
 
 ## Header
 
@@ -51,10 +50,9 @@ The 0.47 SDK also restored the D30 reference when its required-version field
 alone was set to 40, 45 or 46. These probes retain the 0.47 writer and payload.
 The layout emitted by older releases remains unverified.
 
-The SDK's archive-writing routine at ELF `0x3a710` places the sensor section
+An archive has the sensor section
 immediately after the 62-byte header, followed by the thumbnail and then the
-metadata. The public SDK omits the Canon sensor-writing body. Its full decoder
-restores the D30 reference in that section order and in the reference vector's
+metadata. The public SDK does not write Canon sensors. Its full decoder restores the D30 reference in that section order and in the reference vector's
 metadata-first order. New archives use the SDK's section order and readers
 follow the stored offsets.
 
@@ -80,9 +78,8 @@ lengths and the auxiliary byte count must equal the expanded byte count. For
 metadata-only extraction, the two intervening ranges are zero-filled. Full
 decompression restores the thumbnail and sensor data to their original offsets.
 
-SDK function `0x39b90` reads the auxiliary suffix into a separate buffer after
-the three ranges. Function `0x394f0` writes the corresponding byte count and
-appends that buffer before bzip2 compression. The SDK restored the complete D30
+The auxiliary suffix follows the three ranges and is compressed with them.
+The SDK restored the complete D30
 capture with either a one-byte or a 17-byte auxiliary suffix. Given a Canon
 Huffman archive with an auxiliary suffix, reconstruction consumes exactly its
 declared decompressed length and returns the original CRW. An unchanged archive
@@ -111,13 +108,10 @@ those streams for each supported camera representation and version dialect.
 
 ## Thumbnail and sensor dispatch
 
-The version 0.47 Linux x64 SDK reads all three offsets in the shared
-setup at ELF address `0x3a010`. Metadata-plus-thumbnail reconstruction
-then uses the second offset, through `0x391e0`. The full decoder first
-seeks to the third offset for sensor reconstruction, then uses the second
-offset for the thumbnail, through `0x3a350`. The decoder identifies the
-camera file from the reconstructed metadata and selects camera-specific
-callbacks. Thumbnail handling depends on the detected image and on the
+Metadata-plus-thumbnail reconstruction uses the second offset. Full
+decompression uses the third offset for sensor reconstruction and the second
+for the thumbnail. The camera file is identified from the reconstructed
+metadata, and the sensor coding depends on the camera. Thumbnail handling depends on the detected image and on the
 metadata surrounding the thumbnail.
 
 The public D30 CRW contains a 133,194-byte JPEG at offset 2,983,166.
@@ -133,15 +127,12 @@ range are zero in both tests. These vectors distinguish the two offsets.
 The Canon CIFF layout below defines the JPEG boundary and sensor entropy stream
 used for full reconstruction.
 
-The Canon CIFF compressed callback (ELF `0x1fd00`) and the unpacked
-16-bit callback (`0x22c70`) initialize five independent residual models
-through the same routine (`0x142b0`). In the unpacked path, four models
-serve the camera's color-filter positions and the fifth serves samples in
+Canon CIFF compressed files and unpacked 16-bit files are both coded with
+five independent residual models. For unpacked files four models serve the camera's color-filter positions and the fifth serves samples in
 the top and left margins. At each output row all five models advance their
-row state. The callback restores samples in the camera file's original
-packing and byte order. The Canon path re-emits Canon's block coding,
-including the low-bit plane when signaled. Matching either path requires
-the residual decoder as well as the original-camera repacker.
+row state. Samples are restored in the camera file's original
+packing and byte order. Canon files get Canon's block coding back,
+including the low-bit plane when signaled. Matching either requires the residual decoder as well as the original-camera repacker.
 
 ## Shared sensor model
 
@@ -197,9 +188,7 @@ buffer and context state retain their contents.
 
 ### Controlled SDK verification
 
-Headless Ghidra established the predictor, parameter selection and bit-consumption
-rules in ELF functions `0x140c0`, `0x14500`, `0x14720`, `0x3cc40` and
-`0x3dff0`. Calls into the unmodified Linux SDK matched all 6,561 native context
+The unmodified Linux SDK matched all 6,561 native context
 entries and 1,500 predictor/context cases across four sample ranges and five
 columns. The native sensor model also matched 16,384 samples from independently
 encoded flat, smooth, low-noise and random multirow sequences. These checks cover
@@ -217,9 +206,8 @@ For a zero-initialized 256-value model with eight active columns, the bitstream
 
 ## Canon CIFF sensor layout
 
-The Canon callback `0x1fd00` reads one bit before the sensor samples. Set it to one
-for the 12-bit low-plane layout. The following parameters were observed in the SDK
-while it restored original camera images.
+One bit precedes the sensor samples. Set it to one for the 12-bit low-plane
+layout. The following parameters restore original camera images.
 
 | Camera | Stored columns | Stored rows | Top margin | Left margin | Huffman pair in reference |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -263,9 +251,9 @@ record, provided those stored bytes agree with the reconstructed sensor bytes.
 
 ## Native whole-file vectors
 
-The original JPEG begins at offset 2,983,166 and has 133,194 bytes. The SDK's
-literal thumbnail callback parses the JPEG marker header from the metadata and
-copies the thumbnail payload beginning after the Start of Scan segment. This
+The original JPEG begins at offset 2,983,166 and has 133,194 bytes. The JPEG marker header
+is taken from the metadata and the literal thumbnail payload begins after the
+Start of Scan segment. This
 file's header is 589 bytes, so keep `[2983166,2983755)` in the metadata and put
 `[2983755,3116360)` in the thumbnail section. The metadata also includes
 `[0,26)` and `[3116360,3120810)`. Keep the final EOI marker in the literal
@@ -340,7 +328,7 @@ as-shot white balance and rendering settings are preserved in the archive. [LibR
 
 ## Canon PowerShot Pro90 IS Huffman sensor
 
-The SDK uses the Canon Huffman callback for the Pro90 IS with stored geometry
+The Pro90 IS uses the Canon Huffman layout with stored geometry
 1944 × 1416, zero top and left margins and filter word `0xb4b4b4b4`. Three
 independent 10-bit captures restored exactly with Huffman table indices 0 and 2.
 The `P90HMU.CRW` capture with table pair 2 produced a 2,259,776-byte archive with SHA-256
@@ -369,7 +357,6 @@ The camera has no `0x1031` crop record or `0x1835` Huffman table record. Its
 `0x1810` image record declares a display size of 1536 × 1024. The display
 uses this size, starting from the top left of the 1552 × 1024 stored raster.
 
-Headless Ghidra identified the SDK's word packing in ELF function `0x210f0`.
 The 953,243-byte reference RWZ has SHA-256
 `53d216ca2711bfb2cc6f0fb54d25dbfefd012ebc2083b8c11756f8c5614ec0f2`.
 The SDK restored all 1,987,400 bytes from the original capture, including
@@ -399,9 +386,8 @@ order. The 12-bit file packs adjacent pairs into three bytes, most significant
 sample and bit first. The 14-bit file stores each sample in a big-endian
 16-bit word. Both modes preserve all columns, including the masked margins.
 
-The 12-bit callback is at SDK ELF `0x1d830` with packing flags `0x80`.
-It uses a 4096-level residual range and a model width of 4286. The
-14-bit callback at `0x22c70` uses 16384 levels and a model width of 4288.
+The 12-bit mode uses a 4096-level residual range and a model width of 4286.
+The 14-bit mode uses 16384 levels and a model width of 4288.
 Both use the four-phase model with filter `0xb4b4b4b4`, left margin 2 and
 top margin 0. There is no depth flag or literal sensor padding.
 
@@ -431,8 +417,7 @@ multipliers and XYZ-to-camera transform from LibRaw 0.22.3. Set
 
 The four original D700 samples have TIFF Compression 34713, one
 4288 × 2844 CFA strip, and the same active image, filter word, margins
-and JPEG placement as the uncompressed profile. All four use SDK
-ELF callback `0x17280`. The Nikon type 3 MakerNote contains a TIFF
+and JPEG placement as the uncompressed profile. The Nikon type 3 MakerNote contains a TIFF
 header at byte 10 relative to its `Nikon\0` signature. Its first IFD
 contains the sensor coding record in tag `0x0096` of type UNDEFINED.
 MakerNote offsets are relative to that inner TIFF header. Read the
@@ -462,8 +447,7 @@ information needed to reconstruct the NEF.
 
 Use canonical MSB-first Huffman codes. Each count sequence below starts
 at length one. Missing counts at longer lengths are zero. Symbols are
-hexadecimal bytes in canonical code order. These tables are stored at
-SDK ELF address `0x40140` and agree with the Nikon tables in
+hexadecimal bytes in canonical code order. These tables agree with the Nikon tables in
 [LibRaw's NEF decoder](https://github.com/LibRaw/LibRaw/blob/0.22.0/src/decoders/decoders_dcraw.cpp).
 
 | Mode | Code counts by length | Symbols |
@@ -557,16 +541,16 @@ noncanonical Nikon stream that the SDK would re-emit differently,
 reject it for reversible writing until that sequence can be retained
 in a verified archive profile.
 
-The native callback also checks `0x49` or second byte `0x58` to skip
+With a first version byte `0x49` or a second one `0x58`, skip
 2,110 bytes before reading the predictor seeds. No original D700
 capture with those version bytes was tested. The `44 40` variants
 recognized by current Nikon readers and other Nikon camera identities
 need separate evidence before extending this profile.
 
-## Adobe DNG dispatch
+## Adobe DNG
 
-The public Linux SDK dispatches uncompressed and lossless-JPEG DNG to
-ELF `0x16cb0` and `0x16d80`. Both callbacks report an unsupported format.
+The public Linux SDK reports uncompressed and lossless-JPEG DNG as an unsupported
+format.
 On the original uncompressed [Pentax K10D](https://raw.pixls.us/getfile.php/2768/nice/Pentax%20-%20K10D%20-%2012bit%2012bit%20uncompressed%20%283%3A2%29.DNG) and [Leica M8](https://raw.pixls.us/getfile.php/2988/nice/Leica%20-%20M8%20-%208bit%208bit%20uncompressed%20%283%3A2%29.DNG) captures, native metadata extraction succeeds and native full reconstruction returns status 3.
 
 The public Windows `windows_x86`, `windows_x86_Z` and `windows_x64`

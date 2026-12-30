@@ -39,7 +39,10 @@ public static class OpenTypeCffReader {
     return FromSpan(data);
   }
 
-  public static OpenTypeCffFile FromSpan(ReadOnlySpan<byte> data) {
+  public static OpenTypeCffFile FromSpan(ReadOnlySpan<byte> data) => FromSpan(data, int.MaxValue);
+
+  /// <summary>Reads a font but only its first outlines, which is all a sheet of a large one shows.</summary>
+  internal static OpenTypeCffFile FromSpan(ReadOnlySpan<byte> data, int outlines) {
     var (summary, tables) = _Header(data);
     var outlineTag = summary.Outlines == OpenTypeCffOutlines.Cff2 ? "CFF2" : "CFF ";
     var table = TrueTypeReader.RequiredTable(tables, outlineTag, data).ToArray();
@@ -58,7 +61,7 @@ public static class OpenTypeCffReader {
       throw new InvalidDataException($"maxp says the font has {summary.GlyphCount} glyphs and the CharStrings INDEX holds {program.GlyphCount}.");
 
     var advances = _Advances(tables, data, summary.GlyphCount);
-    var glyphs = new OpenTypeCffGlyph[summary.GlyphCount];
+    var glyphs = new OpenTypeCffGlyph[Math.Min(outlines, summary.GlyphCount)];
     for (var gid = 0; gid < glyphs.Length; ++gid) {
       GlyphOutline outline;
       try {
@@ -68,7 +71,7 @@ public static class OpenTypeCffReader {
       }
 
       var advance = advances?[gid] ?? (int)Math.Round(program.AdvanceWidth(gid) * summary.UnitsPerEm);
-      glyphs[gid] = new(_Contours(outline), advance, program.GlyphName(gid));
+      glyphs[gid] = new(Contours(outline), advance, program.GlyphName(gid));
     }
 
     var (family, postScript) = _Names(tables, data);
@@ -153,7 +156,7 @@ public static class OpenTypeCffReader {
   /// Turns the charstring's moves, lines and curves into contours of points; a curve's two control
   /// points go in off the curve, ahead of the point it ends on.
   /// </summary>
-  private static List<IReadOnlyList<OpenTypeCffPoint>> _Contours(GlyphOutline outline) {
+  internal static List<IReadOnlyList<OpenTypeCffPoint>> Contours(GlyphOutline outline) {
     var contours = new List<IReadOnlyList<OpenTypeCffPoint>>();
     List<OpenTypeCffPoint>? current = null;
     var p = outline.Points;

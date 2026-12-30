@@ -4,6 +4,8 @@ using System.IO;
 using System.Linq;
 using FileFormat.Core;
 using FileFormat.EsriRaster;
+using FileFormat.Gould;
+using FileFormat.ImagicStack;
 using FileFormat.SrtmHgt;
 
 namespace Hawkynt.FileFormats.Images;
@@ -21,7 +23,9 @@ namespace Hawkynt.FileFormats.Images;
 public static class FormatRegistry {
 
   private static readonly Dictionary<ImageFormat, FormatEntry> _byFormat = new();
-  private static readonly Dictionary<string, ImageFormat> _byExtension = new(StringComparer.OrdinalIgnoreCase);
+
+  /// <summary>The format an extension names on its own: the first to claim it, except where a later one is better known by it.</summary>
+  private static readonly Dictionary<string, ImageFormat> _byExtension = new(StringComparer.OrdinalIgnoreCase) { [".ras"] = ImageFormat.SunRaster };
 
   /// <summary>Every format that claims an extension, in registration order.</summary>
   /// <remarks>
@@ -373,7 +377,7 @@ public static class FormatRegistry {
     }
     if (candidates == null) {
       var byMagic = DetectFromStream(fs);
-      return byMagic != ImageFormat.Unknown ? _PreferNamedFormat(_Refine(byMagic, fs), extension) : DetectFromExtension(extension);
+      return byMagic != ImageFormat.Unknown ? _PreferNamedFormat(_Refine(byMagic, fs), extension) : _FromExtension(extension, fs);
     }
 
     var byContent = SharedExtensionDetection.Detect(fs, candidates, 64, _MagicMatch, ImageFormat.Unknown);
@@ -382,12 +386,34 @@ public static class FormatRegistry {
 
   /// <summary>
   /// The formats whose files open with bare samples, which can look like any signature: an SRTM tile is known by its
-  /// name and size, an Esri raster by the header beside it.
+  /// name and size, an Esri raster by the header beside it, an IMAGIC .img by the .hed beside it. A Gould file opens
+  /// with bare numbers and is known by its name and the size they state.
   /// </summary>
   private static ImageFormat _DetectByName(FileInfo file)
     => SrtmHgtReader.IsBareTile(file) ? ImageFormat.SrtmHgt
       : EsriRasterReader.IsLabelled(file) ? ImageFormat.EsriRaster
+      : ImagicStackReader.IsPair(file) ? ImageFormat.ImagicStack
+      : GouldFile.IsNamed(file) ? ImageFormat.Gould
       : ImageFormat.Unknown;
+
+  /// <summary>
+  /// Formats whose extension is better known for files that are no pictures: .dv for raw DV video, .rm for RealMedia,
+  /// .stk for game archives, .xml for anything. The extension alone does not name them; their signature has to be there as well.
+  /// </summary>
+  private static readonly HashSet<ImageFormat> _signatureRequired = [ImageFormat.DeltaVision, ImageFormat.NasaRasterMetafile, ImageFormat.MetaMorphStk, ImageFormat.Pds4];
+
+  /// <summary>How much of a file is read to find the signature of a format its extension alone does not name.</summary>
+  /// <remarks>A PDS4 label opens with a list of its schemas, which takes one to three thousand bytes.</remarks>
+  private const int _SIGNATURE_WINDOW = 1 << 14;
+
+  private static ImageFormat _FromExtension(string extension, Stream stream) {
+    var named = DetectFromExtension(extension);
+    if (!_signatureRequired.Contains(named))
+      return named;
+
+    stream.Position = 0;
+    return GetEntry(named)?.MatchesSignature?.Invoke(SharedExtensionDetection.ReadPrefix(stream, _SIGNATURE_WINDOW)) == true ? named : ImageFormat.Unknown;
+  }
 
   /// <summary>
   /// Formats recognised by a trait other formats share rather than by a signature of their own: the
@@ -407,18 +433,22 @@ public static class FormatRegistry {
 
   /// <summary>
   /// Formats that share another format's magic and are told apart only by structures past the 64-byte prefix: a
-  /// camera raw built on TIFF is known by its directories, a Windows library of fonts by its resources, a ZSK DSZ or
-  /// DSB by the records after its DST header, a Wilcom EMB or a Melco OFM by the streams of its compound file.
+  /// camera raw built on TIFF is known by its directories, a MetaMorph stack by its UIC tags, a Windows library of fonts
+  /// by its resources, a ZSK DSZ or DSB by the records after its DST header, a Wilcom EMB or a Melco OFM by the streams
+  /// of its compound file, a MINC volume by the image inside its netCDF or HDF5 file.
   /// Where the prefix names the first format, the window is consulted as reading the whole file would be, and only
   /// one of the formats refining it may come out of it.
   /// </summary>
   private static readonly (ImageFormat Magic, int Window, ImageFormat Refined)[] _prefixRefinements = [
     (ImageFormat.Tiff, 1 << 20, ImageFormat.CameraRaw),
+    (ImageFormat.Tiff, 1 << 20, ImageFormat.MetaMorphStk),
     (ImageFormat.PeResource, 1 << 20, ImageFormat.WindowsFont),
     (ImageFormat.Dst, 1 << 16, ImageFormat.ZskDsz),
     (ImageFormat.Dst, 1 << 16, ImageFormat.ZskDsb),
     (ImageFormat.Fpx, 1 << 20, ImageFormat.WilcomEmb),
     (ImageFormat.Fpx, 1 << 20, ImageFormat.Ofm),
+    (ImageFormat.NetCdf, 1 << 20, ImageFormat.Minc),
+    (ImageFormat.Hdf5, 1 << 20, ImageFormat.Minc),
   ];
 
   private static ImageFormat _Refine(ImageFormat detected, Stream stream) {

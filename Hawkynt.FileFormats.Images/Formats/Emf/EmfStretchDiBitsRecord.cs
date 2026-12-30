@@ -4,7 +4,6 @@ namespace FileFormat.Emf;
 
 /// <summary>The 80-byte fixed portion of an EMR_STRETCHDIBITS record.</summary>
 [GenerateSerializer]
-[Filler(48, 8)]
 public readonly partial record struct EmfStretchDiBitsRecord(
  uint RecordType,
  uint RecordSize,
@@ -18,12 +17,14 @@ public readonly partial record struct EmfStretchDiBitsRecord(
  int YSrc,
  int CxSrc,
  int CySrc,
- [property: FieldOffset(56)] uint OffBmiSrc,
+ uint OffBmiSrc,
  uint CbBmiSrc,
  uint OffBitsSrc,
  uint CbBitsSrc,
  uint UsageSrc,
- uint DwRop
+ uint DwRop,
+ int CxDest,
+ int CyDest
 ) {
 
  public const int StructSize = 80;
