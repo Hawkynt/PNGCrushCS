@@ -157,6 +157,16 @@
     </None>
   </ItemGroup>
 
+  <!-- Metafiles of EMF+ records, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Emf\Fixtures\Brushes.emf" Link="Fixtures\Brushes.emf">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Emf\Fixtures\TestEmfPlusFillClosedCurve.emf" Link="Fixtures\TestEmfPlusFillClosedCurve.emf">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- GRIB files of both editions, shared from the format tests. -->
   <ItemGroup>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Grib\Fixtures\ecc-regular_latlon_surface.grib1" Link="Fixtures\ecc-regular_latlon_surface.grib1">

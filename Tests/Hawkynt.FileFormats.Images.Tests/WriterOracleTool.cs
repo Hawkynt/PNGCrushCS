@@ -832,7 +832,31 @@ internal static class WriterOracleTool {
   private static string[] _LibreOfficeArguments(string input, string output) {
     var directory = Path.GetDirectoryName(output)!;
     var profile = new Uri(Path.GetFullPath(Path.Combine(directory, "profile"))).AbsoluteUri;
-    return [$"-env:UserInstallation={profile}", "--headless", "--convert-to", "png", "--outdir", directory, input];
+    return [$"-env:UserInstallation={profile}", "--headless", .. _LibreOfficeConversion(input, directory)];
+  }
+
+  /// <summary>What to convert into what.</summary>
+  /// <remarks>
+  /// A metafile opened by itself is put somewhere on a sheet of A4 and the sheet is exported. So it
+  /// is handed over inside a drawing whose page it fills, and exported with the size its header states.
+  /// </remarks>
+  private static string[] _LibreOfficeConversion(string input, string directory) {
+    if (!input.EndsWith(".emf", StringComparison.OrdinalIgnoreCase))
+      return ["--convert-to", "png", "--outdir", directory, input];
+
+    var file = File.ReadAllBytes(input);
+    var width = Math.Round(BitConverter.ToInt32(file, 32) * 96 / 2540.0);
+    var height = Math.Round(BitConverter.ToInt32(file, 36) * 96 / 2540.0);
+    var page = Path.Combine(directory, Path.GetFileNameWithoutExtension(input) + ".fodg");
+    File.WriteAllText(page, $"""
+      <?xml version="1.0" encoding="UTF-8"?>
+      <office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.graphics">
+      <office:automatic-styles><style:page-layout style:name="P"><style:page-layout-properties fo:margin="0cm" fo:page-width="21cm" fo:page-height="29.7cm"/></style:page-layout></office:automatic-styles>
+      <office:master-styles><style:master-page style:name="M" style:page-layout-name="P"/></office:master-styles>
+      <office:body><office:drawing><draw:page draw:master-page-name="M"><draw:frame svg:x="0cm" svg:y="0cm" svg:width="21cm" svg:height="29.7cm"><draw:image draw:mime-type="image/x-emf"><office:binary-data>{Convert.ToBase64String(file)}</office:binary-data></draw:image></draw:frame></draw:page></office:drawing></office:body></office:document>
+      """);
+    var size = $$$"""{"PixelWidth":{"type":"long","value":"{{{width}}}"},"PixelHeight":{"type":"long","value":"{{{height}}}"}}""";
+    return ["--convert-to", "png:draw_png_Export:" + size, "--outdir", directory, page];
   }
 
   /// <summary>Where the tool is, or null when the machine has not got it.</summary>

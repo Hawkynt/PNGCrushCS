@@ -12719,7 +12719,9 @@ What colour a fill puts at a given place on the surface.
 | --- | --- | --- |
 | `VectorPaint` | `protected VectorPaint()` |  |
 | `IsUniform` | `virtual bool IsUniform { get; }` | Whether the paint is the same colour everywhere, which lets the filler skip the lookup. |
+| `Replaces` | `virtual bool Replaces { get; }` | Whether the paint takes the place of what is below it instead of being laid over it. |
 | `At` | `abstract Rgba32 At(double x, double y)` | The colour at a point on the surface, in pixels. |
+| `Onto` | `virtual Rgba32 Onto(double x, double y, Rgba32 below)` | The colour a replacing paint leaves at a point, given the one that is there. |
 | `Solid` | `static VectorPaint Solid(Rgba32 colour)` | One colour everywhere. |
 
 #### `VectorPath`
