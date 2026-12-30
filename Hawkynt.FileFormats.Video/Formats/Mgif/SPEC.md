@@ -20,4 +20,63 @@ Picture decoding applies the last palette and last image command in a block, wit
 - Given demuxed streams and packets, when muxed, then the original bytes are reproduced, including private chunks and the reserved header.
 - Given mismatched audio or unsupported stream metadata, when muxed, then the writer refuses rather than dropping it.
 
-No general-purpose video encoder is promised (issue's read-only exception). Packet-copy mux and raw constructed fixtures only. Opt-in NihAV test: set NA_GAME_TOOL to the 0.6.0 executable; `MgifPacketCopyIsReadableByNihav` muxes a one-block LZW picture (na_game_tool decodes picture chunks 1 and 2 only, not the raw chunk 6) and compares its RGB24 picture. Set MGIF_SAMPLE_DIR to a directory of actual game .mgf files to enable MgifRealSampleOracleTests (RGB24, PCM and byte-exact remux). The [freeware release listing](https://www.dosgamesarchive.com/play/gates-of-skeldal) is a possible acquisition source; no redistributable standalone MGF corpus has been verified. NihAV comparison, game-file validation, audio PCM comparison and text rendering are not yet verified; no claim of external writer conformance.
+No general-purpose video encoder is promised (issue's read-only exception). Packet-copy mux and raw constructed fixtures only. Opt-in NihAV test: set NA_GAME_TOOL to the 0.6.0 executable; `MgifPacketCopyIsReadableByNihav` muxes a one-block LZW picture (na_game_tool decodes picture chunks 1 and 2 only, not the raw chunk 6) and compares its RGB24 picture. Set MGIF_SAMPLE_DIR to a directory of actual game .mgf files to enable MgifRealSampleOracleTests (RGB24, PCM and byte-exact remux). The [freeware release listing](https://www.dosgamesarchive.com/play/gates-of-skeldal) is a possible acquisition source; no redistributable standalone MGF corpus has been verified. Full game-file validation, audio PCM comparison and text rendering remain open. The writer profiles below have independent LZW and picture comparisons.
+
+
+## Writing compressed pictures
+
+Type 1 expands to exactly `320 × 180` indices. Type 2 expands to the
+little-endian map length, the map bytes and then the literal palette
+indices. Each skip and copy byte counts pairs of pixels. A row marker
+`0xc0 | n` ends the current row and skips `n` additional rows. Finish
+with row markers that reach the bottom of the raster. Write a copy byte
+from 1 through 160 for an operation that fits on one row. The original
+convention for zero copy count means 256 pairs and exceeds this raster's
+width. Retain the source palette and earlier RGB555 pixels. A new palette
+changes the color of subsequent writes, including writes that reuse an
+earlier index. Pixels that the delta does not address keep their old RGB555.
+
+For each LZW chunk, start prediction from byte value zero. Transform the
+expanded stream into differences modulo 256 and LZW-code those difference
+bytes. The first code in an original-engine-compatible chunk is a literal.
+After a clear code 256, restart at width 9 with the next free code 258,
+reset the difference accumulator to zero, and emit a literal. For every
+data symbol after the first in a dictionary epoch, the decoder inserts
+one entry. Increase width after that insertion when the next free slot
+reaches `(1 << width) - 1`. Write codes least-significant bit first.
+Terminate with code 257 at the current width and zero-pad unused final bits.
+An encoder can use only literals and clear codes, or select phrases from
+its dictionary using the same width transitions and reset boundaries.
+
+The original engine has 16,384 dictionary entries. Clear at width 14
+before an insertion would increase the code width to 15. NihAV Game Tool
+0.6.0 caps the width at 13. For files intended for both readers, clear
+before the width would increase from 13 to 14. For literal-only output,
+clearing after 7,900 data symbols satisfies the latter requirement.
+The original-engine 14-bit vector uses 16,000 symbols per clear interval.
+[Original `mgifmem.c` at `f9e84522`](https://github.com/ondra-novak/gates_of_skeldal/blob/f9e845228c6cf834954befaa2f37efe5584ecbad/libs/mgifmem.c).
+
+### Independent verification
+
+Use EOF byte 26, version 256, two blocks, a two-channel 22,050 Hz audio
+header with a zero amplitude table, and no audio chunks. In block 1
+write a 256-entry palette and a type-1 picture. RGB555 entry `i` has
+components `(3*i mod 32, 5*i mod 32, 7*i mod 32)`. Pixel `(x,y)` has
+index `(17*x + 13*y) mod 256`. In block 2 set palette entries 0 and 1
+to full red and full green. Write a type-2 chunk whose expanded bytes
+are `05 00 00 00 00 01 ff ff f3 00 01`. It replaces only the first two
+pixels. The end markers advance 64, 64 and 52 rows. The compressed
+bytes for that chunk are `05 f6 01 00 00 20 80 3f 00 f4 1a 04 08 08`.
+
+| File | Bytes | SHA-256 |
+| --- | ---: | --- |
+| Common profile, width reaches 13, clear after 7,900 literals | 88,307 | `92cef9a3f022fd41e0f5b47def194ef44e022a056c5534bf9349806ed63143ab` |
+| Original-engine profile, width reaches 14, clear after 16,000 literals | 94,665 | `baf5c023d04961861874176b3e734f19e1c6a576f01962eb110c1ed969a775db` |
+
+The original engine's `lzw_decode` recovered the expected bytes from the
+full and delta chunks. `na_game_tool -ifmt mgif input.mgf -ofmt imgseq
+output-%02d.ppm` recovered both pictures from the common profile. Its
+PPM writer widens RGB555 components as `value << 3`. The two raw RGB24
+rasters in that output have SHA-256 digests
+`443c0ee8fb5823f1b51fad0443005cd7c89605b0277b4a58994d737da5aedc28`
+and `e461d6a95e0a8189e81f37c48410adec756e6017bea0fd1b3321a5c98162536e`.

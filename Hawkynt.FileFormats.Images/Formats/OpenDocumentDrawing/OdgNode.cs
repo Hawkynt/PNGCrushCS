@@ -65,6 +65,18 @@ internal sealed record OdgNode(string Name, string Text = "") {
         _Collect(child, leftOut, text);
   }
 
+  /// <summary>An element with its attributes and what is in it.</summary>
+  public static OdgNode OfProperties(string name, Dictionary<string, string> attributes, params OdgNode[] children)
+    => new(name) { _attributes = new(attributes, StringComparer.Ordinal), _children = [.. children] };
+
+  /// <summary>An element with its attributes and what is in it.</summary>
+  public static OdgNode Of(string name, ReadOnlySpan<(string Name, string Value)> attributes, params OdgNode[] children) {
+    var own = new Dictionary<string, string>(StringComparer.Ordinal);
+    foreach (var (attribute, value) in attributes)
+      own[attribute] = value;
+    return new(name) { _attributes = own, _children = [.. children] };
+  }
+
   /// <summary>An element with one paragraph of text.</summary>
   public static OdgNode OfParagraph(string text) => new("draw:text-box") { _children = [new("text:p") { _children = [new("", text)] }] };
 

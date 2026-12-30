@@ -147,6 +147,22 @@
     </None>
   </ItemGroup>
 
+  <!-- Documents of CLIP STUDIO PAINT, and pixels of another with what it made of them. -->
+  <ItemGroup>
+    <None Include="Formats\ClipStudio\Fixtures\*.*">
+      <Link>ClipStudioFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- Text screens made from the specifications, with what ansilove and FFmpeg draw of them. -->
+  <ItemGroup>
+    <None Include="Formats\TextScreens\Fixtures\*.*">
+      <Link>TextScreenFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- A document of Procreate, and pixels of others with what it made of them. -->
   <ItemGroup>
     <None Include="Formats\Procreate\Fixtures\*.*">
@@ -155,10 +171,26 @@
     </None>
   </ItemGroup>
 
+  <!-- The beginning of a PaintTool SAI document, and pixels of others with what the application made of them. -->
+  <ItemGroup>
+    <None Include="Formats\Sai\Fixtures\*.*">
+      <Link>SaiFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- Drawings from LibreOffice's tests and from a generator, with what LibreOffice makes of them. -->
   <ItemGroup>
     <None Include="Formats\OpenDocumentDrawing\Fixtures\*.*" Exclude="Formats\OpenDocumentDrawing\Fixtures\*.py">
       <Link>OpenDocumentDrawingFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- Visio drawings from the tests of libvisio, LibreOffice, Tika and POI, with what LibreOffice makes of them. -->
+  <ItemGroup>
+    <None Include="Formats\Visio\Fixtures\*.*">
+      <Link>VisioFixtures\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>

@@ -43,12 +43,13 @@ Without the media files, packets are refused by name.
   no vendor file is committed.
 - Rungs 3–4: the author's help pages and product page, MultimediaWiki.
 
-## Remaining work
+## Verification and remaining profiles
 
-- No real GLCC capture (AVI plus its `.glm` media files) has been found, and
-  the decoder has not been verified against the vendor decoder: the driver needs
-  registry values (directory-file path, VfW decoder path) that the approved
-  oracle setup does not allow to be set. `Codecs/Glcc/SPEC.md` lists them and
-  the digest a vendor run would have to reproduce.
-- The DirectShow inner-decoder path (`Decoder = 0`) and the audio companion
-  (WAVE tag 0xC0CC) are not covered.
+The vendor VfW driver decodes all four authored Microsoft RLE pictures to the
+expected bytes. Its ACM companion resolves the authored 8-bit mono and
+16-bit stereo PCM references including short blocks. Missing references can
+leave the destination buffer untouched.
+The [wire specification](../Hawkynt.FileFormats.Video/Codecs/Glcc/SPEC.md)
+records the exact drivers, vector hashes and settings for an isolated Wine run.
+A complete capture still needs verification with the DirectShow inner decoder
+(`Decoder = 0`), DV media and video/audio interleave.

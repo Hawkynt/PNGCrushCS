@@ -247,6 +247,10 @@ Source: https://github.com/LJMUAstroecology/flirpy
 
 `Formats/Emf` converts what the EMF and EMF+ records mean from LibreOffice (commit `1302b679`, `emfio/source/reader` and `drawinglayer/source/tools/emfp*`, Mozilla Public License 2.0), and the widening of lines, the hatch patterns and the gradient ramps from the GDI+ of Wine 11.0 (`dlls/gdiplus`, LGPL-2.1-or-later). Which file went where, the copyright notices and the licence text are in `Formats/Emf/THIRD-PARTY-NOTICE.LibreOffice.txt` and `Formats/Emf/THIRD-PARTY-NOTICE.Wine.txt`.
 
+## CLIP STUDIO PAINT documents (csp-format, clip_to_psd)
+
+`Formats/ClipStudio` converts the container, the tables, stored pixels, blend modes, corrections, gradients, borders and texts from csp-format (MIT, Copyright (c) 2026 nanikasheila, commit `bc45d0db`), and takes what a gradient does beyond its ends from clip_to_psd (MIT, Copyright (c) 2024, commit `e8db68c7`). The licence texts are in `Formats/ClipStudio/THIRD-PARTY-NOTICE.CspFormat.txt` and `Formats/ClipStudio/THIRD-PARTY-NOTICE.ClipToPsd.txt`.
+
 ## Procreate documents (Silicate)
 
 `Formats/Procreate` converts the reading of the archive and of the tiles, the orientations and the first form of the blend modes from Silicate (MIT, Copyright (c) 2021-2026 An Tran, commit `920d484c`). The licence text is in `Formats/Procreate/THIRD-PARTY-NOTICE.Silicate.txt`.
@@ -258,3 +262,15 @@ Source: https://github.com/LJMUAstroecology/flirpy
 ## Lottie animations (lottie-web, ThorVG)
 
 `Formats/Lottie` converts keyframes, shapes, modifiers and the layout of texts from lottie-web 5.13.0 (MIT, Copyright (c) 2015 Bodymovin), and the names and defaults of the JSON, slots, the widening of masks and the effects from ThorVG (MIT, Copyright (c) 2020 - 2026 ThorVG Project, commit `75f0860b`). The licence texts are in `Formats/Lottie/THIRD-PARTY-NOTICE.LottieWeb.txt` and `Formats/Lottie/THIRD-PARTY-NOTICE.ThorVG.txt`.
+
+## Microsoft Visio drawings (libvisio)
+
+`Formats/Visio` converts the layout of the binary files, the fields in texts and what the cells of a drawing mean from libvisio (Mozilla Public License 2.0, commit `ddd66129`). Which file went where and the licence text are in `Formats/Visio/THIRD-PARTY-NOTICE.Libvisio.txt`.
+
+## PaintTool SAI documents (libsai, libsai, sai2-parser)
+
+`Formats/Sai` converts the file system, the layers and the packing of the tiles from lemonator32/libsai (MIT, Copyright (c) 2026 Lemonator, commit `7880cc88`), and the key of the cipher and the names of the fields from Wunkolo/libsai (MIT, Copyright (c) 2017-2023 Wunkolo, commit `f07ee887`). `Formats/Sai2` converts the chunks, the packed pixels and the layers from mishiki/sai2-parser (MIT, Copyright (c) 2026 mishiki, commit `6671463e`), and the small picture from Wunkolo/libsai. The licence texts are in `Formats/Sai/THIRD-PARTY-NOTICE.LibsaiLemonator.txt`, `Formats/Sai/THIRD-PARTY-NOTICE.LibsaiWunkolo.txt` and `Formats/Sai2/THIRD-PARTY-NOTICE.Sai2Parser.txt`.
+
+## Text screens (libansilove, FFmpeg)
+
+`Formats/Artworx`, `Formats/IceDraw` and `Formats/BinaryText` convert the layout of the three files, the registers of the 16 colours and the ninth dot of a cell from libansilove 1.4.7 (BSD-2-Clause, Copyright (c) 2011-2026 Stefan Vogt, Brian Cassidy, and Frederic Cambus), and the runs, the width of a screen and the shapes of 19 characters from FFmpeg 8.0 (`libavformat/bintext.c`, `libavformat/sauce.c`, `libavcodec/bintext.c`, `libavutil/xga_font_data.c`, LGPL-2.1-or-later, Copyright (c) 2010 Peter Ross). The licence text of libansilove is in `Formats/TextMode/THIRD-PARTY-NOTICE.Libansilove.txt`.

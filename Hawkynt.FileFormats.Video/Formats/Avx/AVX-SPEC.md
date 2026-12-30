@@ -1,6 +1,8 @@
-# Jack Orlando AVX — documented packet subset
+# Jack Orlando AVX
 
-Sources: [MultimediaWiki](https://wiki.multimedia.cx/index.php/Jack_Orlando_AVX), [format investigator's 2024 report](https://codecs.multimedia.cx/2024/08/implementing-jack-orlando-animation-support/), [2021 observations](https://codecs.multimedia.cx/2021/03/looking-at-avx-format/). The intended independent oracle is [NihAV na_game_tool](https://nihav.org/game_tool.html) (GPL-3.0; oracle only, not a source to copy). Its archive could not be retrieved. No redistributable real fixture was located.
+Tracking [#1296](https://github.com/Hawkynt/PNGCrushCS/issues/1296).
+
+Sources: [MultimediaWiki](https://wiki.multimedia.cx/index.php/Jack_Orlando_AVX), [format investigator's 2024 report](https://codecs.multimedia.cx/2024/08/implementing-jack-orlando-animation-support/), [2021 observations](https://codecs.multimedia.cx/2021/03/looking-at-avx-format/). [NihAV Game Tool 0.6.0](https://nihav.org/game_tool.html) is the independent reader (GPL-3.0, behavior only).
 
 ## Wire layout
 
@@ -26,8 +28,90 @@ These operate on already separated picture data, not a complete FLX record. The 
 
 The 2021 report notes unusual chunk boundaries and possible standalone audio, and mentions a coded stride wider than the visible picture. These observations prevent treating an entire compound record as a picture. No decoder registration or playback claim follows from these primitives.
 
-For a locally owned sample corpus, the [English Steam depot inventory](https://steamdb.info/depot/253963/apps/) and [German depot inventory](https://steamdb.info/depot/253962/history/) identify `Movies/INTRO.AVX` and smaller clips such as `Movies/83JC16.AVX`. They are inventory links, not downloadable or redistributable fixtures. Compare against `na_game_tool -f avx input.avx output.avi` when the reference is available.
+For a locally owned sample corpus, the [English Steam depot inventory](https://steamdb.info/depot/253963/apps/) and [German depot inventory](https://steamdb.info/depot/253962/history/) identify `Movies/INTRO.AVX` and smaller clips such as `Movies/83JC16.AVX`. They are inventory links, not downloadable or redistributable fixtures. Compare against `na_game_tool -ifmt avx input.avx -ofmt avi output.avi`.
 
-## Outstanding
+## Verified AVX authoring profile
 
-Real-file validation, outer block boundaries/padding, multiple FLX segments, audio separation and timing, picture/palette decoding, viewer playback/conversion, and a fixture writer validated by NihAV remain open. No claim of full AVX support or independent conformance is made.
+The file prologue stores the number of FLX animations. Write byte 2 as 4
+for this profile. Use 8 or 16 in byte 3 to select the audio layout.
+NihAV treats 0 as an alias for 8. The 8-bit preamble is `0x27100` bytes of
+unsigned stereo PCM. The 16-bit preamble is `0x1aec0` bytes. Its first
+16 bytes are four opaque words, followed by two four-byte IMA channel
+states in left/right order. Each state is a signed 16-bit predictor and
+an unsigned 16-bit step index from 0 through 88. The following bytes
+are IMA codes. Every eight-byte coded group contains four bytes for the
+left channel and four for the right, with low nibbles first in each byte.
+Account for stereo, 15,360 audio samples per second per channel and
+continuous IMA state across records and animations.
+
+Each outer block starts with two 32-bit words. Its first word spans the
+entire block from the start of those words to the end of the last audio
+record. The second word is opaque and can be zero in the verified profile.
+Write one FLX header after these words, with the physical picture count,
+active width and height and integer presentation rate from 1 to 24. Use
+zero for the unassigned eight bytes in fresh files. Preserve the first
+animation's dimensions as the canvas size. Later animations may use a
+smaller active rectangle. At a new animation, clear the index canvas and
+retain the palette. NihAV presents 24 fps and accumulates 24 rate units
+per source picture, emitting a display frame whenever the accumulator
+reaches the FLX rate and subtracting that rate for each emitted frame.
+
+Before the first picture, emit a palette if the intended colors require
+one. Type 4 stores RGB24 triples or little-endian RGB565 words. After
+each picture record, write a little-endian 32-bit total audio length
+including its own four bytes, then the audio bytes. If another record
+follows in this FLX block, write one additional opaque 32-bit word, zero
+in the verified profile. Omit that word at the exact end of a block.
+Append the next outer block immediately when another animation follows.
+The audio length must exceed four in the tested reader.
+
+Type 0 starts its skip/copy at pixel zero. It does not erase the existing
+picture. Types 1 and 2 start at the stored 32-bit pixel offset in the
+active raster. Type 2 writes an expanded-size word before that offset.
+The expanded size equals eight plus the decoded skip/copy byte count.
+RLE-escape every literal `ff` and optionally encode other repeated bytes
+as `ff value count`. Each skip/copy instruction advances by its first
+byte and supplies the number of indices in its second byte. A zero index
+leaves the old pixel. The new animation canvas is the way to establish
+zero indices if the prior image contains nonzero values there.
+
+### Independent verification
+
+Use one 4 × 2 animation with three picture records. Use 24 fps for PCM
+and 12 fps for ADPCM. Use `80` in every PCM preamble byte and zero in
+every ADPCM preamble byte. Put 1,280 bytes of the same fill into each
+audio record. Use RGB24 palette entry `i = (i, 3*i mod 256, 255-i)` for
+PCM. For ADPCM use RGB565 with component values `(i mod 32, 3*i mod 64,
+5*i mod 32)`. The palette expansion replicates high bits to fill RGB24.
+Use these hexadecimal picture payloads, excluding record headers.
+
+| Type | Payload | Resulting indices in row order |
+| ---: | --- | --- |
+| 0 | `00 08 01 02 03 04 05 06 07 08` | `1 2 3 4 5 6 7 8` |
+| 1 | `02 00 00 00 00 03 09 00 07` | `1 2 9 4 7 6 7 8` |
+| 2 | `0d 00 00 00 03 00 00 00 00 03 ff ff 03` | `1 2 9 255 255 255 7 8` |
+
+For the two-animation PCM vector, append a second 24-fps outer block
+with one 2 × 1 picture, no palette record and type-0 payload
+`00 02 11 1f`. Increase the animation count to two. Use the same
+silent audio record. The inherited palette maps indices 17 and 31,
+and the other six canvas pixels have index 0.
+
+| Vector | Bytes | SHA-256 |
+| --- | ---: | --- |
+| PCM, depth 8 | 164,716 | `dd669191a3987525885a2f6198a4568974f452148d92c7846df083f751813ef1` |
+| PCM, depth alias 0 | 164,716 | `60589e5d3fb15a78b6bfba0afad657709434767fc0afb9e0a2b70404a5b134d9` |
+| ADPCM, depth 16 | 114,732 | `4fdfc5665c0d0979d659d0d003e560f3836b7a99272dea19b82508b1a93898c1` |
+| PCM, two animations | 166,038 | `5bf308dec334c1bc05965cd21b2fb3a95ef88491c83b4b0cd64bbac89fd1defb` |
+
+`na_game_tool -ifmt avx input.avx -ofmt imgseq output-%02d.ppm`
+recovered all pixels. It returned three pictures for each single-animation
+PCM file, six for the ADPCM file and four for the two-animation file.
+The latter's last RGB24 image hashes to
+`9357e52411e33cddc7c85921b13bdf18ab81f04ccfd2517b9e2bfaca319fc898`.
+The same tool's WAV output contained 1,920 frames of 8-bit stereo silence
+for the depth-8 file and 7,680 frames of 16-bit stereo silence for the
+ADPCM file. This verifies the synthetic audio layouts. Tail draining and
+sound synchronization with original AVX files still need native checks.
+Original captures are also needed to settle nonzero opaque words, wide
+coded strides and alternate block padding.

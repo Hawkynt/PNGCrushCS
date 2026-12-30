@@ -1081,6 +1081,70 @@ public sealed class ConversionServiceTests {
     }
   }
 
+  [Test]
+  public void ConvertBatch_ClipStudioDocumentsToAndFromPngAndJpeg() {
+    using var scratch = new ScratchFolder("batch-clip-studio");
+    var entry = FormatRegistry.GetEntry(ImageFormat.ClipStudio)!;
+    Assert.That(FormatRegistry.SupportedWriteFormats, Does.Contain(entry));
+
+    // Given a document of several layers.
+    var source = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", "layers.clip"));
+    var document = FormatRegistry.Read(source)!;
+    Assert.That((document.Width, document.Height), Is.EqualTo((300, 260)));
+
+    foreach (var format in new[] { ImageFormat.Png, ImageFormat.Jpeg }) {
+      // When it is converted to a picture, then that shows the document.
+      var target = scratch.Sub("to-" + format);
+      var results = ConversionService.ConvertBatch([source], FormatRegistry.GetEntry(format)!, target, overwrite: true);
+      Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var picture = target.GetFiles().Single();
+      if (format == ImageFormat.Png)
+        Assert.That(FormatRegistry.Read(picture)!.ToRgba32().AsSpan().SequenceEqual(document.ToRgba32()), Is.True);
+
+      // And when that picture is converted back, then the document has it as its layer.
+      var documents = scratch.Sub("from-" + format);
+      var back = ConversionService.ConvertBatch([picture], entry, documents, overwrite: true);
+      Assert.That(back.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var written = documents.GetFiles("*.clip").Single();
+      Assert.That(FormatRegistry.DetectFromFile(written), Is.EqualTo(ImageFormat.ClipStudio));
+      Assert.That(FormatRegistry.Read(written)!.ToRgba32().AsSpan().SequenceEqual(FormatRegistry.Read(picture)!.ToRgba32()), Is.True, format.ToString());
+    }
+  }
+
+  [TestCase(ImageFormat.Sai)]
+  [TestCase(ImageFormat.Sai2)]
+  public void ConvertBatch_SaiDocumentsToAndFromPngAndJpeg(ImageFormat kind) {
+    using var scratch = new ScratchFolder("batch-" + kind);
+    var entry = FormatRegistry.GetEntry(kind)!;
+    Assert.That(FormatRegistry.SupportedWriteFormats, Does.Contain(entry));
+
+    // Given a picture that is clear in places.
+    var pixels = new byte[90 * 70 * 4];
+    for (var i = 0; i < pixels.Length; i += 4)
+      if (i / 4 % 90 > 20)
+        (pixels[i], pixels[i + 1], pixels[i + 2], pixels[i + 3]) = ((byte)(i / 4 % 90), (byte)(i / 360), 200, (byte)(i / 4 % 90 > 50 ? 255 : 90));
+    var source = new FileInfo(Path.Combine(scratch.Sub("source").FullName, "picture.png"));
+    source.Directory!.Create();
+    File.WriteAllBytes(source.FullName, FileFormat.Png.PngWriter.ToBytes(FileFormat.Png.PngFile.FromRawImage(new FileFormat.Core.RawImage { Width = 90, Height = 70, Format = FileFormat.Core.PixelFormat.Rgba32, PixelData = pixels })));
+
+    // When it is converted to a document, then that is known by its content and shows the same.
+    var documents = scratch.Sub("documents");
+    var results = ConversionService.ConvertBatch([source], entry, documents, overwrite: true);
+    Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
+    var document = documents.GetFiles("*" + entry.PrimaryExtension).Single();
+    Assert.That(FormatRegistry.DetectFromFile(document), Is.EqualTo(kind));
+    Assert.That(FormatRegistry.Read(document)!.ToRgba32(), Is.EqualTo(pixels));
+
+    foreach (var format in new[] { ImageFormat.Png, ImageFormat.Jpeg }) {
+      // And when the document is converted to a picture, then that shows it too.
+      var target = scratch.Sub("to-" + format);
+      var back = ConversionService.ConvertBatch([document], FormatRegistry.GetEntry(format)!, target, overwrite: true);
+      Assert.That(back.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      if (format == ImageFormat.Png)
+        Assert.That(FormatRegistry.Read(target.GetFiles().Single())!.ToRgba32(), Is.EqualTo(pixels));
+    }
+  }
+
   [TestCase("TwoPages.odg", 2)]
   [TestCase("StarOffice.sxd", 1)]
   public void ConvertBatch_DrawingsToAndFromPngTiffAndJpeg(string name, int pages) {
@@ -1109,6 +1173,69 @@ public sealed class ConversionServiceTests {
       Assert.That(back.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
       var written = drawings.GetFiles("*.odg").Single();
       Assert.That(FormatRegistry.DetectFromFile(written), Is.EqualTo(ImageFormat.OpenDocumentDrawing));
+      Assert.That(FormatRegistry.Read(written)!.ToRgba32(), Is.EqualTo(FormatRegistry.Read(picture)!.ToRgba32()), format.ToString());
+    }
+  }
+
+  [TestCase("colours.adf", ImageFormat.Artworx)]
+  [TestCase("runs.idf", ImageFormat.IceDraw)]
+  [TestCase("plain.bin", ImageFormat.BinaryText)]
+  public void ConvertBatch_TextScreenToAndFromPngTiffAndJpeg(string name, ImageFormat screen) {
+    using var scratch = new ScratchFolder("batch-text-screen");
+    var entry = FormatRegistry.GetEntry(screen)!;
+    Assert.That(FormatRegistry.SupportedWriteFormats, Does.Contain(entry));
+
+    var source = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", name));
+    var first = FormatRegistry.Read(source)!;
+    foreach (var format in new[] { ImageFormat.Png, ImageFormat.Tiff, ImageFormat.Jpeg }) {
+      // When it is converted to a picture, then that shows the screen.
+      var target = scratch.Sub("to-" + format);
+      var results = ConversionService.ConvertBatch([source], FormatRegistry.GetEntry(format)!, target, overwrite: true);
+      Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var picture = target.GetFiles().Single();
+      Assert.That((FormatRegistry.Read(picture)!.Width, FormatRegistry.Read(picture)!.Height), Is.EqualTo((first.Width, first.Height)));
+      if (format != ImageFormat.Jpeg)
+        Assert.That(FormatRegistry.Read(picture)!.ToRgb24(), Is.EqualTo(first.ToRgb24()), format.ToString());
+
+      // And when that picture is converted back, then the screen shows it again, exactly unless it went through JPEG.
+      var screens = scratch.Sub("from-" + format);
+      var back = ConversionService.ConvertBatch([picture], entry, screens, overwrite: true);
+      Assert.That(back.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var written = screens.GetFiles("*" + entry.PrimaryExtension).Single();
+      Assert.That(FormatRegistry.DetectFromFile(written), Is.EqualTo(screen));
+      var again = FormatRegistry.Read(written)!;
+      Assert.That((again.Width, again.Height), Is.EqualTo((first.Width, first.Height)));
+      if (format != ImageFormat.Jpeg)
+        Assert.That(again.ToRgb24(), Is.EqualTo(first.ToRgb24()), format.ToString());
+    }
+  }
+
+  [TestCase("cropped-pictures.vsdx")]
+  [TestCase("Visio5TextFieldsWithUnits.vsd")]
+  public void ConvertBatch_VisioToAndFromPngTiffAndJpeg(string name) {
+    using var scratch = new ScratchFolder("batch-visio");
+    var entry = FormatRegistry.GetEntry(ImageFormat.Visio)!;
+    Assert.That(FormatRegistry.SupportedWriteFormats, Does.Contain(entry));
+
+    var source = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", name));
+    var first = FormatRegistry.Read(source)!;
+    Assert.That(first.Width * first.Height, Is.GreaterThan(1));
+
+    foreach (var format in new[] { ImageFormat.Png, ImageFormat.Tiff, ImageFormat.Jpeg }) {
+      // When it is converted to a picture, then that shows the first page.
+      var target = scratch.Sub("to-" + format);
+      var results = ConversionService.ConvertBatch([source], FormatRegistry.GetEntry(format)!, target, overwrite: true);
+      Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var picture = target.GetFiles().First();
+      if (format != ImageFormat.Jpeg)
+        Assert.That(FormatRegistry.Read(picture)!.ToRgba32(), Is.EqualTo(first.ToRgba32()), format.ToString());
+
+      // And when that picture is converted back, then the drawing has it as its page.
+      var drawings = scratch.Sub("from-" + format);
+      var back = ConversionService.ConvertBatch([picture], entry, drawings, overwrite: true);
+      Assert.That(back.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var written = drawings.GetFiles("*.vsdx").Single();
+      Assert.That(FormatRegistry.DetectFromFile(written), Is.EqualTo(ImageFormat.Visio));
       Assert.That(FormatRegistry.Read(written)!.ToRgba32(), Is.EqualTo(FormatRegistry.Read(picture)!.ToRgba32()), format.ToString());
     }
   }

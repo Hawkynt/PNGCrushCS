@@ -1,6 +1,6 @@
 # Dahua DAV (DHAV) recording
 
-Issue #1432. Read-only, as explicitly required by the issue's Writing section.
+Issue #1432 tracks the demuxer.
 Source: [FFmpeg DHAV demuxer](https://ffmpeg.org/doxygen/trunk/dhav_8c_source.html), Paul B Mahol, LGPL-2.1-or-later (sourcing rung 1).
 No normative vendor specification or independent writer is known.
 
@@ -47,11 +47,46 @@ Unknown identifiers remain opaque and are named numerically.
   are refused by name rather than silently treated as video.
 - Given arbitrary bytes with a .dav extension, signature detection does
   not accept them solely because of the name.
-- No writer is exposed. There is no documented recorder-compatible muxer.
-  The footer supports record validation; no on-disk seek index is known.
-  Keyframes can be found by walking packets. Checksum semantics and the
-  contents of uninterpreted extension types are not established; uninterpreted extensions
-  are skipped, not presented as codec data. Older non-DHAV DAV is not claimed.
 
-Real-device interoperability, codec/geometry changes within a channel, and multi-channel/subnumber semantics require
-sample verification; synthetic tests alone do not establish either.
+## Writing the FFmpeg-compatible MJPEG and PCM profile
+
+Emit complete records in input order. Field endian, length and calendar
+packing follow the table above. The total record length is 24 plus the
+extension length, packet payload length and eight footer bytes. Put the
+same length in the footer. There is no alignment padding. Use an `FD`
+record for each independently decodable JPEG and `F0` for PCM audio.
+The video extension contains `81 00 03 19` for MJPEG at 25 frames/s plus
+one geometry extension. PCM16LE uses codec 0C and, at 8 kHz, rate index
+2. Use a single logical source channel with subtype and subnumber zero
+for this profile. A writer can emit the test profile with or without the
+1,024-byte prefix. Retain the supplied prefix and all uninterpreted
+record fields on a structured remux. A newly authored FFmpeg-compatible
+record can set the checksum byte to zero. A DVR-specific checksum and
+other prefix contents require native capture evidence.
+
+Generate the three 32 × 24 JPEGs described in the
+[Ingenient verification recipe](../Ingenient/SPEC.md#writing-jpeg-frame-records).
+Use video extensions `81 00 03 19 80 00 04 03` or
+`81 00 03 19 82 00 00 00 20 00 18 00`. For audio use 512 zero
+bytes per packet with extension `83 01 0c 02` or
+`8c 00 01 0c 02 00 00 00`. Write channel 2 in each record. The
+record order is video 40, audio 10, video 41, audio 11, video 42.
+Use calendar time `2024-02-29 12:34:56` for the first three and
+`2024-02-29 12:34:57` for the last two. The 16-bit counters are
+`65510, 65520, 15, 33, 35` in record order. The first header style
+starts at the first DHAV record. Prepend `DAHUA` and 1,019 zero
+bytes for the second header style.
+
+| Profile | File bytes | SHA-256 |
+| --- | ---: | --- |
+| 80 geometry, 83 audio, no preamble | 3,742 | `a29cbcf782621c42ee7a5e9ed40d7e066e6f9d7befb6e83bca8089a413ec27ec` |
+| 82 geometry, 8C audio, DAHUA preamble | 4,786 | `7087e8aed6e7ae79d5e049e579951989b76dd20e961dbbe73650b6cc7f54ab8c` |
+
+Given either test profile, FFmpeg 9.1 returns five unchanged packets,
+MJPEG at 32 × 24 and mono PCM16LE at 8 kHz. The timestamps in packet
+order are `1709210096000, 1709210096000, 1709210096040, 1709210097000,
+1709210097000` in milliseconds. Use `-fps_mode passthrough` when
+comparing decoded pictures across the timestamp gap. The three video
+frames match the original JPEG sequence. Independent verification of
+other codec identifiers, multiple simultaneous channels, encoder option
+changes, private extensions and native DVR acceptance remains open.

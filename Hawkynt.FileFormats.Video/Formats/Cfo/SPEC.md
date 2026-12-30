@@ -28,8 +28,8 @@ Known video types are 4 (palette), 7 (delta), 15 (byte run), 16 (copy)
 and 18 (postage stamp). The packet contains these subchunks verbatim,
 allowing the existing 8-bit FLIC decoder to preserve palette and delta state.
 
-Command slots (0xFAF1) use a 32-bit payload size excluding the six-byte
-command header and a 16-bit command type. Commands are skipped, not executed;
+Subchunks inside command slots (0xFAF1) use a 32-bit payload size excluding
+the six-byte subchunk header and a 16-bit command type. Commands are skipped, not executed;
 this includes screen effects, music and sound. Each top-level slot consumes
 one delay according to ScummVM, including command slots; only video slots
 emit packets. Header count is not exposed as a picture count because it
@@ -59,6 +59,55 @@ https://github.com/scummvm/scummvm/blob/master/engines/chewy/video/cfo_decoder.c
 and https://wiki.multimedia.cx/index.php/CFO. No compatible CFO demuxer was
 located in FFmpeg. NihAV's GPL game tool is the intended video-only oracle:
 https://nihav.org/game_tool.html (na_game_tool -f cfo infile out.avi).
-No real CFO corpus or oracle output was available; constructed fixtures are
-not external conformance evidence. Command playback, exact oracle frame count,
-outer size convention and viewer playback on game samples remain unverified.
+NihAV Game Tool 0.6.0 verified the constructed video-only wire profile
+below. Native command execution and original-game samples still need evidence.
+
+
+## Writing indexed video slots
+
+Write the file header with the number of physical slots and set the first-slot
+offset to 22 for a fresh file with no extra prefix. Keep one delay value for
+all slots. Supply indexed 8-bit images and RGB palette entries. Emit a complete
+palette in the first independently decodable slot. Later palette and picture
+subchunks update the preceding state in their recorded order.
+
+For NihAV compatibility, set the outer slot size to the sum of its subchunk
+sizes, excluding the eight-byte slot header. Set the subchunk count separately.
+ScummVM reads the count and ignores the outer size. Retain the original size
+word for an unchanged slot during a byte-preserving remux. In video slots,
+compute each subchunk size including its six-byte header. FLIC color type 4,
+word delta type 7, byte run type 15 and copy type 16 can use the existing FLIC
+payload contract. Type 18 carries a thumbnail. Retain any original thumbnail
+payload when remuxing. Keep command subchunks opaque with their payload-only
+length convention.
+
+The three-picture vector uses width 4, height 2 and a delay of 80 ms. Write
+these slots in order.
+
+1. Write a type-4 palette subchunk with one packet, skip 0 and count 0 to
+   replace all 256 entries. Entry `i` is `(i, 3*i mod 256, 255-i)`. Write a
+   type-16 copy subchunk with the eight indices 0 through 7 in row order.
+2. Write a type-4 subchunk with payload `01 00 03 01 c7 12 d3 00`. Its last
+   byte aligns the subchunk. This changes palette entry 3 to `(199, 18, 211)`.
+   Follow it with a type-7 subchunk containing `01 00 01 00 02 01 03 09`.
+   This updates two indices at the end of the first row to 3 and 9.
+3. Write a type-15 subchunk with `01 04 03 01 04 09`. The first row contains
+   four copies of index 3 and the second row four copies of index 9.
+
+The result is 878 bytes with SHA-256
+`ee341bfbe8c231832c81f254357d4af2aa0c6921688dbbcef0fc312bdfaf5861`.
+Insert an empty `0xFAF1` slot between the first and second pictures and
+increase the header slot count to 4. The resulting 886-byte file has SHA-256
+`3ac50a8bc5cc18d725233763c65c20c1e564f2b40ce4cf44c497142fd27d830f`.
+
+With `na_game_tool -ifmt cfo input.cfo -ofmt imgseq output-%02d.ppm`, both
+files produce the three expected visible RGB24 frames. NihAV treats the
+header count as a picture count and reports EOF after producing the third
+picture from the four-slot file. The no-command file reaches its declared
+count. Preserve the physical slot count for ScummVM-style command playback.
+
+| Frame | RGB24 SHA-256 |
+| --- | --- |
+| Palette and copy | `d0229d9dcfc71bc016136cc02d9372017b232545d8304babc03763168f6e74df` |
+| Palette change and word delta | `dcfd6a78ba53f4a2c60a3dbb29f665ecc70d4d462d84c398c92fe489f6c037b3` |
+| Byte run | `dda35bee15b7d0ac74a9889e3d19eacdd01a1b188bba51559ee1f141d3fda40a` |
