@@ -7,12 +7,14 @@ using FileFormat.Artworx;
 using FileFormat.BinaryText;
 using FileFormat.Core;
 using FileFormat.IceDraw;
+using FileFormat.PcBoard;
 using FileFormat.TextMode;
+using FileFormat.Tundra;
 using Hawkynt.FileFormats.Images;
 
 namespace FileFormat.TextScreens.Tests;
 
-/// <summary>Artworx (.adf), iCE Draw (.idf) and Binary Text (.bin): what they hold is a VGA text screen.</summary>
+/// <summary>Artworx (.adf), iCE Draw (.idf), Binary Text (.bin), PCBoard (.pcb) and TUNDRA Draw (.tnd): what they show is a text screen.</summary>
 [TestFixture]
 public sealed class TextScreenFileTests {
 
@@ -66,6 +68,8 @@ public sealed class TextScreenFileTests {
   [TestCase("runs.idf", "runs.idf.ansilove.png", ImageFormat.IceDraw)]
   [TestCase("nine-dots.bin", "nine-dots.bin.ansilove.png", ImageFormat.BinaryText)]
   [TestCase("plain.bin", "plain.bin.ffmpeg.png", ImageFormat.BinaryText)]
+  [TestCase("codes.pcb", "codes.pcb.ansilove.png", ImageFormat.PcBoard)]
+  [TestCase("colours.tnd", "colours.tnd.ansilove.png", ImageFormat.Tundra)]
   [Category("Integration")]
   public void Read_IsThePictureOfTheOtherProgram(string name, string expected, ImageFormat format) {
     var picture = _Read(name);
@@ -84,6 +88,7 @@ public sealed class TextScreenFileTests {
 
   [TestCase("colours.adf", ImageFormat.Artworx)]
   [TestCase("runs.idf", ImageFormat.IceDraw)]
+  [TestCase("colours.tnd", ImageFormat.Tundra)]
   [Category("Unit")]
   public void DetectFromBytes_KnowsTheFormat(string name, ImageFormat format)
     => Assert.That(FormatRegistry.DetectFromBytes(_Fixture(name)), Is.EqualTo(format));
@@ -117,7 +122,7 @@ public sealed class TextScreenFileTests {
     }));
 
     var picture = _Screen(80, 2, 9);
-    foreach (var format in new[] { ImageFormat.Artworx, ImageFormat.IceDraw, ImageFormat.BinaryText }) {
+    foreach (var format in new[] { ImageFormat.Artworx, ImageFormat.IceDraw, ImageFormat.BinaryText, ImageFormat.PcBoard, ImageFormat.Tundra }) {
       var written = FormatRegistry.Write(new RawImage {
         Width = picture.Width, Height = picture.Height, Format = picture.Format, PixelData = picture.PixelData,
         Palette = picture.Palette, PaletteCount = 16, Metadata = new() { TextEntries = entries },
@@ -177,6 +182,11 @@ public sealed class TextScreenFileTests {
   [TestCase(ImageFormat.Artworx, 640, 200)]
   [TestCase(ImageFormat.IceDraw, 648, 16)]
   [TestCase(ImageFormat.BinaryText, 24, 16)]
+  [TestCase(ImageFormat.PcBoard, 640, 200)]
+  [TestCase(ImageFormat.PcBoard, 644, 16)]
+  [TestCase(ImageFormat.Tundra, 640, 8)]
+  [TestCase(ImageFormat.Tundra, 641, 16)]
+  [TestCase(ImageFormat.Tundra, 32776, 16)]
   [TestCase(ImageFormat.BinaryText, 4096, 16)]
   [Category("Unit")]
   public void Write_OfASizeThatIsNotWholeCells_IsRefused(ImageFormat format, int width, int height) {
@@ -302,12 +312,14 @@ public sealed class TextScreenFileTests {
     Assert.That(() => ArtworxReader.FromBytes(data), Throws.InstanceOf<InvalidDataException>());
     Assert.That(() => IceDrawReader.FromBytes(data), Throws.InstanceOf<InvalidDataException>());
     Assert.That(() => BinaryTextReader.FromBytes(data), Throws.InstanceOf<InvalidDataException>());
+    Assert.That(() => PcBoardReader.FromBytes(data), Throws.InstanceOf<InvalidDataException>());
+    Assert.That(() => TundraReader.FromBytes(data), Throws.InstanceOf<InvalidDataException>());
   }
 
   [Test]
   [Category("Unit")]
   public void Read_OfAFileThatEndsEarly_IsRefusedOrHasFewerRows() {
-    foreach (var name in new[] { "colours.adf", "runs.idf", "nine-dots.bin", "plain.bin" }) {
+    foreach (var name in new[] { "colours.adf", "runs.idf", "nine-dots.bin", "plain.bin", "codes.pcb", "colours.tnd" }) {
       var data = _Fixture(name);
       for (var length = 0; length < data.Length; length += 1 + length / 40)
         try {
@@ -315,6 +327,8 @@ public sealed class TextScreenFileTests {
           var picture = Path.GetExtension(name) switch {
             ".adf" => ArtworxFile.ToRawImage(ArtworxReader.FromBytes(part)),
             ".idf" => IceDrawFile.ToRawImage(IceDrawReader.FromBytes(part)),
+            ".pcb" => PcBoardFile.ToRawImage(PcBoardReader.FromBytes(part)),
+            ".tnd" => TundraFile.ToRawImage(TundraReader.FromBytes(part)),
             _ => BinaryTextFile.ToRawImage(BinaryTextReader.FromBytes(part)),
           };
           Assert.That(picture.Height, Is.LessThanOrEqualTo(_Read(name).Height), $"{name} {length}");

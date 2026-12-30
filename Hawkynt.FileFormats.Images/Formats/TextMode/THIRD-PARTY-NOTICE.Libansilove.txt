@@ -1,5 +1,6 @@
 What was converted from libansilove (https://github.com/ansilove/libansilove, version 1.4.7): the layout of Artworx
-and iCE Draw files, the registers of the 16 colours of Artworx, and the ninth dot of a cell.
+and iCE Draw files, the registers of the 16 colours of Artworx, the ninth dot of a cell, control
+characters, wrapping and colours of PCBoard files, and the layout of TUNDRA Draw files.
 
 Copyright (c) 2011-2026, Stefan Vogt, Brian Cassidy, and Frederic Cambus
 All rights reserved.
