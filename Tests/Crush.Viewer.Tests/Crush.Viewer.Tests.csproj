@@ -191,6 +191,16 @@
     </None>
   </ItemGroup>
 
+  <!-- Visio drawings of 2013 and of Visio 5, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Visio\Fixtures\cropped-pictures.vsdx" Link="Fixtures\cropped-pictures.vsdx">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Visio\Fixtures\Visio5TextFieldsWithUnits.vsd" Link="Fixtures\Visio5TextFieldsWithUnits.vsd">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- Metafiles of EMF+ records, shared from the format tests. -->
   <ItemGroup>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Emf\Fixtures\Brushes.emf" Link="Fixtures\Brushes.emf">

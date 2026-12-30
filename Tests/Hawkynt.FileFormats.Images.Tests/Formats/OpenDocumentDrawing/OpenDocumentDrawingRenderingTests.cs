@@ -48,31 +48,8 @@ public sealed class OpenDocumentDrawingRenderingTests {
 
   private static void _Compare(string name, int page, string reference, double most) {
     var image = OpenDocumentDrawingFile.ToRawImage(_Open(name), page);
-    var pixels = OdgFixtures.OnWhite(image);
-    var expected = PixelConverter.Convert(PngFile.ToRawImage(PngReader.FromBytes(OdgFixtures.Bytes(reference + ".LibreOffice.png"))), PixelFormat.Rgb24);
-
-    // A side may round to one pixel more or less, which the last row of blocks takes up.
-    var block = (Math.Max(image.Width, image.Height) + 159) / 160;
-    Assert.That(image.Width / block, Is.EqualTo(expected.Width).Within(1));
-    Assert.That(image.Height / block, Is.EqualTo(expected.Height).Within(1));
-    var (across, down) = (Math.Min(image.Width / block, expected.Width), Math.Min(image.Height / block, expected.Height));
-    double error = 0, ink = 0;
-    for (var y = 0; y < down; ++y)
-    for (var x = 0; x < across; ++x)
-    for (var i = 0; i < 3; ++i) {
-      var sum = 0;
-      for (var v = 0; v < block; ++v)
-      for (var h = 0; h < block; ++h)
-        sum += pixels[((y * block + v) * image.Width + x * block + h) * 3 + i];
-
-      var want = expected.PixelData[(y * expected.Width + x) * 3 + i];
-      error += Math.Pow((double)sum / (block * block) - want, 2);
-      ink += Math.Pow(255 - want, 2);
-    }
-
-    error = Math.Sqrt(error / (3.0 * across * down));
+    var error = OdgFixtures.Distance(image, OdgFixtures.Bytes(reference + ".LibreOffice.png"));
     TestContext.Out.WriteLine($"{name}: {error:0.00}");
-    Assert.That(ink, Is.GreaterThan(0), "LibreOffice drew something");
     Assert.That(error, Is.LessThanOrEqualTo(most));
   }
 
@@ -175,6 +152,34 @@ internal static class OdgFixtures {
     <office:master-styles><style:master-page style:name="M" style:page-layout-name="P"/></office:master-styles>
     <office:body><office:drawing><draw:page draw:master-page-name="M">{body}</draw:page></office:drawing></office:body></office:document>
     """);
+
+  /// <summary>How far a picture is, on white, from what LibreOffice drew, a file in which each pixel is a block of them.</summary>
+  public static double Distance(RawImage image, byte[] reference) {
+    var pixels = OnWhite(image);
+    var expected = PixelConverter.Convert(PngFile.ToRawImage(PngReader.FromBytes(reference)), PixelFormat.Rgb24);
+
+    // A side may round to one pixel more or less, which the last row of blocks takes up.
+    var block = (Math.Max(image.Width, image.Height) + 159) / 160;
+    Assert.That(image.Width / block, Is.EqualTo(expected.Width).Within(1));
+    Assert.That(image.Height / block, Is.EqualTo(expected.Height).Within(1));
+    var (across, down) = (Math.Min(image.Width / block, expected.Width), Math.Min(image.Height / block, expected.Height));
+    double error = 0, ink = 0;
+    for (var y = 0; y < down; ++y)
+    for (var x = 0; x < across; ++x)
+    for (var i = 0; i < 3; ++i) {
+      var sum = 0;
+      for (var v = 0; v < block; ++v)
+      for (var h = 0; h < block; ++h)
+        sum += pixels[((y * block + v) * image.Width + x * block + h) * 3 + i];
+
+      var want = expected.PixelData[(y * expected.Width + x) * 3 + i];
+      error += Math.Pow((double)sum / (block * block) - want, 2);
+      ink += Math.Pow(255 - want, 2);
+    }
+
+    Assert.That(ink, Is.GreaterThan(0), "LibreOffice drew something");
+    return Math.Sqrt(error / (3.0 * across * down));
+  }
 
   /// <summary>The colours of a picture as it looks on white.</summary>
   public static byte[] OnWhite(RawImage image) {

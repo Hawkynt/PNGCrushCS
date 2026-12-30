@@ -163,6 +163,14 @@
     </None>
   </ItemGroup>
 
+  <!-- Visio drawings from the tests of libvisio, LibreOffice, Tika and POI, with what LibreOffice makes of them. -->
+  <ItemGroup>
+    <None Include="Formats\Visio\Fixtures\*.*">
+      <Link>VisioFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- Metafiles from LibreOffice's tests and from a generator, with what LibreOffice and Wine draw from them. -->
   <ItemGroup>
     <None Include="Formats\Emf\Fixtures\*.*" Exclude="Formats\Emf\Fixtures\*.py">

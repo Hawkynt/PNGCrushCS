@@ -97,6 +97,10 @@ internal sealed class CompoundFile {
       throw new InvalidDataException(
         $"Compound file states {tableSectorCount} allocation table sectors in a file holding {sectors}.");
 
+    if (extensionCount > sectors)
+      throw new InvalidDataException(
+        $"Compound file states {extensionCount} allocation table extension sectors in a file holding {sectors}.");
+
     this._fat = this._ReadAllocationTable(tableSectorCount, extensionStart, extensionCount, sectors);
     this._entries = this._ReadDirectory(directoryStart);
 

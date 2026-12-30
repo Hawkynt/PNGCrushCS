@@ -258,3 +258,7 @@ Source: https://github.com/LJMUAstroecology/flirpy
 ## Lottie animations (lottie-web, ThorVG)
 
 `Formats/Lottie` converts keyframes, shapes, modifiers and the layout of texts from lottie-web 5.13.0 (MIT, Copyright (c) 2015 Bodymovin), and the names and defaults of the JSON, slots, the widening of masks and the effects from ThorVG (MIT, Copyright (c) 2020 - 2026 ThorVG Project, commit `75f0860b`). The licence texts are in `Formats/Lottie/THIRD-PARTY-NOTICE.LottieWeb.txt` and `Formats/Lottie/THIRD-PARTY-NOTICE.ThorVG.txt`.
+
+## Microsoft Visio drawings (libvisio)
+
+`Formats/Visio` converts the layout of the binary files, the fields in texts and what the cells of a drawing mean from libvisio (Mozilla Public License 2.0, commit `ddd66129`). Which file went where and the licence text are in `Formats/Visio/THIRD-PARTY-NOTICE.Libvisio.txt`.
