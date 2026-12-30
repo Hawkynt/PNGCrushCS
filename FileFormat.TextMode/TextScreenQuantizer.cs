@@ -10,11 +10,24 @@ namespace FileFormat.TextMode;
 /// </summary>
 public static class TextScreenQuantizer {
 
-  public static TextScreen FromRgb24(byte[] rgb, int width, int height, int columns, int rows, BitmapFont? font = null, byte[]? palette = null) {
+  private const int _Colors = TextPalette.ColorCount;
+  private const byte _Blank = 0x20;
+
+  /// <summary>Fits a picture with the glyphs of a font and 16 colours.</summary>
+  /// <param name="rgb">The picture, three bytes a pixel.</param>
+  /// <param name="width">Its width, whole cells.</param>
+  /// <param name="height">Its height, whole cells.</param>
+  /// <param name="columns">Cells in a row.</param>
+  /// <param name="rows">Rows of cells.</param>
+  /// <param name="font">The font, or null for the default one.</param>
+  /// <param name="palette">16 colours, or null for those of the EGA.</param>
+  /// <param name="groundColors">How many colours, from the first, a ground can have: 16, 8 where the format has no bright grounds.</param>
+  public static TextScreen FromRgb24(byte[] rgb, int width, int height, int columns, int rows, BitmapFont? font = null, byte[]? palette = null, int groundColors = _Colors) {
     if (rgb is null) throw new ArgumentNullException(nameof(rgb));
     font ??= BitmapFont.DefaultVga8x16;
     palette ??= TextPalette.DefaultEga;
     if (palette.Length < 48) throw new ArgumentException("Palette must be ≥ 48 bytes (16 RGB triples).", nameof(palette));
+    if (groundColors is < 1 or > _Colors) throw new ArgumentOutOfRangeException(nameof(groundColors));
 
     var cellW = font.CellWidth;
     var cellH = font.CellHeight;
@@ -24,17 +37,11 @@ public static class TextScreenQuantizer {
     if (rgb.Length < width * height * 3)
       throw new ArgumentException($"RGB buffer too small ({rgb.Length} bytes) for {width}×{height}.", nameof(rgb));
 
-    // Per-call memo: cell mask (up to 16 bytes, packed into 2 ulongs) → best glyph index. Real NFO/ANSI
-    // art repeats the same cells massively (spaces, full blocks, half blocks, runs of one box character)
-    // so the hit rate is typically 80-99%, giving a 10×-100× speed-up over the cold-search version.
-    var cache = new Dictionary<(ulong, ulong), byte>(capacity: columns * rows / 4);
-    var maskBuf = new byte[cellH];
-    var snapped = new byte[cellW * cellH];
-
+    var fitter = new Fitter(font, palette, groundColors);
     var cells = new TextCell[columns * rows];
     for (var row = 0; row < rows; ++row)
       for (var col = 0; col < columns; ++col)
-        cells[row * columns + col] = _QuantizeCell(rgb, width, col, row, cellW, cellH, font, palette, cache, maskBuf, snapped);
+        cells[row * columns + col] = fitter.Fit(rgb, width, (row * cellH * width + col * cellW) * 3);
 
     return new TextScreen {
       ColumnCount = columns,
@@ -45,88 +52,148 @@ public static class TextScreenQuantizer {
     };
   }
 
-  private static TextCell _QuantizeCell(byte[] rgb, int width, int col, int row, int cellW, int cellH, BitmapFont font, byte[] palette,
-                                         Dictionary<(ulong, ulong), byte> cache, byte[] mask, byte[] snapped) {
-    Span<int> counts = stackalloc int[16];
-    for (var i = 0; i < counts.Length; ++i) counts[i] = 0;
-    for (var py = 0; py < cellH; ++py)
-      for (var px = 0; px < cellW; ++px) {
-        var srcOff = ((row * cellH + py) * width + (col * cellW + px)) * 3;
-        var idx = _ClosestPaletteIndex(rgb[srcOff], rgb[srcOff + 1], rgb[srcOff + 2], palette);
-        snapped[py * cellW + px] = idx;
-        ++counts[idx];
+  /// <summary>What stays the same from cell to cell of one picture.</summary>
+  private sealed class Fitter {
+
+    private readonly int _cellWidth;
+    private readonly int _cellHeight;
+    private readonly int _groundColors;
+    private readonly byte[] _palette;
+    private readonly byte[] _snapped;
+    private readonly (ulong Upper, ulong Lower)[] _glyphs = new (ulong, ulong)[256];
+
+    /// <summary>How far apart two colours of the palette are.</summary>
+    private readonly int[] _distances = new int[_Colors * _Colors];
+
+    /// <summary>
+    /// The glyph for every pattern seen, with and without the choice to swap the colours. Real NFO/ANSI art repeats the
+    /// same cells massively (spaces, full blocks, half blocks, runs of one box character), so most cells are found here.
+    /// </summary>
+    private readonly Dictionary<(ulong, ulong, bool), (byte Glyph, bool Inverted)> _known = new();
+
+    public Fitter(BitmapFont font, byte[] palette, int groundColors) {
+      this._cellWidth = font.CellWidth;
+      this._cellHeight = font.CellHeight;
+      this._groundColors = groundColors;
+      this._palette = palette;
+      this._snapped = new byte[font.CellWidth * font.CellHeight];
+
+      var visible = (byte)(0xFF << (8 - font.CellWidth));
+      for (var i = 0; i < 256 * font.CellHeight; ++i)
+        _Put(ref this._glyphs[i / font.CellHeight], i % font.CellHeight, (byte)(font.GlyphData[i] & visible));
+
+      for (var i = 0; i < this._distances.Length; ++i)
+        this._distances[i] = this._Distance(i / _Colors, palette[i % _Colors * 3], palette[i % _Colors * 3 + 1], palette[i % _Colors * 3 + 2]);
+    }
+
+    /// <summary>Fits the cell whose first byte is at a place of the picture.</summary>
+    public TextCell Fit(byte[] rgb, int width, int corner) {
+      Span<int> counts = stackalloc int[_Colors];
+      counts.Clear();
+      for (var i = 0; i < this._snapped.Length; ++i) {
+        var at = corner + (i / this._cellWidth * width + i % this._cellWidth) * 3;
+        ++counts[this._snapped[i] = this._Closest(rgb[at], rgb[at + 1], rgb[at + 2])];
       }
 
-    var (fg, bg) = _TopTwo(counts);
-    if (counts[fg] == 0) (fg, bg) = (15, 0);
+      var (ground, letter) = this._ChoosePair(counts);
+      (ulong Upper, ulong Lower) pattern = default;
+      for (var y = 0; y < this._cellHeight; ++y) {
+        byte bits = 0;
+        for (var x = 0; x < this._cellWidth; ++x) {
+          var color = this._snapped[y * this._cellWidth + x] * _Colors;
+          if (this._distances[color + letter] < this._distances[color + ground])
+            bits |= (byte)(0x80 >> x);
+        }
 
-    for (var py = 0; py < cellH; ++py) {
-      byte rowBits = 0;
-      for (var px = 0; px < cellW; ++px) {
-        var idx = snapped[py * cellW + px];
-        var distFg = _Sq(idx, fg);
-        var distBg = _Sq(idx, bg);
-        if (distFg <= distBg) rowBits |= (byte)(1 << (7 - px));
+        _Put(ref pattern, y, bits);
       }
-      mask[py] = rowBits;
+
+      // A cell of one colour has a letter nobody sees, in light grey or black.
+      if (pattern == default)
+        letter = ground == 0 ? 7 : 0;
+
+      var canSwap = letter < this._groundColors;
+      var key = (pattern.Upper, pattern.Lower, canSwap);
+      if (!this._known.TryGetValue(key, out var match))
+        this._known[key] = match = this._Nearest(pattern, canSwap);
+
+      return match.Inverted ? new(match.Glyph, (byte)ground, (byte)letter) : new(match.Glyph, (byte)letter, (byte)ground);
     }
 
-    // Pack the mask into two ulongs (low 8 rows + high 8 rows). Cells shorter than 16 rows leave the
-    // unused high bytes zero so identical masks always hash to the same key.
-    var key = _PackMaskKey(mask, cellH);
-    if (cache.TryGetValue(key, out var cached))
-      return new TextCell(cached, (byte)fg, (byte)bg);
-
-    var bestGlyph = (byte)0;
-    var bestDist = int.MaxValue;
-    for (var g = 0; g < 256; ++g) {
-      var dist = 0;
-      for (var r = 0; r < cellH; ++r)
-        dist += _PopCount((byte)(font.GlyphData[g * cellH + r] ^ mask[r]));
-      if (dist < bestDist) {
-        bestDist = dist;
-        bestGlyph = (byte)g;
-        if (dist == 0) break;
+    private byte _Closest(byte r, byte g, byte b) {
+      var best = 0;
+      var least = int.MaxValue;
+      for (var i = 0; i < _Colors && least > 0; ++i) {
+        var distance = this._Distance(i, r, g, b);
+        if (distance < least)
+          (least, best) = (distance, i);
       }
+
+      return (byte)best;
     }
-    cache[key] = bestGlyph;
-    return new TextCell(bestGlyph, (byte)fg, (byte)bg);
-  }
 
-  private static (ulong, ulong) _PackMaskKey(byte[] mask, int cellH) {
-    ulong lo = 0, hi = 0;
-    for (var i = 0; i < cellH && i < 8; ++i)  lo |= (ulong)mask[i]     << (i * 8);
-    for (var i = 8; i < cellH && i < 16; ++i) hi |= (ulong)mask[i] << ((i - 8) * 8);
-    return (lo, hi);
-  }
-
-  private static byte _ClosestPaletteIndex(byte r, byte g, byte b, byte[] palette) {
-    var bestIx = 0;
-    var bestDist = int.MaxValue;
-    for (var i = 0; i < 16; ++i) {
-      var dr = palette[i * 3]     - r;
-      var dg = palette[i * 3 + 1] - g;
-      var db = palette[i * 3 + 2] - b;
-      var d = dr * dr + dg * dg + db * db;
-      if (d < bestDist) { bestDist = d; bestIx = i; }
+    private int _Distance(int color, byte r, byte g, byte b) {
+      var dr = this._palette[color * 3] - r;
+      var dg = this._palette[color * 3 + 1] - g;
+      var db = this._palette[color * 3 + 2] - b;
+      return dr * dr + dg * dg + db * db;
     }
-    return (byte)bestIx;
-  }
 
-  private static (int top, int second) _TopTwo(Span<int> counts) {
-    int top = 0, second = 0, topC = -1, secondC = -1;
-    for (var i = 0; i < counts.Length; ++i) {
-      if (counts[i] > topC) { secondC = topC; second = top; topC = counts[i]; top = i; }
-      else if (counts[i] > secondC) { secondC = counts[i]; second = i; }
+    /// <summary>The ground and letter colour that leave the least error, of equal pairs the one with the most frequent ground.</summary>
+    private (int Ground, int Letter) _ChoosePair(ReadOnlySpan<int> counts) {
+      var best = (Ground: 0, Letter: 0);
+      var least = long.MaxValue;
+      for (var ground = 0; ground < this._groundColors; ++ground)
+        for (var letter = 0; letter < _Colors; ++letter) {
+          if (counts[letter] == 0)
+            continue;
+
+          var error = 0L;
+          for (var color = 0; color < _Colors && error <= least; ++color)
+            if (counts[color] > 0)
+              error += (long)counts[color] * Math.Min(this._distances[color * _Colors + ground], this._distances[color * _Colors + letter]);
+          if (error > least || error == least && counts[ground] <= counts[best.Ground])
+            continue;
+
+          least = error;
+          best = (ground, letter);
+        }
+
+      return best;
     }
-    return (top, second);
-  }
 
-  private static int _Sq(int a, int b) { var d = a - b; return d * d; }
+    /// <summary>The nearest glyph, inverted where that is nearer; of equal ones the blank, then one that needs no swap.</summary>
+    private (byte Glyph, bool Inverted) _Nearest((ulong Upper, ulong Lower) pattern, bool canSwap) {
+      // Twice the distance, so that a swap costs a little.
+      var best = (Glyph: _Blank, Inverted: false);
+      var least = _DistanceBetween(pattern, this._glyphs[_Blank]) * 2;
+      for (var i = 0; i < this._glyphs.Length && least > 0; ++i) {
+        var distance = _DistanceBetween(pattern, this._glyphs[i]);
+        var inverted = canSwap && distance > this._snapped.Length / 2;
+        var cost = inverted ? (this._snapped.Length - distance) * 2 + 1 : distance * 2;
+        if (cost < least)
+          (least, best) = (cost, ((byte)i, inverted));
+      }
 
-  private static int _PopCount(byte b) {
-    var n = 0;
-    while (b != 0) { n += b & 1; b >>= 1; }
-    return n;
+      return best;
+    }
+
+    private static void _Put(ref (ulong Upper, ulong Lower) pattern, int row, byte bits) {
+      if (row < 8)
+        pattern.Upper |= (ulong)bits << (row * 8);
+      else
+        pattern.Lower |= (ulong)bits << ((row - 8) * 8);
+    }
+
+    private static int _DistanceBetween((ulong Upper, ulong Lower) a, (ulong Upper, ulong Lower) b)
+      => _PopCount(a.Upper ^ b.Upper) + _PopCount(a.Lower ^ b.Lower);
+
+    /// <summary>Counts the bits set, by sums of ever wider fields; netstandard2.0 has no function for it.</summary>
+    private static int _PopCount(ulong value) {
+      value -= value >> 1 & 0x5555555555555555;
+      value = (value & 0x3333333333333333) + (value >> 2 & 0x3333333333333333);
+      value = value + (value >> 4) & 0x0F0F0F0F0F0F0F0F;
+      return (int)(value * 0x0101010101010101 >> 56);
+    }
   }
 }

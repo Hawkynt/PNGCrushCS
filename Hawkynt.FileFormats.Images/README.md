@@ -1088,7 +1088,7 @@ The columns are the four things a caller can ask the registry for: **Read** deco
 | X11Puzzle | `.pzl` | ✅ | ✅ | — | — | — | XnView |
 | X3f | `.x3f` | ✅ | ✅ | — | — | — | none |
 | Xar | `.xar` | ✅ | ✅ | — | — | — | IrfanView |
-| XBin | `.xb`, `.xbin` | ✅ | ✅ | — | — | — | ffmpeg |
+| XBin | `.xb`, `.xbin` | ✅ | ✅ | — | — | — | ffmpeg, Ansilove |
 | Xbm | `.xbm`, `.icon`, `.ico`, `.cbm`, `.x` | ✅ | ✅ | — | — | — | ImageMagick, XnView, IrfanView, ffmpeg |
 | XbmColor | `.xbm` | ✅ | ✅ | — | — | — | none |
 | XboxXpr | `.xpr` | ✅ | ✅ | ✅ | ✅ | — | none |

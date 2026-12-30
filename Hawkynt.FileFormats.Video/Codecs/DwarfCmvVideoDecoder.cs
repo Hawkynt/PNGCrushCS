@@ -100,7 +100,7 @@ public sealed class DwarfCmvVideoEncoder : IVideoCodecEncoder<DwarfCmvVideoEncod
       throw new InvalidDataException("CMV frame geometry is fixed.");
     var columns = frame.Width / 8;
     var rows = frame.Height / 12;
-    var screen = TextScreenQuantizer.FromRgb24(frame.ToRgb24(), frame.Width, frame.Height, columns, rows, DwarfCmvVideoDecoder.DefaultFont);
+    var screen = TextScreenQuantizer.FromRgb24(frame.ToRgb24(), frame.Width, frame.Height, columns, rows, DwarfCmvVideoDecoder.DefaultFont, groundColors: 8);
     var count = columns * rows;
     var data = new byte[count * 2];
     for (var x = 0; x < columns; ++x)

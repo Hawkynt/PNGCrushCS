@@ -50,7 +50,7 @@ public readonly record struct AnsiArtFile : IImageFormatReader<AnsiArtFile>, IIm
       throw new ArgumentException($"ANSI requires the source image to align to the {font.CellWidth}×{font.CellHeight} text-cell grid.", nameof(image));
     var cols = image.Width / font.CellWidth;
     var rows = image.Height / font.CellHeight;
-    var screen = TextScreenQuantizer.FromRgb24(image.PixelData, image.Width, image.Height, cols, rows, font);
+    var screen = TextScreenQuantizer.FromRgb24(image.PixelData, image.Width, image.Height, cols, rows, font, groundColors: 8);
     return new AnsiArtFile { ColumnCount = cols, RowCount = rows, Cells = screen.Cells };
   }
 }

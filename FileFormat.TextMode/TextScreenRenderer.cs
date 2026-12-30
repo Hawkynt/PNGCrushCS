@@ -13,6 +13,8 @@ public static class TextScreenRenderer {
     var palette = screen.Palette ?? TextPalette.DefaultEga;
     if (palette.Length < 48)
       throw new ArgumentException("Text palette must be ≥ 48 bytes (16 RGB triples).", nameof(screen));
+    if (screen.UpperFont is { } upper && (upper.CellWidth != font.CellWidth || upper.CellHeight != font.CellHeight))
+      throw new ArgumentException("Both halves of a font must have cells of one size.", nameof(screen));
 
     var cellW = font.CellWidth;
     var cellH = font.CellHeight;
@@ -25,8 +27,9 @@ public static class TextScreenRenderer {
         var cell = screen.Cells[row * screen.ColumnCount + col];
         var fgOff = (cell.Foreground & 0x0F) * 3;
         var bgOff = (cell.Background & 0x0F) * 3;
+        var half = (cell.Foreground & 0x08) != 0 ? screen.UpperFont ?? font : font;
         for (var gy = 0; gy < cellH; ++gy) {
-          var glyphRow = font.GetGlyphRow(cell.CodePoint, gy);
+          var glyphRow = half.GetGlyphRow(cell.CodePoint, gy);
           for (var gx = 0; gx < cellW; ++gx) {
             var lit = (glyphRow & (1 << (7 - gx))) != 0;
             var srcOff = lit ? fgOff : bgOff;

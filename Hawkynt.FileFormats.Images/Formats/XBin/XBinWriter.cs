@@ -13,6 +13,12 @@ public static class XBinWriter {
     if (file.FontHeight is <= 0 or > 32)
       throw new InvalidOperationException($"XBIN font height out of range: {file.FontHeight}.");
 
+    // The highest bit of an attribute is either blinking or a bright ground, for the whole file.
+    var nonBlink = (file.Flags & XBinFlags.NonBlink) != 0;
+    foreach (var cell in file.Cells)
+      if (nonBlink ? cell.Blink : cell.Background > 7)
+        throw new InvalidOperationException(nonBlink ? "XBIN with NonBlink flag has no blinking cells." : "XBIN without NonBlink flag has no bright grounds.");
+
     using var ms = new MemoryStream();
     using var w = new BinaryWriter(ms);
     w.Write("XBIN"u8);
@@ -36,7 +42,6 @@ public static class XBinWriter {
       w.Write(file.Font, 0, fontBytes);
     }
 
-    var useBlinkBit = (file.Flags & XBinFlags.NonBlink) == 0;
     // Always write uncompressed pairs for simplicity. The reader handles RLE for incoming files; we
     // emit the lossless plain form on save (the file may declare Compressed in Flags, but we strip
     // that bit in the output header to keep this writer's promise honest).
@@ -52,7 +57,6 @@ public static class XBinWriter {
       w.Write(cell.CodePoint);
       w.Write(cell.AttributeByte);
     }
-    _ = useBlinkBit; // attribute encoding already accounts for blink bit at the cell level.
     return ms.ToArray();
   }
 }

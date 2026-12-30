@@ -511,7 +511,7 @@ internal static class WriterOracleTool {
     // Deark opens far more, and names what it writes differently for each; the names are known for resource forks.
     ConformanceOracle.Deark => new[] { ".rsrc" },
     // ansilove takes any other name for an ANSI file, and of .bin files it does not read the width.
-    ConformanceOracle.AnsiLove => new[] { ".adf", ".idf" },
+    ConformanceOracle.AnsiLove => new[] { ".adf", ".idf", ".xb" },
     ConformanceOracle.Ghostscript => new[] {
       ".ps", ".ps1", ".ps2", ".ps3", ".prn", ".pdx",
       ".eps", ".epsf", ".epsi", ".epi", ".ept",
