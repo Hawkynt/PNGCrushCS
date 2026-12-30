@@ -71,6 +71,64 @@ same-colour run, one block per colour. TBF changes to needle n before the n-th b
 the colours as its threads; long moves are split into steps of at most 127. TAP is the DST
 writer's record part, so it carries no colours. EXY, FXY, INB, ZHS, JPX and SPX currently have readers. The JPX authoring profile is specified below.
 
+## Elna EMD authoring
+
+A 48-byte little-endian header precedes the stitch stream. The Elna export
+from [Naan Designs](https://www.naandesigns.com/sample) and the Wilcom
+`spiralbox-wilcom.EMD` fixture have the same header structure.
+
+| Offset | Type | Field |
+| --- | --- | --- |
+| 0 | 6 bytes | `4A 45 4D 44 30 00` (`JEMD0` and a NUL) |
+| 6, 8 | u16 each | Values 101 and 10 in both exports |
+| 10, 12 | u16 each | Width and height in 0.1 mm |
+| 14 | u16 | Number of color blocks including the initial thread |
+| 16 | u32 | Producer count, 1751 in Three Hearts and 125 in Spiralbox |
+| 20 | 8 bytes | Zero in both exports |
+| 28 | i16 | Value −24 in both exports |
+| 30 | 18 bytes | Zero in both exports |
+
+Both sample streams use the lower-left corner of the design as their
+origin, with positive stored X to the right and positive stored Y upward.
+Their header dimensions equal the decoded movement extents. Their
+terminal positions differ. Three Hearts returns near the center with a
+jump and a sew operation. Spiralbox ends at the lower-right corner after
+a trim, three jumps and a zero-motion sew.
+
+An ordinary record is two signed bytes, X then Y, in 0.1 mm. X value
+`80` introduces a control. Use −127 through 127 on both axes for the
+conservative fresh-write movement range. Split a longer travel at the same
+destination without adding needle drops. Preserve explicit zero-motion
+sew events.
+
+| Bytes | Meaning |
+| --- | --- |
+| `80 7D` | Two-byte setup record, written first in both original exports, without movement |
+| `80 80 dx dy` | Travel, followed by two signed movement bytes |
+| `80 2A` | Change to the next thread, with no displacement or stored color |
+| `80 AD` | Trim away from the return sequence, interpreted by Pyembroidery |
+| `80 90` | Trim before return travel, present in Spiralbox |
+| `80 FD` | End. Nothing follows it in either original export |
+
+Three Hearts has 1750 sew records and two jumps. Spiralbox has 96 sew
+records, 21 jumps and 15 color changes. The counts at offset 16 differ
+from both the full encoded operation count and the sew-only count.
+Preserve the producer count and other header fields in structural rewrites.
+General fresh header generation needs more evidence for that count,
+machine limits, and the remaining flags. Keep the end travel and any
+companion thread-color file from the source.
+
+Given an original template, preserving its header and repacking both
+record widths reproduces its exact bytes. As a separate stitch-stream
+vector, the sequence below recovers three sew points `(141,107)`,
+`(14,72)`, `(-11,39)` in Y-down coordinates. Pyembroidery 1.5.1
+also recovers two jumps, two trims and one color change, in order.
+
+```text
+80 7D  80 80 0E 14  7F 81  81 23  80 AD
+80 2A  80 80 D8 15  0F 0C  80 90  80 FD
+```
+
 ## Janome JPX authoring
 
 This profile covers the stitch-only and JPEG-preview variants published by Janome and Sew4Home. All multibyte fields are little-endian. The sample header has a 60-byte fixed part followed by two tables using the same thread-change count N. Offset zero is the stitch-stream position, with no leading magic.

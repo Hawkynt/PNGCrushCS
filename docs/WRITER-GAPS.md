@@ -83,7 +83,7 @@ which export revision the authoring application actually emits.
 | `BrotherPmv` | Brother sewing-pattern point spacing, bounds and control sections. Start with Pyembroidery's PMV writer. |
 | `Csd` | Distinct CSD header/record dialects, stitch encoding and color/needle tables. Use supported vendor import/export for any protected variant. |
 | `DataStitchStx` | STX1 header offsets and style fields around EXP commands, including trim and color transitions. |
-| `ElnaEmd` | JEMD0 header, forward-skip controls, trims, jumps and end records. |
+| `ElnaEmd` | [JEMD0 template and stitch-stream profile](../Hawkynt.FileFormats.Images/Formats/Embroidery/SPEC.md#elna-emd-authoring). Native producer count, machine limits and additional header variants remain open. |
 | `EltacExy` | EXY/E00–E02 header and Tajima-style commands, split jobs, coordinates and length limits. |
 | `EmbroideryDat` | Sunstar versus Barudan DAT identity and each variant's distinct command/header layout. |
 | `FortronFxy` | FXY/F00–F02 headers, DSZ-like control bytes and naming/split-job rules. |
