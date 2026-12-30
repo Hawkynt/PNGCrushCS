@@ -266,3 +266,7 @@ Source: https://github.com/LJMUAstroecology/flirpy
 ## PaintTool SAI documents (libsai, libsai, sai2-parser)
 
 `Formats/Sai` converts the file system, the layers and the packing of the tiles from lemonator32/libsai (MIT, Copyright (c) 2026 Lemonator, commit `7880cc88`), and the key of the cipher and the names of the fields from Wunkolo/libsai (MIT, Copyright (c) 2017-2023 Wunkolo, commit `f07ee887`). `Formats/Sai2` converts the chunks, the packed pixels and the layers from mishiki/sai2-parser (MIT, Copyright (c) 2026 mishiki, commit `6671463e`), and the small picture from Wunkolo/libsai. The licence texts are in `Formats/Sai/THIRD-PARTY-NOTICE.LibsaiLemonator.txt`, `Formats/Sai/THIRD-PARTY-NOTICE.LibsaiWunkolo.txt` and `Formats/Sai2/THIRD-PARTY-NOTICE.Sai2Parser.txt`.
+
+## Text screens (libansilove, FFmpeg)
+
+`Formats/Artworx`, `Formats/IceDraw` and `Formats/BinaryText` convert the layout of the three files, the registers of the 16 colours and the ninth dot of a cell from libansilove 1.4.7 (BSD-2-Clause, Copyright (c) 2011-2026 Stefan Vogt, Brian Cassidy, and Frederic Cambus), and the runs, the width of a screen and the shapes of 19 characters from FFmpeg 8.0 (`libavformat/bintext.c`, `libavformat/sauce.c`, `libavcodec/bintext.c`, `libavutil/xga_font_data.c`, LGPL-2.1-or-later, Copyright (c) 2010 Peter Ross). The licence text of libansilove is in `Formats/TextMode/THIRD-PARTY-NOTICE.Libansilove.txt`.
