@@ -104,8 +104,8 @@ which export revision the authoring application actually emits.
 | `Vp4` | Multi-design/blocks, thread and palette metadata, lengths, control records and graphics fields. |
 | `WilcomEmb` | Design document creation through a supported Wilcom exporter, OLE stream hierarchy, properties and preview payloads. Preserve opaque design streams on container-only repacks. |
 | `ZengHsingZhs` | HSING11 offsets, packed coordinates, checksum controls, and thread catalog/description fields. |
-| `ZskDsb` | Distinct DSB control-byte dialects and DST-style name/header fields. Verify explicit and implicit needle variants. |
-| `ZskDsz` | DST-style text fields, Z record controls, needle numbering and the compatible Gold Thread variant. |
+| `ZskDsb` | [DSB authoring](../Hawkynt.FileFormats.Images/Formats/Embroidery/SPEC.md#zsk-dsz-gold-thread-gt-and-barudan-dsb-authoring) covers Wilcom and sign-clear control dialects. Native sign-clear writing limits and machine acceptance remain open. |
+| `ZskDsz` | [DSZ and GT authoring](../Hawkynt.FileFormats.Images/Formats/Embroidery/SPEC.md#zsk-dsz-gold-thread-gt-and-barudan-dsb-authoring) covers needle controls, observed header variants, and terminal framing. Native GT exports and machine acceptance remain open. |
 | `ZskZxy` | Leading design and thread blocks, RGB and needle IDs, and both single-block and multi-block layouts. |
 
 ## Demuxers without muxers (38)

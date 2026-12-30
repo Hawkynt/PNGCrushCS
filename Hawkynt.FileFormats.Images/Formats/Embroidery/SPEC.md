@@ -129,6 +129,99 @@ also recovers two jumps, two trims and one color change, in order.
 80 2A  80 80 D8 15  0F 0C  80 90  80 FD
 ```
 
+## ZSK DSZ, Gold Thread GT and Barudan DSB authoring
+
+DSZ and DSB use the 512-byte textual header also found in Tajima DST.
+The suffix `.gt` uses the DSZ record layout. All sampled producers begin
+with `LA` and `ST`, then provide some or all of `CO`, `+X`, `-X`,
+`+Y`, `-Y`, `AX`, `AY`, `MX`, `MY` and `PD`. Write the conventional
+header using ASCII values, carriage-return line ends, a byte `1A` after
+the last line, and space padding through byte 511 for the checked Wilcom
+dialect. A conventional label has sixteen ASCII characters,
+padded with spaces. Use the DST extents and endpoint fields in 0.1 mm.
+Preserve raw header bytes for structural replay. The publisher files
+also include wider labels, floating-point fields, producer-specific
+bound values and zero-padded header text.
+
+| Producer | `ST` convention | File end after the last operation |
+| --- | --- | --- |
+| Wilcom DSZ | Number of three-byte records, including end | `00 00 90 1A` |
+| Naan Designs DSZ exports | Number of records before end | `00 00 90 1A` |
+| EmbroidePy `*-me.dsz` | Observed zero | `00 00 90 1A 00 00` |
+| Wilcom DSB | Number of three-byte records, including end | `F8 00 00 1A` |
+| EmbroidePy `*-me.dsb` | Observed zero | `98 00 00 1A 00 00` |
+
+`CO` follows a producer-specific convention. The Wilcom Spiralbox DSZ
+has `CO: 15` for 15 pre-end needle changes, and its DSB counterpart has
+`CO: 16` for 16 needle selections including the initial selection.
+Retain those distinctions when rewriting the header.
+
+DSZ writes three bytes in order `abs(dy), abs(dx), control`. For movement
+write `80` for sew or `81` for travel, with bit `40` for negative X and
+bit `20` for negative file Y. Set each sign only for a negative
+displacement. The file's positive Y points up. For the control-only
+records the two magnitude bytes are zero.
+
+| DSZ control | Meaning |
+| --- | --- |
+| `82` | Stop |
+| `83` through `9A` | Twelve zero-based needle indices, two control values each. Index is `(control - 0x83) >> 1`. The first value in each pair is a deterministic choice for new records. |
+| `9B` | Trim |
+| `90` in the terminal vector | End when a zero-displacement record is followed by `1A` and only optional NUL padding. In the middle of a stream, `90` is an ordinary needle code. |
+
+Pyembroidery emits an extra needle index 6 at the native DSZ terminator.
+When the suffix is `1A 00 00`, it reads those bytes as an additional
+sew record with `dy=-26` in Y-down coordinates. Treat the observed
+terminal vector as framing when validating
+the actual design events. The repository's crafted GT file has a final
+trim followed by `1A`. Keep that control and terminator convention for
+exact replay. Native Gold Thread file headers and end variants remain
+unverified.
+
+DSB writes `control, abs(dy), abs(dx)`. The movement rules are the same
+except that bit `20` marks negative X and bit `40` marks negative file Y.
+Use the following control-only bytes with both magnitudes zero.
+
+| DSB command | Wilcom control | Sign-clear control |
+| --- | --- | --- |
+| Trim | `E7` | `87` by the low-five-bit rule |
+| Stop | `E8` | `88` by the low-five-bit rule |
+| Select 1-based needle n | `E8 + n`, n = 1 to 15 | `88 + n`, with codes `89` through `8F` observed |
+| End | `F8` | `98` |
+
+DSB sign-clear files sometimes use low-five control value 2 for travel.
+Preserve those records on replay. The repository reads both control
+dialects. Pyembroidery 1.5.1 stops at the first unrecognized sign-clear
+control. Where either format has a leading needle selection, keep it even
+if the first visible color block would remain unchanged.
+
+Limit fresh-write component magnitudes to 127, consistent with the
+checked files and the probe-based DST/DSZ/DSB discriminator. Emit split
+travel pieces for larger jumps. Preserve any supplied movement packet
+boundaries on exact replay. The files carry needle IDs and placement
+metadata, with no RGB thread table in the samples.
+
+### DSZ and DSB acceptance vectors
+
+The DSZ set contains the three [Naan Designs](https://www.naandesigns.com/sample)
+exports and the Wilcom and EmbroidePy fixtures. The 2495, 3147 and 1757
+pre-end records in the Naan files agree with their respective `ST`
+fields. Wilcom Spiralbox has 189 DSZ records and 111 DSB records including
+end. The `*-me` fixtures demonstrate the sign-clear DSB dialect. Exact
+structural repacks preserve the 512-byte header, record bytes and suffix.
+
+A fresh vector for each dialect uses a needle selection followed by
+relative Y-down moves `(127,19)` sew, `(-23,127)` travel,
+`(-104,-19)` sew and `(0,-127)` travel. Repeat for every accepted DSZ
+needle code and every Wilcom DSB needle code. Append trim, stop and the
+native end. Pyembroidery recovers all 120 DSZ movement and needle events
+and all 75 Wilcom DSB movement and needle events, with exact positions.
+A separate `00 00 90` needle record inside the DSZ vector selects index 6
+and the reader keeps processing after it. Use [Roidery](https://github.com/lork-fork/Roidery/tree/26e063a14ff145123617429f630dae64379d1e7f/crates/emb-formats/src)
+(MIT or Apache-2.0) and Pyembroidery for independent record checks.
+Native machine operation, the complete DST field dialects, and native
+GT and sign-clear DSB authoring limits remain open.
+
 ## Janome JPX authoring
 
 This profile covers the stitch-only and JPEG-preview variants published by Janome and Sew4Home. All multibyte fields are little-endian. The sample header has a 60-byte fixed part followed by two tables using the same thread-change count N. Offset zero is the stitch-stream position, with no leading magic.
