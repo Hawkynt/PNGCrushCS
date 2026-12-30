@@ -431,7 +431,7 @@ The overlay is triggered by a registry-held registration. It is not reproduced b
 
 ## 12. Parts not verified against the DLL
 
-These were derived statically only, and this implementation refuses them by name.
+None of these has been checked against a run of the DLL, and this implementation refuses them by name.
 
 * **RGB mode** (colour space 1). One wavelet image with three channel records; channels 2–3 have skip = 1. Output mode 1 converts with float coefficients (per pixel, base = Y + 128):
   * byte0 = rint(base − 1.103744·C1 + 1.700623·C2)
