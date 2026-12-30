@@ -999,6 +999,36 @@ public sealed class ConversionServiceTests {
     }
   }
 
+  [Test]
+  public void ConvertBatch_PaintingsToAndFromPngAndJpeg() {
+    using var scratch = new ScratchFolder("batch-procreate");
+    var entry = FormatRegistry.GetEntry(ImageFormat.Procreate)!;
+    Assert.That(FormatRegistry.SupportedWriteFormats, Does.Contain(entry));
+
+    // Given a painting.
+    var source = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", "Mask_Test_File.procreate"));
+    var painting = FormatRegistry.Read(source)!;
+    Assert.That((painting.Width, painting.Height), Is.EqualTo((2048, 2048)));
+
+    foreach (var format in new[] { ImageFormat.Png, ImageFormat.Jpeg }) {
+      // When it is converted to a picture, then that shows the painting.
+      var target = scratch.Sub("to-" + format);
+      var results = ConversionService.ConvertBatch([source], FormatRegistry.GetEntry(format)!, target, overwrite: true);
+      Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var picture = target.GetFiles().Single();
+      if (format == ImageFormat.Png)
+        Assert.That(FormatRegistry.Read(picture)!.ToRgba32().AsSpan().SequenceEqual(painting.ToRgba32()), Is.True);
+
+      // And when that picture is converted back, then the painting has it as its layer.
+      var paintings = scratch.Sub("from-" + format);
+      var back = ConversionService.ConvertBatch([picture], entry, paintings, overwrite: true);
+      Assert.That(back.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var written = paintings.GetFiles("*.procreate").Single();
+      Assert.That(FormatRegistry.DetectFromFile(written), Is.EqualTo(ImageFormat.Procreate));
+      Assert.That(FormatRegistry.Read(written)!.ToRgba32().AsSpan().SequenceEqual(FormatRegistry.Read(picture)!.ToRgba32()), Is.True, format.ToString());
+    }
+  }
+
   [TestCase("TwoPages.odg", 2)]
   [TestCase("StarOffice.sxd", 1)]
   public void ConvertBatch_DrawingsToAndFromPngTiffAndJpeg(string name, int pages) {

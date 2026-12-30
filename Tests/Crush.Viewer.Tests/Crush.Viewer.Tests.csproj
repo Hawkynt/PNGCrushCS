@@ -157,6 +157,13 @@
     </None>
   </ItemGroup>
 
+  <!-- A painting of Procreate, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Procreate\Fixtures\Mask_Test_File.procreate" Link="Fixtures\Mask_Test_File.procreate">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- A drawing of two pages and one of StarOffice, shared from the format tests. -->
   <ItemGroup>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\OpenDocumentDrawing\Fixtures\TwoPages.odg" Link="Fixtures\TwoPages.odg">
