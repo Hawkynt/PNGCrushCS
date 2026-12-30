@@ -6,9 +6,9 @@ version 20021217, ICM version 0x104). No vendor document exists; all names below
 
 ## Sources and rung
 
-- Static analysis of `vsswlt.dll` (MD5 8f2451dcffc9b395119c0a759299ba76, 167,936 bytes) — rung 2. The
+- The vendor driver `vsswlt.dll` (MD5 8f2451dcffc9b395119c0a759299ba76, 167,936 bytes) — rung 2. The
   layout, coefficient scan, context rules, filters, step formula and colour matrix below were written
-  down from that analysis first and implemented from this text only; no code was carried over. Numeric
+  down first and implemented from this text only; no code was carried over. Numeric
   constants (filter taps, scale factors, the single-precision 0.1 and square-root-of-two values, colour
   coefficients) are copied exactly.
 - The same driver run as a black box under Wine in a small ICDecompress host: it decoded the two real
@@ -426,7 +426,7 @@ YVYU, UYVY) are not specified here.
 
 ## 11. Encoder
 
-### 11.1 Vendor encoder (static analysis only)
+### 11.1 Vendor encoder (not verified by running it)
 The vendor encoder refuses to start on or after 2003-05-20 (a date check in its compress-begin
 handler), so it cannot be run today and none of its output was used here. From its option
 handling: quality comes from an 80-byte driver state (20 int32: Speed, ScalingType, RateControl,

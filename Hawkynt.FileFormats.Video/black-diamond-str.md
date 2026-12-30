@@ -29,7 +29,7 @@ The video is a proprietary intra-only vector-quantized format, not a standard Ci
 
 - [MultimediaWiki: Black Diamond STR](https://wiki.multimedia.cx/index.php/Black_Diamond_STR): tag and size fields, video header, codebook arrangement.
 - [Kostya Shishkov: CinEApak, 2025-02-11](https://codecs.multimedia.cx/2025/02/cineapak/): intra frames, external scene selection, mixed audio modes; the comment on February 13 explicitly leaves companion index interpretation unresolved.
-- [NihAV Game Tool](https://nihav.org/game_tool.html): support since 0.3.0; issue identifies 0.6.0 as a GPL-3.0 oracle (sourcing rung 2, no implementation reuse). Source archive could not be retrieved; no standalone sample was located. No compatible implementation was located. The current evidence is rung 4 published reverse-engineering material.
+- [NihAV Game Tool](https://nihav.org/game_tool.html): support since 0.3.0; issue identifies 0.6.0 as a GPL-3.0 oracle (sourcing rung 2, no implementation reuse). Source archive could not be retrieved; no standalone sample was located. No compatible implementation was located. The current evidence is rung 4 published format material.
 
 The implemented scope is prefix inspection only. Keep the container out of the generated registry and the support table until framing is proven. Keep the missing-formats entry. Obtain a reference archive or real STR plus companion scene data; measure sizes and boundaries, establish scene timing and audio headers, then compare packets and frames with `na_game_tool -f psy-str`. A self-round-trip is not interoperability evidence. Writing is limited to packet-copy or fixture production as specified in the issue; no game-compatible authoring is claimed.
 

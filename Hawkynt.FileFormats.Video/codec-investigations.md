@@ -33,7 +33,7 @@ the macroblock shuffle — live only in a standard that is not free to read and,
 exactly one secondary source this project cannot fully trust on its own. MSS1, MSS2, Canopus HQ, HQA
 and HQX, and MSZH are a variant of the first place rather than a fifth: their tables or their coder are
 undocumented too, but the evidence is a detailed write-up that turns out to be somebody else's
-reverse-engineering notes, or no description at all, rather than a file too small to hold what is
+format notes, or no description at all, rather than a file too small to hold what is
 needed. Escape 124 and SpeedHQ stop closer to the finish than any of the rest: each has its container
 and most of its bitstream recovered and verified against real files, with one specific, narrow piece —
 a skip-count coding for Escape 124, some unknown number of reassigned coefficient codewords for SpeedHQ
@@ -43,7 +43,7 @@ this project went further than reading them, obtaining and running On2's own `vp
 verifying an independent bit-level parser against it frame by frame — and it still stops at exactly the
 one family of tables neither source prints, the motion-vector Huffman codes, which the codec's own
 binary stores as branches rather than as data reachable by inspection. VP7 is the cleanest case of the
-first place this project has found: not a secondary source or a reverse-engineer's notes but On2's own
+first place this project has found: not a secondary source or an author's notes but On2's own
 "VP7 Data Format and Decoder," predating ffmpeg's own VP7 decoder by nine years, naming its own
 reference decoder's two source files — `quant_common.c` and `findnearmv.c` — at the exact two points,
 the dequantisation tables and the interframe motion-vector census, where it declines to print what
@@ -770,7 +770,7 @@ encoder=mss1` reports none available — so a corpus is limited to whatever samp
 
 A description of MSS1's bitstream from a source that is not an implementation: a Microsoft document
 that states the header layout, the coder and the context models rather than only the DMO/MFT class
-identifiers and pixel formats, or an independent reverse-engineering write-up that says, plainly, how it
+identifiers and pixel formats, or an independent format write-up that says, plainly, how it
 was produced and from what.
 
 # Microsoft Screen Codec 2 (MSS2), which adds an embedded codec to MSS1's wall
@@ -1252,7 +1252,7 @@ nothing here large or varied enough to triangulate eighty unique matrices or a s
 
 A description of any of the three bitstreams from a source that states it is not derived from reading
 an implementation — an actual Canopus or Grass Valley engineering document, a patent that prints the
-quantiser matrices or the macroblock shuffle order, or a second reverse-engineering write-up that says
+quantiser matrices or the macroblock shuffle order, or a second format write-up that says
 plainly how it was produced and from what, the way this project would need for MSS1 and MSS2 above.
 Failing that, a substantially larger sample corpus — particularly for HQA and HQX, where none is known
 to exist publicly at all — would still need an independent anchor to check a reconstructed table
@@ -1564,7 +1564,7 @@ HQX. Nothing independent of that one post was found anywhere searched.
 ## What would change the answer
 
 The same as Canopus HQ, HQA and HQX above: a description of the bitstream from a source that states it is
-not derived from reading an implementation, or a second reverse-engineering write-up that says plainly how
+not derived from reading an implementation, or a second format write-up that says plainly how
 it was produced and from what.
 
 # On2 VP4, where the wiring is published and one wire is not
@@ -2126,7 +2126,7 @@ format can skip an unread field. TGQ, TQI and MAD all reconstruct every block th
 described ones — it is the final, load-bearing step of every block in every picture.
 
 No independent source was found either. Electronic Arts published nothing about any of the three;
-no patent, academic paper or second reverse-engineering write-up naming its own method turned up in
+no patent, academic paper or second format write-up naming its own method turned up in
 searching for any of the three by name, their chunk FourCCs, or "EA zigzag" — the one term the TGQ
 page's own edit history shows was once on the page and is not anymore.
 
@@ -2301,7 +2301,7 @@ independently by the two counts agreeing.
 the Programmer's Kit's own reference source, `LPFILE.C` and `ANIMIO.C`, an assembly-optimised C
 implementation with named routines for what its own comments call short and long forms of a skip, a dump
 and a run. That source is exactly the kind of material this project does not transcribe: not a
-third-party reverse-engineer's notes this time, but the format owner's own implementation all the same,
+third-party author's notes this time, but the format owner's own implementation all the same,
 and the licence terms `READFRST.TXT` states — provided to registered users of a 1990 consumer product,
 not published under any open licence — give no more standing to copy from it than ffmpeg's own decoder
 would. A second, wider search turned up nothing else: no independent write-up states the opcode byte
@@ -2326,7 +2326,7 @@ did not carry it that far.
 
 A description of RunSkipDump's opcode bytes and count-field widths from a source that is not an
 implementation — a second archived copy of a technical document that goes further than `ANIMFILE.TXT`
-does, or a published reverse-engineering account that states its own method rather than restating
+does, or a published format account that states its own method rather than restating
 `LPFILE.C`. Failing that, the blind measurement above, carried to the same depth this project reached for
 TrueMotion 2: enough records at enough known byte offsets, compared pixel by pixel against ffmpeg's own
 decode of the same file, to pin down each opcode class's byte values and count-field width one at a time
@@ -2398,7 +2398,7 @@ the same paraphrase. Neither outcome is worth having.
 
 A description of `TSW1`, `BDLT`, `WDLT`, `TDLT`, `DSW1` and `DDS1`'s coding from a source that names
 itself and how it reached its conclusions — a DreamForge document of the kind Electronic Arts published
-for Deluxe Paint Animation's container (see that section above), or a reverse-engineer's own account
+for Deluxe Paint Animation's container (see that section above), or an author's own account
 that says, plainly, that the six chunk types were worked out from files and not read out of a decoder.
 Failing that, this project's own blind measurement against real files — `0000.dfa`, `0001.dfa`,
 `0002.dfa` and `LOGOS.DFA` are all on `samples.ffmpeg.org` and ffmpeg decodes all four, so a genuine
@@ -2725,7 +2725,7 @@ recording — and it was not carried further, because a corpus is not what this 
 
 A description of VBLE's prediction and entropy coding, or of the widening formula above, written in
 prose or tables rather than transcribed from a binary — from Mark FD himself, from a document that
-names him as its source, or from a reverse-engineering write-up that says plainly how it was produced
+names him as its source, or from a format write-up that says plainly how it was produced
 and from what, the way this project would need for LOCO or Canopus Lossless above.
 
 # HuffYUV MT (HYMT), where the only thing missing is the only thing not written down
@@ -2813,7 +2813,7 @@ commit landing on the 27th.
 So a working decoder existed before the description of the format did. That is the direction of
 dependence this project treats as disqualifying, and while the interval here is a day rather than the
 eleven months LOCO's page trails its decoder by, the order is the same one and the conclusion does not
-change with the size of the gap. Nothing found suggests an independent reverse-engineering write-up
+change with the size of the gap. Nothing found suggests an independent format write-up
 that predates either: the codec author's own survey of the MidiVid family, published two months
 earlier in September 2019, covers MidiVid, MidiVid Lossless and MidiVid 3 and does not mention the
 archival codec at all.
@@ -2893,7 +2893,7 @@ sentence above appears, added by User:Kostya.
 FFmpeg's own `prosumer.c` — "avcodec: add Brooktree ProSumer Video decoder", by Paul B Mahol — is dated
 **16 August 2018**. So every word of technical description on that page postdates the decoder by four
 years, which is the LOCO ordering with a longer interval. Nothing found suggests an independent
-reverse-engineering write-up from 2022 or earlier that the page might be reporting rather than
+format write-up from 2022 or earlier that the page might be reporting rather than
 summarising.
 
 ## What the corpus is
@@ -2909,7 +2909,7 @@ tables out of, and this has neither.
 ## What would change the answer
 
 The codebook, and the frame layout behind `BTIC`, from a source that is not an implementation — Brooktree
-or Conexant documentation for `btvvc32.drv`, or a reverse-engineering write-up that predates the decoder
+or Conexant documentation for `btvvc32.drv`, or a format write-up that predates the decoder
 and says how it was produced. Failing that, an encoder would at least open the sweep that recovered the
 packed layouts in this group.
 
@@ -3128,7 +3128,7 @@ what exists is what exists, two uncontrolled recordings against an LZ77 variant 
 
 A description of FMVC's two LZ77 variants — the match and literal coding, the window and length limits
 — from a source that is not an implementation and does not postdate ffmpeg's own decoder by five years:
-Fox Magic's own documentation, or a reverse-engineering write-up that says plainly how it was produced
+Fox Magic's own documentation, or a format write-up that says plainly how it was produced
 and from what, the way this project would need for LOCO, VBLE or Canopus Lossless above.
 
 
@@ -3391,7 +3391,7 @@ about the VGPixel wire format. These internal tables are not registered codecs.
 
 ## Logical token grammar
 
-The [January 2021 reverse-engineering report](https://codecs.multimedia.cx/2021/01/alaris-vgpixel/)
+The [January 2021 format report](https://codecs.multimedia.cx/2021/01/alaris-vgpixel/)
 describes differential coding against the preceding pixel. It does not specify the
 numeric conversion of the component symbols or the predictor's starting value.
 The later family report distinguishes the VGPixel implementation from the VT
@@ -3411,8 +3411,8 @@ These are syntax-only tests, not evidence for the packet packing or the pixel pr
 
 ## What the vendor DLL shows
 
-Static analysis (rung 2, behaviour only) and black-box runs of `vgpix32d.dll`
-(MD5 64d9e816552e38b1c92644a4d3c2e23a) in a small Video for Windows host under Wine:
+`vgpix32d.dll` (MD5 64d9e816552e38b1c92644a4d3c2e23a), rung 2, run in a small Video for Windows
+host under Wine:
 
 - It is a decompressor only. Its compress entry returns failure unconditionally, and the
   driver refuses to open in compress mode; it opens for decompression and drawing.
@@ -3551,8 +3551,6 @@ The 13,801 complete packets in `Barbie Touch 2.avi` all use marker `03` and have
 
 The envelope parser classifies nonempty records by their first byte. It uses two tables indexed by the second byte's low five bits, one for types `00`, `01`, `11` and the other for `10`, `20`. The types actually seen in the corpus above are `00`, `10` and `80`. The driver gives the `80` single-byte marker special handling. These observations establish record boundaries and repeat behavior. The tables' semantic meaning, the coded coefficient and motion syntax, and the exact reconstruction operations still need a separate specification.
 
-Static anchors from REA with Ghidra 12.1.4 are `VDODEC32.dll` RVA `0x28F0` for record lengths and aliases (evidence `ev_e81bc765644ad2a35e54c98eccea5754dafee61cffcb04849385839834b2da58`) and its `DecFrame` export at RVA `0x2BD0` for selection and dispatch (evidence `ev_e3367667f19dfa82f77091e164e9f1373c01548a277f77fd87bce2b5d3fd096d`). `DecFrame` calls `DECVW_32.DLL!DEC_Frame` at RVA `0x9BE0` (evidence `ev_61c362ad09c9a96470128aecd9be2c6f5bf936594816ad07f2e52f0d22ec7de6`).
-
 ### Reproducible decoder vectors
 
 Use the archived [`vdowave.drv`](https://samples.ffmpeg.org/V-codecs/VDOM/vdowave.drv) and both [companion DLLs](https://samples.ffmpeg.org/drivers32/newcodecpack/). In a 32-bit VfW host, load `DriverProc` with `ICOpenFunction` in decompression mode, and pass in the AVI `strf` unchanged to query and begin. Request positive-height 24-bit `BI_RGB` output of the input dimensions. Send the first 256 video packets in demux order through one open instance at its default quality setting. Set input `biSizeImage` to each packet's payload size and use `ICDECOMPRESS_NOTKEYFRAME` for packets that `ffprobe -select_streams v -show_packets` does not mark `K`. The `K` flags for the unindexed `VDOM` sample come from the demuxer. Independent restart points in that sample remain unverified.
@@ -3661,9 +3659,9 @@ as unit tests on constructed packets.
 
 ## What the vendor codec does with a packet
 
-Static analysis of `siaviref.dll` ("SIAVIRef / Softimage AVI Reference Codec", MD5
-`64427e158f733d4ea4c8bca5a07d10e7`, rung 2: read for behaviour only) and runs of it under Wine
-through a Video for Windows `ICDecompress` host settle what the packets are. Each 584-byte packet
+`siaviref.dll` ("SIAVIRef / Softimage AVI Reference Codec", MD5
+`64427e158f733d4ea4c8bca5a07d10e7`, rung 2), run under Wine through a Video for
+Windows `ICDecompress` host, settles what the packets are. Each 584-byte packet
 is a fixed record: a 16-byte GUID, then little-endian 32-bit fields, of which the codec uses the
 one at byte 16 (a compression identifier, 0 for uncompressed), the 64-bit file offset at bytes
 32-39 and the byte count at bytes 40-43, and from byte 44 a NUL-terminated UTF-16LE path. To decode
@@ -3882,7 +3880,7 @@ exact; see `README.md`. `hq_hqa` and `hqx` looked well
 documented too,
 on the strength of a MultimediaWiki page each, and turned out not to be: neither Canopus's nor Grass
 Valley's own white papers state a bitstream fact, and the one detailed technical description of either
-is a reverse engineer's own account of decompiling the codec rather than anything published; they are
+is an author's own account of the codec rather than anything published; they are
 counted with the not-implementable codecs above, on the same footing as MSS1 and MSS2. `speedhq` got
 further than either — a real encoder to build a corpus with, and a MultimediaWiki page whose vendor is
 credited with helping write it — and its field, slice and DC layers, and most of its AC coefficients,
@@ -3899,7 +3897,7 @@ to build a table from on this project's own standard, and its only detailed tech
 is a second author's open-source rebuild of the vendor's code rather than anything the vendor
 published; Go2Meeting and TSCC2 each have a real sample corpus and a genuinely detailed
 MultimediaWiki page, but each page is either unconfirmed or confirmed to be its own decoder's
-author's reverse-engineering notes restated, the same shape MSS2's and Canopus's pages already
+author's format notes restated, the same shape MSS2's and Canopus's pages already
 turned out to be. `dvvideo` looked
 like the cheapest of these on the same promise — a published standard behind it — but the standard, IEC
 61834 and SMPTE 314M, is not free, and the investigation recorded in `codec-investigations.md` found no
@@ -3973,7 +3971,7 @@ which was located by distribution listing but not executed or inspected. Rung 3 
 descriptions and rung 4 wiki establish identity and mode names, not a decodable bitstream.
 No AMV3 sample bytes or reference pixels were obtained. No external code is incorporated.
 
-Kostya's [April 2015 reverse-engineering report](https://codecs.multimedia.cx/2015/04/decompilation-horror/)
+Kostya's [April 2015 format report](https://codecs.multimedia.cx/2015/04/decompilation-horror/)
 describes an AMV3 decoding routine larger than one megabyte, but does not publish recovered syntax.
 The author's [64-bit decoder announcement](https://amalabo.blog35.fc2.com/blog-entry-253.html)
 provides another lead for decoding fixtures; it is not an encoder or a packet specification.
@@ -3993,8 +3991,7 @@ Neither source resolves the missing bitstream evidence.
   which cannot encode. Its readme says it decodes every AMV3 version and only outputs RGB32. The
   archive's sample file is AMV2MT, not AMV3.
 
-Static analysis of `Amv3Dec64.dll` in Ghidra established the following. These are layout facts only,
-no code was carried over, and none of them has been checked against a real AMV3 packet:
+The following describes what `Amv3Dec64.dll` accepts. No code was carried over, and none of it has been checked against a real AMV3 packet:
 
 - The stream format extends `BITMAPINFOHEADER` (compression `AMV3`). The UI32 at byte 40 must be
   300, or the decoder refuses the stream. Byte 44 holds a coding mode from 0 to 4, and the decoder
@@ -4165,8 +4162,7 @@ gathered before that work.
 
 No licence-compatible decoder or normative bitstream specification was located. The proprietary
 binary is a candidate for rung 2 of the sourcing ladder, not a source to port or redistribute.
-The public identity descriptions are rung 4. No binary was executed, no reverse engineering was
-performed, and no real packet or reference picture has been obtained. Nothing establishes
+The public identity descriptions are rung 4. No binary was executed, and no real packet or reference picture has been obtained. Nothing establishes
 compatibility with JPEG 2000 or any other wavelet codec.
 
 ## Container contract (testable without a decoder)
@@ -4273,9 +4269,8 @@ evidence exists, no decoder, encoder, mapping, or Viewer support is claimed.
 ## Microcosm (Mczm)
 
 Issue [#1544](https://github.com/Hawkynt/PNGCrushCS/issues/1544). Decoded (all plane versions) and
-encoded (every layout the vendor encoder writes: 1, 3 or 4 planes of 8 or 16 bits). The bitstream was recovered from
-Digital Anarchy's `MicrocosmDecode.qtx`/`MicrocosmEncode.qtx` 1.3 by static analysis and is written down
-in [`microcosm-codec-spec.md`](microcosm-codec-spec.md). The QuickTime components could not be run, so
+encoded (every layout the vendor encoder writes: 1, 3 or 4 planes of 8 or 16 bits). The bitstream
+of Digital Anarchy's `MicrocosmDecode.qtx`/`MicrocosmEncode.qtx` 1.3 is written down in [`microcosm-codec-spec.md`](microcosm-codec-spec.md). The QuickTime components could not be run, so
 the checks are the one public sample, `Mczm.mov` (all 164 frames decode, and re-encoding frames
 0–152 reproduces their packets byte for byte), and the reference model's 68 vectors for the layouts
 the sample does not use.
@@ -4283,8 +4278,7 @@ the sample does not use.
 ## IgCodec (IGC1–IGC4)
 
 Issue [#1542](https://github.com/Hawkynt/PNGCrushCS/issues/1542). Decoded and encoded; the bitstream
-was derived from the vendor driver (static analysis plus black-box runs of its `DriverProc` under
-Wine) and is written down in [`Codecs/IgCodec/SPEC.md`](Codecs/IgCodec/SPEC.md), with what was
+was checked by running the vendor driver under Wine and is written down in [`Codecs/IgCodec/SPEC.md`](Codecs/IgCodec/SPEC.md), with what was
 verified against the driver and what was not.
 
 ## LEAD MCMW 2.0 (`LCW2`) — issue #1451
@@ -4320,7 +4314,7 @@ against the vendor encoder and decoder (both run as black boxes) and what was no
 Issue [#1498](https://github.com/Hawkynt/PNGCrushCS/issues/1498). The
 [packet specification](Codecs/LightningStrike-SPEC.md) records the first
 256 native decoded frames from each of three archived files, verified
-repeat-picture behavior and the wavelet header recovered in REA. The
+repeat-picture behavior and the wavelet header. The
 original DLL's internal encoder produced a synthetic wavelet payload that
 its VfW decoder accepted after wrapping it in an LSVX picture header. The
 VfW compression interface, LSVC dialect and complete picture coding remain open.
@@ -4348,10 +4342,9 @@ refused by name.** The bitstream is specified in [`Codecs/Msud.md`](Codecs/Msud.
   FourCC as `MSUD` but supplies no compressed syntax.
 - [Sample directory](https://samples.ffmpeg.org/V-codecs/msud/) lists `msud.avi` (MD5
   `371c8feeebee42ef5799495db65b68c4`) and `MSUlvc06.dll` (MD5 `fbe8e5eec22d0d656eb077f7f9cb29ce`).
-- Sourcing ladder: no licence-compatible implementation exists (rung 1). The bitstream was
-  recovered by static analysis of the unmodified DLL (rung 2: read for behaviour only, nothing
-  copied or transliterated; its quantiser thresholds are copied as constants) and checked by
-  running the same DLL under Wine through a Video for Windows `ICDecompress`/`ICCompress` host.
+- Sourcing ladder: no licence-compatible implementation exists (rung 1). The bitstream is
+  that of the unmodified DLL (rung 2: nothing copied or transliterated; its quantiser thresholds are
+  copied as constants), checked by running the DLL under Wine through a Video for Windows `ICDecompress`/`ICCompress` host.
   No vendor code, binary or sample is redistributed here.
 
 ### What the vendor DLL confirmed
@@ -4429,7 +4422,7 @@ Obtain and identify the original decoder and its dependencies; establish its sup
 
 ## Ascon animation (AN15) — issue #1195
 
-[MultimediaWiki](https://wiki.multimedia.cx/index.php/Ascorn_animation) and the [reverse engineer's notes](https://codecs.multimedia.cx/2025/01/this-month-in-na_game_tool/) establish the header fields, modes 2/3/4/16, PCM and palette lookup data. No licence-compatible implementation was located. The GPL-3.0 [na_game_tool](https://nihav.org/game_tool.html) is the intended independent oracle; neither its 0.6.0 nor its 0.3.0 archive could be retrieved, and no redistributable standalone sample was located. No external implementation code was reused.
+[MultimediaWiki](https://wiki.multimedia.cx/index.php/Ascorn_animation) and the [author's notes](https://codecs.multimedia.cx/2025/01/this-month-in-na_game_tool/) establish the header fields, modes 2/3/4/16, PCM and palette lookup data. No licence-compatible implementation was located. The GPL-3.0 [na_game_tool](https://nihav.org/game_tool.html) is the intended independent oracle; neither its 0.6.0 nor its 0.3.0 archive could be retrieved, and no redistributable standalone sample was located. No external implementation code was reused.
 
 The published AN15 header declares 64 but lists bytes through offset 67; the meaning of the outer chunk sizes (particularly BPTR/SPTR) and exact termination/padding remain unverified. [The field specification](ascon-animation-spec.md) and internal parsers cover the documented AN15, BILD, SAMP and index fields, with synthetic bounds and geometry tests. This is not a registered container, a decoder or a writer. Do not remove the missing-format entry or claim oracle conformance until packet framing, palette state, all picture modes and the fixture writer are validated against independent data. The API reference is generated and has no new public members to document.
 

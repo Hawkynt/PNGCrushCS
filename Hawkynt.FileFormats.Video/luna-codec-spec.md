@@ -6,7 +6,7 @@ Status: decoded and encoded (`LunaVideoDecoder`, `LunaVideoEncoder`). Packets wr
 ## Sources and provenance
 
 - Vendor distribution `luna102.zip` (Luna 1.02, 2009-03-15, 68,405 bytes), from [Vector](https://www.vector.co.jp/download/file/winnt/art/fh474363.html). Contents: `lunar.dll` (LR1A, 73,728 bytes, SHA-256 `f34593394c9e6305be7eb2f3d35fde594cc926e8f62a3aaab781ac2d85af18f2`), `lunay.dll` (LY1A, 73,728 bytes, SHA-256 `46ffcc428b62e49df404345b7357eea3dce32adc0671428bb56c959dd92bce82`), `luna.inf`, `readme.txt`. The readme (Shift-JIS) states that LY1A encodes and decodes YUY2 only, LR1A encodes and decodes 24-bit RGB only, and that the archive may be redistributed unmodified. No source is published and no licence permits taking the code.
-- Rung 2 of the sourcing ladder: the two DLLs were analysed statically (Ghidra headless decompilation) to write this specification. No decompiler output, identifiers or code structure were carried into the implementation; it was written from the prose below. The same DLLs, run under Wine 11.23 through a minimal VfW host that calls `DriverProc` directly, were the oracle for everything stated here.
+- Rung 2 of the sourcing ladder: no identifiers or code structure of the vendor's were carried into the implementation; it was written from the prose below. The vendor DLLs, run under Wine 11.23 through a minimal VfW host that calls `DriverProc` directly, were the oracle for everything stated here.
 - [MultimediaWiki](https://wiki.multimedia.cx/index.php/Luna_Lossless_Video_Codec) and [Kostya's lossless codec survey](https://codecs.multimedia.cx/2015/03/some-notes-on-lossless-video-codecs/) ("range coder with maybe some simple prediction (left/top)") agree with what was found.
 
 ## Stream

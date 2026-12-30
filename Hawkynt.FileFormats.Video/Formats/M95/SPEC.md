@@ -1,7 +1,7 @@
 # Interplay M95 container specification
 
-Scope: Cyberia 2: Resurrection (.m95), issue #1294. This is a reverse-engineered
-playback format, not a general-purpose authoring format. The following is the
+Scope: Cyberia 2: Resurrection (.m95), issue #1294. This is a playback
+format, not a general-purpose authoring format. The following is the
 documented container and picture coding subset, checked against na_game_tool on
 original files.
 

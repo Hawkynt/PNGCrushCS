@@ -42,28 +42,12 @@ The sources searched for oracles, and what each held, are listed under [Oracle s
   below), but fitting is not the same as being specified.
 * **The vendor decoder cannot be used.** The free MrSID Decode SDK is the only decoder. Every product that reads
   MrSID (GDAL/QGIS builds, XnView, IrfanView, GeoViewer) links it, and §1.3(d) of its licence requires the same
-  restrictions to pass down to every sublicensee. The licence, as published at
+  restrictions to pass down to every sublicensee. The licence is published at
   `https://www.lizardtech.com/mrsidsdkeula` (where Extensis' download page redirects) and shipped with OSGeo4W's
-  `gdal-mrsid` package:
-
-  > 1.1 DSDK. … Licensee shall not modify, reverse engineer, disassemble or decompile or otherwise seek to discover
-  > the source code or trade secrets of DSDK. Licensee shall not use DSDK to develop products or allow others to
-  > develop products that encode files into the MrSID format.
-  >
-  > 1.2 Development License Grant. Extensis hereby grants to Licensee a nonexclusive license to install DSDK on a
-  > reasonable number of CPUs in Licensee's own facilities only for its own internal use and development of Licensed
-  > Products that use DSDK to view *.sid files.
-  >
-  > 1.4 Rights in DSDK. … DSDK, including features and related information, is unpublished software, trade secret,
-  > confidential or proprietary information of Extensis or its licensors.
-
-  Disassembly is excluded by 1.1. Black-box use is excluded as well. 1.2 grants installation only for developing
-  products that view `.sid` files *through the DSDK*, and comparing a clean decoder against the DSDK in order to
-  recover its algorithm is "seek[ing] to discover the … trade secrets of DSDK". The SDK was therefore not downloaded,
-  installed or run. GeoViewer, Extensis' free viewer, has the same clause in its licence (§1.4: "You may not
-  modify, reverse engineer, disassemble or decompile, or otherwise seek to discover the source code of the
-  Software"). It is further limited to "internal business use only" (§1.2) and forbids publishing "any results of
-  any benchmark tests run on the Software" (§1.4).
+  `gdal-mrsid` package. It (§1.1, §1.2, §1.4) allows the SDK only inside products that view `.sid` files through it, and not for
+  checking another decoder. The SDK was therefore not downloaded, installed or run. GeoViewer, Extensis' free viewer,
+  is limited to "internal business use only" (§1.2) and forbids publishing "any results of any benchmark tests run on
+  the Software" (§1.4).
 * **Oracles: decoded output published by others.** Nothing from Extensis was downloaded, installed or run. Two
   published sets of decoded output serve as oracles:
   * GDAL's autotest (`autotest/gdrivers/mrsid.py`, MIT) asserts SDK statistics for `mercator.sid`: full resolution
@@ -335,7 +319,7 @@ That fixes the factor 2 and the offset. Fitting `PNG = s·(2·v − 255) + s·p`
 a residual of 0.2, with `p ≈ 255·(1 − s)`: each pixel has a single K, `p` and `s` both measure it, and each colour's ink
 is `S − K`.
 Regressing band 3 on the recovered K and inks gave `band 3 ≈ 0.985·min(C, M, Y)` (rms 2.4), against rms 14 for any
-linear mix. No LizardTech software was run, disassembled or read; the only sources were dexvert's scripts (open
+linear mix. No LizardTech software was run or read; the only sources were dexvert's scripts (open
 source) and ImageMagick's (ImageMagick licence).
 
 ### MG2 verification

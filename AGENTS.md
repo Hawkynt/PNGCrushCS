@@ -74,6 +74,10 @@ specification, a set of test cases, and a third-party oracle you can run to prod
 Then implement from that derived material. Do not paste it, do not transliterate it line by line,
 and do not carry its file layout or its identifier names across — that is still the same copy.
 
+**A specification states the format and nothing else.** Layouts, constants, behaviour and what is not
+verified yet belong in it. Disassembly, program addresses, names of analysis tools and any account of
+how the knowledge was gained do not. Licence notices of converted code stay.
+
 **Constants are not expression.** Tables, S-boxes, magic numbers, CRC polynomials, Huffman code
 tables, quantisation matrices, window and filter coefficients: copy them exactly, from whichever
 source is authoritative, on every rung of this ladder. A re-derived S-box is simply a wrong S-box,

@@ -2,7 +2,7 @@
 
 ## Wire format and evidence
 
-Sources: [MultimediaWiki](https://wiki.multimedia.cx/index.php/Castles_II_video), [Kostya Shishkov's reverse-engineering report, 6 April 2025](https://codecs.multimedia.cx/2025/04/na_game_tool-new-season-start/), [NihAV game tool](https://nihav.org/game_tool.html) (GPL-3.0; specification and oracle only, no source code reused).
+Sources: [MultimediaWiki](https://wiki.multimedia.cx/index.php/Castles_II_video), [Kostya Shishkov's format report, 6 April 2025](https://codecs.multimedia.cx/2025/04/na_game_tool-new-season-start/), [NihAV game tool](https://nihav.org/game_tool.html) (GPL-3.0; specification and oracle only, no source code reused).
 
 The 16-byte header contains the ten ASCII bytes `BYON PIZZA`, a 16-bit height, a 16-bit width and two undocumented bytes. Frames follow as a 16-bit size and a coded payload. The documented frame coding is a sequence of 2x2 tiles:
 

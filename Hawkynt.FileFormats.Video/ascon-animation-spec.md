@@ -2,7 +2,7 @@
 
 ## Evidence and scope
 
-The [MultimediaWiki format description](https://wiki.multimedia.cx/index.php/Ascorn_animation) and the [reverse engineer's notes](https://codecs.multimedia.cx/2025/01/this-month-in-na_game_tool/) describe the container used in Gloriana / Elisabeth I. The independent converter is [NihAV na_game_tool](https://nihav.org/game_tool.html) (format `ascon`, first supported in 0.3.0). The issue identifies its licence as GPL-3.0; do not copy its implementation into LGPL code. No compatible implementation or independently usable sample was found. The 0.6.0 and 0.3.0 source archive downloads were unsuccessful. This document distinguishes published fields from unresolved framing; no oracle result is claimed.
+The [MultimediaWiki format description](https://wiki.multimedia.cx/index.php/Ascorn_animation) and the [author's notes](https://codecs.multimedia.cx/2025/01/this-month-in-na_game_tool/) describe the container used in Gloriana / Elisabeth I. The independent converter is [NihAV na_game_tool](https://nihav.org/game_tool.html) (format `ascon`, first supported in 0.3.0). The issue identifies its licence as GPL-3.0; do not copy its implementation into LGPL code. No compatible implementation or independently usable sample was found. The 0.6.0 and 0.3.0 source archive downloads were unsuccessful. This document distinguishes published fields from unresolved framing; no oracle result is claimed.
 
 ## Container fields
 

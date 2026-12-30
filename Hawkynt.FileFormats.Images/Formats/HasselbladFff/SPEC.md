@@ -176,10 +176,8 @@ The 4096 × 5456 CF132 file has SHA-256
 Use tag 46275 (`kRawData`) for the original sensor bytes. The
 classic geometry record is 46274 (`kRawDataHeader`) with geometry at
 byte 40. The alternate geometry record is 46279 (`kTagSourceInfo`)
-with geometry at byte 78. FlexColor 4.8.9.1's tag-name registry
-confirms those names. Its payload reader at image address
-`0x7033df30` requests tag 46275 and divides the byte count by two
-for a count of raw words.
+with geometry at byte 78. FlexColor 4.8.9.1 uses the same names.
+The byte count of tag 46275 divided by two is the count of raw words.
 
 Relative to the geometry start, write width, height, left, right, top
 and bottom as six TIFF-order LONGs. Only the low three bits of each

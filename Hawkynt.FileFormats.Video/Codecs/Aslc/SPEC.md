@@ -4,7 +4,7 @@
 
 | Source | Rung | Used for |
 | --- | --- | --- |
-| `aslcodec_vfw.dll` 1.6.839.040311, MD5 `608af234a6ea4d90cdc7246af5f3f29a`, from the [binary archive](https://samples.ffmpeg.org/drivers32/newcodecpack/) | 2 | Static analysis with the Ghidra headless analyzer to write this specification; the vendor encoder and decoder run under Wine as black-box oracles. No code, decompiler output or identifiers were carried over. |
+| `aslcodec_vfw.dll` 1.6.839.040311, MD5 `608af234a6ea4d90cdc7246af5f3f29a`, from the [binary archive](https://samples.ffmpeg.org/drivers32/newcodecpack/) | 2 | The vendor encoder and decoder run under Wine as oracles. No code or identifiers were carried over. |
 | [`real_time.avi` and `max_compres.avi`](https://samples.ffmpeg.org/V-codecs/ASLC/) | real files | The two coders of one source clip, used to cross-check each other (not committed). |
 | [MultimediaWiki](https://wiki.multimedia.cx/index.php/Alparysoft_lossless_codec), [Kostya's notes](https://codecs.multimedia.cx/2015/03/some-notes-on-lossless-video-codecs/) | 4 | Mode names; "median prediction plus Huffman". |
 

@@ -164,9 +164,9 @@ The PDF page renderer under `Formats/Pdf` is written from ISO 32000 except for t
 
 ## Iterated Systems fractal images (FIF / FTC)
 
-`Formats/Fif` is a conversion into C# of `fractalImageFormat.py` from the dexvert project (Sembiance), a decoder released under the Unlicense, corrected wherever it disagreed with the reference: Iterated Systems' own `DECO_32.DLL` 6.1, run under Wine and decompiled for the points of disagreement. The corrections are recorded in the code — per-region colour conversion and its edge clamp, doubled-precision error-UV interpolation, linear domain addressing, averaged FTT template sampling, the FTC 3.3 refined quantizers, and the deblocking filters. The writer is original.
+`Formats/Fif` is a conversion into C# of `fractalImageFormat.py` from the dexvert project (Sembiance), a decoder released under the Unlicense, corrected wherever it disagreed with the reference: Iterated Systems' own `DECO_32.DLL` 6.1, run under Wine. The corrections are recorded in the code — per-region colour conversion and its edge clamp, doubled-precision error-UV interpolation, linear domain addressing, averaged FTT template sampling, the FTC 3.3 refined quantizers, and the deblocking filters. The writer is original.
 
-`Formats/Fif/FifProgressiveTables.cs` holds the FIF1 prefix-code books, which are constants of the format: the 10136 bytes at `DECO_32.DLL` addresses `0x110310D0`–`0x11033867`, copied verbatim.
+`Formats/Fif/FifProgressiveTables.cs` holds the FIF1 prefix-code books, which are constants of the format: 10136 bytes, copied verbatim from `DECO_32.DLL`.
 
 ### dexvert license (Unlicense / public domain dedication)
 

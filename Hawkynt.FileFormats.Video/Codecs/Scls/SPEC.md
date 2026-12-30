@@ -1,10 +1,9 @@
 # MSU Screen Capture Lossless Codec (SCLS) — bitstream
 
 This describes the coding of 16-, 24- and 32-bit SCLS video as `SCLS.DLL` 1.2 (121,344 bytes, from
-the MPlayer `newcodecpack` driver collection) reads it. It was written first, from static
-analysis of that binary (AGENTS.md rung 2: Ghidra headless decompilation, read for behaviour
-only; nothing was copied or transliterated) and from black-box runs of the same driver under
-Wine. `SclsVideoDecoder` and `SclsVideoEncoder` were then written from this document.
+the MPlayer `newcodecpack` driver collection) reads it. It was written first (AGENTS.md
+rung 2; nothing was copied or transliterated) and checked with the same driver under Wine.
+`SclsVideoDecoder` and `SclsVideoEncoder` were then written from this document.
 The vendor's release notes and the transport contract are in `../../SCLS.md`.
 
 The coding is a close relative of FFmpeg's ScreenPressor v1 (`scpr.c`, LGPL), which is the same

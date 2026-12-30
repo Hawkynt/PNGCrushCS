@@ -90,12 +90,9 @@ The selected `RD17520E.EXE` has SHA-256
 Extract the self-extracting ZIP, the InstallShield setup cabinet and the
 inner InstallShield data cabinet. `RD175ListView.exe` has SHA-256
 `226c18ca40746a6f020e43a6537212616e4b43b4aca9d6f4b6d6280f880390e2`.
-Headless Ghidra locates the classifier at image address `0x0042da90`.
-REA with Ghidra 12.1.4 independently identifies the physical row selector at
-`0x0043f290`.
 The original classifier and row selector were run on an isolated
-32-bit harness. The card interface in `RD175Usd.dll` at `0x10007240`
-independently corroborates the full and prefix read lengths.
+32-bit harness. The card interface in `RD175Usd.dll` uses the same
+full and prefix read lengths.
 
 For the original
 [`RAW_MINOLTA_RD175.MDC`](https://www.rawsamples.ch/raws/minolta/RAW_MINOLTA_RD175.MDC),
