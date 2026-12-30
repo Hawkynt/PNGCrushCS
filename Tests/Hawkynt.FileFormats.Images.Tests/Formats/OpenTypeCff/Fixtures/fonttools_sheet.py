@@ -1,4 +1,4 @@
-"""Draws an OpenType font as the glyph sheet FileFormat.TrueType/OpenTypeCff render, without them.
+"""Draws an OpenType or Type 1 font as the glyph sheet FileFormat.TrueType/OpenTypeCff render, without them.
 
 The outlines come from fontTools (MIT) - its own sfnt, CFF, CFF2 and glyf readers, through a
 DecomposingRecordingPen at the default instance - and are filled here by a scanline rasteriser of
@@ -12,6 +12,8 @@ bottom, ink black on white paper.
 
     python3 fonttools_sheet.py sheet FONT OUT.png      the sheet, as an RGB PNG
     python3 fonttools_sheet.py outlines FONT OUT.txt   every glyph's outline and advance, as text
+
+A Type 1 font (.pfb, .pfa) has its glyphs in stored order, but .notdef first; its outlines come from t1Lib.
 
 A number after OUT chooses the font of a collection; without one it is the first.
 """
@@ -31,6 +33,28 @@ EM_FRACTION = 0.78
 BASELINE_FRACTION = 0.22
 SUBLINES = 8
 CURVE_STEPS = 24
+
+
+class Type1Font:
+    """A Type 1 font with as much of TTFont's face as is needed here."""
+
+    def __init__(self, path):
+        from fontTools.t1Lib import T1Font
+
+        self.font = T1Font(path, encoding="latin-1")
+        self.units_per_em = 1 / self.font["FontMatrix"][0]
+
+    def getGlyphSet(self):
+        return self.font.getGlyphSet()
+
+    def getGlyphOrder(self):
+        return sorted(self.getGlyphSet().keys(), key=lambda name: name != ".notdef")
+
+
+def open_font(path, number):
+    with open(path, "rb") as file:
+        start = file.read(2)
+    return Type1Font(path) if start in (b"\x80\x01", b"%!") else TTFont(path, fontNumber=number)
 
 
 def glyph_operations(font, limit=None):
@@ -134,7 +158,7 @@ def _fill(coverage, polygons):
 
 
 def write_sheet(font, path):
-    units_per_em = font["head"].unitsPerEm
+    units_per_em = font.units_per_em if isinstance(font, Type1Font) else font["head"].unitsPerEm
     glyphs = list(glyph_operations(font, SHEET_GLYPHS))
     count = len(glyphs)
     columns = min(COLUMNS, count)
@@ -167,7 +191,7 @@ def main(argv):
     if len(argv) not in (4, 5) or argv[1] not in ("sheet", "outlines"):
         sys.stderr.write(__doc__)
         return 2
-    font = TTFont(argv[2], fontNumber=int(argv[4]) if len(argv) == 5 else 0)
+    font = open_font(argv[2], int(argv[4]) if len(argv) == 5 else 0)
     if argv[1] == "sheet":
         write_sheet(font, argv[3])
     else:

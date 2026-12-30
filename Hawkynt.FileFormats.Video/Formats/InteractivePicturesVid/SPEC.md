@@ -2,7 +2,7 @@
 
 ## Evidence and scope
 
-Source: [MultimediaWiki](https://wiki.multimedia.cx/index.php/Interactive_Pictures_VID), format description; [NihAV game tool](https://nihav.org/game_tool.html) lists support since 0.5.0 (GPL-3.0, incompatible for code reuse). No compatible implementation or public sample was found. The na_game_tool 0.6.0 source settles the per-frame length fields and serves as the oracle (rung 2); no code is taken from it. No upstream implementation code is reused. The reverse engineer's [December 2025 account](https://codecs.multimedia.cx/2025/12/) identifies the English and French speech variants and the general variant without speech, and confirms the 16 distinct custom RLE traversals; it does not specify their permutations.
+Source: [MultimediaWiki](https://wiki.multimedia.cx/index.php/Interactive_Pictures_VID), format description; [NihAV game tool](https://nihav.org/game_tool.html) lists support since 0.5.0 (GPL-3.0, incompatible for code reuse). No compatible implementation or public sample was found. The na_game_tool 0.6.0 source settles the per-frame length fields and serves as the oracle (rung 2); no code is taken from it. No upstream implementation code is reused. The tool author's [December 2025 account](https://codecs.multimedia.cx/2025/12/) identifies the English and French speech variants and the general variant without speech, and confirms the 16 distinct custom RLE traversals; it does not specify their permutations.
 
 ## Wire layout
 

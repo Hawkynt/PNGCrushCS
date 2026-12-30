@@ -69,7 +69,7 @@ public sealed class NetCdfRaster {
     }
 
     this.NoData = _StatedMarker(variable) is { } marker ? this._WithoutSign(marker)
-      : variable.Type is NetCdfType.Byte or NetCdfType.Char or NetCdfType.UByte ? null
+      : variable.IsNeverFilled || variable.Type is NetCdfType.Byte or NetCdfType.Char or NetCdfType.UByte ? null
       : this._WithoutSign(NetCdfNumbers.FillValue(variable.Type));
     this._isTopDown = this.IsTransposed || !(NetCdfPlace.IsAscending(file, this) ?? !NetCdfPlace.IsFromOldGdal(file, mapping));
   }
@@ -212,7 +212,7 @@ public sealed class NetCdfRaster {
   /// <summary>The rasters worth showing: without the coordinates and bounds of others, unless there is nothing else.</summary>
   internal static NetCdfRaster[] FindAll(NetCdfFile file) {
     var helpers = file.Variables.SelectMany(static v => Tokens(v.TextOf("coordinates")).Append(v.TextOf("bounds"))).ToHashSet();
-    var candidates = file.Variables.Where(v => IsRaster(file, v)).ToArray();
+    var candidates = file.Variables.Where(v => file.Inherited?.Contains(v) != true && IsRaster(file, v)).ToArray();
     var shown = Array.FindAll(candidates, v => !helpers.Contains(v.Name) && !v.Name.Contains("_node_coordinates") && !v.Name.Contains("_node_count"));
     return [.. (shown.Length > 0 ? shown : candidates).Select(v => new NetCdfRaster(file, v))];
   }

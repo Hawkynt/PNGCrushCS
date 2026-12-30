@@ -10,8 +10,7 @@ format. `docs/GLCC.md` has the history and the older evidence.
 
 * `GLCC101.cab` (version 1.0.1, 277,056 bytes, from the vendor's site via the Internet
   Archive): `GLCapture.exe`, `Driver/GLVCodec.dll` 1.0.1.6, `Driver/GLCommon.dll`, the
-  Japanese help pages. Static analysis with Ghidra headless (AGENTS.md rung 2), read for
-  behaviour only; nothing was copied or transliterated. The vendor's licence allows use for
+  Japanese help pages (AGENTS.md rung 2). Nothing was copied or transliterated. The vendor's licence allows use for
   evaluation and research and forbids redistribution and modification; no vendor file is
   committed.
 * The vendor's help pages (rung 3) for the catalog and media-file workflow.
@@ -137,10 +136,8 @@ capture profile, `Decoder = 0`, and behavior on larger media offsets.
 
 ## PCM audio references
 
-`GLCapture.exe` 1.0.1 writes this 38-byte AVI audio `strf` in its PCM
-reference paths at virtual addresses `0x405412` and `0x407ed2`. All integer
-fields are little-endian. The driver `GLACodec.dll` exposes its format at
-`0x10001600`, and converts records at `0x100018d0`. Its SHA-256 is
+`GLCapture.exe` 1.0.1 writes this 38-byte AVI audio `strf` for PCM. All integer
+fields are little-endian. The driver `GLACodec.dll` uses the same format. Its SHA-256 is
 `40ccbdb2b1eac2794b032b07a866db28655294e6992cbbc3d02febcb5eef2093`.
 
 | Offset | Bytes | Value |

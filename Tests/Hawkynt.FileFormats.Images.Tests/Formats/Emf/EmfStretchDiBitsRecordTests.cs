@@ -36,7 +36,9 @@ public sealed class EmfStretchDiBitsRecordTests {
       OffBitsSrc: 120,
       CbBitsSrc: 15000,
       UsageSrc: 0,
-      DwRop: 0x00CC0020
+      DwRop: 0x00CC0020,
+      CxDest: 640,
+      CyDest: 480
     );
 
     var buffer = new byte[EmfStretchDiBitsRecord.StructSize];
@@ -62,12 +64,14 @@ public sealed class EmfStretchDiBitsRecordTests {
     BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(36), 0);            // YSrc
     BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(40), 64);           // CxSrc
     BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(44), 48);           // CySrc
-    BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(56), 80);          // OffBmiSrc
-    BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(60), 40);          // CbBmiSrc
-    BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(64), 120);         // OffBitsSrc
-    BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(68), 9216);        // CbBitsSrc
-    BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(72), 0);           // UsageSrc
-    BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(76), 0x00CC0020);  // DwRop
+    BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(48), 80);          // OffBmiSrc
+    BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(52), 40);          // CbBmiSrc
+    BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(56), 120);         // OffBitsSrc
+    BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(60), 9216);        // CbBitsSrc
+    BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(64), 0);           // UsageSrc
+    BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(68), 0x00CC0020);  // DwRop
+    BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(72), 640);          // CxDest
+    BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(76), 480);          // CyDest
 
     var record = EmfStretchDiBitsRecord.ReadFrom(data);
 
@@ -85,12 +89,14 @@ public sealed class EmfStretchDiBitsRecordTests {
       Assert.That(record.OffBitsSrc, Is.EqualTo(120u));
       Assert.That(record.CbBitsSrc, Is.EqualTo(9216u));
       Assert.That(record.DwRop, Is.EqualTo(0x00CC0020u));
+      Assert.That(record.CxDest, Is.EqualTo(640));
+      Assert.That(record.CyDest, Is.EqualTo(480));
     });
   }
 
   [Test]
   [Category("Unit")]
-  public void WriteTo_ZerosReservedGap() {
+  public void WriteTo_PutsTheOffsetsRightBehindTheSource() {
     var record = new EmfStretchDiBitsRecord(
       RecordType: 81,
       RecordSize: 200,
@@ -109,17 +115,17 @@ public sealed class EmfStretchDiBitsRecordTests {
       OffBitsSrc: 120,
       CbBitsSrc: 5000,
       UsageSrc: 0,
-      DwRop: 0x00CC0020
+      DwRop: 0x00CC0020,
+      CxDest: 640,
+      CyDest: 480
     );
 
-    // Fill buffer with 0xFF to ensure zeros are actually written
     var buffer = new byte[EmfStretchDiBitsRecord.StructSize];
-    Array.Fill(buffer, (byte)0xFF);
     record.WriteTo(buffer);
 
-    // Bytes 48-55 (8 bytes) should all be zero
-    for (var i = 48; i < 56; ++i)
-      Assert.That(buffer[i], Is.EqualTo(0), $"Byte at offset {i} should be zero (reserved gap).");
+    // As EMRSTRETCHDIBITS of the Windows headers has them, with the size on the surface last.
+    var fields = Enumerable.Range(12, 8).Select(i => BinaryPrimitives.ReadInt32LittleEndian(buffer.AsSpan(i * 4))).ToArray();
+    Assert.That(fields, Is.EqualTo(new[] { 80, 40, 120, 5000, 0, 0x00CC0020, 640, 480 }));
   }
 
   [Test]

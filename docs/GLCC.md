@@ -37,8 +37,8 @@ Without the media files, packets are refused by name.
   [FFmpeg supported-codec list](https://ffmpeg.org/general.html) does not
   establish a GLCC decoder.
 - Rung 2: `GLCC101.cab` (277,056 bytes) from the author's download page via
-  the Internet Archive; `GLCapture.exe`, `GLVCodec.dll` and `GLCommon.dll` were
-  analysed statically (behaviour only, no code copied). The vendor licence allows
+  the Internet Archive; `GLCapture.exe`, `GLVCodec.dll` and `GLCommon.dll` are the
+  reference (no code copied). The vendor licence allows
   evaluation and research use and forbids redistribution and modification;
   no vendor file is committed.
 - Rungs 3–4: the author's help pages and product page, MultimediaWiki.

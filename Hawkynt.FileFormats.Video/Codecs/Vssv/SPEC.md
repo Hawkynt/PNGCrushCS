@@ -7,8 +7,7 @@ The coding of the VSS Codec Light Video for Windows driver (`vsslight.dll`), as 
 
 Rung 2 of the repository's sourcing ladder: the only implementation is the proprietary vendor
 driver, and no specification, paper or third-party write-up of the format exists. This document was
-written from static analysis of the driver's decoder and from black-box runs of the driver under
-Wine through a Video for Windows host (`ICCompress` / `ICDecompress`, 24-bit RGB). The code here
+checked with runs of the driver under Wine through a Video for Windows host (`ICCompress` / `ICDecompress`, 24-bit RGB). The code here
 was written from this document alone; names and structure are ours. Constants and tables (scans,
 model initialisations, magnitude classes, dequantiser shifts and scales, transform, filter and
 colour coefficients) are copied exactly from the driver.

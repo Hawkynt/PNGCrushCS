@@ -3,7 +3,7 @@
 Issue [#1265](https://github.com/Hawkynt/PNGCrushCS/issues/1265).
 
 Sources: [MultimediaWiki FLK](https://wiki.multimedia.cx/index.php/FLK),
-[reverse-engineer's notes](https://codecs.multimedia.cx/2025/12/these-weeks-in-na_game_tool/),
+[author's notes](https://codecs.multimedia.cx/2025/12/these-weeks-in-na_game_tool/),
 [na_game_tool](https://nihav.org/game_tool.html) (GPL-3.0 according to issue).
 No compatible implementation found. The reference archive could not be retrieved
 for inspection; this is a specification of the documented subset, not an

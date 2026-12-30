@@ -1,0 +1,3 @@
+# Dahua DAV (DHAV)
+
+Read-only demux, sourcing rung 1: [FFmpeg `dhav.c`](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/dhav.c), LGPL-2.1-or-later, copyright 2018 Paul B Mahol. See the [wire specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Dhav/SPEC.md) for record, extension and timing semantics and refusals. Tests construct interleaved records, counter repeats, channel separation, unknown codec IDs, corrupt lengths and footers, a preamble and a truncated tail. No real recording, external oracle run or viewer result has been measured yet. No muxer is claimed.

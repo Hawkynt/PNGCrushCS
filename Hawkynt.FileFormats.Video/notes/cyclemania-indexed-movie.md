@@ -1,0 +1,3 @@
+# Cyclemania indexed movie (#1229)
+
+Sourcing rung 4: [MultimediaWiki](https://wiki.multimedia.cx/index.php/Cyclemania_Video) describes the quartet and the literal/repeat/skip coding. [NihAV 0.6.0](https://nihav.org/game_tool.html) (GPL-3.0) is an oracle candidate, not a source of copied code. The [sample directory](https://samples.ffmpeg.org/game-formats/cyclemania/) lists ACCO, BIKE and LOGO quartets, but binary files and the oracle archive were not retrievable. Synthetic tests exercise the indexed interpretation only; no external output was captured. Method ID semantics, non-indexed VID, component precision, timing, audio and palette changes remain unverified. No new-picture encoder or registered decoder is claimed.

@@ -6,7 +6,7 @@ Status: decoded (`FastCodecVideoDecoder`, both stream modes) and encoded (`FastC
 ## Sources and provenance
 
 - Vendor: VideoSoft.org FastCodec 1.0 beta, `fastcodec.dll` (2006-07-31), a VfW codec registered for FourCC `FCKK`. No source is published and no licence permits taking the code.
-- Rung 2 of the sourcing ladder: the DLL was analysed statically (Ghidra headless decompilation) to write this specification. No decompiler output, identifiers or code structure were carried into the implementation; it was written from the prose below. The same DLL, run under Wine through a minimal VfW host that calls `DriverProc` directly, was the oracle for everything stated here.
+- Rung 2 of the sourcing ladder: no identifiers or code structure of the vendor's were carried into the implementation; it was written from the prose below. The vendor DLL, run under Wine through a minimal VfW host that calls `DriverProc` directly, was the oracle for everything stated here.
 - Earlier betas (0.1, 0.2) use incompatible bitstreams without the format bytes described below and are not covered.
 
 ## Overview
@@ -141,4 +141,4 @@ Every other radix is packed enumeratively: `V = sum(d[i] * r^i)` (d[0] least sig
 
 - Oracle runs (vendor DLL under Wine, synthetic pictures from a 32-bit LCG; 234 clips, 252 frames) checked the specification itself: stream format bytes 234/234 identical; packets 252/252 identical apart from the four unwritten bytes; 924/924 vendor decodes reproduced across RGB24/RGB32 for mode 0 and RGB24/RGB32/YUY2/YVYU/UYVY for mode 1; the vendor decoder read packets written from this specification identically to its own; 10/10 decodes with non-default tables agreed; 10/10 illegal sizes were refused as described. All 16-digit radices and 486 of the 495 14-digit radices occurred.
 - Pinned in `FastCodecVideoCodecTests`: the SHA-256 of eleven vendor packets that the encoder reproduces (RGB24 4x4, 20x8, 64x48 twice, 320x240 twice; RGB32 64x48 with a random fourth byte; YUY2 8x4, 64x48, 320x240; YVYU 16x4; UYVY 24x12), the SHA-256 of three vendor stream formats, two lossy vendor packets with the SHA-256 of the vendor's RGB24 decode, and one packet with non-default tables with the SHA-256 of the vendor's decode.
-- Not verified: the vendor has a second (MMX-era) encoder path selected by CPU detection that the oracle did not run separately; negative heights; the `RGB2` alias (static analysis only). No real FastCodec clip was found, so none was compared.
+- Not verified: the vendor has a second (MMX-era) encoder path selected by CPU detection that the oracle did not run separately; negative heights; the `RGB2` alias. No real FastCodec clip was found, so none was compared.

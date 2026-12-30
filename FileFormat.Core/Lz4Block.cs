@@ -68,7 +68,11 @@ public static class Lz4Block {
   /// decoding a lone block passes nought and gets the independent-block rule for free, because there
   /// is then nothing behind the block to reach into.
   /// </remarks>
-  internal static int DecodeInto(ReadOnlySpan<byte> data, Span<byte> target, int produced) {
+  /// <exception cref="InvalidDataException">The block is damaged or does not fit into <paramref name="target"/>.</exception>
+  public static int DecodeInto(ReadOnlySpan<byte> data, Span<byte> target, int produced) {
+    ArgumentOutOfRangeException.ThrowIfNegative(produced);
+    ArgumentOutOfRangeException.ThrowIfGreaterThan(produced, target.Length);
+
     var at = 0;
     var written = 0;
 

@@ -170,9 +170,9 @@ code was read or carried across, only its answers:
 | ImageGear `GEAR32SD.DLL`, dated 1998-08-28 | `fb7685dd92fc8ac3e4aa03562f0960fac79599c171fa0bbbf9e5bd4dc9406602` | `Canvas7/DefaultProgram.Cab` inside the Canvas 7.0.2 ISO on archive.org |
 
 Getting them to answer took two corrections worth recording. There is no initialisation entry point:
-`IG_initialize` and `IG_close` do not exist as exports in either build — `objdump -p` lists
+`IG_initialize` and `IG_close` do not exist as exports in either build, which export
 `IG_info_get`, `IG_ext_info_get`, `IG_load_file`, `IG_image_dimensions_get` and friends and nothing
-resembling an init — so `IG_info_get` is called directly. And the exports are `__stdcall`, not
+resembling an init, so `IG_info_get` is called directly. And the exports are `__stdcall`, not
 `__cdecl`; declared as `__cdecl` the probe faulted inside Wine
 (`Unhandled page fault on read access to 00000013`) before producing any output.
 
@@ -227,6 +227,6 @@ unverified, and a resumed hunt should re-establish them before spending anything
 ### What would change the answer
 
 A file. One real `.lpg` produced by Paris, with any provenance at all, turns this from an absence
-into an ordinary reverse-engineering problem, and the ImageGear oracle above is already built and
+into an ordinary format problem, and the ImageGear oracle above is already built and
 already known to run. Nothing short of that helps: there is no specification to read, no signature
 to register, and no oracle that claims the format.

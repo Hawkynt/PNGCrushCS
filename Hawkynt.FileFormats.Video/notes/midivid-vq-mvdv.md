@@ -1,0 +1,3 @@
+# MidiVid VQ (MVDV)
+
+Rung 1: decoder adapted from FFmpeg `libavcodec/midivid.c` (Paul B Mahol, LGPL-2.1-or-later). Native YUV444, raw and LZSS packets, 8/9-bit indices and inter update maps. Original deterministic encoder, 256-vector dictionary; writes raw or LZSS packets and inter updates when smaller, with a key frame at least every thirtieth picture. Exact for native frames with at most 256 distinct vectors; otherwise nearest squared-error vector in the retained dictionary. No separate Huffman mode is established for MVDV. Oracle tests added; corpus, speed and output size measurements pending. See `Codecs/MVDV.md`.

@@ -1,0 +1,3 @@
+# DXA encoder and codec tests
+
+Codec contract in [the packet specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/dxa-codec-spec.md); the decoder is the one described under DXA (Feeble Files / ScummVM) above. Constructed vectors cover every block opcode, both method-12 layouts, XOR and palette-only repeats, and the encoder's exact indexed path, XOR choice, NULL repeats and periodic palette-carrying key frames. EncoderOracleTests asks FFmpeg to decode encoder output in a hand-built header and through the package muxer; a Viewer test steps, saves and converts an encoded clip to and from ZMBV AVI. Methods 4, 6 and 7 remain refused. No performance measurements were made.

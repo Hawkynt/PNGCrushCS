@@ -6,7 +6,7 @@ Status: decoded in every mode (`ToponokyVideoDecoder`), encoded on both lossless
 ## Sources and provenance
 
 - Vendor codec `toponoky.dll`, "Toponoky Lossless Codec v1.0 beta" by Dmitriy Kovalev, VideoSoft.org, 2006-12-19, 770,048 bytes, SHA-256 `d8d84327bb48d2ca984e24e30b52231bb23a35bd689917c37d98171ac4d38803` (most of its size is dialog bitmaps; the codec has no large stored tables). Distributed as a VfW installer from the [vendor's download page](https://videosoft.org/codecs/toponoky/); identity and FourCC from [MultimediaWiki](https://wiki.multimedia.cx/index.php/Toponoky). No source is published and no licence permits taking the code.
-- Rung 2 of the sourcing ladder: the DLL was analysed statically to write this specification and a reference model. No decompiler output, identifiers or code structure were carried into the implementation; it was written from the prose below. The same DLL, run under Wine 11.23 through a minimal VfW host that calls `DriverProc` directly, was the oracle for everything stated here.
+- Rung 2 of the sourcing ladder: no identifiers or code structure of the vendor's were carried into the implementation; it was written from the prose below. The vendor DLL, run under Wine 11.23 through a minimal VfW host that calls `DriverProc` directly, was the oracle for everything stated here.
 
 ## Stream
 

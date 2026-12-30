@@ -21,8 +21,7 @@ the header, reconstructs the metadata, reconstructs metadata and thumbnail, or
 decompresses the entire RAW. The archive has no public compression entry point.
 No runnable original compressor or original compressed sample was found.
 Use the SDK as an external oracle and [ExifTool's metadata reader](https://github.com/exiftool/exiftool/blob/master/lib/Image/ExifTool/Rawzor.pm)
-to cross-check header parsing. REA and headless Ghidra established the three
-section offsets in the original SDK's file-open and decode methods.
+to cross-check header parsing.
 
 ## Header
 
@@ -91,13 +90,10 @@ those streams for each supported camera representation and version dialect.
 
 ## Thumbnail and sensor dispatch
 
-The version 0.47 Linux x64 SDK reads all three offsets in the shared
-setup at ELF address `0x3a010`. Metadata-plus-thumbnail reconstruction
-then uses the second offset, through `0x391e0`. The full decoder first
-seeks to the third offset for sensor reconstruction, then uses the second
-offset for the thumbnail, through `0x3a350`. The decoder identifies the
-camera file from the reconstructed metadata and selects camera-specific
-callbacks. Thumbnail handling depends on the detected image and on the
+Metadata-plus-thumbnail reconstruction uses the second offset. Full
+decompression uses the third offset for sensor reconstruction and the second
+for the thumbnail. The camera file is identified from the reconstructed
+metadata, and the sensor coding depends on the camera. Thumbnail handling depends on the detected image and on the
 metadata surrounding the thumbnail.
 
 The public D30 CRW contains a 133,194-byte JPEG at offset 2,983,166.
@@ -113,17 +109,14 @@ range are zero in both tests. These vectors distinguish the two offsets.
 Exact reconstruction of the original JPEG marker boundary and the sensor
 entropy stream is still unresolved.
 
-The Canon CIFF compressed callback (ELF `0x1fd00`) and the unpacked
-16-bit callback (`0x22c70`) initialize five independent residual models
-through the same routine (`0x142b0`). In the unpacked path, four models
-serve the camera's color-filter positions and the fifth serves samples in
+Canon CIFF compressed files and unpacked 16-bit files are both coded with
+five independent residual models. For unpacked files four models serve the camera's color-filter positions and the fifth serves samples in
 the top and left margins. At each output row all five models advance their
-row state. The callback restores samples in the camera file's original
-packing and byte order. The Canon path re-emits Canon's block coding,
-including the low-bit plane when signaled. Matching either path requires
-the residual decoder as well as the original-camera repacker.
+row state. Samples are restored in the camera file's original
+packing and byte order. Canon files get Canon's block coding back,
+including the low-bit plane when signaled. Matching either requires the residual decoder as well as the original-camera repacker.
 
-The shared symbol reader (`0x14500`) uses a context-adaptive Rice code.
+The symbols use a context-adaptive Rice code.
 Read a unary run of zero bits followed by one. For a run shorter than
 the context's cutoff, append the context's `k` low bits to obtain
 `(run << k) | low`. At the cutoff, read a fixed-width value and add one.

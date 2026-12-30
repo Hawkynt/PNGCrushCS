@@ -35,15 +35,15 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 
 | Category | Tracking issue | Images | Codecs | Containers | Encoders | Total |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| [Modern & standard still-image codecs](#modern--standard-still-image-codecs) | [#513](https://github.com/Hawkynt/PNGCrushCS/issues/513) | 32 | 0 | 0 | 0 | 32 |
+| [Modern & standard still-image codecs](#modern--standard-still-image-codecs) | [#513](https://github.com/Hawkynt/PNGCrushCS/issues/513) | 31 | 0 | 0 | 0 | 31 |
 | [Camera RAW & sensor data](#camera-raw--sensor-data) | [#514](https://github.com/Hawkynt/PNGCrushCS/issues/514) | 4 | 0 | 0 | 0 | 4 |
-| [Geospatial & remote sensing](#geospatial--remote-sensing) | [#515](https://github.com/Hawkynt/PNGCrushCS/issues/515) | 75 | 0 | 0 | 0 | 75 |
-| [Medical & scientific imaging](#medical--scientific-imaging) | [#516](https://github.com/Hawkynt/PNGCrushCS/issues/516) | 22 | 0 | 0 | 0 | 22 |
+| [Geospatial & remote sensing](#geospatial--remote-sensing) | [#515](https://github.com/Hawkynt/PNGCrushCS/issues/515) | 72 | 0 | 0 | 0 | 72 |
+| [Medical & scientific imaging](#medical--scientific-imaging) | [#516](https://github.com/Hawkynt/PNGCrushCS/issues/516) | 20 | 0 | 0 | 0 | 20 |
 | [GPU textures & game assets](#gpu-textures--game-assets) | [#517](https://github.com/Hawkynt/PNGCrushCS/issues/517) | 0 | 0 | 0 | 0 | 0 |
-| [Retro computer & legacy platforms](#retro-computer--legacy-platforms) | [#518](https://github.com/Hawkynt/PNGCrushCS/issues/518) | 83 | 0 | 0 | 0 | 83 |
-| [Vector, document & print](#vector-document--print) | [#519](https://github.com/Hawkynt/PNGCrushCS/issues/519) | 87 | 0 | 0 | 0 | 87 |
-| [Fonts, text-mode & teletext](#fonts-text-mode--teletext) | [#520](https://github.com/Hawkynt/PNGCrushCS/issues/520) | 53 | 0 | 0 | 0 | 53 |
-| [Editor & application native](#editor--application-native) | [#521](https://github.com/Hawkynt/PNGCrushCS/issues/521) | 48 | 0 | 0 | 0 | 48 |
+| [Retro computer & legacy platforms](#retro-computer--legacy-platforms) | [#518](https://github.com/Hawkynt/PNGCrushCS/issues/518) | 82 | 0 | 0 | 0 | 82 |
+| [Vector, document & print](#vector-document--print) | [#519](https://github.com/Hawkynt/PNGCrushCS/issues/519) | 84 | 0 | 0 | 0 | 84 |
+| [Fonts, text-mode & teletext](#fonts-text-mode--teletext) | [#520](https://github.com/Hawkynt/PNGCrushCS/issues/520) | 52 | 0 | 0 | 0 | 52 |
+| [Editor & application native](#editor--application-native) | [#521](https://github.com/Hawkynt/PNGCrushCS/issues/521) | 45 | 0 | 0 | 0 | 45 |
 | [Embroidery & industrial](#embroidery--industrial) | [#522](https://github.com/Hawkynt/PNGCrushCS/issues/522) | 10 | 0 | 0 | 0 | 10 |
 | [Standard & broadcast video](#standard--broadcast-video) | [#523](https://github.com/Hawkynt/PNGCrushCS/issues/523) | 0 | 21 | 7 | 0 | 28 |
 | [Game & multimedia-title video](#game--multimedia-title-video) | [#524](https://github.com/Hawkynt/PNGCrushCS/issues/524) | 0 | 29 | 168 | 0 | 197 |
@@ -52,7 +52,7 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 2 | 0 | 0 | 2 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 4 | 5 | 0 | 9 |
 | [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 0 | 0 | 0 |
-| **All** | | **414** | **74** | **184** | **0** | **672** |
+| **All** | | **400** | **74** | **184** | **0** | **658** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -60,10 +60,11 @@ Each issue carries the labels `cat: <category>`, its kind (`image-format`, `vide
 
 JPEG/JPEG 2000/HEIF variants, wavelet, HDR and research still-image codecs. Tracked in [#513](https://github.com/Hawkynt/PNGCrushCS/issues/513).
 
+JPEG XS ([#536](https://github.com/Hawkynt/PNGCrushCS/issues/536)) is read only and stays so: no writer, because its coding is covered by patents of a licensing pool.
+
 | Format | Kind | Extensions / ids | Needs | Status | Priority | Issue |
 | --- | --- | --- | --- | --- | --- | --- |
 | AVIF image sequence (animated AVIF, 'avis') | Image | `.avifs`, `.avif` | read + write | partial | medium | [#531](https://github.com/Hawkynt/PNGCrushCS/issues/531) |
-| JPEG XS | Image | `.jxs` | read + write | missing | medium | [#536](https://github.com/Hawkynt/PNGCrushCS/issues/536) |
 | AOL ART (Johnson-Grace compressed image) | Image | `.art` | read + write | missing | low | [#538](https://github.com/Hawkynt/PNGCrushCS/issues/538) |
 | BCIF | Image | `.bcif` | read + write | missing | low | [#539](https://github.com/Hawkynt/PNGCrushCS/issues/539) |
 | BEF (Unified Color HDR) | Image | `.bef` | read + write | missing | low | [#540](https://github.com/Hawkynt/PNGCrushCS/issues/540) |
@@ -113,10 +114,7 @@ GIS rasters, elevation models, SAR and planetary imagery. Tracked in [#515](http
 | Format | Kind | Extensions / ids | Needs | Status | Priority | Issue |
 | --- | --- | --- | --- | --- | --- | --- |
 | ECW (ER Mapper/ERDAS Enhanced Compression Wavelet, real codec) | Image | `.ecw` | read + write | missing | medium | [#622](https://github.com/Hawkynt/PNGCrushCS/issues/622) |
-| GRIB 1 / GRIB 2 (WMO gridded binary) | Image | `.grb`, `.grib`, `.grb2`, `.grib2` | read + write | missing | medium | [#624](https://github.com/Hawkynt/PNGCrushCS/issues/624) |
-| HDF5 image datasets (incl. HDF5 Image & Palette spec, netCDF-4, HDF-EOS5) | Image | `.h5`, `.hdf5`, `.he5`, `.nc` | read + write | missing | medium | [#625](https://github.com/Hawkynt/PNGCrushCS/issues/625) |
 | MrSID (Multi-resolution Seamless Image Database) pixel decoding beyond single-band MG3; header, metadata and georeferencing are read, and single-band 8-bit MG3 is decoded (exact on all 24 lossless OSGeo files against their source rasters: reversible 5/3 with ties-to-even, JPEG 2000 contexts in one raster pass per plane, MQ top planes, raw low planes; Formats/MrSid/SPEC.md); MG2 coding recovered (matches GDAL's statistics, 99.99% of pixels of published decodes) but ±1 at about 1 sample in 10⁴–10⁵, always at a rounding tie (float32-sized noise per wavelet level that no tested evaluation order reproduces); 4-band CMYK not reproduced; multi-band MG3 and MG4 use the same coding with the bands interleaved per block (verified bit for bit on a 5-band MG4 tile against its source), but the 3-band colour transform (wavelet-domain, close to YIQ) and the SDK's lossy reconstruction are not recovered, and no lossless multi-band file with its source was found; lossy MG3 reconstructed at the midpoint, not provably as the SDK does | Image | `.sid` | read + write | blocked | medium | [#626](https://github.com/Hawkynt/PNGCrushCS/issues/626) |
-| NITF 2.0 / NSIF 1.0 and compressed image segments (C1/C3/C4/C5/C8/M3...) | Image | `.ntf`, `.nitf`, `.nsf` | read + write | missing | medium | [#629](https://github.com/Hawkynt/PNGCrushCS/issues/629) |
 | ACE2 global DEM | Image | `.ace2` | read + write | missing | low | [#632](https://github.com/Hawkynt/PNGCrushCS/issues/632) |
 | ADRG (ARC Digitized Raster Graphics) | Image | `.gen`, `.thf`, `.img` | read + write | missing | low | [#633](https://github.com/Hawkynt/PNGCrushCS/issues/633) |
 | AIRSAR polarimetric | Image | `.dat`, `.stk` | read + write | missing | low | [#634](https://github.com/Hawkynt/PNGCrushCS/issues/634) |
@@ -194,8 +192,6 @@ Medical volumes, microscopy, whole-slide, astronomy and lab instruments. Tracked
 
 | Format | Kind | Extensions / ids | Needs | Status | Priority | Issue |
 | --- | --- | --- | --- | --- | --- | --- |
-| Leica LIF (Leica Image File) | Image | `.lif`, `.lof`, `.xlef` | read + write | partial | medium | [#707](https://github.com/Hawkynt/PNGCrushCS/issues/707) |
-| MINC 1 / MINC 2 (Medical Imaging NetCDF) | Image | `.mnc`, `.mnc2` | read + write | missing | medium | [#708](https://github.com/Hawkynt/PNGCrushCS/issues/708) |
 | 3DHISTECH MIRAX (MRXS) | Image | `.mrxs` | read + write | missing | low | [#712](https://github.com/Hawkynt/PNGCrushCS/issues/712) |
 | AFNI BRIK/HEAD | Image | `.BRIK`, `.HEAD`, `.BRIK.gz` | read + write | missing | low | [#713](https://github.com/Hawkynt/PNGCrushCS/issues/713) |
 | Andor SIF (Solis) | Image | `.sif` | read + write | missing | low | [#715](https://github.com/Hawkynt/PNGCrushCS/issues/715) |
@@ -229,7 +225,6 @@ Nothing in this category is missing any more.
 
 | Format | Kind | Extensions / ids | Needs | Status | Priority | Issue |
 | --- | --- | --- | --- | --- | --- | --- |
-| Yanagisawa PIC (X68000, PC-88VA, FM Towns, MSX YPIC) | Image | `.pic` | read + write | missing | medium | [#784](https://github.com/Hawkynt/PNGCrushCS/issues/784) |
 | Alpha Microsystems BMP | Image | `.bmp` | read + write | missing | low | [#785](https://github.com/Hawkynt/PNGCrushCS/issues/785) |
 | AMI BIOS logo (GRFX) | Image | `.grfx`, `.grf` | read + write | missing | low | [#786](https://github.com/Hawkynt/PNGCrushCS/issues/786) |
 | AMOS Picture Packer (stand-alone .bin) | Image | `.bin` | read + write | missing | low | [#787](https://github.com/Hawkynt/PNGCrushCS/issues/787) |
@@ -319,10 +314,7 @@ Vector drawings, metafiles, page description, printer rasters, fax. Tracked in [
 
 | Format | Kind | Extensions / ids | Needs | Status | Priority | Issue |
 | --- | --- | --- | --- | --- | --- | --- |
-| EMF+ (EMF Plus) records | Image | `.emf`, `.emz` | read + write | missing | medium | [#887](https://github.com/Hawkynt/PNGCrushCS/issues/887) |
-| Lottie animation (Bodymovin JSON, dotLottie) | Image | `.json`, `.lottie` | read + write | missing | medium | [#888](https://github.com/Hawkynt/PNGCrushCS/issues/888) |
 | Microsoft Visio drawing (VSD, VSDX, VSS, VSSX, VSDM, VDX) | Image | `.vsd`, `.vsdx`, `.vsdm`, `.vss`, `.vssx`, `.vdx` | read + write | missing | medium | [#889](https://github.com/Hawkynt/PNGCrushCS/issues/889) |
-| OpenDocument Drawing / StarOffice XML Draw (ODG, OTG, FODG, SXD) | Image | `.odg`, `.otg`, `.fodg`, `.sxd`, `.std` | read + write | missing | medium | [#890](https://github.com/Hawkynt/PNGCrushCS/issues/890) |
 | 101 Clips image | Image | `.img` | read + write | missing | low | [#893](https://github.com/Hawkynt/PNGCrushCS/issues/893) |
 | Acorn ArtWorks | Image | `.aw` | read + write | missing | low | [#894](https://github.com/Hawkynt/PNGCrushCS/issues/894) |
 | Acorn RISC OS Draw file | Image | `.aff` | read + write | missing | low | [#895](https://github.com/Hawkynt/PNGCrushCS/issues/895) |
@@ -413,7 +405,6 @@ Bitmap/outline fonts, ANSI/text-mode art, teletext. Tracked in [#520](https://gi
 
 | Format | Kind | Extensions / ids | Needs | Status | Priority | Issue |
 | --- | --- | --- | --- | --- | --- | --- |
-| Adobe Type 1 font (PFA / PFB) | Image | `.pfa`, `.pfb`, `.pfm`, `.afm` | read + write | missing | medium | [#979](https://github.com/Hawkynt/PNGCrushCS/issues/979) |
 | Acorn RISC OS font (outline/bitmap) | Image |  | read + write | missing | low | [#987](https://github.com/Hawkynt/PNGCrushCS/issues/987) |
 | Amiga bitmap font (.font + size files) | Image | `.font` | read + write | missing | low | [#988](https://github.com/Hawkynt/PNGCrushCS/issues/988) |
 | ANSImation (animated ANSI) | Image | `.ans` | read + write | missing | low | [#989](https://github.com/Hawkynt/PNGCrushCS/issues/989) |
@@ -473,11 +464,8 @@ Paint/photo editor project files, brushes, albums, thumbnails, OS/UI resources. 
 
 | Format | Kind | Extensions / ids | Needs | Status | Priority | Issue |
 | --- | --- | --- | --- | --- | --- | --- |
-| Adobe Photoshop brush (ABR) | Image | `.abr` | read + write | missing | medium | [#1039](https://github.com/Hawkynt/PNGCrushCS/issues/1039) |
-| Classic Mac OS icon/cursor/pattern resources (ICN#, icl4/icl8, ics#, cicn, crsr, CURS, ppat, PICT in .rsrc) | Image | `.rsrc`, `.r` | read + write | missing | medium | [#1040](https://github.com/Hawkynt/PNGCrushCS/issues/1040) |
 | CLIP STUDIO PAINT document (CLIP) / Manga Studio | Image | `.clip`, `.lip`, `.cmc` | read + write | missing | medium | [#1041](https://github.com/Hawkynt/PNGCrushCS/issues/1041) |
 | PaintTool SAI document (SAI, SAI2) | Image | `.sai`, `.sai2` | read + write | missing | medium | [#1043](https://github.com/Hawkynt/PNGCrushCS/issues/1043) |
-| Procreate document | Image | `.procreate` | read + write | missing | medium | [#1044](https://github.com/Hawkynt/PNGCrushCS/issues/1044) |
 | Adobe Fireworks PNG (editable layers) | Image | `.png`, `.fw.png` | read + write | missing | low | [#1045](https://github.com/Hawkynt/PNGCrushCS/issues/1045) |
 | Adobe Photoshop pattern (PAT, 8BPT) | Image | `.pat` | read + write | missing | low | [#1046](https://github.com/Hawkynt/PNGCrushCS/issues/1046) |
 | Amiga GlowIcons / OS3.5 ColorIcons and OS4 PNG icons | Image | `.info` | read + write | missing | low | [#1047](https://github.com/Hawkynt/PNGCrushCS/issues/1047) |

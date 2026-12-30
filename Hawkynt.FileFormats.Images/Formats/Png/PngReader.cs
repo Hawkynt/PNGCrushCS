@@ -260,8 +260,13 @@ public static class PngReader {
 
     byte[]? previousRow = null;
     for (var y = 0; y < height; ++y) {
-      if (offset >= rawData.Length)
+      if (offset >= rawData.Length) {
+        // The rows a cut-short file lacks are empty ones, as they are in the interlaced layout.
+        if ((long)height * bytesPerScanline > Math.Max(2L * rawData.Length, 1L << 26))
+          throw new InvalidDataException($"The PNG states {width} x {height} pixels; its data holds {rawData.Length} bytes of rows.");
+        Array.Fill(result, new byte[bytesPerScanline], y, height - y);
         break;
+      }
 
       var filterByte = rawData[offset++];
       var filteredRow = new byte[bytesPerScanline];

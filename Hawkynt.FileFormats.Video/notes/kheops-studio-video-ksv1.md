@@ -1,0 +1,3 @@
+# Kheops Studio Video (KSV1)
+
+The [dexvert layout](https://github.com/Sembiance/dexvert/blob/a9fe8564c2e0b1aae1631529debc871bd0f6c6e9/bin/vibe2avi/kheopsStudioVideo/kheopsStudioVideo.txt) documents both size modes, XV and AA alignment, APC preload and the measured 200 Hz cadence. Rung 1 (public domain / Unlicense upstream); independently implemented from layout facts, not copied Python. Constructed tests cover these boundaries and metadata; no actual movie or independent decoder has been exercised here. APC packets are opaque, and the explicit issue scope excludes a writer. See [profile and refusals](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Ksv/SPEC.md).

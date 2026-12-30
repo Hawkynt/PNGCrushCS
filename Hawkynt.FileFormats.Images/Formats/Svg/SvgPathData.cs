@@ -25,7 +25,16 @@ public static class SvgPathData {
   private const double _DegreesToRadians = Math.PI / 180;
 
   /// <summary>Builds the path the attribute describes, in the coordinates the transform maps to.</summary>
-  public static VectorPath Parse(string? data, Matrix2D transform) {
+  public static VectorPath Parse(string? data, Matrix2D transform) => Parse(data, transform, false);
+
+  /// <summary>Builds the path the attribute describes, in the coordinates the transform maps to.</summary>
+  /// <param name="data">The attribute's value.</param>
+  /// <param name="transform">Maps the drawing's coordinates to those of the path.</param>
+  /// <param name="staysAfterClosing">
+  /// Whether closing a figure leaves the current point at its last point rather than its first. That
+  /// is wrong, but OpenOffice wrote its drawings so and they have to be read as they were meant.
+  /// </param>
+  internal static VectorPath Parse(string? data, Matrix2D transform, bool staysAfterClosing) {
     var path = new VectorPath();
     if (string.IsNullOrWhiteSpace(data))
       return path;
@@ -177,8 +186,11 @@ public static class SvgPathData {
 
         case 'Z': {
           path.Close();
-          x = startX;
-          y = startY;
+          if (!staysAfterClosing) {
+            x = startX;
+            y = startY;
+          }
+
           lastWasCubic = lastWasQuadratic = false;
           break;
         }

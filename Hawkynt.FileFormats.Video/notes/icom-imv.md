@@ -1,0 +1,3 @@
+# ICOM IMV (#1282)
+
+Rung 4: [MultimediaWiki](https://wiki.multimedia.cx/index.php/ICOM_video) and [independent VIS disc measurements](https://github.com/vs-sr-dev/vis-sherlockholmes-doc/blob/master/docs/04-imv-format.md). No compatible source was found. The GPL-3.0 NihAV game tool archive could not be retrieved; no external implementation was converted. The documented layout was measured across 157 files by the external investigation, not by this repository. Constructed sector tests cover framing, palette ordering, PCM extraction, timing and truncation; real samples and oracle outputs remain unverified. No muxer or picture decoder is registered. See [IMV-SPEC.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Imv/IMV-SPEC.md).

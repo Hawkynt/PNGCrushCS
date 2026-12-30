@@ -1,0 +1,3 @@
+# Origin FORM/FLIC (Ultima VII)
+
+Rung 2: [Exult's IFF technical notes](https://github.com/exult/exult/blob/master/docs/u7tech.txt) and GPL-2.0-or-later FLIC loader establish the named-object envelope independently of NihAV. The [wrapper specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/game-flic-variants.md) exposes each animation independently using the existing FLIC reader and retains non-FLIC object bytes. Constructed fixtures only; actual cutscene order, speech interpretation, game timing and real samples are not verified. No archive writer is claimed.

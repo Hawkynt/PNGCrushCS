@@ -1,6 +1,6 @@
 # Defcon 5 VID — implementation specification
 
-Sources: [MultimediaWiki](https://wiki.multimedia.cx/index.php/Defcon_5_VID), [reverse-engineering notes (October 2022)](https://codecs.multimedia.cx/2022/10/) and [NihAV Game Tool 0.6.0](https://nihav.org/game_tool.html) (GPL-3.0). The tool was built locally and used only as a black-box oracle (`na_game_tool -ifmt defcon5 input.vid -ofmt imgseq out%05d.ppm`) and as a behavioural reference for the points the wiki leaves open (rung 2: specification and tests derived from it, no code copied or transliterated). No public sample has been found; the game's VID files were not available.
+Sources: [MultimediaWiki](https://wiki.multimedia.cx/index.php/Defcon_5_VID), [format notes (October 2022)](https://codecs.multimedia.cx/2022/10/) and [NihAV Game Tool 0.6.0](https://nihav.org/game_tool.html) (GPL-3.0). The tool was built locally and used only as a black-box oracle (`na_game_tool -ifmt defcon5 input.vid -ofmt imgseq out%05d.ppm`) and as a behavioural reference for the points the wiki leaves open (rung 2: specification and tests derived from it, no code copied or transliterated). No public sample has been found; the game's VID files were not available.
 
 ## Container contract
 

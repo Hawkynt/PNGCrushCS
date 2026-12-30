@@ -83,6 +83,30 @@
     </None>
   </ItemGroup>
 
+  <!-- Yanagisawa's PIC of every kind, from a generator and from xv, with what RECOIL, xv and wuimg make of each. -->
+  <ItemGroup>
+    <None Include="Formats\YanagisawaPic\Fixtures\*.*" Exclude="Formats\YanagisawaPic\Fixtures\*.py">
+      <Link>YanagisawaPicFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- Resource forks from a generator and from this package's writer, with what rsrcdump and deark make of each. -->
+  <ItemGroup>
+    <None Include="Formats\MacResource\Fixtures\*.*" Exclude="Formats\MacResource\Fixtures\*.py">
+      <Link>MacResourceFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- Photoshop brushes from Photoshop, from a generator and from this package's writer, with what GIMP and ag-psd make of each. -->
+  <ItemGroup>
+    <None Include="Formats\PhotoshopBrush\Fixtures\*.*" Exclude="Formats\PhotoshopBrush\Fixtures\*.py;Formats\PhotoshopBrush\Fixtures\*.js">
+      <Link>PhotoshopBrushFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- CUPS and PWG rasters from libcups, Ghostscript and a generator, with what libcups and rasterview make of each. -->
   <ItemGroup>
     <None Include="Formats\CupsRaster\Fixtures\*.*" Exclude="Formats\CupsRaster\Fixtures\*.py">
@@ -107,10 +131,90 @@
     </None>
   </ItemGroup>
 
+  <!-- JPEG XS codestreams of two other encoders, and hashes of what the reference decoder makes of the conformance streams. -->
+  <ItemGroup>
+    <None Include="Formats\JpegXs\Fixtures\*.*">
+      <Link>JpegXsFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- Lottie animations, with what lottie-web shows of them. -->
+  <ItemGroup>
+    <None Include="Formats\Lottie\Fixtures\*.*">
+      <Link>LottieFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- A document of Procreate, and pixels of others with what it made of them. -->
+  <ItemGroup>
+    <None Include="Formats\Procreate\Fixtures\*.*">
+      <Link>ProcreateFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- Drawings from LibreOffice's tests and from a generator, with what LibreOffice makes of them. -->
+  <ItemGroup>
+    <None Include="Formats\OpenDocumentDrawing\Fixtures\*.*" Exclude="Formats\OpenDocumentDrawing\Fixtures\*.py">
+      <Link>OpenDocumentDrawingFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- Metafiles from LibreOffice's tests and from a generator, with what LibreOffice and Wine draw from them. -->
+  <ItemGroup>
+    <None Include="Formats\Emf\Fixtures\*.*" Exclude="Formats\Emf\Fixtures\*.py">
+      <Link>EmfFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- Leica files made without this package, projects of many files among them, with what liffile reads of each. -->
+  <ItemGroup>
+    <None Include="Formats\LeicaLif\Fixtures\**\*.*" Exclude="Formats\LeicaLif\Fixtures\*.py">
+      <Link>LeicaLifFixtures\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- PDS4 products from GDAL's and pds4_tools' tests, from GDAL and from this package's writer, with what each holds. -->
   <ItemGroup>
     <None Include="Formats\Pds4\Fixtures\*.*" Exclude="Formats\Pds4\Fixtures\*.py">
       <Link>Pds4Fixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- HDF5 files from the tests of GDAL and the HDF5 library, from that library and from this package's writer, with what each holds. -->
+  <ItemGroup>
+    <None Include="Formats\Hdf5\Fixtures\*.*" Exclude="Formats\Hdf5\Fixtures\*.py">
+      <Link>Hdf5Fixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- MINC volumes from nibabel's and libminc's tests and from minc-tools, with what nibabel and libminc read of each. -->
+  <ItemGroup>
+    <None Include="Formats\Minc\Fixtures\*.*" Exclude="Formats\Minc\Fixtures\*.py">
+      <Link>MincFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- GRIB files from ecCodes' and GDAL's tests and made with ecCodes, with what both read of each. -->
+  <ItemGroup>
+    <None Include="Formats\Grib\Fixtures\*.*" Exclude="Formats\Grib\Fixtures\*.py">
+      <Link>GribFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- NITF files from GDAL's tests and JITC, written by GDAL, cjpeg and this package, with what GDAL or djpeg reads of each. -->
+  <ItemGroup>
+    <None Include="Formats\Nitf\Fixtures\*.*" Exclude="Formats\Nitf\Fixtures\*.py">
+      <Link>NitfFixtures\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>
@@ -610,6 +714,14 @@
   <ItemGroup>
     <None Include="Formats\FontCollection\Fixtures\*.*" Exclude="Formats\FontCollection\Fixtures\make_fixtures.py">
       <Link>Fixtures\FontCollection\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- Type 1 fonts, with what FreeType reads of each. See Formats\Type1Font\Fixtures\PROVENANCE.txt. -->
+  <ItemGroup>
+    <None Include="Formats\Type1Font\Fixtures\*.*" Exclude="Formats\Type1Font\Fixtures\make_fixtures.py">
+      <Link>Fixtures\Type1Font\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>

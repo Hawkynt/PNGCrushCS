@@ -34,6 +34,7 @@
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Gould\Fixtures\*.gould" LinkBase="ScientificFixtures" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\DeltaVision\Fixtures\*.dv" LinkBase="ScientificFixtures" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\NasaRasterMetafile\Fixtures\*.rm" LinkBase="ScientificFixtures" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Minc\Fixtures\*.mnc" LinkBase="ScientificFixtures" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

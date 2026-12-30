@@ -37,24 +37,20 @@ a 24-bit big-endian size after the byte-aligned extended picture header.
 That size equals the following inner wavelet extent in the archived type-1
 and type-8 wavelet pictures. The inner header starts at byte 29 in the tested
 type-1 pictures and at byte 21 in the tested type-8 pictures.
-Headless Ghidra analysis through REA checked the inner wavelet header at image
-VA `0x10012600`. The first four bytes are a little-endian extent including
-that header. The routine subtracts five bytes for its one-plane form and seven
-for its three-plane form. The remaining header bytes carry one byte per plane
-for the depth settings. In the three-plane decode path at `0x10012680`, the
-first plane uses full width and height, and the next two use half width and
+The first four bytes of the inner wavelet header are a little-endian extent
+including that header, which is five bytes long in the one-plane form and seven
+in the three-plane form. The remaining header bytes carry one byte per plane
+for the depth settings. In the three-plane form the first plane uses full width and height, and the next two use half width and
 height and one fewer level. The public notes also describe band parameters and
 entropy contexts. Their exact reconstruction and treatment of picture bounds
 still need independent pixel comparisons.
 
-The PE image base is `0x10000000`. `DriverProc` at RVA `0x1a80` is the Video for
-Windows entry point. Its decompression path was exercised with `ICOpenFunction`,
+The Video for Windows decompression path of the driver was exercised with `ICOpenFunction`,
 `ICM_DECOMPRESS_QUERY`, `ICM_DECOMPRESS_BEGIN` and `ICM_DECOMPRESS`. In a
 compression-mode handle, `ICM_COMPRESS_GET_FORMAT`, `ICM_COMPRESS_QUERY` and
 `ICM_COMPRESS_GET_SIZE` returned `-1` for the tested stream geometry. The DLL
-separately exports `EncodeFrame` at RVA `0x108a0`, which calls the internal
-wavelet writer at VA `0x10011980`. `DecodeFrame` at RVA `0x108d0` enters the
-corresponding reader. `SetVector` at RVA `0x104c0` initializes quantizer settings.
+separately exports `EncodeFrame`, the wavelet writer, `DecodeFrame`, the
+corresponding reader, and `SetVector`, which initializes quantizer settings.
 
 ## Native wavelet encoder vector
 

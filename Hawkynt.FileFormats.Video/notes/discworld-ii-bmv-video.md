@@ -1,0 +1,3 @@
+# Discworld II BMV video
+
+Rung 1: the decoder adapts FFmpeg's LGPL-2.1-or-later [bmvvideo.c](https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/bmvvideo.c), copyright Konstantin Shishkov (2011). The [packet and run specification](../Codecs/Bmv/SPEC.md) records the reverse cursor convention and guard row. The original literal-only encoder preserves indices and RGB palette at 640×429; it refuses other dimensions, pixel formats and transparency. No new dependency. Synthetic vectors and an FFmpeg encoder comparison are provided; real corpus (BMV_SAMPLES), actual oracle results and viewer integration remain unverified. No size/speed measurements were performed.

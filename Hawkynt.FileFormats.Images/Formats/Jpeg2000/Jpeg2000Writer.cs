@@ -34,7 +34,20 @@ public static class Jpeg2000Writer {
   /// <summary>Builds the bare J2K codestream.</summary>
   public static byte[] ToCodestreamBytes(Jpeg2000File file) {
     _Validate(file);
+    return _ToCodestreamBytes(file, null);
+  }
 
+  /// <summary>Builds a bare codestream of one component with up to 24 bits, which the bytes of a file have no room for.</summary>
+  internal static byte[] ToCodestreamBytes(int width, int height, int bits, int[] samples) {
+    ArgumentOutOfRangeException.ThrowIfLessThan(bits, 1);
+    ArgumentOutOfRangeException.ThrowIfGreaterThan(bits, 24);
+    if (width < 1 || height < 1 || (long)width * height != samples.Length)
+      throw new ArgumentException($"There are {samples.Length} samples for {width}x{height}.", nameof(samples));
+
+    return _ToCodestreamBytes(new() { Width = width, Height = height, ComponentCount = 1, BitsPerComponent = bits, DecompositionLevels = 5, PixelData = [] }, samples);
+  }
+
+  private static byte[] _ToCodestreamBytes(Jpeg2000File file, int[]? wide) {
     var levels = _ChooseDecompositionLevels(file);
     var image = _BuildImage(file, out var componentCount);
     var styles = new Jp2CodingStyle[componentCount];
@@ -56,7 +69,13 @@ public static class Jpeg2000Writer {
     var useMct = componentCount == 3;
     var tile = Jp2StructureBuilder.Build(image, 0, styles, 1, 0, useMct, false, false, allocateCoefficients: true);
 
-    _LoadSamples(file, tile, componentCount);
+    if (wide != null) {
+      var shift = 1 << file.BitsPerComponent - 1;
+      for (var i = 0; i < wide.Length; ++i)
+        tile.Components[0].Samples[i] = wide[i] - shift;
+    } else
+      _LoadSamples(file, tile, componentCount);
+
     if (useMct)
       _ForwardComponentTransform(tile);
 

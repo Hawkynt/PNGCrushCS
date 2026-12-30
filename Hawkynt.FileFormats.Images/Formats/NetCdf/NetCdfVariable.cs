@@ -20,7 +20,16 @@ public sealed class NetCdfVariable {
   public IReadOnlyList<NetCdfAttribute> Attributes { get; init; } = [];
 
   /// <summary>The values, high byte first and one record right after the other, however the file spreads them.</summary>
-  public byte[] Data { get; init; } = [];
+  public byte[] Data {
+    get => field ??= this.Source?.Invoke() ?? [];
+    init;
+  }
+
+  /// <summary>Fetches the values when they are asked for first, where another format has them.</summary>
+  internal Func<byte[]>? Source { get; init; }
+
+  /// <summary>Whether what nobody wrote has no value of its own, which files of netCDF-4 can say.</summary>
+  internal bool IsNeverFilled { get; init; }
 
   /// <summary>Finds an attribute by its name, or returns <c>null</c>.</summary>
   public NetCdfAttribute? Attribute(string name) => this.Attributes.FirstOrDefault(a => a.Name == name);

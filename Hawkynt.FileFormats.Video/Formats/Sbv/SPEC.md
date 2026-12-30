@@ -3,7 +3,7 @@
 ## Evidence and scope
 
 - [MultimediaWiki](https://wiki.multimedia.cx/index.php/Gunmetal_SBV) describes the header and independent wavelet pictures.
-- [Reverse-engineering notes](https://codecs.multimedia.cx/2026/08/sbv-an-unusual-game-codec/) confirm frame timestamps and starting offsets.
+- [Format notes](https://codecs.multimedia.cx/2026/08/sbv-an-unusual-game-codec/) confirm frame timestamps and starting offsets.
 - [TrID header dump](https://file-extension.net/seeker/file_extension_sbv) shows `53 42 56 30 40 01 00 00 A0 00 00 00`: dimensions 320 × 160 in little-endian order. [TrID index](https://mark0.net/soft-trid-deflist-s.html) lists 18 scanned files.
 - [NihAV game tool 0.6.0](https://nihav.org/game_tool.html) is the intended independent decoder, GPL-3.0 per issue #1276. Its archive was unavailable during investigation; no implementation code was reused. No compatible FFmpeg demuxer was found.
 - [Gunmetal demos](https://dosgames.com/game/gunmetal) are candidate sample sources, not yet inspected.

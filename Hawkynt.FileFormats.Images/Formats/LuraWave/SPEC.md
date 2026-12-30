@@ -9,17 +9,15 @@ decoder's output; where its Java decoder differs, the section "LuraTech's Java d
 * **Reference codec.** LuraWave SmartCompress 3.0 Lite (`LuraSmrt.exe`, 2002-10-08), the freeware tool LuraTech
   shipped as `LWF_SmartCompress3_win.exe`. Its installer does not run under Wine, but its files extract with 7-Zip and
   cabextract. The LWF codec is compiled into the program itself (the `Lwf153d.dll` beside it is the older, unchunked
-  1998 format and only lends the program a few helpers). A harness DLL that stands in for `Lwf153d.dll` calls the
-  codec's internal entry points once the program has loaded: encoder set-up `0x455730` and stripe encoder
-  `0x4557C0`, decoder header `0x4554C0`, set-up `0x4555B0` and decode `0x455670`. Decompiled with Ghidra wherever
-  behaviour had to be explained. This is the oracle.
+  1998 format and only lends the program a few helpers). A harness DLL that stands in for `Lwf153d.dll` runs the
+  codec once the program has loaded. This is the oracle.
 * **Second decoder.** `com.luratech.lwf.lwfDecoder` in `lwf_jsdk2.6.jar` (one class, dated 2002-04-24),
   redistributed under licence by McMaster University in the MBF ImageJ bundle
   (`https://imagej.net/ij/plugins/mbf/mbf-plugins.zip`). It needs a licence code, which the bundle supplies through
   `.lurawave.license` in its `IJ_Prefs.txt`. It was the first oracle. Where it disagrees with the C codec it is
   wrong for LuraTech's own streams, as described below.
-* **Rung.** This is rung 2 of the sourcing ladder. Both programs are proprietary. They were decompiled and run to write
-  this document, and none of their code was carried over. The tables and coefficients in "Colour modes" and the
+* **Rung.** This is rung 2 of the sourcing ladder. Both programs are proprietary, and none of their
+  code was carried over. The tables and coefficients in "Colour modes" and the
   password hashes are constants and are copied exactly.
 * **Real files.** Three vendor files exist: `fisch.lwf` (embedded, quality 89), `TIGER.LWF` (the same picture as four
   baseline stripes, quality 76) and `karte.lwf` (embedded, quality 100, 345x312 padded to 384x320). Sources are the

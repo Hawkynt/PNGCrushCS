@@ -206,7 +206,17 @@ registered encoder and still requires per-profile coverage.
 | GoPro GPR | [GoPro `gpr_tools` authoring spec](https://github.com/Hawkynt/PNGCrushCS/pull/1972) includes six quality presets, five input packings and five geometries with byte-exact elementary streams. Bind the native transform and packed-row rules to the exposed writer options and retain DNG metadata as structured fields. |
 | Nintendo GX2 GTX | [GTX specification](../Hawkynt.FileFormats.Images/Formats/Gtx/SPEC.md) records native texture preservation, RGBA8 and version coverage. Verify each texture format, swizzle/mipmap layout and metadata combination for fresh raster authoring. |
 | NXV | [NXV capture evidence](https://github.com/Hawkynt/PNGCrushCS/pull/1972) covers 1.0.0 native byte comparisons and the documented 3.0.1 layout. Original 3.0.2/4.0.0 recordings or early converters remain necessary to specify those writers. |
-| Rawzor | [Canon CR2](RAWZOR-CR2.md) covers byte-exact EOS 350D RAW, EOS 40D RAW and EOS 40D sRAW. The [earlier specification](https://github.com/Hawkynt/PNGCrushCS/pull/1972) covers 19 Canon CIFF identities and all six Nikon D700 modes. Older Rawzor releases, other camera callbacks and full DNG reconstruction remain open. |
+| Rawzor | [Canon CR2](RAWZOR-CR2.md) covers byte-exact EOS 350D RAW, EOS 40D RAW and EOS 40D sRAW. The [earlier specification](https://github.com/Hawkynt/PNGCrushCS/pull/1972) covers 19 Canon CIFF identities and all six Nikon D700 modes. Older Rawzor releases, other cameras and full DNG reconstruction remain open. |
+
+## Authoring specifications for image writer gaps
+
+| Registry key | Independently checked profile | Remaining native evidence |
+| --- | --- | --- |
+| [QuickTake](../Hawkynt.FileFormats.Images/Formats/QuickTake/SPEC.md) | 100 predictor packing, 150 Kodak RADC, both sizes and native PICT thumbnail and picture framing | Camera-specific exposure fields and fresh-file acceptance by Apple software |
+| [FotomanPixtura](../Hawkynt.FileFormats.Images/Formats/FotomanPixtura/SPEC.md) | 768 × 512 mixed-tree Kodak RADC with sensor samples recovered by LibRaw | Original PXN header records, preview and vendor acceptance |
+| [SinarSti](../Hawkynt.FileFormats.Images/Formats/SinarSti/SPEC.md) | One and four exposures in either TIFF byte order. LibRaw recovered each plane, the composite and tested metadata | Original multi-shot CaptureShop layouts, including sixteen-shot STI, and other private settings |
+| [Flir](../Hawkynt.FileFormats.Images/Formats/Flir/SPEC.md#fff-and-radiometric-jpeg-authoring) | Standalone FFF and multipart radiometric JPEG. Raw and PNG samples in both directory byte orders with exact ExifTool extraction | JPEG-LS and sequence writer oracles, proprietary checksums and editable metadata |
+| [FlirFpf](../Hawkynt.FileFormats.Images/Formats/Flir/SPEC.md#fpf-authoring-profile) | Native version 2 temperature export and all four sample types in both byte orders with typed row verification | Native version 1 and big-endian specimens and other producer image types |
 
 ## Writer oracle checks
 

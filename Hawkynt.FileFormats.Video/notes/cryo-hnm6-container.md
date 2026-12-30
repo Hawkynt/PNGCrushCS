@@ -1,0 +1,3 @@
+# Cryo HNM6 container
+
+Structural fixtures exercise padded IX/IW video and AA/BB audio groups, Riverworld SOUN framing, signature rejection, truncation and packet-copy round trips. These fixtures contain opaque synthetic payloads, not independently decoded pictures. Sourcing rung 2: GPL ScummVM and Game Media Formats filters supplied format facts only, cross-checked with MultimediaWiki. See the [wire contract and provenance](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/hnm6-format.md). NihAV game tool 0.6.0 is the intended independent oracle; real sample comparisons, timing, PCM and RGB output remain unmeasured. No external dependencies or copied code.

@@ -29,6 +29,14 @@ Hawkynt.FileFormats.Images/README.md text eol=crlf
 # with a NUL, but a conformance bitstream is evidence and nothing may rewrite it in a checkout.
 *.bit binary
 
+# Metafiles, from LibreOffice's tests and made by hand.
+*.emf binary
+
+# Drawings, from LibreOffice's tests and made by hand.
+*.odg binary
+*.sxd binary
+*.fodg -text
+
 # WhyPic is one arithmetic code after two letters, so a short file can hold no zero byte at all
 # and would be taken for text; two of its fixtures are exactly that.
 *.ypc binary
@@ -71,6 +79,31 @@ Tests/Hawkynt.FileFormats.Images.Tests/Formats/Isis3/Fixtures/* -text
 
 # PDS4 fixtures: data beside labels, and labels the tests compare byte for byte.
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/Pds4/Fixtures/* -text
+
+# HDF5 fixtures, and tables the tests compare line by line.
+*.h5 binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/Hdf5/Fixtures/* -text
+
+# MINC fixtures, and the table the tests compare line by line.
+*.mnc binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/Minc/Fixtures/* -text
+
+# Leica fixtures: samples, and XML and tables the tests compare byte for byte.
+*.lif binary
+*.lof binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/LeicaLif/Fixtures/** -text
+
+# GRIB fixtures, and the table the tests compare line by line.
+*.grib binary
+*.grib1 binary
+*.grib2 binary
+*.grb2 binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/Grib/Fixtures/* -text
+
+# NITF fixtures, and the table the tests compare line by line.
+*.ntf binary
+*.nsf binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/Nitf/Fixtures/* -text
 
 # netCDF fixtures.
 *.nc binary
@@ -136,8 +169,37 @@ Tests/Hawkynt.FileFormats.Images.Tests/Formats/CupsRaster/Fixtures/* -text
 # GIMP brush pipes: two lines of text in front of raw samples.
 *.gih binary
 
+# Photoshop brushes, and the tables of what other tools make of them.
+*.abr binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/PhotoshopBrush/Fixtures/*.tsv text eol=lf
+
+# Resource forks of classic Mac OS, and the tables of what other tools make of them.
+*.rsrc binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/MacResource/Fixtures/*.tsv text eol=lf
+
+# PIC files by Yanagisawa's format, and the tables of what other tools make of them.
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/YanagisawaPic/Fixtures/*.pic binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/YanagisawaPic/Fixtures/*.tsv text eol=lf
+
 # Fonts in their containers, and the texts beside them that say what they hold.
 *.ttc binary
 *.woff binary
 *.woff2 binary
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/FontCollection/Fixtures/* -text
+
+# Type 1 fonts: PostScript in front, encrypted bytes behind it.
+*.pfb binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/Type1Font/Fixtures/* -text
+
+# Procreate documents, and pixels of the pictures Procreate made of them.
+*.procreate binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/Procreate/Fixtures/*.tsv text eol=lf
+
+# Lottie animations: packages, and JSON that must stay as it is.
+*.lottie binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/Lottie/Fixtures/*.json -text
+
+# JPEG XS codestreams and files, and hashes of what the reference decoder makes of the conformance streams.
+*.jxs binary
+*.jxsc binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/JpegXs/Fixtures/*.tsv text eol=lf

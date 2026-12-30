@@ -18,7 +18,7 @@ The opt-in transport test uses `SCLS_SAMPLES` pointing to the directory containi
 `somewins.avi`; it checks the published digest, geometry, opaque packet remux
 and container keyframe flags without claiming a pixel comparison.
 
-Sourcing: rung 2 of AGENTS.md (static analysis of the vendor driver, see below). No compatible source was
+Sourcing: rung 2 of AGENTS.md (the vendor driver, see below). No compatible source was
 located; the vendor distributes a proprietary binary, free for non-commercial
 use. No implementation code or binary is redistributed. The vendor's page is
 rung 3 evidence for the constraints above, not for compression syntax.
@@ -52,8 +52,8 @@ without evidence of such a mapping.
 
 ## Codec specification
 
-The 16-, 24- and 32-bit coding was recovered from `SCLS.DLL` 1.2 by static analysis
-and checked against that driver's output under Wine; it is described in
+The 16-, 24- and 32-bit coding of `SCLS.DLL` 1.2 was checked against that driver's
+output under Wine; it is described in
 [`Codecs/Scls/SPEC.md`](Codecs/Scls/SPEC.md) and implemented by
 `SclsVideoDecoder` and `SclsVideoEncoder`. The decoder reproduces the
 driver's output for all 214 frames of `somewins.avi` and for 16-bit streams

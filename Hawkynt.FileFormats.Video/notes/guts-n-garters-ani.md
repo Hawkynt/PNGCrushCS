@@ -1,0 +1,3 @@
+# Guts'n'Garters ANI
+
+Rung 4: [MultimediaWiki GnG ANI](https://wiki.multimedia.cx/index.php/GnG_ANI) and [GnG 15](https://wiki.multimedia.cx/index.php/GnG_15). No compatible implementation located; [NihAV 0.6.0](https://nihav.org/game_tool.html) is GPL-3.0 and its release archive could not be retrieved. No source was converted. Constructed ANI vectors exercise multiple sets, independent palettes, packet seeking and bounds checking. No independent decode or performance measurements are claimed. See [FORMAT.md](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/GngAni/FORMAT.md) for all assumptions and refusals.

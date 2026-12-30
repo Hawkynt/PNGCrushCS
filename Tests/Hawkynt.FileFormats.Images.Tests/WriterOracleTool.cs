@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using FileFormat.Core;
+using FileFormat.OpenDocumentDrawing;
 
 namespace Hawkynt.FileFormats.Images.Tests;
 
@@ -71,7 +72,9 @@ internal static class WriterOracleTool {
     ConformanceOracle.Vtk,
     ConformanceOracle.MrTrix,
     ConformanceOracle.LibCups,
+    ConformanceOracle.LifFile,
     ConformanceOracle.Gimp,
+    ConformanceOracle.Deark,
   ];
 
   /// <summary>Where <c>i_view64.exe</c> is, in the shape the platform running it wants.</summary>
@@ -176,13 +179,16 @@ internal static class WriterOracleTool {
   /// <remarks>
   /// Bytes and unsigned words are the samples as they are, which is what the probe pictures become. ECAT files are
   /// opened with nibabel's ECAT reader, which nibabel.load no longer picks; their scaled numbers, and the stored
-  /// numbers of PAR/REC files, are taken as bytes or words where they are whole numbers that fit.
+  /// numbers of PAR/REC files and the real values of MINC volumes, are taken as bytes or words where they are whole
+  /// numbers that fit. MINC has its dimensions in the order of the file, the slowest first. nibabel does not know
+  /// the name .mnc2, and reads vectors, which colours become, in MINC 2 only.
   /// </remarks>
   internal const string NibabelRenderer = """
     import struct, sys, zlib
     import nibabel, numpy
     import nibabel.ecat
     path = sys.argv[1]
+    colours = 1
     if path.lower().endswith(".v"):
         image = nibabel.ecat.load(path)
         voxels, stored = numpy.asanyarray(image.dataobj), image.get_data_dtype(0)
@@ -190,6 +196,11 @@ internal static class WriterOracleTool {
         image = nibabel.load(path)
         voxels = image.dataobj.get_unscaled()
         stored = voxels.dtype
+    elif path.lower().endswith((".mnc", ".mnc2")):
+        image = nibabel.load(path) if path.lower().endswith(".mnc") else nibabel.Minc2Image.from_file_map({"image": nibabel.FileHolder(path)})
+        voxels, stored = numpy.asanyarray(image.dataobj), image.get_data_dtype()
+        colours = 3 if voxels.ndim == 4 and voxels.shape[3] == 3 else 1
+        voxels = voxels.reshape((-1, voxels.shape[1], voxels.shape[2] * colours)).T
     else:
         voxels = numpy.asanyarray(nibabel.load(path).dataobj)
         stored = None
@@ -203,7 +214,7 @@ internal static class WriterOracleTool {
     def chunk(kind, data):
         return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
     with open(sys.argv[2], "wb") as out:
-        out.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, slice.itemsize * 8, 0, 0, 0, 0))
+        out.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width // colours, height, slice.itemsize * 8, colours - 1, 0, 0, 0))
                   + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
     """;
 
@@ -222,6 +233,25 @@ internal static class WriterOracleTool {
         return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
     with open(sys.argv[2], "wb") as out:
         out.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, slice.itemsize * 8, 0, 0, 0, 0))
+                  + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+    """;
+
+  /// <summary>The Python program liffile is driven by: it reads the first image and draws its first plane as a PNG.</summary>
+  internal const string LifFileRenderer = """
+    import struct, sys, zlib
+    import liffile, numpy
+    with liffile.LifFile(sys.argv[1]) as file:
+        image = file.images[0]
+        samples, colours = image.asarray(), 3 if "S" in image.sizes else 1
+    if samples.dtype.newbyteorder("=") not in ("uint8", "uint16"):
+        sys.exit("no picture of %s" % samples.dtype)
+    plane = samples.reshape((-1,) + samples.shape[-3 if colours == 3 else -2:])[0]
+    height, width = plane.shape[:2]
+    rows = b"".join(b"\x00" + row.astype(row.dtype.newbyteorder(">")).tobytes() for row in plane)
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+    with open(sys.argv[2], "wb") as out:
+        out.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, plane.itemsize * 8, colours - 1, 0, 0, 0))
                   + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
     """;
 
@@ -261,15 +291,35 @@ internal static class WriterOracleTool {
                   + chunk(b"IDAT", zlib.compress(b"".join(rows))) + chunk(b"IEND", b""))
     """;
 
-  /// <summary>The Python program that runs inside GIMP 3: it opens a file and draws the first layer as a PNG.</summary>
+  /// <summary>The Python program that runs inside GIMP 3: it opens a file and draws the first layer or brush as a PNG.</summary>
   /// <remarks>GIMP hands a batch command no arguments, so the two names are put in by <see cref="_GimpCommand"/>.</remarks>
   internal const string GimpRenderer = """
-    import struct, zlib
-    from gi.repository import Gegl, Gimp, Gio
-    layer = Gimp.file_load(Gimp.RunMode.NONINTERACTIVE, Gio.File.new_for_path(INPUT)).get_layers()[0]
-    width, height, depth = layer.get_width(), layer.get_height(), layer.get_bpp()
-    kind, name = {1: (0, "Y' u8"), 2: (4, "Y'A u8"), 3: (2, "R'G'B' u8"), 4: (6, "R'G'B'A u8")}[depth]
-    data = bytes(layer.get_buffer().get(Gegl.Rectangle.new(0, 0, width, height), 1.0, name, Gegl.AbyssPolicy.NONE))
+    import os, shutil, struct, zlib
+    import gi
+    gi.require_version("Babl", "0.1")
+    from gi.repository import Babl, Gegl, Gimp, Gio
+    def samples(buffer, width, height, name):
+        return bytes(buffer.get(Gegl.Rectangle.new(0, 0, width, height), 1.0, name, Gegl.AbyssPolicy.NONE))
+    if INPUT.lower().endswith(".abr"):
+        # GIMP has no picture for these: the file becomes one of its brush files for a moment, and paint is drawn black.
+        known = {brush.get_id() for brush in Gimp.brushes_get_list("")}
+        folder = os.path.join(Gimp.directory(), "brushes")
+        os.makedirs(folder, exist_ok=True)
+        copy = os.path.join(folder, "oracle-%d.abr" % os.getpid())
+        shutil.copyfile(INPUT, copy)
+        try:
+            Gimp.brushes_refresh()
+            brush = min((b for b in Gimp.brushes_get_list("") if b.get_id() not in known), key=lambda b: b.get_id())
+            width, height, depth, kind = brush.get_info().width, brush.get_info().height, 1, 0
+            mask = brush.get_mask(width, height, Babl.format("Y' u8"))
+            data = bytes(255 - paint for paint in samples(mask, width, height, "Y' u8"))
+        finally:
+            os.remove(copy)
+    else:
+        layer = Gimp.file_load(Gimp.RunMode.NONINTERACTIVE, Gio.File.new_for_path(INPUT)).get_layers()[0]
+        width, height, depth = layer.get_width(), layer.get_height(), layer.get_bpp()
+        kind, name = {1: (0, "Y' u8"), 2: (4, "Y'A u8"), 3: (2, "R'G'B' u8"), 4: (6, "R'G'B'A u8")}[depth]
+        data = samples(layer.get_buffer(), width, height, name)
     rows = b"".join(b"\x00" + data[y * width * depth:(y + 1) * width * depth] for y in range(height))
     def chunk(kind, data):
         return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
@@ -367,6 +417,8 @@ internal static class WriterOracleTool {
 
   private static readonly Lazy<string?> _vtkPython = new(static () => _PythonWith("VTK_PYTHON", "vtk", ConformanceOracle.Vtk));
 
+  private static readonly Lazy<string?> _lifFilePython = new(static () => _PythonWith("LIFFILE_PYTHON", "liffile", ConformanceOracle.LifFile));
+
   /// <summary><c>mrconvert</c>, from <c>MRCONVERT</c> or the path, or null.</summary>
   private static string? _MrConvert {
     get {
@@ -442,17 +494,20 @@ internal static class WriterOracleTool {
     ConformanceOracle.AvifDec => new[] { ".avif", ".avifs" },
     // WOFF2 is a Brotli stream, which fontTools hands to a module of its own that need not be there.
     ConformanceOracle.FontTools => _fontToolsUnpacksBrotli.Value
-      ? new[] { ".otf", ".ttf", ".ttc", ".otc", ".woff", ".woff2" }
-      : new[] { ".otf", ".ttf", ".ttc", ".otc", ".woff" },
+      ? new[] { ".otf", ".ttf", ".ttc", ".otc", ".woff", ".pfb", ".pfa", ".woff2" }
+      : new[] { ".otf", ".ttf", ".ttc", ".otc", ".woff", ".pfb", ".pfa" },
     ConformanceOracle.Basisu => new[] { ".basis" },
     // nibabel has readers for more; the renderer draws what these hold.
-    ConformanceOracle.Nibabel => new[] { ".mgh", ".mgz", ".v", ".par" },
+    ConformanceOracle.Nibabel => new[] { ".mgh", ".mgz", ".v", ".par", ".mnc", ".mnc2" },
     ConformanceOracle.SimpleItk => new[] { ".gipl" },
     ConformanceOracle.Vtk => new[] { ".vtk", ".vti" },
     ConformanceOracle.MrTrix => new[] { ".mif", ".mih" },
     ConformanceOracle.LibCups => new[] { ".cups", ".pwg" },
-    // GIMP opens far more; it takes seconds to start and is asked about its own format only.
-    ConformanceOracle.Gimp => new[] { ".gih" },
+    ConformanceOracle.LifFile => new[] { ".lif", ".lof", ".xlef", ".xlif", ".xlcf" },
+    // GIMP opens far more; it takes seconds to start and is asked about brushes only.
+    ConformanceOracle.Gimp => new[] { ".gih", ".abr" },
+    // Deark opens far more, and names what it writes differently for each; the names are known for resource forks.
+    ConformanceOracle.Deark => new[] { ".rsrc" },
     ConformanceOracle.Ghostscript => new[] {
       ".ps", ".ps1", ".ps2", ".ps3", ".prn", ".pdx",
       ".eps", ".epsf", ".epsi", ".epi", ".ept",
@@ -632,6 +687,13 @@ internal static class WriterOracleTool {
       return Path.Combine(unpackDirectory, Path.GetFileNameWithoutExtension(input) + "_unpacked_rgba_RGBA32_0_0000.png");
     }
 
+    // deark numbers its files: a colour icon comes second, behind the same in black and white.
+    if (oracle == ConformanceOracle.Deark) {
+      var extractDirectory = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+      Directory.CreateDirectory(extractDirectory);
+      return Path.Combine(extractDirectory, "deark.001.cicn.png");
+    }
+
     if (oracle != ConformanceOracle.LibreOffice)
       return Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".png");
 
@@ -645,7 +707,7 @@ internal static class WriterOracleTool {
   private static void _DeleteOutput(ConformanceOracle oracle, string output) {
     try { File.Delete(output); } catch { /* best effort */ }
 
-    if (oracle is ConformanceOracle.LibreOffice or ConformanceOracle.Basisu)
+    if (oracle is ConformanceOracle.LibreOffice or ConformanceOracle.Basisu or ConformanceOracle.Deark)
       try { Directory.Delete(Path.GetDirectoryName(output)!, recursive: true); } catch { /* best effort */ }
   }
 
@@ -738,7 +800,9 @@ internal static class WriterOracleTool {
     ConformanceOracle.Vtk => ["-I", "-c", VtkRenderer, input, output],
     ConformanceOracle.MrTrix => ["-I", "-c", MrTrixRenderer, input, output, _MrConvert!],
     ConformanceOracle.LibCups => ["-I", "-c", LibCupsRenderer, input, output],
+    ConformanceOracle.LifFile => ["-I", "-c", LifFileRenderer, input, output],
     ConformanceOracle.Gimp => ["-i", "-d", "-f", "-s", "--batch-interpreter=python-fu-eval", "-b", _GimpCommand(input, output), "--quit"],
+    ConformanceOracle.Deark => ["-q", "-m", "macrsrc", "-od", Path.GetDirectoryName(output)!, "-o", "deark", input],
     ConformanceOracle.Ghostscript => [
       "-dQUIET", "-dBATCH", "-dNOPAUSE", "-dSAFER",
       "-sDEVICE=png16m",
@@ -769,7 +833,38 @@ internal static class WriterOracleTool {
   private static string[] _LibreOfficeArguments(string input, string output) {
     var directory = Path.GetDirectoryName(output)!;
     var profile = new Uri(Path.GetFullPath(Path.Combine(directory, "profile"))).AbsoluteUri;
-    return [$"-env:UserInstallation={profile}", "--headless", "--convert-to", "png", "--outdir", directory, input];
+    return [$"-env:UserInstallation={profile}", "--headless", .. _LibreOfficeConversion(input, directory)];
+  }
+
+  /// <summary>What to convert into what.</summary>
+  /// <remarks>
+  /// A metafile opened by itself is put somewhere on a sheet of A4 and the sheet is exported. So it
+  /// is handed over inside a drawing whose page it fills, and exported with the size its header states.
+  /// </remarks>
+  private static string[] _LibreOfficeConversion(string input, string directory) {
+    // A drawing states its page to a hundredth of a millimetre, so the pixels are asked for by number.
+    if (Path.GetExtension(input).ToLowerInvariant() is ".odg" or ".otg" or ".fodg" or ".sxd" or ".std") {
+      var info = OpenDocumentDrawingFile.ReadImageInfo(File.ReadAllBytes(input))!.Value;
+      return ["--convert-to", _PngOf(info.Width, info.Height), "--outdir", directory, input];
+    }
+
+    if (!input.EndsWith(".emf", StringComparison.OrdinalIgnoreCase))
+      return ["--convert-to", "png", "--outdir", directory, input];
+
+    var file = File.ReadAllBytes(input);
+    var width = Math.Round(BitConverter.ToInt32(file, 32) * 96 / 2540.0);
+    var height = Math.Round(BitConverter.ToInt32(file, 36) * 96 / 2540.0);
+    var page = Path.Combine(directory, Path.GetFileNameWithoutExtension(input) + ".fodg");
+    File.WriteAllText(page, $"""
+      <?xml version="1.0" encoding="UTF-8"?>
+      <office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.graphics">
+      <office:automatic-styles><style:page-layout style:name="P"><style:page-layout-properties fo:margin="0cm" fo:page-width="21cm" fo:page-height="29.7cm"/></style:page-layout></office:automatic-styles>
+      <office:master-styles><style:master-page style:name="M" style:page-layout-name="P"/></office:master-styles>
+      <office:body><office:drawing><draw:page draw:master-page-name="M"><draw:frame svg:x="0cm" svg:y="0cm" svg:width="21cm" svg:height="29.7cm"><draw:image draw:mime-type="image/x-emf"><office:binary-data>{Convert.ToBase64String(file)}</office:binary-data></draw:image></draw:frame></draw:page></office:drawing></office:body></office:document>
+      """);
+    return ["--convert-to", _PngOf(width, height), "--outdir", directory, page];
+
+    static string _PngOf(double width, double height) => $$$"""png:draw_png_Export:{"PixelWidth":{"type":"long","value":"{{{width}}}"},"PixelHeight":{"type":"long","value":"{{{height}}}"}}""";
   }
 
   /// <summary>Where the tool is, or null when the machine has not got it.</summary>
@@ -816,6 +911,9 @@ internal static class WriterOracleTool {
     if (oracle == ConformanceOracle.LibCups)
       return _libCupsPython.Value;
 
+    if (oracle == ConformanceOracle.LifFile)
+      return _lifFilePython.Value;
+
     if (oracle == ConformanceOracle.Gimp)
       return _gimpConsole.Value;
 
@@ -831,6 +929,7 @@ internal static class WriterOracleTool {
       ConformanceOracle.FFmpeg => ("FFMPEG", "ffmpeg"),
       ConformanceOracle.LibreOffice => ("LIBREOFFICE", "soffice"),
       ConformanceOracle.Basisu => ("BASISU", "basisu"),
+      ConformanceOracle.Deark => ("DEARK", "deark"),
       ConformanceOracle.Ghostscript => ("GHOSTSCRIPT", OperatingSystem.IsWindows() ? "gswin64c" : "gs"),
       ConformanceOracle.Gdal => ("GDAL_TRANSLATE", "gdal_translate"),
       _ => (null, null),

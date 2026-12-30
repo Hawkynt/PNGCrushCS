@@ -71,7 +71,7 @@ public static class OpenTypeCffReader {
       }
 
       var advance = advances?[gid] ?? (int)Math.Round(program.AdvanceWidth(gid) * summary.UnitsPerEm);
-      glyphs[gid] = new(_Contours(outline), advance, program.GlyphName(gid));
+      glyphs[gid] = new(Contours(outline), advance, program.GlyphName(gid));
     }
 
     var (family, postScript) = _Names(tables, data);
@@ -156,7 +156,7 @@ public static class OpenTypeCffReader {
   /// Turns the charstring's moves, lines and curves into contours of points; a curve's two control
   /// points go in off the curve, ahead of the point it ends on.
   /// </summary>
-  private static List<IReadOnlyList<OpenTypeCffPoint>> _Contours(GlyphOutline outline) {
+  internal static List<IReadOnlyList<OpenTypeCffPoint>> Contours(GlyphOutline outline) {
     var contours = new List<IReadOnlyList<OpenTypeCffPoint>>();
     List<OpenTypeCffPoint>? current = null;
     var p = outline.Points;

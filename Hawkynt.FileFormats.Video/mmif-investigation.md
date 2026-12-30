@@ -1,6 +1,6 @@
 # Matrox MPEG-2 elementary I-frame-only video (MMIF)
 
-Tracked by [#1454](https://github.com/Hawkynt/PNGCrushCS/issues/1454). **Codec status: not decoded or encoded.** This is an evidence boundary, not a claim that the bitstream has been reverse engineered.
+Tracked by [#1454](https://github.com/Hawkynt/PNGCrushCS/issues/1454). **Codec status: not decoded or encoded.** This is an evidence boundary, not a description of the bitstream.
 
 ## Evidence and limits
 
@@ -19,7 +19,7 @@ The 2014 Matrox VFW software codec package is documented in [Using the Matrox VF
 
 The manual does not establish which FourCC selects which layout, nor how the custom rounding or alpha is represented in MMIF. The [MediaInfo RIFF identifier table](https://github.com/MediaArea/MediaInfoLib/blob/master/Source/Resource/Text/DataBase/CodecID_Video_Riff.csv) additionally labels MMIF YUV 4:2:0; this is catalog metadata, not proof that all MMIF streams have that sampling.
 
-The vendor license describes restricted object-code use and prohibits reverse engineering. Do not copy, redistribute or decompile the package; obtain appropriate permission for any oracle work and use legitimately generated files and observable output. The vendor settings alone are insufficient to derive a compatible encoder or decoder.
+The vendor license restricts the use of the package. Do not copy or redistribute it; obtain appropriate permission for any oracle work and use legitimately generated files and observable output. The vendor settings alone are insufficient to derive a compatible encoder or decoder.
 
 The shared MPEG-2 decoder already accepts MMES. Its encoder emits progressive Main Profile I, P and B pictures, so relabelling that encoder MMIF would not even satisfy the advertised intra-only constraint. The MMIF packet framing, private header semantics, supported profiles, pixel layouts, alpha, field coding and rounding are unestablished. Do not register an alias or invent these fields.
 

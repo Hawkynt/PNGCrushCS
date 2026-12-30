@@ -4,24 +4,20 @@ The EOS 350D RAW, EOS 40D RAW and EOS 40D sRAW profiles below restore the
 entire original CR2 in Rawzor's public SDK. Author from the original lossless
 JPEG samples, JPEG tables and TIFF metadata. Use the
 [Rawzor envelope](RAWZOR-SPEC.md) and
-[shared sensor model](https://github.com/Hawkynt/PNGCrushCS/blob/1564ecaccee1c04d12390beef1abca21a238cdc7/docs/RAWZOR-SPEC.md#shared-sensor-model).
+[shared sensor model](RAWZOR-SPEC.md#shared-sensor-model).
 
-## Reference files and dispatch
+## Reference files
 
 The public Linux x64 [Rawzor SDK](https://www.squeezechart.com/sdk.7z)
 contains `rwz_sdk.so` with SHA-256
 `ecb5fa294b9d258ba9148d471f91294ebb899d4c2971d112da29930abba71b66`.
-REA and Ghidra 12.1.4 recovered the dispatch at ELF `0x3a350`. Trace the
-indirect sensor call at `0x3a394` after reconstructing the metadata. The
-full-size Bayer and subsampled sRAW paths select distinct callbacks.
-Addresses below are ELF addresses. Ghidra adds `0x100000` at its default
-image base for this binary.
+Full-size Bayer and subsampled sRAW files are coded differently.
 
-| Original camera file | SHA-256 | Callback | Strip offset / length | Lossless JPEG SOF3 | TIFF `0xc640` |
+| Original camera file | SHA-256 | Coding | Strip offset / length | Lossless JPEG SOF3 | TIFF `0xc640` |
 | --- | --- | --- | --- | --- | --- |
-| [EOS 350D](https://www.rawsamples.ch/raws/canon/350d/RAW_CANON_350D.CR2) | `e496788ece326162723b1ade9bb55b61c56d59738400892166e044d1e5ddc175` | `0x1e9e0` | 462,977 / 6,254,086 | 1,758 × 2,328, 12 bits, two `1×1` components | `1, 1758, 1758` |
-| [EOS 40D RAW 1.0.3](https://www.rawsamples.ch/raws/canon/40d/RAW_CANON_40D_RAW_V103.CR2) | `b2079d0b03140872d747742e123f6476ffe39bd113b1f9af706d472dc632bc24` | `0x1e9e0` | 1,402,056 / 9,928,200 | 1,972 × 2,622, 14 bits, two `1×1` components | `1, 1952, 1992` |
-| [EOS 40D sRAW 1.0.3](https://www.rawsamples.ch/raws/canon/40d/RAW_CANON_40D_SRAW_V103.CR2) | `152382ce4dbf644899d12b41b4c577f07638aa3ec5745ac344c36bad93826125` | `0x1e0e0` | 1,475,980 / 5,324,885 | 1,944 × 1,296, 15 bits, components `2×1`, `1×1`, `1×1` | `3, 976, 960` |
+| [EOS 350D](https://www.rawsamples.ch/raws/canon/350d/RAW_CANON_350D.CR2) | `e496788ece326162723b1ade9bb55b61c56d59738400892166e044d1e5ddc175` | Bayer | 462,977 / 6,254,086 | 1,758 × 2,328, 12 bits, two `1×1` components | `1, 1758, 1758` |
+| [EOS 40D RAW 1.0.3](https://www.rawsamples.ch/raws/canon/40d/RAW_CANON_40D_RAW_V103.CR2) | `b2079d0b03140872d747742e123f6476ffe39bd113b1f9af706d472dc632bc24` | Bayer | 1,402,056 / 9,928,200 | 1,972 × 2,622, 14 bits, two `1×1` components | `1, 1952, 1992` |
+| [EOS 40D sRAW 1.0.3](https://www.rawsamples.ch/raws/canon/40d/RAW_CANON_40D_SRAW_V103.CR2) | `152382ce4dbf644899d12b41b4c577f07638aa3ec5745ac344c36bad93826125` | sRAW | 1,475,980 / 5,324,885 | 1,944 × 1,296, 15 bits, components `2×1`, `1×1`, `1×1` | `3, 976, 960` |
 
 Read the raw IFD offset at byte 12 and find the strip from TIFF tags `0x0111`
 and `0x0117`. In all three strips, SOI is followed by DHT, SOF3, SOS,
@@ -29,7 +25,7 @@ scan bytes and EOI. SOS selects predictor 1 and point transform 0. The
 full-size strips use DC table 0 for component 1 and table 1 for component 2.
 The sRAW strip uses DC table 1 for both subsampled chroma components.
 The SOF3 width in a two-component strip counts sample pairs. Keep the
-slice widths in the source coordinate system used by each callback.
+slice widths in the source coordinate system of the respective coding.
 [CR2 marker and slice reference](https://github.com/lclevy/canon_cr2/blob/main/readme.md).
 
 ## Full-size Bayer sensor section
@@ -58,8 +54,7 @@ models. A model with no samples since the last advance retains its buffers.
 Use model 4 whenever the sample lies above the top crop or left of the left
 crop. Otherwise select the two-bit index from `0xb4b4b4b4`, shifting by
 `4 × ((row - top) & 7) + 2 × ((column - left) & 1)`.
-The SDK's Bayer selector is at ELF `0x250b0`. `0x142b0` initializes a model,
-`0x14500` reads its next residual, and `0x14720` advances the row state.
+
 
 | Profile | Full sensor width × height | Top / left crop | Model range |
 | --- | --- | --- | ---: |
@@ -76,7 +71,7 @@ preceding row's first Y0. Cb and Cr each use their own preceding sample,
 with the same first-column rule. The first predictor for each component
 is 16,384. Preserve these source component values without a color transform.
 
-The native sRAW callback initializes four models. Both Y samples use model 0
+sRAW uses four models. Both Y samples use model 0
 consecutively. Cb uses model 2 and Cr uses model 3. Model 1 is unused in
 this `2×1` profile. The native model width is 1,944 and the model range is
 65,536, independently of the JPEG sample precision. Its other model

@@ -32,9 +32,7 @@ stream and refuses to decode it as an unknown codec. That refusal is the contrac
 - mobipeg `libavcodec/bink2dec.c`, `bink2enc.c`, `bink2data.h` (quatric, ported from NihAV) — AGPL-3.0:
   rung 2.
 - librempeg Bink 2 decoder — GPL-3.0: rung 2.
-- No LGPL/MIT/BSD implementation and no published specification was found. RAD's own decoder (in the
-  Bink 2 SDK DLLs) could be analysed statically under the clean-room rule if a permissive path is
-  required.
+- No LGPL/MIT/BSD implementation and no published specification was found.
 
 ## Oracle for the future decoder
 

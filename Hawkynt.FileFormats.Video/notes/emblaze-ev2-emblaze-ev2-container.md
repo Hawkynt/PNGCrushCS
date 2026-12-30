@@ -1,0 +1,3 @@
+# Emblaze EV2 (`Emblaze`, `.ev2`) container
+
+Sourcing rung 4: independent implementation of the [MultimediaWiki layout](https://wiki.multimedia.cx/index.php?title=Emblaze&oldid=15537); no compatible demuxer source located. The [archive](https://samples.ffmpeg.org/internets/emblaze/) lists EV2 files and original playback binaries, but binary retrieval was unavailable. Constructed packet tests cover timing, flags, alternating streams, detection and bounds. No real-file or FFmpeg comparison was performed. EV2 output is intentionally unsupported per issue #1436. See [format specification](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Emblaze/FORMAT.md).

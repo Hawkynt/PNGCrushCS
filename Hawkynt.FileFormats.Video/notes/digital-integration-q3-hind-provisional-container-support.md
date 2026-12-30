@@ -1,0 +1,5 @@
+# Digital Integration Q3 (Hind) — provisional container support
+
+The [MultimediaWiki description](https://wiki.multimedia.cx/index.php/Digital_Integration_Q3) is the source for the ANIM header and frame flags. No compatible source was located (rung 4); the GPL-3.0 NihAV Game Tool 0.6.0 is a prospective independent oracle, not incorporated code. See [the wire contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/Q3/SPEC.md) for what remains uncertain about length accounting and byte order.
+
+Constructed packet fixtures exercise raw palettes, tiled and masked updates as opaque records, signature detection, bounded truncation and remux. No measurements or original-file comparisons have been made. The optional EncoderOracleTests.Q3WriterProducesReadableRawFrame test uses NA_GAME_TOOL (path to the tool) and FFMPEG to compare a constructed black frame with the independent decoder's RGB output. Until that test and real sample comparisons succeed, the writer's oracle remains none. No picture codec, audio or index is claimed.

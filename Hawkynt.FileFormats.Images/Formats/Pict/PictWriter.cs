@@ -7,8 +7,13 @@ namespace FileFormat.Pict;
 /// <summary>Assembles PICT2 file bytes from pixel data.</summary>
 public static class PictWriter {
 
+  /// <summary>The most bytes a row can state, an even number below the two bits that are flags.</summary>
+  private const int _LONGEST_ROW = 0x3FFE;
+
   public static byte[] ToBytes(PictFile file) {
     ArgumentNullException.ThrowIfNull(file);
+    if (file.Width is < 1 or > short.MaxValue || file.Height is < 1 or > short.MaxValue)
+      throw new ArgumentException($"A PICT has 1 to {short.MaxValue} pixels a side, so {file.Width}x{file.Height} cannot be written.", nameof(file));
 
     using var ms = new MemoryStream();
 
@@ -48,7 +53,10 @@ public static class PictWriter {
     else
       _WriteDirectBitsRect(ms, file);
 
-    // 7. EndOfPicture
+    // 7. EndOfPicture, which starts at an even place as every command of version 2
+    if ((ms.Length & 1) != 0)
+      ms.WriteByte(0);
+
     _WriteUInt16BE(ms, (ushort)PictOpcode.EndOfPicture);
 
     return ms.ToArray();
@@ -57,7 +65,12 @@ public static class PictWriter {
   private static void _WriteDirectBitsRect(MemoryStream ms, PictFile file) {
     var width = file.Width;
     var height = file.Height;
-    var rowBytes = width * 3; // 3 components per pixel
+
+    // A row has four bytes a pixel in memory, three of which are stored. Beyond what the field holds for four, readers
+    // that count with the components still follow three.
+    var rowBytes = width * 4 <= _LONGEST_ROW ? width * 4 : width * 3;
+    if (rowBytes > _LONGEST_ROW)
+      throw new ArgumentException($"A row of a PICT has up to {_LONGEST_ROW} bytes, so {width} pixels of 24 bits cannot be written.", nameof(file));
 
     // Opcode
     _WriteUInt16BE(ms, (ushort)PictOpcode.DirectBitsRect);
@@ -100,8 +113,18 @@ public static class PictWriter {
 
     // Write PackBits-compressed scanlines
     for (var y = 0; y < height; ++y) {
+      if (rowBytes < PictRaster.ShortestPackedRow) {
+        // Too short to be packed: the pixels as they are in memory, the first byte of each unused.
+        for (var x = 0; x < width; ++x) {
+          ms.WriteByte(0);
+          ms.Write(file.PixelData, (y * width + x) * 3, 3);
+        }
+
+        continue;
+      }
+
       // Separate into R, G, B components
-      var scanline = new byte[rowBytes];
+      var scanline = new byte[width * 3];
       var componentStride = width;
       for (var x = 0; x < width; ++x) {
         var srcIdx = (y * width + x) * 3;
@@ -110,24 +133,16 @@ public static class PictWriter {
         scanline[2 * componentStride + x] = file.PixelData[srcIdx + 2]; // B
       }
 
-      var compressed = _CompressPackBits(scanline);
-
-      if (rowBytes < 8) {
-        ms.Write(compressed);
-      } else if (rowBytes < 250) {
-        ms.WriteByte((byte)compressed.Length);
-        ms.Write(compressed);
-      } else {
-        _WriteUInt16BE(ms, (ushort)compressed.Length);
-        ms.Write(compressed);
-      }
+      _WriteRow(ms, scanline, rowBytes);
     }
   }
 
   private static void _WritePackBitsRect(MemoryStream ms, PictFile file) {
     var width = file.Width;
     var height = file.Height;
-    var rowBytes = width;
+    var rowBytes = width + (width & 1);
+    if (rowBytes > _LONGEST_ROW)
+      throw new ArgumentException($"A row of a PICT has up to {_LONGEST_ROW} bytes, so {width} pixels of 8 bits cannot be written.", nameof(file));
 
     // Opcode
     _WriteUInt16BE(ms, (ushort)PictOpcode.PackBitsRect);
@@ -154,18 +169,17 @@ public static class PictWriter {
 
     // Color table
     var palette = file.Palette!;
-    var numColors = palette.Length / 3;
+    var numColors = Math.Min(palette.Length / 3, 256);
     _WriteUInt32BE(ms, 0); // seed
     _WriteUInt16BE(ms, 0); // flags
     _WriteUInt16BE(ms, (ushort)(numColors - 1)); // ctSize
     for (var i = 0; i < numColors; ++i) {
       _WriteUInt16BE(ms, (ushort)i); // index
-      ms.WriteByte(palette[i * 3]); // R high
-      ms.WriteByte(0); // R low
-      ms.WriteByte(palette[i * 3 + 1]); // G high
-      ms.WriteByte(0); // G low
-      ms.WriteByte(palette[i * 3 + 2]); // B high
-      ms.WriteByte(0); // B low
+      // Both bytes the same, so that 255 is full.
+      for (var c = 0; c < 3; ++c) {
+        ms.WriteByte(palette[i * 3 + c]);
+        ms.WriteByte(palette[i * 3 + c]);
+      }
     }
 
     // source rect
@@ -187,18 +201,23 @@ public static class PictWriter {
       for (var x = 0; x < width; ++x)
         scanline[x] = file.PixelData[y * width + x];
 
-      var compressed = _CompressPackBits(scanline);
-
-      if (rowBytes < 8) {
-        ms.Write(compressed);
-      } else if (rowBytes < 250) {
-        ms.WriteByte((byte)compressed.Length);
-        ms.Write(compressed);
-      } else {
-        _WriteUInt16BE(ms, (ushort)compressed.Length);
-        ms.Write(compressed);
-      }
+      _WriteRow(ms, scanline, rowBytes);
     }
+  }
+
+  private static void _WriteRow(MemoryStream ms, byte[] row, int rowBytes) {
+    if (rowBytes < PictRaster.ShortestPackedRow) {
+      ms.Write(row);
+      return;
+    }
+
+    var compressed = _CompressPackBits(row);
+    if (rowBytes > PictRaster.LongestByteCountedRow)
+      _WriteUInt16BE(ms, (ushort)compressed.Length);
+    else
+      ms.WriteByte((byte)compressed.Length);
+
+    ms.Write(compressed);
   }
 
   internal static byte[] _CompressPackBits(byte[] data) {

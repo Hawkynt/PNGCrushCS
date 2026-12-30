@@ -3,7 +3,7 @@
 ## Wire format and evidence
 
 Sources: [MultimediaWiki](https://wiki.multimedia.cx/index.php/Intelligent_Games_MOV),
-[reverse-engineering notes](https://codecs.multimedia.cx/2024/03/a-look-at-compressed-game-video-formats/).
+[format notes](https://codecs.multimedia.cx/2024/03/a-look-at-compressed-game-video-formats/).
 The [dexvert sample directory](https://sembiance.com/fileFormatSamples/video/intelligentGamesVideoCutscene/)
 lists seven files; binary retrieval was unavailable. [NihAV Game Tool](https://nihav.org/game_tool.html)
 0.6.0 (GPL-3.0, issue #1290) is an intended independent oracle, not a code source.
