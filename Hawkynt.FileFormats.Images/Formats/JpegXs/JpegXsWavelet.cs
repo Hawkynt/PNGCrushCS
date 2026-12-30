@@ -23,19 +23,6 @@ internal static class JpegXsWavelet {
     }
   }
 
-  public static void Forward(int[] plane, int width, int height, int levelsX, int levelsY) {
-    for (var level = 1; level <= levelsX; ++level) {
-      var step = 1 << (level - 1);
-      if (level <= levelsY) {
-        if (height > step)
-          _Lines(height - step, 2 * step, line => _LiftLines(plane, width, height, line + step, step, step, false, -1));
-        _Lines(height, 2 * step, line => _LiftLines(plane, width, height, line, step, step, true, -1));
-      }
-
-      _Lines(height, 1 << Math.Min(level - 1, levelsY), line => _ForwardLine(plane.AsSpan(line * width, width), step));
-    }
-  }
-
   private static void _Lines(int height, int step, Action<int> action) {
     var count = (height + step - 1) / step;
     if (count <= _LinesPerTask) {
@@ -51,7 +38,7 @@ internal static class JpegXsWavelet {
   }
 
   /// <summary>Applies one lifting step to a line from the two lines beside it, mirrored at the edges.</summary>
-  private static void _LiftLines(int[] plane, int width, int height, int line, int distance, int step, bool low, int direction = 1) {
+  private static void _LiftLines(int[] plane, int width, int height, int line, int distance, int step, bool low) {
     if (height <= distance)
       return;
 
@@ -62,10 +49,10 @@ internal static class JpegXsWavelet {
     var b = plane.AsSpan(below * width, width);
     if (low)
       for (var x = 0; x < target.Length; x += step)
-        target[x] -= direction * ((a[x] + b[x] + 2) >> 2);
+        target[x] -= (a[x] + b[x] + 2) >> 2;
     else
       for (var x = 0; x < target.Length; x += step)
-        target[x] += direction * ((a[x] + b[x]) >> 1);
+        target[x] += (a[x] + b[x]) >> 1;
   }
 
   private static void _InverseLine(Span<int> line, int step) {
@@ -82,23 +69,6 @@ internal static class JpegXsWavelet {
     for (var x = step; x < line.Length; x += twice) {
       var left = line[x - step];
       line[x] += (left + (x + step < line.Length ? line[x + step] : left)) >> 1;
-    }
-  }
-
-  private static void _ForwardLine(Span<int> line, int step) {
-    if (line.Length <= step)
-      return;
-
-    var twice = 2 * step;
-    for (var x = step; x < line.Length; x += twice) {
-      var left = line[x - step];
-      line[x] -= (left + (x + step < line.Length ? line[x + step] : left)) >> 1;
-    }
-
-    for (var x = 0; x < line.Length; x += twice) {
-      var left = line[x >= step ? x - step : x + step];
-      var right = x + step < line.Length ? line[x + step] : left;
-      line[x] += (left + right + 2) >> 2;
     }
   }
 }

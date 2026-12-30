@@ -253,7 +253,7 @@ Source: https://github.com/LJMUAstroecology/flirpy
 
 ## JPEG XS (SVT-JPEG-XS, oxideav-jpegxs)
 
-`Formats/JpegXs` converts the codestream (packets, wavelet, transforms, output curves, weight tables) from SVT-JPEG-XS (BSD-2-Clause-Patent, Copyright (c) 2024 Intel Corporation, commit `0ac67429`), and the boxes and the order of bands and packets from oxideav-jpegxs (MIT, Copyright (c) 2026 Karpelès Lab Inc., commit `763650ae`). The licence texts are in `Formats/JpegXs/THIRD-PARTY-NOTICE.SvtJpegXs.txt` and `Formats/JpegXs/THIRD-PARTY-NOTICE.OxideAvJpegXs.txt`.
+`Formats/JpegXs` converts the reading of the codestream (packets, wavelet, transforms, output curves) from SVT-JPEG-XS (BSD-2-Clause-Patent, Copyright (c) 2024 Intel Corporation, commit `0ac67429`), and the boxes and the order of bands and packets from oxideav-jpegxs (MIT, Copyright (c) 2026 Karpelès Lab Inc., commit `763650ae`). The licence texts are in `Formats/JpegXs/THIRD-PARTY-NOTICE.SvtJpegXs.txt` and `Formats/JpegXs/THIRD-PARTY-NOTICE.OxideAvJpegXs.txt`.
 
 ## Lottie animations (lottie-web, ThorVG)
 

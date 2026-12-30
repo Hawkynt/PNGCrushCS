@@ -113,14 +113,6 @@ internal sealed class JpegXsLayout {
     this.Packets = [.. packets];
   }
 
-  /// <summary>How many bands a picture has.</summary>
-  public static int CountBands(JpegXsComponent[] components, int untransformed, int levelsX, int levelsY) {
-    var count = untransformed;
-    for (var i = 0; i < components.Length - untransformed; ++i)
-      count += 1 + levelsX + 2 * (levelsY - components[i].SubsamplingY + 1);
-    return count;
-  }
-
   /// <summary>How many of <paramref name="length"/> samples a level's low or high half takes.</summary>
   private static int _Count(int length, int level, bool high)
     => high ? (length + (1 << (level - 1)) - 1 >> (level - 1)) / 2 : length + (1 << level) - 1 >> level;

@@ -1,4 +1,4 @@
-The JPEG XS reader and writer convert parts of oxideav-jpegxs (https://github.com/OxideAV/oxideav-jpegxs), commit
+The JPEG XS reader converts parts of oxideav-jpegxs (https://github.com/OxideAV/oxideav-jpegxs), commit
 763650ae0ef54aa01942bc59598a04a037161dd2:
 
   src/fileformat.rs     the boxes of a .jxs file

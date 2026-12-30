@@ -1031,10 +1031,9 @@ public sealed class ConversionServiceTests {
 
   [TestCase("iso-high444-rct-12.jxsc", 75, 41)]
   [TestCase("iso-main422-10.jxsc", 96, 50)]
-  public void ConvertBatch_JpegXsToAndFromPngTiffAndJpeg(string name, int width, int height) {
+  public void ConvertBatch_JpegXsToPngTiffAndJpeg_ButNotBack(string name, int width, int height) {
     using var scratch = new ScratchFolder("batch-jpegxs");
-    var entry = FormatRegistry.GetEntry(ImageFormat.JpegXs)!;
-    Assert.That(FormatRegistry.SupportedWriteFormats, Does.Contain(entry));
+    Assert.That(FormatRegistry.SupportedWriteFormats, Does.Not.Contain(FormatRegistry.GetEntry(ImageFormat.JpegXs)!));
 
     // Given a codestream.
     var source = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", name));
@@ -1049,14 +1048,6 @@ public sealed class ConversionServiceTests {
       var picture = target.GetFiles().Single();
       if (format == ImageFormat.Png)
         Assert.That(FormatRegistry.Read(picture)!.ToRgba32().AsSpan().SequenceEqual(first.ToRgba32()), Is.True);
-
-      // And when that picture is converted back, then nothing of it is lost.
-      var written = scratch.Sub("from-" + format);
-      var back = ConversionService.ConvertBatch([picture], entry, written, overwrite: true);
-      Assert.That(back.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
-      var file = written.GetFiles("*.jxs").Single();
-      Assert.That(FormatRegistry.DetectFromFile(file), Is.EqualTo(ImageFormat.JpegXs));
-      Assert.That(FormatRegistry.Read(file)!.ToRgba32().AsSpan().SequenceEqual(FormatRegistry.Read(picture)!.ToRgba32()), Is.True, format.ToString());
     }
   }
 

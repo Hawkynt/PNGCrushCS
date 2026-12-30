@@ -2,7 +2,6 @@ using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Linq;
-using System.Runtime.InteropServices;
 using FileFormat.Core;
 
 namespace FileFormat.JpegXs;
@@ -12,14 +11,11 @@ namespace FileFormat.JpegXs;
 [FormatMagicBytes([0x00, 0x00, 0x00, 0x0C, 0x4A, 0x58, 0x53, 0x20, 0x0D, 0x0A, 0x87, 0x0A])]
 [FormatMagicBytes([0xFF, 0x10, 0xFF, 0x50])]
 [FormatMimeType("image/jxs", "image/jxsc")]
-[VerifiedBy(ConformanceOracle.JpegXsReference, ConformanceOracle.SvtJpegXs)]
-public readonly record struct JpegXsFile : IImageFormatReader<JpegXsFile>, IImageToRawImage<JpegXsFile>, IImageFromRawImage<JpegXsFile>,
-  IImageFormatWriter<JpegXsFile>, IImageInfoReader<JpegXsFile> {
+public readonly record struct JpegXsFile : IImageFormatReader<JpegXsFile>, IImageToRawImage<JpegXsFile>, IImageInfoReader<JpegXsFile> {
 
   static string IImageFormatMetadata<JpegXsFile>.PrimaryExtension => ".jxs";
   static string[] IImageFormatMetadata<JpegXsFile>.FileExtensions => [".jxs", ".jxsc"];
   static JpegXsFile IImageFormatReader<JpegXsFile>.FromSpan(ReadOnlySpan<byte> data) => JpegXsReader.FromSpan(data);
-  static byte[] IImageFormatWriter<JpegXsFile>.ToBytes(JpegXsFile file) => JpegXsWriter.ToBytes(file);
   static bool? IImageFormatMetadata<JpegXsFile>.MatchesSignature(ReadOnlySpan<byte> header) => JpegXsReader.MatchesHeader(header);
   static ImageInfo? IImageInfoReader<JpegXsFile>.ReadImageInfo(ReadOnlySpan<byte> header) => JpegXsReader.ReadImageInfo(header);
 
@@ -52,14 +48,11 @@ public readonly record struct JpegXsFile : IImageFormatReader<JpegXsFile>, IImag
   /// <summary>An XMP packet, or null.</summary>
   public byte[]? Xmp { get; init; }
 
-  /// <summary>Boxes that are carried along unread: <c>uuid</c>, <c>xml </c> and <c>jp2i</c>.</summary>
+  /// <summary>Boxes that are handed out unread: <c>uuid</c>, <c>xml </c> and <c>jp2i</c>.</summary>
   public IReadOnlyList<(string Type, byte[] Data)>? OtherBoxes { get; init; }
 
   /// <summary>Comment segments of the codestream: the kind and the bytes.</summary>
   public IReadOnlyList<(int Kind, byte[] Data)>? Comments { get; init; }
-
-  /// <summary>The size to keep to when writing, in bits per pixel; 0 writes without loss.</summary>
-  public double BitsPerPixel { get; init; }
 
   public bool HasAlpha => this.Components is { Length: 4 } && this.ColorModel != JpegXsColorModel.Bayer;
 
@@ -202,137 +195,5 @@ public readonly record struct JpegXsFile : IImageFormatReader<JpegXsFile>, IImag
     for (var i = 0; i < samples.Length; ++i)
       BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(2 * i), samples[i]);
     return result;
-  }
-
-  /// <summary>
-  /// Takes gray, colour, planar Y, Cb, Cr and Bayer mosaics as they are, to be written without loss.
-  /// Exif, XMP and the colour description are kept.
-  /// </summary>
-  public static JpegXsFile FromRawImage(RawImage image) {
-    ArgumentNullException.ThrowIfNull(image);
-    var metadata = image.Metadata;
-    var file = new JpegXsFile {
-      Width = image.Width, Height = image.Height, ColorInfo = image.ColorInfo,
-      Exif = metadata?.Exif is { } exif ? ExifCodec.Write(exif) : null, Xmp = metadata?.XmpPacket,
-    };
-    if (image.Format == PixelFormat.Cfa16)
-      return _FromMosaic(file, image);
-    if (image.IsPlanarYuv && RawImage.YuvSubsampling(image.Format) is (1, 1) or (2, 1) or (2, 2))
-      return _FromYuv(file, image);
-
-    if (image.Format == PixelFormat.Rgb30)
-      return _FromPacked(file, image);
-    if (image.Format is PixelFormat.GrayF16 or PixelFormat.GrayF32)
-      image = FastRawImageConverter.Convert(image, PixelFormat.Gray16);
-
-    var gray = image.Format is PixelFormat.Gray8 or PixelFormat.Gray10 or PixelFormat.Gray16;
-    if (!gray) {
-      // Floating-point and deep pictures keep sixteen bits, the rest has eight.
-      var deep = image.IsFloatingPoint || image.Format is PixelFormat.Rgb48 or PixelFormat.Rgba64 or PixelFormat.GrayAlpha32;
-      var alpha = image.HasAlpha;
-      image = FastRawImageConverter.Convert(image, (deep, alpha) switch {
-        (false, false) => PixelFormat.Rgb24,
-        (false, true) => PixelFormat.Rgba32,
-        (true, false) => PixelFormat.Rgb48,
-        _ => PixelFormat.Rgba64,
-      });
-    }
-
-    var (channels, depth) = image.Format switch {
-      PixelFormat.Gray8 => (1, 8),
-      PixelFormat.Gray10 => (1, 10),
-      PixelFormat.Gray16 => (1, 16),
-      PixelFormat.Rgb24 => (3, 8),
-      PixelFormat.Rgba32 => (4, 8),
-      PixelFormat.Rgb48 => (3, 16),
-      _ => (4, 16),
-    };
-    var pixels = image.PixelData;
-    var planes = new ushort[channels][];
-    for (var i = 0; i < channels; ++i) {
-      var plane = planes[i] = new ushort[image.Width * image.Height];
-      if (depth == 8)
-        for (int k = 0, at = i; k < plane.Length; ++k, at += channels)
-          plane[k] = pixels[at];
-      else
-        for (int k = 0, at = 2 * i; k < plane.Length; ++k, at += 2 * channels)
-          plane[k] = depth == 10
-            ? Math.Min((ushort)0x3FF, BinaryPrimitives.ReadUInt16LittleEndian(pixels.AsSpan(at)))
-            : BinaryPrimitives.ReadUInt16BigEndian(pixels.AsSpan(at));
-    }
-
-    // An alpha channel that is opaque throughout says nothing.
-    if (channels == 4 && !planes[3].AsSpan().ContainsAnyExcept((ushort)((1 << depth) - 1)))
-      planes = planes[..3];
-
-    return file with {
-      ColorModel = gray ? JpegXsColorModel.Gray : JpegXsColorModel.Rgb, Planes = planes,
-      Components = [.. Enumerable.Repeat(new JpegXsComponent(depth), planes.Length)],
-    };
-  }
-
-  /// <summary>Ten bits per colour from a 32-bit word; its two top bits are not used.</summary>
-  private static JpegXsFile _FromPacked(JpegXsFile file, RawImage image) {
-    var planes = new ushort[3][];
-    for (var i = 0; i < 3; ++i) {
-      var plane = planes[i] = new ushort[image.Width * image.Height];
-      for (var k = 0; k < plane.Length; ++k)
-        plane[k] = (ushort)(BinaryPrimitives.ReadUInt32LittleEndian(image.PixelData.AsSpan(4 * k)) >> (10 * i) & 0x3FF);
-    }
-
-    return file with { ColorModel = JpegXsColorModel.Rgb, Planes = planes, Components = [new(10), new(10), new(10)] };
-  }
-
-  private static JpegXsFile _FromMosaic(JpegXsFile file, RawImage image) {
-    if (image.CfaInfo is not { } info)
-      throw new ArgumentException("A sensor mosaic without its filter arrangement cannot be written as JPEG XS.", nameof(image));
-    if ((image.Width & 1) != 0 || (image.Height & 1) != 0)
-      throw new ArgumentException($"JPEG XS stores mosaics of whole Bayer cells, not {image.Width}x{image.Height}.", nameof(image));
-
-    var depth = Math.Max(8, info.BitDepth);
-    var highest = (ushort)((1 << depth) - 1);
-    var samples = MemoryMarshal.Cast<byte, ushort>(image.PixelData.AsSpan(0, image.Width * image.Height * 2)).ToArray();
-    for (var i = 0; i < samples.Length; ++i) {
-      var sample = BitConverter.IsLittleEndian ? samples[i] : BinaryPrimitives.ReverseEndianness(samples[i]);
-      samples[i] = Math.Min(sample, highest);
-    }
-
-    return file with {
-      ColorModel = JpegXsColorModel.Bayer, BayerPattern = info.Pattern,
-      Planes = JpegXsColor.Split(samples, image.Width / 2, image.Height / 2, info.Pattern),
-      Components = [.. Enumerable.Repeat(new JpegXsComponent(depth), 4)],
-    };
-  }
-
-  private static JpegXsFile _FromYuv(JpegXsFile file, RawImage image) {
-    var depth = RawImage.YuvBitDepth(image.Format);
-    var (sx, sy) = RawImage.YuvSubsampling(image.Format);
-    var highest = (1 << depth) - 1;
-    var planes = new ushort[3][];
-    for (var i = 0; i < 3; ++i) {
-      var data = image.GetPlaneData(i);
-      var plane = planes[i] = new ushort[depth == 8 ? data.Length : data.Length / 2];
-      for (var k = 0; k < plane.Length; ++k)
-        plane[k] = depth == 8 ? data[k] : (ushort)Math.Min(highest, BinaryPrimitives.ReadUInt16LittleEndian(data[(2 * k)..]));
-    }
-
-    // The format rounds the size of sub-sampled planes down, which would lose the last column or row
-    // of an odd picture, and it needs two samples a side: such pictures get full-size colour planes.
-    if (image.Width % sx != 0 || image.Height % sy != 0 || image.Width < 2 * sx || sy > 1 && image.Height < 4) {
-      var (chromaWidth, _) = image.GetPlaneDimensions(1);
-      for (var i = 1; i < 3; ++i) {
-        var source = planes[i];
-        var plane = planes[i] = new ushort[image.Width * image.Height];
-        for (var y = 0; y < image.Height; ++y)
-          for (var x = 0; x < image.Width; ++x)
-            plane[y * image.Width + x] = source[y / sy * chromaWidth + x / sx];
-      }
-
-      (sx, sy) = (1, 1);
-    }
-
-    return file with {
-      ColorModel = JpegXsColorModel.YCbCr, Planes = planes, Components = [new(depth), new(depth, sx, sy), new(depth, sx, sy)],
-    };
   }
 }

@@ -60,6 +60,8 @@ Each issue carries the labels `cat: <category>`, its kind (`image-format`, `vide
 
 JPEG/JPEG 2000/HEIF variants, wavelet, HDR and research still-image codecs. Tracked in [#513](https://github.com/Hawkynt/PNGCrushCS/issues/513).
 
+JPEG XS ([#536](https://github.com/Hawkynt/PNGCrushCS/issues/536)) is read only and stays so: no writer, because its coding is covered by patents of a licensing pool.
+
 | Format | Kind | Extensions / ids | Needs | Status | Priority | Issue |
 | --- | --- | --- | --- | --- | --- | --- |
 | AVIF image sequence (animated AVIF, 'avis') | Image | `.avifs`, `.avif` | read + write | partial | medium | [#531](https://github.com/Hawkynt/PNGCrushCS/issues/531) |

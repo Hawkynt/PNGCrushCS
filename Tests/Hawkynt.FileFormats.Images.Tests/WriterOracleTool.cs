@@ -5,7 +5,6 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using FileFormat.Core;
-using FileFormat.JpegXs;
 using FileFormat.OpenDocumentDrawing;
 
 namespace Hawkynt.FileFormats.Images.Tests;
@@ -76,8 +75,6 @@ internal static class WriterOracleTool {
     ConformanceOracle.LifFile,
     ConformanceOracle.Gimp,
     ConformanceOracle.Deark,
-    ConformanceOracle.JpegXsReference,
-    ConformanceOracle.SvtJpegXs,
   ];
 
   /// <summary>Where <c>i_view64.exe</c> is, in the shape the platform running it wants.</summary>
@@ -511,7 +508,6 @@ internal static class WriterOracleTool {
     ConformanceOracle.Gimp => new[] { ".gih", ".abr" },
     // Deark opens far more, and names what it writes differently for each; the names are known for resource forks.
     ConformanceOracle.Deark => new[] { ".rsrc" },
-    ConformanceOracle.JpegXsReference or ConformanceOracle.SvtJpegXs => new[] { ".jxs", ".jxsc" },
     ConformanceOracle.Ghostscript => new[] {
       ".ps", ".ps1", ".ps2", ".ps3", ".prn", ".pdx",
       ".eps", ".epsf", ".epsi", ".epi", ".ept",
@@ -549,7 +545,7 @@ internal static class WriterOracleTool {
       if (_IsNoOpinion(diagnostics) || _NeverHeardOfTheName(oracle, diagnostics))
         return (Verdict.NoOpinion, _FirstLine(diagnostics));
 
-      var rebuilt = _ReadPicture(output);
+      var rebuilt = _ReadPng(output);
       if (rebuilt == null)
         return (Verdict.Rejected, diagnostics.Length == 0 ? "it produced no picture" : _FirstLine(diagnostics));
 
@@ -622,7 +618,7 @@ internal static class WriterOracleTool {
       var (exitCode, diagnostics) = _Run(executable, _Arguments(oracle, control.Value.File, output), oracle);
 
       // It read a file nobody here wrote, so its refusal of ours is about ours.
-      if (exitCode == 0 && _ReadPicture(output) != null)
+      if (exitCode == 0 && _ReadPng(output) != null)
         return false;
 
       detail = $"handed {Path.GetFileName(control.Value.File)} — {control.Value.What} — it answered "
@@ -696,14 +692,6 @@ internal static class WriterOracleTool {
       var extractDirectory = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
       Directory.CreateDirectory(extractDirectory);
       return Path.Combine(extractDirectory, "deark.001.cicn.png");
-    }
-
-    // Neither JPEG XS decoder knows PNG. The one of the standard writes a PPM, the other bare planes, whose size goes into the name.
-    if (oracle == ConformanceOracle.JpegXsReference)
-      return Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".ppm");
-    if (oracle == ConformanceOracle.SvtJpegXs) {
-      var info = JpegXsReader.ReadImageInfo(File.ReadAllBytes(input))!.Value;
-      return Path.Combine(Path.GetTempPath(), $"{Path.GetFileNameWithoutExtension(Path.GetRandomFileName())}.{info.Width}x{info.Height}.planes");
     }
 
     if (oracle != ConformanceOracle.LibreOffice)
@@ -815,8 +803,6 @@ internal static class WriterOracleTool {
     ConformanceOracle.LifFile => ["-I", "-c", LifFileRenderer, input, output],
     ConformanceOracle.Gimp => ["-i", "-d", "-f", "-s", "--batch-interpreter=python-fu-eval", "-b", _GimpCommand(input, output), "--quit"],
     ConformanceOracle.Deark => ["-q", "-m", "macrsrc", "-od", Path.GetDirectoryName(output)!, "-o", "deark", input],
-    ConformanceOracle.JpegXsReference => [input, output],
-    ConformanceOracle.SvtJpegXs => ["-i", input, "-o", output],
     ConformanceOracle.Ghostscript => [
       "-dQUIET", "-dBATCH", "-dNOPAUSE", "-dSAFER",
       "-sDEVICE=png16m",
@@ -944,8 +930,6 @@ internal static class WriterOracleTool {
       ConformanceOracle.LibreOffice => ("LIBREOFFICE", "soffice"),
       ConformanceOracle.Basisu => ("BASISU", "basisu"),
       ConformanceOracle.Deark => ("DEARK", "deark"),
-      ConformanceOracle.JpegXsReference => ("JPEGXS_DECODER", "jxs_decoder"),
-      ConformanceOracle.SvtJpegXs => ("SVT_JPEGXS_DECODER", "SvtJpegxsDecApp"),
       ConformanceOracle.Ghostscript => ("GHOSTSCRIPT", OperatingSystem.IsWindows() ? "gswin64c" : "gs"),
       ConformanceOracle.Gdal => ("GDAL_TRANSLATE", "gdal_translate"),
       _ => (null, null),
@@ -1045,20 +1029,6 @@ internal static class WriterOracleTool {
     }
   }
 
-  /// <summary>Red, green and blue planes of 8 bits, one after the other.</summary>
-  private static RawImage? _ReadPlanes(string path) {
-    var size = path.Split('.')[^2].Split('x').Select(int.Parse).ToArray();
-    var planes = File.ReadAllBytes(path);
-    var samples = size[0] * size[1];
-    if (planes.Length != 3 * samples)
-      return null;
-
-    var pixels = new byte[planes.Length];
-    for (var i = 0; i < pixels.Length; ++i)
-      pixels[i] = planes[i % 3 * samples + i / 3];
-    return new() { Width = size[0], Height = size[1], Format = PixelFormat.Rgb24, PixelData = pixels };
-  }
-
   /// <summary>The picture the tool rebuilt, read with this package's own PNG reader.</summary>
   /// <remarks>
   /// PNG is the one format here it is sound to read with our own code in this fixture: it has more
@@ -1066,15 +1036,11 @@ internal static class WriterOracleTool {
   /// written by the tool under examination rather than by us. What is done with the picture
   /// afterwards is <see cref="WriterOracleComparison"/>'s business.
   /// </remarks>
-  private static RawImage? _ReadPicture(string path) {
+  private static RawImage? _ReadPng(string path) {
     try {
       return !File.Exists(path)
         ? null
-        : Path.GetExtension(path) switch {
-          ".planes" => _ReadPlanes(path),
-          ".ppm" => FormatRegistry.GetEntry(ImageFormat.Netpbm)?.LoadRawImageFromBytes(File.ReadAllBytes(path)),
-          _ => FormatRegistry.GetEntry(ImageFormat.Png)?.LoadRawImageFromBytes(File.ReadAllBytes(path)),
-        };
+        : FormatRegistry.GetEntry(ImageFormat.Png)?.LoadRawImageFromBytes(File.ReadAllBytes(path));
     } catch (IOException) {
       return null;
     } catch (Exception) {

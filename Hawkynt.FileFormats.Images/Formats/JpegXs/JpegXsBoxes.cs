@@ -18,7 +18,7 @@ internal sealed class JpegXsBoxes {
 
   private static ReadOnlySpan<byte> _ExifPrefix => "Exif\0\0"u8;
 
-  private const int _CompressionType = 12, _MethodCodePoints = 5, _ChannelOpacity = 1, _ChannelPremultiplied = 2;
+  private const int _CompressionType = 12, _MethodCodePoints = 5, _ChannelPremultiplied = 2;
 
   // Sampling structures of the video information box that name R, G, B.
   private const int _SamplingRgb = 2, _SamplingRgbAuxiliary = 6;
@@ -38,7 +38,7 @@ internal sealed class JpegXsBoxes {
   public byte[]? Exif { get; private set; }
   public byte[]? Xmp { get; private set; }
 
-  /// <summary>Boxes with no meaning to a reader of pictures, to be written back as they are.</summary>
+  /// <summary>Boxes with no meaning to a reader of pictures.</summary>
   public List<(string Type, byte[] Data)> Others { get; } = [];
 
   public static bool Match(ReadOnlySpan<byte> data) => data.StartsWith(Signature);
@@ -145,89 +145,4 @@ internal sealed class JpegXsBoxes {
   }
 
   private static bool _IsTiff(ReadOnlySpan<byte> data) => data.StartsWith("II*\0"u8) || data.StartsWith("MM\0*"u8);
-
-  /// <summary>Puts a codestream into a file.</summary>
-  public static byte[] Write(byte[] codestream, JpegXsFile file) {
-    using var stream = new MemoryStream(codestream.Length + 512);
-    stream.Write(Signature);
-    _Box(stream, "ftyp", [.. "jxs "u8, 0, 0, 0, 0, .. "jxs "u8]);
-
-    var header = new MemoryStream();
-    var size = new byte[14];
-    BinaryPrimitives.WriteUInt32BigEndian(size, (uint)file.Height);
-    BinaryPrimitives.WriteUInt32BigEndian(size.AsSpan(4), (uint)file.Width);
-    size[9] = (byte)file.Components.Length;
-    size[10] = (byte)(file.Components[0].BitDepth - 1);
-    foreach (var component in file.Components)
-      if (component.BitDepth != file.Components[0].BitDepth)
-        size[10] = 0xFF;
-    size[11] = _CompressionType;
-    size[12] = (byte)(file.ColorInfo == null ? 1 : 0);
-    _Box(header, "ihdr", size);
-
-    var (primaries, transfer, matrix, full) = _CodePoints(file);
-    _Box(header, "colr", [_MethodCodePoints, 0, 0, 0, (byte)primaries, 0, (byte)transfer, 0, (byte)matrix, (byte)(full ? 0x80 : 0)]);
-    if (file.HasAlpha)
-      _Box(header, "cdef", [0, 4, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 2, 0, 2, 0, 0, 0, 3, 0, 3, 0, (byte)(file.IsPremultiplied ? _ChannelPremultiplied : _ChannelOpacity), 0, 0]);
-    if (file.Exif is { } exif)
-      _Box(header, "exif", exif);
-    _Box(stream, "jp2h", header.ToArray());
-    if (file.Xmp is { } xmp)
-      _Box(stream, "uuid", [.. _XmpUuid, .. xmp]);
-    foreach (var (type, data) in file.OtherBoxes ?? [])
-      _Box(stream, type, data);
-    _Box(stream, "jp2c", codestream);
-    return stream.ToArray();
-  }
-
-  private static void _Box(Stream stream, string type, ReadOnlySpan<byte> body) {
-    Span<byte> header = stackalloc byte[8];
-    BinaryPrimitives.WriteUInt32BigEndian(header, checked((uint)(body.Length + 8)));
-    Encoding.Latin1.GetBytes(type, header[4..]);
-    stream.Write(header);
-    stream.Write(body);
-  }
-
-  /// <summary>The H.273 code points of a picture's colour description, 2 where it says nothing.</summary>
-  private static (int Primaries, int Transfer, int Matrix, bool FullRange) _CodePoints(JpegXsFile file) {
-    var info = file.ColorInfo ?? new RawImageColorInfo();
-    var primaries = info.Primaries switch {
-      RawColorPrimaries.Bt709 => 1,
-      RawColorPrimaries.Bt470M => 4,
-      RawColorPrimaries.Bt470Bg => 5,
-      RawColorPrimaries.Smpte170M => 6,
-      RawColorPrimaries.Smpte240M => 7,
-      RawColorPrimaries.Film => 8,
-      RawColorPrimaries.Bt2020 => 9,
-      RawColorPrimaries.DciP3 => 11,
-      RawColorPrimaries.DisplayP3 => 12,
-      _ => 2,
-    };
-    var transfer = info.Transfer switch {
-      RawTransferCharacteristic.Bt709 => 1,
-      RawTransferCharacteristic.Gamma22 => 4,
-      RawTransferCharacteristic.Gamma28 => 5,
-      RawTransferCharacteristic.Smpte240M => 7,
-      RawTransferCharacteristic.Linear => 8,
-      RawTransferCharacteristic.Log100 => 9,
-      RawTransferCharacteristic.Log316 => 10,
-      RawTransferCharacteristic.Iec61966_2_4 => 11,
-      RawTransferCharacteristic.Bt1361 => 12,
-      RawTransferCharacteristic.Srgb => 13,
-      RawTransferCharacteristic.Smpte2084 => 16,
-      RawTransferCharacteristic.Smpte428 => 17,
-      RawTransferCharacteristic.HybridLogGamma => 18,
-      _ => 2,
-    };
-    var matrix = file.ColorModel != JpegXsColorModel.YCbCr ? 0 : info.Matrix switch {
-      RawMatrixCoefficients.Fcc => 4,
-      RawMatrixCoefficients.Bt601 => 6,
-      RawMatrixCoefficients.Smpte240M => 7,
-      RawMatrixCoefficients.YCgCo => 8,
-      RawMatrixCoefficients.Bt2020NonConstantLuminance => 9,
-      RawMatrixCoefficients.Bt2020ConstantLuminance => 10,
-      _ => 1,
-    };
-    return (primaries, transfer, matrix, info.Range != RawColorRange.Limited);
-  }
 }

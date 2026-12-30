@@ -28,18 +28,6 @@ internal static class JpegXsScaling {
     return result;
   }
 
-  /// <summary>The forward way of the linear curve, the only one the writer uses.</summary>
-  public static int[] ToCoefficients(ushort[] samples, int depth, int waveletBits) {
-    var result = new int[samples.Length];
-    var shift = waveletBits - depth;
-    var middle = 1 << (waveletBits - 1);
-    _Chunks(samples.Length, (start, end) => {
-      for (var i = start; i < end; ++i)
-        result[i] = (samples[i] << shift) - middle;
-    });
-    return result;
-  }
-
   private static void _Chunks(int length, Action<int, int> action)
     => Parallel.For(0, (length + _Chunk - 1) / _Chunk, i => action(i * _Chunk, Math.Min(length, (i + 1) * _Chunk)));
 

@@ -11,8 +11,6 @@ internal sealed record JpegXsHeader {
   internal const ushort Soc = 0xFF10, Eoc = 0xFF11, Pih = 0xFF12, Cdt = 0xFF13, Wgt = 0xFF14, Com = 0xFF15, Nlt = 0xFF16,
     Cwd = 0xFF17, Cts = 0xFF18, Crg = 0xFF19, Slh = 0xFF20, Sli = 0xFF21, Cap = 0xFF50;
 
-  private const int _CapStarTetrix = 0x4000, _CapVerticalSubsampling = 0x0800, _CapLossless = 0x0200, _CapRawPerPacket = 0x0080;
-
   /// <summary>The capability bit of temporal prediction, which refers to the previous picture.</summary>
   private const int _CapFrameBuffer = 0x0040;
 
@@ -183,81 +181,6 @@ internal sealed record JpegXsHeader {
       TetrixReach = reach, TetrixExponent1 = exponent1, TetrixExponent2 = exponent2, Registration = registration,
       Comments = comments, SlicesAt = at,
     };
-  }
-
-  /// <summary>The markers up to the first slice header.</summary>
-  /// <param name="codestreamLength">The length to state for the whole codestream.</param>
-  public byte[] ToBytes(uint codestreamLength) {
-    using var stream = new MemoryStream();
-    void Word(int value) {
-      stream.WriteByte((byte)(value >> 8));
-      stream.WriteByte((byte)value);
-    }
-
-    void Segment(ushort marker, ReadOnlySpan<byte> body) {
-      Word(marker);
-      Word(body.Length + 2);
-      stream.Write(body);
-    }
-
-    var capabilities = 0;
-    if (this.ColorTransform == JpegXsColorTransform.StarTetrix)
-      capabilities |= _CapStarTetrix;
-    foreach (var component in this.Components)
-      if (component.SubsamplingY > 1)
-        capabilities |= _CapVerticalSubsampling;
-    if (this.FractionBits == 0)
-      capabilities |= _CapLossless;
-    if (this.RawPerPacket)
-      capabilities |= _CapRawPerPacket;
-
-    Word(Soc);
-    Segment(Cap, capabilities switch {
-      0 => [],
-      _ when (capabilities & 0xFF) == 0 => [(byte)(capabilities >> 8)],
-      _ => [(byte)(capabilities >> 8), (byte)capabilities],
-    });
-
-    var picture = new byte[_PihLength - 2];
-    BinaryPrimitives.WriteUInt32BigEndian(picture, codestreamLength);
-    BinaryPrimitives.WriteUInt16BigEndian(picture.AsSpan(4), (ushort)this.Profile);
-    BinaryPrimitives.WriteUInt16BigEndian(picture.AsSpan(6), (ushort)this.Level);
-    BinaryPrimitives.WriteUInt16BigEndian(picture.AsSpan(8), (ushort)this.Width);
-    BinaryPrimitives.WriteUInt16BigEndian(picture.AsSpan(10), (ushort)this.Height);
-    BinaryPrimitives.WriteUInt16BigEndian(picture.AsSpan(12), (ushort)this.PrecinctWidthUnits);
-    BinaryPrimitives.WriteUInt16BigEndian(picture.AsSpan(14), (ushort)this.SliceRows);
-    picture[16] = (byte)this.Components.Length;
-    picture[17] = 4;
-    picture[18] = 8;
-    picture[19] = (byte)this.WaveletBits;
-    picture[20] = (byte)(this.FractionBits << 4 | this.RawCountBits);
-    picture[21] = (byte)this.ColorTransform;
-    picture[22] = (byte)(this.LevelsX << 4 | this.LevelsY);
-    picture[23] = (byte)((this.LongHeaders ? 0x80 : 0) | (this.RawPerPacket ? 0x40 : 0) | (this.UniformQuantizer ? 0x10 : 0)
-      | (this.SeparateSigns ? 4 : 0) | (this.RunsAreZero ? 1 : 0));
-    Segment(Pih, picture);
-
-    var table = new byte[2 * this.Components.Length];
-    for (var i = 0; i < this.Components.Length; ++i) {
-      var component = this.Components[i];
-      table[2 * i] = (byte)component.BitDepth;
-      table[2 * i + 1] = (byte)(component.SubsamplingX << 4 | component.SubsamplingY);
-    }
-
-    Segment(Cdt, table);
-    Segment(Wgt, this.Weights);
-    if (this.ColorTransform == JpegXsColorTransform.StarTetrix)
-      Segment(Cts, [(byte)this.TetrixReach, (byte)(this.TetrixExponent1 << 4 | this.TetrixExponent2)]);
-    if (this.Registration is { } registration) {
-      var positions = new byte[2 * registration.Length];
-      for (var i = 0; i < registration.Length; ++i)
-        BinaryPrimitives.WriteUInt16BigEndian(positions.AsSpan(2 * i), registration[i]);
-      Segment(Crg, positions);
-    }
-
-    foreach (var (kind, data) in this.Comments)
-      Segment(Com, [(byte)(kind >> 8), (byte)kind, .. data]);
-    return stream.ToArray();
   }
 
   private static JpegXsHeader _Picture(ReadOnlySpan<byte> body) {

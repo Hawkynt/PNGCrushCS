@@ -1,4 +1,4 @@
-The JPEG XS reader and writer convert parts of SVT-JPEG-XS (https://github.com/OpenVisualCloud/SVT-JPEG-XS), commit
+The JPEG XS reader converts parts of SVT-JPEG-XS (https://github.com/OpenVisualCloud/SVT-JPEG-XS), commit
 0ac6742972e095c71a27a3ba382ab86f10e0c00a:
 
   Source/Lib/Decoder/Codec/Packing.c        the packets: run flags, bit-plane counts and their prediction, coefficients, signs
@@ -7,8 +7,6 @@ The JPEG XS reader and writer convert parts of SVT-JPEG-XS (https://github.com/O
   Source/Lib/Decoder/Codec/Mct.c            the reversible transform and Star-Tetrix
   Source/Lib/Decoder/Codec/NltDec.c         the linear, quadratic and extended output curves
   Source/Lib/Decoder/Codec/ParseHeader.c    the marker segments
-  Source/Lib/Encoder/Codec/Quant.c          the uniform quantiser
-  Source/Lib/Encoder/Codec/WeightTable.c    the weight tables (copied verbatim)
 
 SVT-JPEG-XS is licensed under the BSD-2-Clause-Patent licence:
 

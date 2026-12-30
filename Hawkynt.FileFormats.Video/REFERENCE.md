@@ -9890,8 +9890,6 @@ A tool from outside this repository used as an independent conformance oracle.
 | `MrTrix` | `86` | MRtrix3, normally exercised through `mrconvert`. |
 | `LibCups` | `87` | libcups, the library of CUPS, through its raster functions. |
 | `LifFile` | `88` | liffile, the Python library for the image files of Leica's microscopes. |
-| `JpegXsReference` | `89` | The JPEG XS reference software of ISO/IEC 21122-5. |
-| `SvtJpegXs` | `90` | SVT-JPEG-XS, Intel's encoder and decoder. |
 
 #### `ConformanceOracles`
 
