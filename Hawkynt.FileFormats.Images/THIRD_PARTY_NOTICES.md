@@ -239,6 +239,10 @@ Source: https://github.com/LJMUAstroecology/flirpy
 
 `Formats/Stos` is converted from Deark 1.7.3 (commit `316a2c5`, MIT, Copyright (C) 2016-2026 Jason Summers): the STOS memory bank module `modules/mbk.c` and the three-stream picture bank unpacker `fmtutil_decompress_stos_pictbank` of `src/fmtutil-rle.c`. The licence text is in `Formats/Stos/THIRD-PARTY-NOTICE.Stos.txt`.
 
+## OpenDocument and StarOffice drawings (LibreOffice)
+
+`Formats/OpenDocumentDrawing` converts custom shapes, gradients, hatches, picture tiles, arrowheads, dashes, dimension lines and the laying out of text from LibreOffice (commit `1302b679`, `svx`, `drawinglayer`, `basegfx` and `xmloff`, Mozilla Public License 2.0). Which file went where and the licence text are in `Formats/OpenDocumentDrawing/THIRD-PARTY-NOTICE.LibreOffice.txt`.
+
 ## Windows enhanced metafiles (LibreOffice, Wine)
 
 `Formats/Emf` converts what the EMF and EMF+ records mean from LibreOffice (commit `1302b679`, `emfio/source/reader` and `drawinglayer/source/tools/emfp*`, Mozilla Public License 2.0), and the widening of lines, the hatch patterns and the gradient ramps from the GDI+ of Wine 11.0 (`dlls/gdiplus`, LGPL-2.1-or-later). Which file went where, the copyright notices and the licence text are in `Formats/Emf/THIRD-PARTY-NOTICE.LibreOffice.txt` and `Formats/Emf/THIRD-PARTY-NOTICE.Wine.txt`.

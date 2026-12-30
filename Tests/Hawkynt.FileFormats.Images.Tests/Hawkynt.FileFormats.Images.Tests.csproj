@@ -131,6 +131,14 @@
     </None>
   </ItemGroup>
 
+  <!-- Drawings from LibreOffice's tests and from a generator, with what LibreOffice makes of them. -->
+  <ItemGroup>
+    <None Include="Formats\OpenDocumentDrawing\Fixtures\*.*" Exclude="Formats\OpenDocumentDrawing\Fixtures\*.py">
+      <Link>OpenDocumentDrawingFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- Metafiles from LibreOffice's tests and from a generator, with what LibreOffice and Wine draw from them. -->
   <ItemGroup>
     <None Include="Formats\Emf\Fixtures\*.*" Exclude="Formats\Emf\Fixtures\*.py">

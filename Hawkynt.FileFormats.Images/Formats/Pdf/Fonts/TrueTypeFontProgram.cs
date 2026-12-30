@@ -30,6 +30,8 @@ internal sealed class TrueTypeFontProgram : IPdfFontProgram {
   private readonly Dictionary<int, SfntCmap?> _parsedCmaps = [];
   private readonly Dictionary<string, int> _gidByName = new(StringComparer.Ordinal);
   private readonly GlyphOutline?[] _outlines;
+  private readonly (int Offset, int Length) _kern;
+  private Dictionary<(int Left, int Right), short>? _kerning;
 
   private TrueTypeFontProgram(byte[] data, Dictionary<string, (int Offset, int Length)> tables) {
     this._data = data;
@@ -67,6 +69,8 @@ internal sealed class TrueTypeFontProgram : IPdfFontProgram {
 
     if (tables.TryGetValue("post", out var post))
       this._ReadPostNames(post);
+
+    this._kern = tables.GetValueOrDefault("kern");
   }
 
   /// <inheritdoc/>
@@ -133,6 +137,36 @@ internal sealed class TrueTypeFontProgram : IPdfFontProgram {
     // hmtx may list fewer advances than glyphs; the last one then applies to the rest.
     var advance = glyphId < this._advances.Length ? this._advances[glyphId] : this._advances[^1];
     return advance * this._scale;
+  }
+
+  /// <summary>How much farther apart than their advances say two glyphs stand; mostly negative.</summary>
+  public double Kerning(int left, int right)
+    => (this._kerning ??= _ReadKerning(this._data, this._kern)).TryGetValue((left, right), out var distance) ? distance * this._scale : 0;
+
+  /// <summary>Reads the pairs of the horizontal format 0 subtables of <c>kern</c>.</summary>
+  private static Dictionary<(int, int), short> _ReadKerning(byte[] data, (int Offset, int Length) table) {
+    var pairs = new Dictionary<(int, int), short>();
+    var end = Math.Min((long)table.Offset + table.Length, data.Length);
+    if (table.Length < 4 || _U16(data, table.Offset) != 0)
+      return pairs;
+
+    var at = (long)table.Offset + 4;
+    for (var left = _U16(data, table.Offset + 2); left > 0 && at + 14 <= end; --left) {
+      var (length, coverage, count) = (_U16(data, (int)at + 2), _U16(data, (int)at + 4), _U16(data, (int)at + 6));
+
+      // Bit 0 says horizontal, bits 1 and 2 minimum values and those across the line, the high byte the format.
+      if ((coverage & 0xFF07) == 1)
+        for (var i = 0; i < count && at + 14 + i * 6L + 6 <= end; ++i) {
+          var pair = (int)(at + 14 + i * 6L);
+          pairs[(_U16(data, pair), _U16(data, pair + 2))] = (short)_U16(data, pair + 4);
+        }
+
+      if (length < 14)
+        break;
+      at += length;
+    }
+
+    return pairs;
   }
 
   /// <inheritdoc/>

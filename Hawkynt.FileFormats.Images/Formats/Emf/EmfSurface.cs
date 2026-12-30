@@ -42,14 +42,14 @@ internal sealed class EmfSurface(int width, int height, Rgba32 background, EmfSu
   /// <summary>Counts one more record.</summary>
   public void CountRecord() {
     if (++this._used.Records > _MaximumRecords)
-      throw new InvalidDataException($"The metafile plays more than {_MaximumRecords} records.");
+      throw new InvalidDataException($"The drawing has more than {_MaximumRecords} records.");
   }
 
   /// <summary>Counts work in pixels looked at.</summary>
   public void CountWork(long pixels) {
     this._used.Work += pixels;
     if (this._used.Work > _MaximumWork)
-      throw new InvalidDataException("The metafile takes more drawing than any picture needs.");
+      throw new InvalidDataException("The drawing takes more work than any picture needs.");
   }
 
   public void Fill(VectorPath path, FillRule rule, VectorPaint paint, VectorMask? clip) {

@@ -89,6 +89,13 @@ internal sealed class EmfFace(TrueTypeFontProgram program, TrueTypeFontProgram s
     return _Known(font.AdvanceWidth(glyph));
   }
 
+  /// <summary>How much farther apart than their widths say two characters stand.</summary>
+  public double Kerning(int left, int right) {
+    var (font, first) = this._Find(left);
+    var (other, second) = this._Find(right);
+    return ReferenceEquals(font, other) ? font.Kerning(first, second) : 0;
+  }
+
   /// <summary>Adds a character's shape, with the origin on the baseline and y pointing down.</summary>
   public void Draw(EmfPath target, int code, Matrix2D place) {
     var (font, glyph) = this._Find(code);
