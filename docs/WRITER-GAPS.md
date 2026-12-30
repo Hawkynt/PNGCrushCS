@@ -92,7 +92,7 @@ which export revision the authoring application actually emits.
 | `JanomeJpx` | Thread indices, record offsets, thumbnail/metadata records and color-change moves. |
 | `Ksm` | Header/bounds, Pfaff needle and movement records including stop and trim cases. |
 | `MitsubishiMit` | Quantization at 0.2 mm, interleaved command bits, color-change sequences and termination. |
-| `Ofm` | Document/object model, machine stitch layer, coordinates, thread catalogs and metadata. Obtain native OFM save fixtures. |
+| `Ofm` | [Compound, OFM8 and OFM9 authoring](../Hawkynt.FileFormats.Images/Formats/Ofm/SPEC.md) covers preview and project-title rewrites, hybrid offset updates, expanded stitch records and thread metadata. Native shell checks cover OFM8 and the compound BMP. Full editor, machine and newer object schema verification remains open. |
 | `PfaffMax` | Header/geometry, fixed-width coordinate records and stitch-command metadata. |
 | `Phb` | Brother PHB wrapper revision, embedded PEC offsets, thread and preview fields. |
 | `Phc` | Brother PHC wrapper revision, embedded PEC placement, thread and preview fields. |
