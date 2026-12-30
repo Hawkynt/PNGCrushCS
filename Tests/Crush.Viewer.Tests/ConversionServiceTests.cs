@@ -1081,6 +1081,40 @@ public sealed class ConversionServiceTests {
     }
   }
 
+  [TestCase(ImageFormat.Sai)]
+  [TestCase(ImageFormat.Sai2)]
+  public void ConvertBatch_SaiDocumentsToAndFromPngAndJpeg(ImageFormat kind) {
+    using var scratch = new ScratchFolder("batch-" + kind);
+    var entry = FormatRegistry.GetEntry(kind)!;
+    Assert.That(FormatRegistry.SupportedWriteFormats, Does.Contain(entry));
+
+    // Given a picture that is clear in places.
+    var pixels = new byte[90 * 70 * 4];
+    for (var i = 0; i < pixels.Length; i += 4)
+      if (i / 4 % 90 > 20)
+        (pixels[i], pixels[i + 1], pixels[i + 2], pixels[i + 3]) = ((byte)(i / 4 % 90), (byte)(i / 360), 200, (byte)(i / 4 % 90 > 50 ? 255 : 90));
+    var source = new FileInfo(Path.Combine(scratch.Sub("source").FullName, "picture.png"));
+    source.Directory!.Create();
+    File.WriteAllBytes(source.FullName, FileFormat.Png.PngWriter.ToBytes(FileFormat.Png.PngFile.FromRawImage(new FileFormat.Core.RawImage { Width = 90, Height = 70, Format = FileFormat.Core.PixelFormat.Rgba32, PixelData = pixels })));
+
+    // When it is converted to a document, then that is known by its content and shows the same.
+    var documents = scratch.Sub("documents");
+    var results = ConversionService.ConvertBatch([source], entry, documents, overwrite: true);
+    Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
+    var document = documents.GetFiles("*" + entry.PrimaryExtension).Single();
+    Assert.That(FormatRegistry.DetectFromFile(document), Is.EqualTo(kind));
+    Assert.That(FormatRegistry.Read(document)!.ToRgba32(), Is.EqualTo(pixels));
+
+    foreach (var format in new[] { ImageFormat.Png, ImageFormat.Jpeg }) {
+      // And when the document is converted to a picture, then that shows it too.
+      var target = scratch.Sub("to-" + format);
+      var back = ConversionService.ConvertBatch([document], FormatRegistry.GetEntry(format)!, target, overwrite: true);
+      Assert.That(back.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      if (format == ImageFormat.Png)
+        Assert.That(FormatRegistry.Read(target.GetFiles().Single())!.ToRgba32(), Is.EqualTo(pixels));
+    }
+  }
+
   [TestCase("TwoPages.odg", 2)]
   [TestCase("StarOffice.sxd", 1)]
   public void ConvertBatch_DrawingsToAndFromPngTiffAndJpeg(string name, int pages) {

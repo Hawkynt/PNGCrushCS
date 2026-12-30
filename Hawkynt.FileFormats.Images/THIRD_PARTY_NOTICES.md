@@ -262,3 +262,7 @@ Source: https://github.com/LJMUAstroecology/flirpy
 ## Microsoft Visio drawings (libvisio)
 
 `Formats/Visio` converts the layout of the binary files, the fields in texts and what the cells of a drawing mean from libvisio (Mozilla Public License 2.0, commit `ddd66129`). Which file went where and the licence text are in `Formats/Visio/THIRD-PARTY-NOTICE.Libvisio.txt`.
+
+## PaintTool SAI documents (libsai, libsai, sai2-parser)
+
+`Formats/Sai` converts the file system, the layers and the packing of the tiles from lemonator32/libsai (MIT, Copyright (c) 2026 Lemonator, commit `7880cc88`), and the key of the cipher and the names of the fields from Wunkolo/libsai (MIT, Copyright (c) 2017-2023 Wunkolo, commit `f07ee887`). `Formats/Sai2` converts the chunks, the packed pixels and the layers from mishiki/sai2-parser (MIT, Copyright (c) 2026 mishiki, commit `6671463e`), and the small picture from Wunkolo/libsai. The licence texts are in `Formats/Sai/THIRD-PARTY-NOTICE.LibsaiLemonator.txt`, `Formats/Sai/THIRD-PARTY-NOTICE.LibsaiWunkolo.txt` and `Formats/Sai2/THIRD-PARTY-NOTICE.Sai2Parser.txt`.

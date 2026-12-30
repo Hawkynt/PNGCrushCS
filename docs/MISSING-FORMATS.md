@@ -464,7 +464,6 @@ Paint/photo editor project files, brushes, albums, thumbnails, OS/UI resources. 
 | Format | Kind | Extensions / ids | Needs | Status | Priority | Issue |
 | --- | --- | --- | --- | --- | --- | --- |
 | CLIP STUDIO PAINT document (CLIP) / Manga Studio | Image | `.clip`, `.lip`, `.cmc` | read + write | missing | medium | [#1041](https://github.com/Hawkynt/PNGCrushCS/issues/1041) |
-| PaintTool SAI document (SAI, SAI2) | Image | `.sai`, `.sai2` | read + write | missing | medium | [#1043](https://github.com/Hawkynt/PNGCrushCS/issues/1043) |
 | Adobe Fireworks PNG (editable layers) | Image | `.png`, `.fw.png` | read + write | missing | low | [#1045](https://github.com/Hawkynt/PNGCrushCS/issues/1045) |
 | Adobe Photoshop pattern (PAT, 8BPT) | Image | `.pat` | read + write | missing | low | [#1046](https://github.com/Hawkynt/PNGCrushCS/issues/1046) |
 | Amiga GlowIcons / OS3.5 ColorIcons and OS4 PNG icons | Image | `.info` | read + write | missing | low | [#1047](https://github.com/Hawkynt/PNGCrushCS/issues/1047) |
