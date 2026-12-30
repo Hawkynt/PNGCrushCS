@@ -10,14 +10,25 @@ Display width and height are unsigned bytes at offsets 20 and 21; byte 22 is
 reserved. Byte 23 points at a byte specifying how many audio
 blocks separate pictures; only intervals 1, 2 and 4 are documented.
 
+### Original converter header dialect
+
 NxvConverter 4.10 and 4.20 write the same 512-byte header, for the versions
-`1.0.0`, `3.0.1`, `3.0.2`, and `4.0.0`. Two one-byte values stand at offsets
-given by header bytes 23 and 24, within a region of filler.
-In Bear.nxv the first pointer is `0xaf`, and its target holds 2.
-Offset 491 is always `0x10`, also in Bear.nxv.
-The second value and the semantics of the remaining header fields
-are unresolved. The header alone does not establish version 4.0.0 frame
-boundaries or picture encoding.
+`1.0.0`, `3.0.1`, `3.0.2` and `4.0.0`. The width and height bytes can be
+swapped, so the two stored bytes specify the display orientation.
+
+Bytes 33 through 511 are variable filler. Bytes 23 through 32 hold ten
+distinct offsets in the inclusive range 33 through 255. The first two targets
+hold one separate value each, targets three through ten hold eight bytes of
+converter settings in that order. Offset 491
+holds the constant `0x10`. The first target carries the interleave
+interval. The purpose of targets two through ten is unverified.
+Preserve the complete header when remuxing an original recording.
+NXVBuilder uses a different, minimal header described below.
+
+In the original Bear.nxv, bytes 23–32 contain
+`af 4e 63 aa 2f 5c f1 49 7e e4`. The bytes at the ten corresponding
+offsets are `02 40 44 df 4b c7 5f 4c 00 04`. Byte 491 is `0x10`.
+This is a test vector for resolving the pointers in order.
 
 Each subsequent audio block is 512 bytes: 500 audio bytes, four unknown bytes,
 a big-endian unsigned 32-bit picture sequence, a little-endian unsigned 16-bit
@@ -123,6 +134,16 @@ natural colour by visual inspection, and its 402 audio blocks concatenate to an
 MP3 stream FFmpeg reads as 16 kHz stereo; the opt-in `NXV_SAMPLES` test pins
 this. Its first audio block has no RIFF/WAVE header, so its timing stays unknown.
 The original sample serves as a byte-exact remux and RGB565 packing vector.
+It is 6,792,704 bytes with SHA-256
+`49216cefa702d202ad3d47378e64668d4075e00f6bab00c890f6a99cc23bdc13`.
+All 201 marked audio trailers contain picture size 32,768 and final word
+16,384. Unmarked originals may contain arbitrary nonzero bytes in the last
+eight positions. For example, the first two trailers are
+`4e 40 04 50 03 27 09 03 89 22 c0 62` and
+`45 90 3e 96 00 00 00 00 00 80 00 40`. Only the second is followed by a
+picture. The first picture starts at offset 1536. The third audio block
+starts at offset 34,304. This vector distinguishes original filler from
+NXVBuilder's all-zero unmarked trailers.
 Synthetic vectors cover the documented 3.0.1 raster and 3.0.2 packet preservation.
 Exact timing, independent device playback and authoring new 3.0.x and 4.0.0
 recordings remain open.
@@ -134,4 +155,23 @@ an intermediate containing 31 records. Each record was a little-endian
 32-bit length followed by a 947-byte JFIF picture. DirectShow returned
 `0x80004002` when stopping the graph, so no complete recording was
 produced. The intermediate establishes an internal JPEG path in this build.
-The relationship of that path to the four NXV versions remains unverified.
+
+### Converter output and version boundaries
+
+Converters 4.10 and 4.20 both take the length-prefixed
+JPEG intermediate, write `00dc` picture chunks and `01wb` audio chunks,
+and finalize a RIFF AVI header and `idx1` index. Pictures start with an
+eight-byte AVI chunk header and the complete chunk occupies
+`roundUp(8 + jpeg_length, 512)` bytes. The audio chunks have a
+384-byte payload in 4.10 and a 500-byte payload in 4.20, occupying one
+512-byte sector in both. Each sector ends in a big-endian audio sequence
+starting at one. AVI index entries use the unpadded payload sizes. The AVI output has not been observed in
+a run. The Wine run reached the JPEG intermediate described above.
+
+The 4.10 installer release notes record JPEG support in converter 4.0
+and AVI output by converter 4.7. The version strings are known from the converters, which does not establish that a release of the application emitted each named dialect.
+An original file starting with `NXV File` and version `3.0.2` or
+`4.0.0`, or a converter that writes that layout, is
+needed to define the corresponding picture coding. The published 4×
+linear scaling suggestion for 3.0.2 remains a hypothesis. Leave its
+payload opaque and keep 4.0.0 unsupported until there is such evidence.
