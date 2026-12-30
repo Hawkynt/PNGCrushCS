@@ -21,4 +21,31 @@ Given a valid capture, demux exposes exactly one video stream, tag ML20, dimensi
 
 Given junk or an invalid/incomplete header or out-of-bounds payload, scan forward byte by byte for the next complete plausible header; skip unrecoverable trailing bytes, but reject a capture without any complete packet. Payload corruption with an otherwise valid header is not detectable from this framing. Recovery is heuristic (no checksum), never allocates from a declared length and does not search inside valid payloads.
 
-Writing is explicitly out of scope (issue #1468 read-only, no reference muxer/recorder consumer). Pixel decoding is separate (issue #1460). No save-to-format or pixel playback claim is made. Real corpus comparisons can be run with ffprobe; constructed fixtures test framing independently of codec decoding.
+## Writing packet captures
+
+Use one complete coded payload per record and write its byte count in the
+24-byte header. No padding follows the payload. Store an explicit
+per-record geometry so a resize retains the geometry on both sides of
+the transition. Use the supported 160 × 120 or 320 × 240 pairs. Set bit
+zero of the flags for a key picture, leaving other bits zero for new
+records unless the caller supplies them. The word at offset 16 is zero
+in a fresh default header. Preserve that word, other flag bits, and a
+supplied opening preamble verbatim on packet-copy output. Write the
+unsigned millisecond timestamp stored in the recording. The format has
+no second timestamp or persisted index.
+
+An independently constructed 178-byte capture starts with the ASCII
+preamble `connected\r\n\r\n` and has three packet records.
+
+| Width × height | Flags | Word at offset 16 | Timestamp | Payload |
+| --- | ---: | ---: | ---: | --- |
+| 160 × 120 | `0001` | `00000000` | 170 | Byte sequence from 0 through 31 |
+| 320 × 240 | `0000` | `12345678` | 370 | Byte sequence from 45 through 98 |
+| 160 × 120 | `8001` | `00000005` | 470 | ASCII `payload` |
+
+The capture has SHA-256
+`3ea20307f90bb00630ee9b60683f4cebf6b6a3406e5782b5e7cc4f2191c0f559`.
+Given these records, FFmpeg 9.1 returns all three payload hashes and
+millisecond timestamps exactly. The payloads are framing fixtures.
+Mimic encoder compatibility and a native client replay require valid
+coded pictures and their own verification.

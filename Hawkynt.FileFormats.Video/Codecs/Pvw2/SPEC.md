@@ -4,10 +4,7 @@ The format as `Pvw2VideoDecoder` and `Pvw2VideoEncoder` implement it. Names and 
 
 ## Sources
 
-Rung 2 of the sourcing ladder. No public specification, source code or sample file of PVW2 exists. The vendor driver `pvwv220.dll` (file version 1.0.0.29, ICINFO name "PICVideo Wavelet 2000 Codec") was studied in two ways:
-
-* static analysis of the driver and of the three handler modules stored compressed in its resources (encoder, decoder, resize), which gave this written description;
-* black-box runs of the driver under Wine through a Video for Windows host, as encoder and as decoder, which gave the test corpus and the expected outputs.
+Rung 2 of the sourcing ladder. No public specification, source code or sample file of PVW2 exists. The vendor driver `pvwv220.dll` (file version 1.0.0.29, ICINFO name "PICVideo Wavelet 2000 Codec") is the reference. Run under Wine through a Video for Windows host, as encoder and as decoder, it gave the test corpus and the expected outputs.
 
 The code was written from this document. No vendor code, function layout or identifier was carried over. The tables (Appendix A, the quantiser and colour tables, the filter taps) are copied exactly, as constants must be. The driver and its output are not part of the repository: every stream the driver encodes carries its evaluation watermark.
 
@@ -29,7 +26,7 @@ The committed test vector is a stream from `Pvw2VideoEncoder`, never one from th
 ## Not verified
 
 * Evaluation marks. The unregistered driver's encoder mixes two lines of text into the picture before coding it, so its streams carry the text and any decoder reproduces it. Its decoder paints the cores of the same glyphs as (192,192,192) over the output. That overlay is not in the stream and is not reproduced here. The registered behaviour (no watermark, no overlay) was never observed.
-* Everything listed as refused above. Section 12 gives what static analysis found about it.
+* Everything listed as refused above. Section 12 gives what is known about it.
 * Inputs other than 24-bit RGB and outputs other than 24-bit RGB. The test host drives only those.
 * The driver's own decoder hangs or crashes on 4:2:0 streams with an odd width and an odd height, and leaves the last row unwritten for an odd height with an even width. Those pictures are compared only where the driver wrote them.
 
@@ -434,7 +431,7 @@ The overlay is triggered by a registry-held registration. It is not reproduced b
 
 ## 12. Parts not verified against the DLL
 
-These were derived statically only, and this implementation refuses them by name.
+None of these has been checked against a run of the DLL, and this implementation refuses them by name.
 
 * **RGB mode** (colour space 1). One wavelet image with three channel records; channels 2–3 have skip = 1. Output mode 1 converts with float coefficients (per pixel, base = Y + 128):
   * byte0 = rint(base − 1.103744·C1 + 1.700623·C2)

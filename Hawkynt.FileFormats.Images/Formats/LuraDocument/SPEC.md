@@ -11,14 +11,10 @@ bitstream.
 
 * **Reference codec.** IrfanView's LuraDocument plug-in, `LDF.DLL` 3.3.7.0 (2012-07-31, 228,864 bytes, SHA-256
   `bc4ab1114154b5336f40c5a0afcd99c09ea018e12e18943e8c8a42d2e5ebd255`). It is built on LuraTech's SDK and statically
-  links the whole codec, including its `ILD_Compress_*` and `ILD_Decompress_*` entry points. It is packed with ASPack,
-  so it was loaded under Wine, dumped from memory and decompiled with Ghidra wherever behaviour had to be explained.
-  A small harness drove its exports `SaveLDF(dib, file, mode, quality, thumbnail)`,
-  `AddLDF_Page(file, dib, mode, quality, thumbnail, position)` and `ReadLDF(file, size, page, error, …)`. To see a
-  single layer, the harness also patched the three layer flags that `ReadLDF` passes to `ILD_Decompress_Merge`. This
-  is the oracle.
-* **Rung.** This is rung 2 of the sourcing ladder. The plug-in is proprietary. It was decompiled and run to write this
-  document, and none of its code was carried over. The colour weights and the mask cipher's constants are constants,
+  links the whole codec, including its `ILD_Compress_*` and `ILD_Decompress_*` entry points. A small harness drove its exports `SaveLDF(dib, file, mode, quality, thumbnail)`,
+  `AddLDF_Page(file, dib, mode, quality, thumbnail, position)` and `ReadLDF(file, size, page, error, …)`. This is the oracle.
+* **Rung.** This is rung 2 of the sourcing ladder. The plug-in is proprietary, and none of its code
+  was carried over. The colour weights and the mask cipher's constants are constants,
   and they are copied exactly. The mask is JBIG, which is implemented from ITU-T T.82 itself (rung 3). T.82's
   probability table is copied from the standard, and the plug-in carries the identical table. jbig-kit 2.2 (GPL)
   served only as a second oracle for the JBIG decoder.

@@ -2,7 +2,7 @@
 
 ## Sources and license
 
-[MultimediaWiki](https://wiki.multimedia.cx/index.php/Highlander_FMV) and [reverse-engineering notes, 2022-10-15](https://codecs.multimedia.cx/2022/10/looking-at-yet-another-game-format/) identify the format and the original clips inside the PC prototype's `mov.dat`.
+[MultimediaWiki](https://wiki.multimedia.cx/index.php/Highlander_FMV) and [format notes, 2022-10-15](https://codecs.multimedia.cx/2022/10/looking-at-yet-another-game-format/) identify the format and the original clips inside the PC prototype's `mov.dat`.
 The historical NihAV revision [ff6a914f](https://github.com/Pheo/nihav/commit/ff6a914f5b07a9c62d7624fb6dd9f1fc093e82ca) retains its [demuxer](https://github.com/Pheo/nihav/blob/ff6a914f5b07a9c62d7624fb6dd9f1fc093e82ca/nihav-game/src/demuxers/hl_fmv.rs), [decoder](https://github.com/Pheo/nihav/blob/ff6a914f5b07a9c62d7624fb6dd9f1fc093e82ca/nihav-game/src/codecs/hl_fmv.rs) and [AGPL-3.0 license](https://github.com/Pheo/nihav/blob/ff6a914f5b07a9c62d7624fb6dd9f1fc093e82ca/COPYING).
 Rung 2 applies: use the wire behavior and format-defined numerical palette only, not the implementation. The later [NihAV game tool](https://nihav.org/game_tool.html) (GPL-3.0 per issue #1279, Highlander support introduced in 0.2.0) is the intended independent executable oracle; its archive could not be retrieved here.
 

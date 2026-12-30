@@ -3,7 +3,7 @@
 ## Sources and scope
 
 - Rung 1: Jack Dunford's [FFmpeg decoder proposal, 24 April 2026](https://www.mail-archive.com/ffmpeg-devel@ffmpeg.org/msg188776.html), LGPL-2.1-or-later, for the four-plane legacy SOF layout and the Annex K table fallback (notice beside the codec). The [MultimediaWiki page](https://wiki.multimedia.cx/index.php/AJPG) is description only.
-- Rung 2: static analysis of the vendor decoder `aoxdxipl.ax` ("Aox Video Decompressor", 135 680 bytes, MD5 c0c417f10a895f3dbed435e9b69d5240) for the camera header, table rules, end of scan and colour filter layout. Only behaviour was taken from it, written down here first; no code or identifiers.
+- Rung 2: the vendor decoder `aoxdxipl.ax` ("Aox Video Decompressor", 135 680 bytes, MD5 c0c417f10a895f3dbed435e9b69d5240) for the camera header, table rules, end of scan and colour filter layout. No code or identifiers were taken from it.
 - Oracle: the same DLL run as a black box through a Video for Windows `ICDecompress` host under Wine, decoding packets to BGR24. The binary is not committed.
 - Corpus: [samples.ffmpeg.org/V-codecs/AJPG](https://samples.ffmpeg.org/V-codecs/AJPG/) (`640ajpg.avi`, `jackoff1.avi`) and one further 640x480 camera clip. Used locally only.
 

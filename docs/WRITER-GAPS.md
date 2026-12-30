@@ -1,60 +1,212 @@
-# Writer gaps in the image and video registries
+# Writer coverage and specification handoff
 
-Compiled registry snapshot at `b2757a66` with Casio BAY encoding enabled.
-The probe counted 1016 image readers, 278 video decoder entries and 200
-container demuxers. Image and container comparisons use `SupportsWrite`
-and `WritableFormats`. The codec comparison also checks tags and mode
-constraints where decoder and encoder names differ.
+The compiled registries at commit `5b8e8751` expose 1,090 image entries, 200
+container demuxers, 278 video decoder entries and 248 encoder entries. This
+inventory follows the registered formats and the input profiles documented for
+those formats. It records gaps in authoring as well as missing writer entries.
 
-## Image readers without raster writers (15)
+## What an implementation handoff covers
 
-| Registry key | Input needed for equivalent writing |
+A complete profile specifies the following from the reference format and its
+available encoder, decoder or original corpus.
+
+| Area | Evidence needed |
 | --- | --- |
-| `EmbeddedDibPreview` | The enclosing document and its preview resource |
-| `Flir` | Radiometric samples with calibration and capture metadata |
-| `FlirFpf` | Radiometric samples and the camera response profile |
-| `FotomanPixtura` | Original Kodak RADC capture data and an equivalent RADC encoder |
-| `HasselbladFff` | Hasselblad sensor data and calibration |
-| `Ipg` | A collection of source tiles and their file types |
-| `Lytro` | Light-field planes and capture calibration |
-| `MinoltaRd175` | Original three-CCD sensor rows and interpolation metadata |
-| `MrSid` | The raster and the applicable MrSID generation |
-| `PhaseOne` | Sensor samples, calibration blocks and the IIQ or EIP container layout |
-| `QuickTake` | Apple QuickTake sensor data and model-specific coding |
-| `SinarSti` | Original CaptureShop exposures and per-shot data |
-| `SonyArq` | Four-component Sony pixel-shift samples and capture calibration |
-| `Source2Texture` | Source 2 texture resource and its mip levels |
-| `TitleMaker` | The title elements, text and associated image assets |
+| Identity | Signatures, versions, tag aliases, revision and device-specific dialects, and what selects each dialect |
+| Domain input | Pixel planes, sensor samples, stitches, structured document objects or coded packets, with all dependencies such as palettes and companion resources |
+| Parameters | Allowed values and valid combinations for bit depth, geometry, sample layout, compression, codec flags, color space and any authoring preferences |
+| Serialization | Byte order, units, field sizes, defaults, offsets, indexes, framing, padding, finalization and integrity fields where defined |
+| Metadata | Defined structured fields, units and encoding, per-frame and track scope, opaque records, absence versus zero, and rewrite or byte-preservation rules |
+| Verification | Reference source and revision, inputs covering parameter boundaries and mixed combinations, expected payload bytes or decoded values, and original-reader acceptance |
 
-## Video codecs with outstanding encoder gaps
+For a coded container, test muxing existing packets independently of encoding
+new frames. For physical captures, editable design files and compound documents,
+structured authoring uses the domain input and its metadata. A rendered preview
+can be a separate supported input profile. Preserve unparsed bytes if the format
+permits exact passthrough. A changed size or offset requires a defined rewrite
+rule. Unknown field meanings require evidence before an API exposes them as
+editable properties. Lossless preservation compares samples, timing and metadata
+as well as pixels. Equivalent lossy encoders may choose different coding decisions
+within the format's constraints.
 
-| Decoder | Decoder |
+A registry count checks available entry points. It gives no evidence about
+support for every version or metadata field. A format with an existing writer
+still needs profile coverage, including combinations across options and
+metadata variants.
+
+Of the 1,045 raster writers, 581 entries declare a `VerifiedBy` value.
+Two of these entries advertise typed write capabilities. Of 162 muxers and
+248 video encoders, 61 and 191 respectively declare a `VerifiedBy` value.
+These are registry declarations. They do not measure verified combinations
+or count typed writer APIs outside the registry.
+
+## Image entries without a raster writer (45)
+
+`FormatEntry.SupportsWrite` checks whether a raster adapter is registered.
+The rows below include structured writers reached through a different entry
+point. For the stitch formats, retain needle, thread, command and coordinate
+semantics independently of raster digitization.
+
+| Registry key | Starting evidence | Domain input and remaining authoring evidence |
+| --- | --- | --- |
+| `EmbeddedDibPreview` | [Reader](../Hawkynt.FileFormats.Images/Formats/EmbeddedDib/) | Compound document with its original preview resource. Identify each host's preview storage and update that host's resource directory or offsets. |
+| `Flir` | [FFF and radiometry](../Hawkynt.FileFormats.Images/Formats/Flir/SPEC.md) | Raw thermal plane, camera response, palette, environmental parameters and optional visible image. Cover FFF record order, JPEG APP segment splitting, per-device calibration and unknown record preservation. |
+| `FlirFpf` | [FPF layout](../Hawkynt.FileFormats.Images/Formats/Flir/SPEC.md) | Thermal sample representation and full capture header. Verify each sample datatype, original timestamp/calibration fields and header-size variants against FLIR software. |
+| `FotomanPixtura` | [Pixtura layout](../Hawkynt.FileFormats.Images/Formats/FotomanPixtura/SPEC.md) | Kodak RADC sensor samples and exposure fields. Verify original RADC quantization, predictors and block variants through an original producer. |
+| `HasselbladFff` | [FFF layout](../Hawkynt.FileFormats.Images/Formats/HasselbladFff/SPEC.md) | Sensor planes, calibration, compression and preview data. Cover camera-produced FFF/3FR packaging and Phocus export profile separately. |
+| `Ipg` | [IPK01 and IPK03 handoff](https://github.com/Hawkynt/PNGCrushCS/pull/1972) | Encoded atlas, mask, edge or preview payloads, size groups and tile settings. Both generations can start from the wire spec. Native editor saves for all IPK03 groups and rendering-setting authoring still need evidence. |
+| `Lytro` | [LFP layout](../Hawkynt.FileFormats.Images/Formats/Lytro/SPEC.md) | Light-field planes, JSON metadata and calibration dependencies. Verify picture order, all referencing rules and generation-specific block maps. |
+| `MinoltaRd175` | [MDC wire layout](../Hawkynt.FileFormats.Images/Formats/MinoltaRd175/SPEC.md) | Three original CCD sample streams, 513-byte header and trailing record bytes. The rendered mosaic cannot supply lossless source rows. LibRaw verifies the structured authoring profile. Camera-specific header/tail semantics remain open. |
+| `MrSid` | [SDK generations and metadata](https://www.extensis.com/support/developers), [reader](../Hawkynt.FileFormats.Images/Formats/MrSid/SPEC.md) | Raster or scene tiles, MG2/3/4, lossless/lossy settings, band types, CRS, nodata and composite metadata. Generate a licensed GeoExpress corpus for the three generations. |
+| `PhaseOne` | [IIQ/Phase One reader](../Hawkynt.FileFormats.Images/Formats/CameraRaw/PhaseOne/) | Sensor plane, calibration and IIQ/EIP frame layout. Resolve compression selector, bit depth, black levels, offset table, calibration dependencies and preview/profile embedding per camera. |
+| `QuickTake` | [QuickTake 100/150 and 200](../Hawkynt.FileFormats.Images/Formats/QuickTake/SPEC.md) | Sensor values, model, CFA, exposure and preview. Verify model-specific QTKN/QTK and JPEG coding with original captures and camera software. |
+| `SinarSti` | [CaptureShop exposure layout](../Hawkynt.FileFormats.Images/Formats/SinarSti/SPEC.md) | Each capture plane and exposure/calibration record. Verify single/multi-shot serialization, preview layout and private fields in CaptureShop. |
+| `SonyArq` | [Pixel-shift ARQ layout](../Hawkynt.FileFormats.Images/Formats/SonyArq/SPEC.md) | Four component planes, capture offsets, camera maker information and calibration. Verify alignment/order and compression variants from Imaging Edge output. |
+| `Source2Texture` | [Resource layout](../Hawkynt.FileFormats.Images/Formats/Source2Texture/SPEC.md), [Workshop authoring](https://www.source2.wiki/CommunityGuides/animatedTextures) | Texture resource, mip chain, faces or array slices, compression and color metadata. Compile Workshop vectors covering resource-block, format and flag combinations. |
+| `TiaSeries` | [SER layout](../Hawkynt.FileFormats.Images/Formats/TiaSeries/SPEC.md) | RosettaSciIO verifies both versions, both ranks, both tag kinds and all ten sample types. Two real series repack exactly with preserved sidecar metadata. Fresh EMI document authoring remains open. |
+| `TitleMaker` | [Structured title writer](../Hawkynt.FileFormats.Images/Formats/TitleMaker/SPEC.md) | Title elements, text, GIF streams and resources. Use the existing structured writer for domain inputs and specify any raster-to-title mapping separately. |
+
+### Stitch and embroidery entries
+
+Start with the individual reader and the [shared stitch specification](../Hawkynt.FileFormats.Images/Formats/Embroidery/SPEC.md).
+[Pyembroidery](https://github.com/EmbroidePy/pyembroidery) and
+[libembroidery](https://github.com/Embroidermodder/libembroidery) can supply
+behavioral evidence where they implement the exact dialect. A documented native
+export in [Wilcom's machine format list](https://docs.wilcom.com/embroiderystudio/27/en/OnlineHelp/Management/formats/formats-7.htm)
+provides a separate route to capture the stitch records and metadata. Confirm
+which export revision the authoring application actually emits.
+
+| Registry key | Fields and cases to settle for writing |
 | --- | --- |
-| Apple ProRes RAW | Intelligent Games MOV Video |
-| Ascon SKS | Interactive Pictures VID |
-| Blackmagic RAW codec | Iterated Systems ClearVideo |
-| Creative ZEN CMV stacked JPEG | JAM video |
-| CUP | Landru FILM (visual preview) |
-| CyberFlix DreamFactory STEP | Lord of the Rings AV video |
-| Dark Moon UM | Manic Karts AMF Video |
-| Data East Sega CD FMV | Microcosm CA2 (scalable RLE) |
-| Death Rally HAF | Mobiclip video |
-| DPEG | Infinity IMM4 |
-| Ecco LMS tiles | Star Control II 3DO TrueMotion |
-| EVA animation (T. Yamamoto) | Giga Link Video Codec (GLCC) |
-| Gates of Skeldal MGIF | GTE Vantage animation |
-| Highlander FMV Video | Infocom/Activision PMV |
-| Interspective animation | |
+| `AmecoNew` | Record count, signed-magnitude deltas, jumps, color changes and terminator convention. |
+| `BitsVoltsBro` | Native header name and dimensions, short steps and extended jump/needle controls. |
+| `BrotherPmv` | Brother sewing-pattern point spacing, bounds and control sections. Start with Pyembroidery's PMV writer. |
+| `Csd` | Distinct CSD header/record dialects, stitch encoding and color/needle tables. Use supported vendor import/export for any protected variant. |
+| `DataStitchStx` | STX1 header offsets and style fields around EXP commands, including trim and color transitions. |
+| `ElnaEmd` | JEMD0 header, forward-skip controls, trims, jumps and end records. |
+| `EltacExy` | EXY/E00–E02 header and Tajima-style commands, split jobs, coordinates and length limits. |
+| `EmbroideryDat` | Sunstar versus Barudan DAT identity and each variant's distinct command/header layout. |
+| `FortronFxy` | FXY/F00–F02 headers, DSZ-like control bytes and naming/split-job rules. |
+| `GunoldStc` | Design name field, relative steps, needle selection and file bounds. |
+| `InbroInb` | Design header and padded section, moves during color changes, command ordering and signed magnitudes. |
+| `JanomeJpx` | Thread indices, record offsets, thumbnail/metadata records and color-change moves. |
+| `Ksm` | Header/bounds, Pfaff needle and movement records including stop and trim cases. |
+| `MitsubishiMit` | Quantization at 0.2 mm, interleaved command bits, color-change sequences and termination. |
+| `Ofm` | Document/object model, machine stitch layer, coordinates, thread catalogs and metadata. Obtain native OFM save fixtures. |
+| `PfaffMax` | Header/geometry, fixed-width coordinate records and stitch-command metadata. |
+| `Phb` | Brother PHB wrapper revision, embedded PEC offsets, thread and preview fields. |
+| `Phc` | Brother PHC wrapper revision, embedded PEC placement, thread and preview fields. |
+| `Sew` | Janome palette and stitch limits, no-motion controls, header identity and terminators. Check current Pyembroidery and a native export. |
+| `Shv` | Husqvarna header presets, thread count/colors, coordinates and thumbnail data. Check current Pyembroidery and a native export. |
+| `SpxEmbroidery` | Nine-byte stitch layout plus opaque bytes and required header/control fields from an original writer. |
+| `Toyota100` | 100/101 sign coding, zero and limit displacements, stitch/color controls and unknown byte. |
+| `Toyota10o` | 10o command/control words and optional 00o design sidecar. Verify content retention independently. |
+| `Vp4` | Multi-design/blocks, thread and palette metadata, lengths, control records and graphics fields. |
+| `WilcomEmb` | Design document creation through a supported Wilcom exporter, OLE stream hierarchy, properties and preview payloads. Preserve opaque design streams on container-only repacks. |
+| `ZengHsingZhs` | HSING11 offsets, packed coordinates, checksum controls, and thread catalog/description fields. |
+| `ZskDsb` | Distinct DSB control-byte dialects and DST-style name/header fields. Verify explicit and implicit needle variants. |
+| `ZskDsz` | DST-style text fields, Z record controls, needle numbering and the compatible Gold Thread variant. |
+| `ZskZxy` | Leading design and thread blocks, RGB and needle IDs, and both single-block and multi-block layouts. |
 
 ## Demuxers without muxers (38)
 
-The compiled registry has 200 demuxers.
+The `Mux` field is absent for each entry below. Some packet-only formats can
+start with a verified remux contract once the writer has the original stream
+and packet metadata. A native render or full-object writer is a distinct profile.
 
-`AlienVirusAni`, `Avx`, `Braw`, `Cfast`, `Cfdf`, `Cfo`, `Clpi`, `CreativeCmv`,
-`Dhav`, `DkAnimation`, `Egg`, `Emblaze`, `Eva`, `Gng15`, `GngAni`, `Hvqm`,
-`Hxvs`, `Ifv`, `IkarionMvi`, `Imv`, `Ingenient`, `Iv8`, `Ksv`, `Kux`, `Lfd`,
-`Lmlm4`, `LuoDat`, `Lvf`, `MagicLanternDiff`, `MgsVp3`, `Mpls`, `MsnwcTcp`, `Mvr`, `Mxg`,
-`Rt4`, `Sma`, `Ty`, `Vid1`.
+| Registry key | Starting evidence | Authoring boundary and required checks |
+| --- | --- | --- |
+| `AlienVirusAni` | [FLI variant reader](../Hawkynt.FileFormats.Video/Formats/AlienVirusAni/) | Alternate FLI magic, packet flavors and original subchunk extent recovery. Obtain authored frames for each native dialect. |
+| `Avx` | [AVX](../Hawkynt.FileFormats.Video/Formats/Avx/AVX-SPEC.md) | NihAV verifies all three picture modes, both audio depths and multiple FLX blocks. Native timing, opaque words and original stride variants remain open. |
+| `Braw` | [BRAW container](../Hawkynt.FileFormats.Video/Formats/Braw/FORMAT.md) | BMFF tracks, sample tables, proprietary sensor packets, timecode, lens, camera and ancillary JSON. Obtain controlled camera output or an authorized native authoring reference. |
+| `Cfast` | [CFAST](../Hawkynt.FileFormats.Video/Formats/Cfast/FORMAT.md) | Disney Animation Studio packet variants, palette/timing, geometry and native chunk headers. |
+| `Cfdf` | [DreamFactory container](../Hawkynt.FileFormats.Video/cfdf-format.md) | Linear v4 and D5 bank resources, offsets, shared payloads, sound and object metadata. Validate asset structure and output as distinct profiles. |
+| `Cfo` | [CFO](../Hawkynt.FileFormats.Video/Formats/Cfo/SPEC.md) | NihAV verifies copy, word delta, byte run and palette replacement in fresh streams. Preserve command-slot ordering and verify active commands in the game engine. |
+| `Clpi` | [CLPI tables](../Hawkynt.FileFormats.Video/Formats/Mpls/SPEC.md) | Clip-program/PID data, sequence and entry-point indexes, time-to-source-packet map, extensions and corresponding M2TS. |
+| `CreativeCmv` | [Creative CMV](../Hawkynt.FileFormats.Video/Formats/CreativeCmv/SPEC.md) | Leading WAVE record, JPEG picture layouts, cadence and dimensions. Verify encoder and recorder/player pairing independently. |
+| `Dhav` | [DHAV](../Hawkynt.FileFormats.Video/Formats/Dhav/SPEC.md) | Channel, subnumber, clock and packed calendar, extensions, checksum, optional preamble and footer. FFmpeg verifies two extension profiles and a clock wrap. DVR acceptance and the checksum rule remain open. |
+| `DkAnimation` | [DK Animation](../Hawkynt.FileFormats.Video/Formats/DkAnimation/FORMAT.md) | External background/palette plus picture fragments and WAVE chunks. Preserve unknown controls and verify original scheduling. |
+| `Egg` | [EGG / YQS](../Hawkynt.FileFormats.Video/Formats/Egg/EGG-SPEC.md) | Saturn sector padding, opaque coded frames, sequence and timing. Verify each sector/flag variant and associated assets. |
+| `Emblaze` | [EV2](../Hawkynt.FileFormats.Video/Formats/Emblaze/FORMAT.md) | Stream descriptors and packet timing/size fields. Find original authoring evidence for flags and ancillary chunks. |
+| `Eva` | [EVA](../Hawkynt.FileFormats.Video/Formats/Eva/eva-format.md) | EVA3/4/5 header and timing differences, video packet codec and version-specific audio records. |
+| `Gng15` | [.15](../Hawkynt.FileFormats.Video/Formats/Gng15/FORMAT.md) | Sprite/image record geometry and packed offsets with companion palette or resources as specified. |
+| `GngAni` | [Guts'n'Garters ANI](../Hawkynt.FileFormats.Video/Formats/GngAni/FORMAT.md) | Nested set/frame offsets, palettes and sprite metadata. Preserve sparse frame ordering and relative references. |
+| `Hvqm` | [HVQM](../Hawkynt.FileFormats.Video/hvqm-container-spec.md) | HVQM2 and HVQM4 version-dependent headers, frame sizes/types, interleave and audio descriptors. Use separately identified video or synthetic frames. |
+| `Hxvs` | [HXVS/HXVT](../Hawkynt.FileFormats.Video/Formats/Hxvs/FORMAT.md) | AVC versus HEVC structure, optional A-law, record revision, clocks and channel flags. Verify native camera acceptance. |
+| `Ifv` | [IFV](../Hawkynt.FileFormats.Video/Formats/Ifv/SPEC.md) | DVR table and payload offsets, timing and keyframe flags. Rebuild index and test channel or configuration changes against the native reader. |
+| `IkarionMvi` | [MVI](../Hawkynt.FileFormats.Video/Formats/IkarionMvi/SPEC.md) | Record headers, palettes, sizes, picture order and associated sound semantics. Distinguish mux from playback rendering. |
+| `Imv` | [ICOM IMV](../Hawkynt.FileFormats.Video/Formats/Imv/IMV-SPEC.md) | NihAV verifies two linked sectors, both raw modes, masked deltas and 22,050 Hz PCM. Native global metadata and other recording variants remain open. |
+| `Ingenient` | [Ingenient](../Hawkynt.FileFormats.Video/Formats/Ingenient/SPEC.md) | Per-frame lengths and geometry, wall-clock text and uninterpreted header words. FFmpeg verifies fresh JPEG sequences with varying secondary lengths and date text. The vendor header semantics remain open. |
+| `Iv8` | [IV8](../Hawkynt.FileFormats.Video/Formats/Iv8/SPEC.md) | IndigoVision packet kinds, clocks, record header aliases and proprietary recorder metadata. |
+| `Ksv` | [KSV1](../Hawkynt.FileFormats.Video/Formats/Ksv/SPEC.md) | File/record fields, start codes and timing. Verify native indexes and profile flags. |
+| `Kux` | [KUX](../Hawkynt.FileFormats.Video/Formats/Kux/FORMAT.md) | Youku prefix and FLV data, metadata and changes in trailer/index behavior. Use public container framing and authorized samples. |
+| `Lfd` | [Landru resources](../Hawkynt.FileFormats.Video/Formats/Lfd/SPEC.md) | Named resource directory, animation/script object graph and external assets. Preserve opaque resources independently of FILM playback. |
+| `Lmlm4` | [LMLM4](../Hawkynt.FileFormats.Video/Formats/Lmlm4/SPEC.md) | 512-byte records, native type/channel and padding. FFmpeg verifies channel-zero I/P/B pictures and MP2 audio. Opaque audio types and multi-channel capture still need native evidence. |
+| `LuoDat` | [Luo DAT](../Hawkynt.FileFormats.Video/Formats/LuoDat/SPEC.md) | Secondary signature, DVR clocks, record offsets and audio/network metadata flags. |
+| `Lvf` | [LVFF](../Hawkynt.FileFormats.Video/Formats/Lvf/SPEC.md) | Recorder headers, coded stream map, packet records and indexes, with revision-specific metadata. |
+| `MagicLanternDiff` | [DIFF](../Hawkynt.FileFormats.Video/magic-lantern-diff-spec.md) | Chunk lengths, Amiga frame data, palettes and optional timing fields. Verify original playback and unknown chunk ordering. |
+| `MgsVp3` | [MGSTS](../Hawkynt.FileFormats.Video/Formats/MgsVp3/SPEC.md) | VP3 picture records, keyframe/repeat cases, chunk headers, timing and associated tracks. |
+| `Mpls` | [MPLS](../Hawkynt.FileFormats.Video/Formats/Mpls/SPEC.md) | Playitems, subpaths, multi-angle playlists, marks, per-stream attributes, extensions and CLPI dependencies. Test playback ordering and timestamps. |
+| `MsnwcTcp` | [MSN webcam](../Hawkynt.FileFormats.Video/Formats/MsnwcTcp/SPEC.md) | SwitchBoard preamble, two geometries, raw flags, per-packet timestamp and opaque word. FFmpeg verifies framing and timestamps. Native Mimic packet and session compatibility remain open. |
+| `Mvr` | [MVR](../Hawkynt.FileFormats.Video/Formats/Mvr/SPEC.md) | DVR payload types, clocks, stream changes and vendor recording metadata fields. |
+| `Mxg` | [MxPEG clip](../Hawkynt.FileFormats.Video/Formats/Mxg/SPEC.md) | JPEG app markers, camera timestamps and audio records, plus MxPEG codec metadata and reference tiles. |
+| `Rt4` | [RT4](../Hawkynt.FileFormats.Video/Formats/Rt4/SPEC.md) | Panasonic DVR revisions, clocks, channel and payload changes, index/termination rules. Retain recovery and canonical writing as separate paths. |
+| `Sma` | [SMA](../Hawkynt.FileFormats.Video/Formats/Sma/SPEC.md) | Version-1 record framing and timing, original sequence flags and ancillary data. |
+| `Ty` | [TiVo TY](../Hawkynt.FileFormats.Video/Formats/Ty/SPEC.md) | Segment/header choices, PES and timing, discontinuities, stream metadata and record alignment. Cover capture generation differences with authorized media. |
+| `Vid1` | [VID1](../Hawkynt.FileFormats.Video/vid1-container-spec.md) | Source packet framing and codec metadata by subtype. Check opaque header retention, stream layout and real-player behavior. |
+
+## Video decoder entries without a matching encoder (29)
+
+The compiled probe compares decoder and encoder names first, then passes each
+encoder's default tag to each decoder's acceptance predicate without a textual ID
+or codec-private data. The 29
+rows have neither match. A match only establishes routing. Aliases, textual IDs,
+geometry, and codec-private data can change the supported profile. In particular,
+check the factories of ARRIRAW, both Caimans dialects, Defcon 5, DNxUncompressed,
+Kalisto CRH and v210x where a shared name did not produce a default-tag match.
+Beam VB has a differently named matching VBV1 encoder. Apple ProRes RAW has a
+registered encoder and still requires per-profile coverage.
+
+| Decoder | Starting evidence | Remaining encoding and metadata work |
+| --- | --- | --- |
+| Ascon SKS | [SKS](../Hawkynt.FileFormats.Video/ascon-sks-format.md) | Palette, rectangle and frame-control combinations, including native delta commands. |
+| Blackmagic RAW codec | [BRAW](../Hawkynt.FileFormats.Video/Formats/Braw/FORMAT.md), [Blackmagic RAW SDK](https://www.blackmagicdesign.com/developer/product/camera) | Original sensor coding, compression profiles, sensor geometry and per-picture calibration. A clip muxer alone cannot produce coded sensor data. |
+| Creative ZEN CMV stacked JPEG | [CMV](../Hawkynt.FileFormats.Video/Formats/CreativeCmv/SPEC.md) | Stack geometry, chroma and JPEG header conventions per player, and fresh player-readable output. |
+| CUP | [CUP](../Hawkynt.FileFormats.Video/Formats/Cup/SPEC.md) | Palette and delta commands across packet modes and picture timings. |
+| CyberFlix DreamFactory STEP | [DreamFactory](../Hawkynt.FileFormats.Video/cfdf-format.md) | STEP command stream and versioned palette/predictor/geometry rules, separately from CFDF bank muxing. |
+| Dark Moon UM | [UM](../Hawkynt.FileFormats.Video/Formats/DarkMoonUm/SPEC.md) | Pixel opcode coverage and native frame boundaries with the existing packet writer. |
+| Data East Sega CD FMV | [Data East FMV](../Hawkynt.FileFormats.Video/data-east-sega-cd-spec.md) | Pixel/tile coding, palette and dialect selection across documented record families. |
+| Death Rally HAF | [HAF](../Hawkynt.FileFormats.Video/haf-format.md) | Frame-kind opcode inversion and palette/reference lifetime. |
+| DPEG | [DPEG](../Hawkynt.FileFormats.Video/Formats/Dpeg/SPEC.md) | NihAV verifies marker 0/7 tile opcodes, marker 3 square passes and mono ADPCM. Native indexes and stereo layout remain open. |
+| Ecco LMS tiles | [LMS](../Hawkynt.FileFormats.Video/Formats/Lms/SPEC.md) | Tile order, palette/bank selection, motion and supported tile operands. |
+| EVA animation (T. Yamamoto) | [EVA](../Hawkynt.FileFormats.Video/Formats/Eva/eva-format.md) | EVA3/4/5 picture syntax and native bit-depth, nibble and delta choices. |
+| Gates of Skeldal MGIF | [MGIF](../Hawkynt.FileFormats.Video/Formats/Mgif/SPEC.md) | The original engine verifies width 14. NihAV verifies the width-13 profile and a palette change applied to a partial picture. Original text and audio interleave remain open. |
+| Giga Link Video Codec (GLCC) | [GLCC reference spec](../Hawkynt.FileFormats.Video/Codecs/Glcc/SPEC.md) | The structured writer already emits video references. The vendor driver verifies Microsoft RLE inside those references. ACM verifies two PCM audio profiles. Complete AVI audio interleave and the DirectShow/DV path remain open. |
+| GTE Vantage animation | [Vantage](../Hawkynt.FileFormats.Video/Formats/Gav/SPEC.md) | Palette/indexed picture variants and original command selection. |
+| Highlander FMV Video | [Highlander](../Hawkynt.FileFormats.Video/Formats/HighlanderFmv/SPEC.md) | Picture bitstream and native frame parameters with the existing packet writer. |
+| Infinity IMM4 | [IMM4](../Hawkynt.FileFormats.Video/Codecs/Imm4/FORMAT.md), [archived decoder](https://samples.ffmpeg.org/drivers32/newcodecpack/) | Original encoder or recorder capture with representative block and field modes and codec-private data. |
+| Infocom/Activision PMV | [PMV](../Hawkynt.FileFormats.Video/Formats/Pmv/) | Palette changes, picture command modes and native timing metadata. |
+| Intelligent Games MOV Video | [AzMov](../Hawkynt.FileFormats.Video/Formats/AzMov/SPEC.md) | Locate the game-specific writer or capture per version. Verify palette and full versus dependent picture modes. |
+| Interactive Pictures VID | [Interactive Pictures VID](../Hawkynt.FileFormats.Video/Formats/InteractivePicturesVid/SPEC.md) | Picture commands, palette/delta rules and timing with the existing packet writer. |
+| Interspective animation | [Interspective](../Hawkynt.FileFormats.Video/Formats/Interspective/SPEC.md) | All bitmap modes and opcodes need authored pixel vectors. Preserve typed packet metadata through the existing writer. |
+| Iterated Systems ClearVideo | [Verified AVI and QuickTime profiles](https://github.com/Hawkynt/PNGCrushCS/pull/1972) | Version-5 DCT/quadtrees are specified. Older selectors, 64-pixel tiles, native rate control and original QuickTime acceptance still need evidence. |
+| JAM video | [JAM](../Hawkynt.FileFormats.Video/Formats/Jam/SPEC.md) | NihAV-verified raw, intra and previous-picture authoring recipes are ready. Verify native control and partial palette records separately. |
+| Landru FILM (visual preview) | [LFD](../Hawkynt.FileFormats.Video/Formats/Lfd/SPEC.md) | Full object/script authoring needs the film resources and command graph. Test preview rendering as its own signal. |
+| Lord of the Rings AV video | [LOTR AV](../Hawkynt.FileFormats.Video/Formats/LotrAv/FORMAT.md) | Palette, keyframes, motion/reference state and game-specific packet modes. |
+| Manic Karts AMF Video | [AMF](../Hawkynt.FileFormats.Video/amf-format.md) | Fresh picture commands and palettes per supported AMF variant. |
+| Microcosm CA2 (scalable RLE) | [CA2](../Hawkynt.FileFormats.Video/microcosm-codec-spec.md) | Scalable RLE fill modes, palette dependencies and original header presets. |
+| Mobiclip video | [Mobiclip source lineage](../Hawkynt.FileFormats.Video/Codecs/THIRD-PARTY-NOTICE.Mobiclip.txt) | Profile-specific blocks, motion and quantization for supported carriers. Locate an original encoder and per-platform configurations. |
+| REDCODE RAW | [REDCODE](../Hawkynt.FileFormats.Video/Codecs/Redcode/SPEC.md) | Original sensor and wavelet/JPEG 2000 subprofiles, color calibration, frame metadata and vendor-produced reference captures. |
+| Star Control II 3DO TrueMotion | [DUK demuxer](../Hawkynt.FileFormats.Video/Formats/Duk/), [decoder](../Hawkynt.FileFormats.Video/Codecs/DukVideoDecoder.cs) | 3DO controls, block/delta ranges, timing and original host playback. Verify this dialect independently of PC TrueMotion. |
+
+## Registered formats with known partial writer coverage
+
+| Format | Evidence and remaining work |
+| --- | --- |
+| GoPro GPR | [GoPro `gpr_tools` authoring spec](https://github.com/Hawkynt/PNGCrushCS/pull/1972) includes six quality presets, five input packings and five geometries with byte-exact elementary streams. Bind the native transform and packed-row rules to the exposed writer options and retain DNG metadata as structured fields. |
+| Nintendo GX2 GTX | [GTX specification](../Hawkynt.FileFormats.Images/Formats/Gtx/SPEC.md) records native texture preservation, RGBA8 and version coverage. Verify each texture format, swizzle/mipmap layout and metadata combination for fresh raster authoring. |
+| NXV | [NXV capture evidence](https://github.com/Hawkynt/PNGCrushCS/pull/1972) covers 1.0.0 native byte comparisons and the documented 3.0.1 layout. Original 3.0.2/4.0.0 recordings or early converters remain necessary to specify those writers. |
+| Rawzor | [Canon CR2](RAWZOR-CR2.md) covers byte-exact EOS 350D RAW, EOS 40D RAW and EOS 40D sRAW. The [earlier specification](https://github.com/Hawkynt/PNGCrushCS/pull/1972) covers 19 Canon CIFF identities and all six Nikon D700 modes. Older Rawzor releases, other cameras and full DNG reconstruction remain open. |
 
 ## Authoring specifications for image writer gaps
 
@@ -113,12 +265,13 @@ The compiled registry has 200 demuxers.
   decoder SDK available for reading files. A licensed writer run is needed to
   generate controlled compression and metadata vectors.
   [GeoExpress getting started](https://www.extensis.com/hubfs/Migration/Extensis-GeoExpress-Getting-Started-EN.pdf?hsLang=en#page=2).
-- **ClearVideo.** The public `ClearVideo.zip` contains `clrviddd.dll`, the UCOD
-  playback wrapper, and `clrviddc.dll`, its core. The `ucod2` folder also has
-  `clrvidcc.dll`, which exposes the `WinDLLSHIM` interface through its open,
-  close, chunk and query functions. The archived binaries identify a candidate
-  compression path. Generation of original-tool UCOD files still needs to be
-  demonstrated. [Vendor files](https://samples.ffmpeg.org/V-codecs/UCOD/official_UCOD/),
+- **ClearVideo.** The original UCOD playback wrapper and its core accept the
+  authored AVI profile documented in the reference handoff. The QuickTime
+  profile was checked with FFmpeg. The `ucod2` archive contains `clrvidcc.dll`
+  with `WinDLLSHIM` open, close, chunk and query functions. A native encoder
+  run is needed to establish writer options and output for earlier selectors.
+  [Verified profiles](https://github.com/Hawkynt/PNGCrushCS/pull/1972),
+  [vendor files](https://samples.ffmpeg.org/V-codecs/UCOD/official_UCOD/),
   [ucod2 binaries](https://samples.ffmpeg.org/drivers32/UCOD-ClearVideo/ucod2/).
 - **IMM4.** Archived Video for Windows and vendor playback packages are
   decoder candidates. An original IMM4 encoder or DVR capture set is still
@@ -129,13 +282,3 @@ The compiled registry has 200 demuxers.
   preserves embedded FLIC framing and alignment bytes. NihAV decodes fresh
   AF11 animations from both form types with the expected pixels.
   [Origin FORM/FLIC specification](../Hawkynt.FileFormats.Video/game-flic-variants.md).
-
-## Existing registrations and missing formats
-
-GPR already registers a reader and writer. The [GPR specification](../Hawkynt.FileFormats.Images/Formats/Gpr/SPEC.md)
-records native reader comparisons and GoPro acceptance of managed RGGB and GBRG
-files with aligned and padded geometry.
-Rawzor has neither registration. See the [RWZ research specification](RAWZOR-SPEC.md).
-For formats such as Landru FILM or Embedded DIB Preview, reproducing the preview
-and authoring the complete source object require different inputs. Encoders
-and muxers should be tested independently before claiming full file creation.

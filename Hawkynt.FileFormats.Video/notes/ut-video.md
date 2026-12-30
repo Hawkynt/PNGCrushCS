@@ -64,7 +64,7 @@ nothing of the three before it; and the one Microsoft document that reaches a ne
 motion compensation and deblocking for Windows Media Video 8 while leaving entropy decoding to the
 host. The only public description of the bitstream is Michael Niedermayer's *DIVX3 / MS-MPEG4v1-v3 /
 WMV7-8* (0.07, 2003, GNU Free Documentation Licence), which gives the syntax in full and then refers
-the reader to a reverse-engineered decoder's source for every large table. The syntax here follows
+the reader to a decoder's source for every large table. The syntax here follows
 that document; the tables were derived from the bitstream, by building pictures whose content was
 known and reading back the codeword that had to stand for it, and — for the four macroblock types no
 encoder emits — by writing streams that use a codeword and asking a reference decoder what it made of

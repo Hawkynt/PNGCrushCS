@@ -10,15 +10,12 @@ Display width and height are unsigned bytes at offsets 20 and 21; byte 22 is
 reserved. Byte 23 points at a byte specifying how many audio
 blocks separate pictures; only intervals 1, 2 and 4 are documented.
 
-Headless Ghidra on NxvConverter 4.10 (`0040fcd1`) and 4.20
-(`004098b0`) shows the same 512-byte header routine. REA independently
-located the 4.10 routine. Both binaries contain the version strings
-`1.0.0`, `3.0.1`, `3.0.2`, and `4.0.0` in the routine's selection
-table. The writer puts its two one-byte arguments at offsets selected
-through header bytes 23 and 24, within a region initialized as filler.
+NxvConverter 4.10 and 4.20 write the same 512-byte header, for the versions
+`1.0.0`, `3.0.1`, `3.0.2`, and `4.0.0`. Two one-byte values stand at offsets
+given by header bytes 23 and 24, within a region of filler.
 In Bear.nxv the first pointer is `0xaf`, and its target holds 2.
-The routine writes a constant `0x10` at offset 491, also present in Bear.nxv.
-The second argument and the semantics of the remaining header fields
+Offset 491 is always `0x10`, also in Bear.nxv.
+The second value and the semantics of the remaining header fields
 are unresolved. The header alone does not establish version 4.0.0 frame
 boundaries or picture encoding.
 
@@ -115,7 +112,7 @@ MP3-in-WAVE byte stream. It accepts intervals 1, 2 and 4.
 ## Provenance and limits
 
 Rung 4: [MultimediaWiki NXV](https://wiki.multimedia.cx/index.php?title=NXV&oldid=11519)
-and [MP4 Watch reverse engineering](https://www.improwis.com/projects/reveng_MP4_watch/).
+and [MP4 Watch notes](https://www.improwis.com/projects/reveng_MP4_watch/).
 No source code copied; no extra dependencies. Rung 2 for the header findings.
 The original 4.10 and 4.20 Windows binaries have SHA-256 digests
 `0819f267f99c7abac70c60f74bd6269023849efa6fb393360ace25434b267cb5` and

@@ -1,6 +1,6 @@
 # Brainstorm Technology DMV container (#1205)
 
-Sources: [MultimediaWiki DMV](https://wiki.multimedia.cx/index.php/DMV), [reverse-engineering notes, 2025-11-14](https://codecs.multimedia.cx/2025/11/some-words-about-dmv-format/), [NihAV Game Tool](https://nihav.org/game_tool.html) (GPL-3.0, oracle only).
+Sources: [MultimediaWiki DMV](https://wiki.multimedia.cx/index.php/DMV), [format notes, 2025-11-14](https://codecs.multimedia.cx/2025/11/some-words-about-dmv-format/), [NihAV Game Tool](https://nihav.org/game_tool.html) (GPL-3.0, oracle only).
 
 ## Wire layout
 

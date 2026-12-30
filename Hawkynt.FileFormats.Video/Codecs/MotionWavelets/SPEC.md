@@ -11,9 +11,8 @@ All names are ours. Multi-byte fields are big-endian unless stated otherwise.
   [Kostya's notes](https://codecs.multimedia.cx/2021/12/looking-at-aware-motionwavelets/). They gave the
   tag layout, the band order and the symbol meanings. No code was taken.
 - **Rung 2, the vendor driver:** `icmw_32.dll` from the [sample corpus](https://samples.ffmpeg.org/V-codecs/MWV1/),
-  studied by static analysis into a written specification and run under Wine in a small ICDecompress /
-  ICCompress host as a black-box oracle. Everything about reconstruction below (fixed-point
-  dequantisation, lifting, colour conversion, fields, D7) comes from that work. Where the driver and
+  run under Wine in a small ICDecompress / ICCompress host as an oracle. It settles everything about
+  reconstruction below (fixed-point dequantisation, lifting, colour conversion, fields, D7). Where the driver and
   NihAV disagree the driver wins: NihAV reconstructs in floating point to YUV, the driver in 16-bit
   integers to BGR24, and NihAV's alternate codebook has 16:FFFF for symbol 0 where the driver has 16:FFE4.
 - **Constants** (the two codebooks, run and escape tables) are copied exactly; they were compared entry

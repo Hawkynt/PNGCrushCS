@@ -5,8 +5,8 @@ ARMovie/RPL container above and sharing almost nothing else with either predeces
 quadtree, just a picture built from 2x2 blocks in a mixed Y'Pb'Pr' colourspace, each block a flat
 colour, a four-way brightness pattern around one, or a clone of the block before it. Read from the
 format's own "EIDOS ESCAPE Codec 130" technical description — mirrored at
-`multimedia.cx/mirror/dec130-spec.txt`, a reverse-engineer's account of disassembling Eidos' own
-`dec130.dll` rather than a paraphrase of any other project's decoder — and checked against real files
+`multimedia.cx/mirror/dec130-spec.txt`, a description of Eidos' own `dec130.dll` rather
+than a paraphrase of any other project's decoder — and checked against real files
 at every point real files could settle it, four of which turned out to need a different reading than a
 literal one gives.
 

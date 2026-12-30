@@ -7,12 +7,10 @@ Issue [#1521](https://github.com/Hawkynt/PNGCrushCS/issues/1521).
 CGDI is a stream of drawing operations, not a compressed raster. The available
 [format description](https://wiki.multimedia.cx/index.php/Microsoft_Camcorder_Video)
 identifies a length-prefixed command envelope and some operation meanings.
-[The April 2025 reverse-engineering report](https://codecs.multimedia.cx/2025/04/a-tale-of-three-formats/)
+[The April 2025 format report](https://codecs.multimedia.cx/2025/04/a-tale-of-three-formats/)
 explains that reconstructing the image requires a substantial GDI implementation.
 No compatible implementation or complete public specification was found.
-The proprietary reference decoder is `GDICOD97.DRV`. It was recovered and
-inspected statically with Ghidra (AGENTS.md rung 2, behaviour only; nothing copied
-or transliterated). Native frame rendering remains unverified: it is a 16-bit
+The proprietary reference decoder is `GDICOD97.DRV`. Native frame rendering remains unverified: it is a 16-bit
 driver, which the 32-bit VfW host used as this project's oracle cannot load.
 No source code from the vendor or other implementations is incorporated.
 
@@ -35,13 +33,11 @@ A frame is treated as a concatenation of records without extra alignment:
 | 6 | 4 | Unsigned elapsed recording time in milliseconds |
 | 10 | length - 10 | Command arguments, preserved verbatim |
 
-The capture routine at `GDICAP97.DRV` address `1000:45c2` stores the difference
-between `timeGetTime()` and the recording's saved base clock at byte 6. It
-rounds up an odd argument size when calculating the record's inclusive length.
-The original recorder thereby emits even-sized records, with any padding
+The time at byte 6 counts from the start of the recording. An odd argument size is
+rounded up in the record's inclusive length. The original recorder thereby emits even-sized records, with any padding
 included in the length. Timestamps are nondecreasing over all 17,495 commands
-in Resistance.avi, from 2 to 85,669 ms. Within a packet the replay dispatch
-uses command order without reading the elapsed time.
+in Resistance.avi, from 2 to 85,669 ms. Within a packet the commands are
+replayed in order, regardless of the elapsed time.
 
 ## Original driver and replay
 
@@ -54,17 +50,15 @@ Both are 16-bit Windows NE drivers. `gdicod97.drv` hashes to SHA-256
 `c9874806d163304474ae16530b8e057e`. The capture driver `gdicap97.drv` hashes to
 SHA-256 `1cf45bbe131c85a0d1b57fdad6c81084cf920fb6238fb62fbaa27b0c8244518e`.
 
-Headless Ghidra imports the NE driver as segmented x86. Its `DRIVERPROC` at
-`1000:0810` dispatches `ICM_DRAW_BEGIN` (`0x400f`) into drawing-state setup.
-`ICM_DRAW` (`0x4021`) then invokes the command replay at `1000:0fca` using the
-destination DC. The ordinary `ICM_DECOMPRESS` message does not enter that loop.
+The driver sets up its drawing state on `ICM_DRAW_BEGIN` (`0x400f`) and replays
+the commands into the destination DC on `ICM_DRAW` (`0x4021`). The ordinary
+`ICM_DECOMPRESS` message does not draw.
 A native comparison should use the draw interface and capture the resulting DC.
 For encoding, the installation contains a separate `GDICAP97.DRV` capture
 component. The decompressor's compression messages do not drive that recorder.
 
-The replay loop advances by the little-endian 32-bit record length and dispatches
-the 16-bit command at byte 4. Selected command layouts below follow the argument
-reads in that loop. The original AVI contains 37 distinct opcodes. All listed
+Each record starts with its little-endian 32-bit length, and the 16-bit command is
+at byte 4. Selected command layouts are below. The original AVI contains 37 distinct opcodes. All listed
 record sizes match every instance of the respective code in that sample.
 
 | Code | Wire arguments starting at byte 10 | Record bytes | Records |

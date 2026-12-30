@@ -10,7 +10,7 @@ GPL-3.0 according to the issue. The release page is accessible, but the source a
 not be retrieved in this environment. No GPL implementation code is reused.
 The [August 14](https://codecs.multimedia.cx/2026/08/again-on-knowledge-adventure-mov/)
 and [August 31](https://codecs.multimedia.cx/2026/08/knowledge-adventure-movie-v2-v3-done/)
-2026 reverse-engineering reports confirm the two signatures and the archive relationship.
+2026 format reports confirm the two signatures and the archive relationship.
 The [Space Adventure wiki](https://wiki.multimedia.cx/index.php/Space_Adventure_MOV) describes
 the separate KAMv layout, not either of these signatures. The
 [sample directory](https://samples.ffmpeg.org/game-formats/space-adventure-mov/) lists five

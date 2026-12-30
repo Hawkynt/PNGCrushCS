@@ -61,7 +61,7 @@ For each frame, prefer a completely consistent standard subchunk layout (declare
 
 Given a 3333 animation with valid standard chunks or a uniquely recoverable one-byte size discrepancy, when demuxed, then the ordinary FLIC payload and local timing are returned. Given malformed, ambiguous or truncated data, when the affected frame is reached, then reject it without dropping preceding complete packets. No game-specific writer is registered.
 
-Reference: [NihAV author's FLIC variants investigation](https://codecs.multimedia.cx/2025/12/na_game_tool-more-flicy-formats/), December 27, 2025 (rung 4 published reverse-engineering description; unavailable rung 2 source). Standard FLI framing is reused from the repository. Real samples, exact timing and recovery equivalence with na_game_tool remain unverified.
+Reference: [NihAV author's FLIC variants investigation](https://codecs.multimedia.cx/2025/12/na_game_tool-more-flicy-formats/), December 27, 2025 (rung 4 published format description; unavailable rung 2 source). Standard FLI framing is reused from the repository. Real samples, exact timing and recovery equivalence with na_game_tool remain unverified.
 
 ## Remaining variants (not supported by this specification revision)
 
@@ -75,7 +75,7 @@ Do not register signatures alone for these variants. The Origin Flic Codec wiki 
 
 ## Provenance and verification
 
-- [DLT format, compression section](https://moddingwiki.shikadi.net/wiki/DLT_Format) (reverse-engineering by The_coder; explanation by Adam Nielsen).
+- [DLT format, compression section](https://moddingwiki.shikadi.net/wiki/DLT_Format) (by The_coder; explanation by Adam Nielsen).
 - [Camoto gamecompjs](https://github.com/camoto-project/gamecompjs), `cmp-bpe-stargunner`, GPL-3.0: behavioural reference only (rung 2); no code copied.
 - [NihAV game tool](https://nihav.org/game_tool.html) and [FLIC variants investigation](https://codecs.multimedia.cx/2025/12/na_game_tool-more-flicy-formats/), GPL-3.0 implementation, behavioural reference only.
 - [Origin IFF investigation](https://codecs.multimedia.cx/2025/02/na_game_tool-penultimate-letter/).
