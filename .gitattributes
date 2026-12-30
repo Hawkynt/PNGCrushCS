@@ -195,6 +195,12 @@ Tests/Hawkynt.FileFormats.Images.Tests/Formats/Type1Font/Fixtures/* -text
 *.procreate binary
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/Procreate/Fixtures/*.tsv text eol=lf
 
+# PaintTool SAI documents, and pixels of the pictures the application made of them.
+*.sai binary
+*.sai2 binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/Sai/Fixtures/*.bin binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/Sai/Fixtures/*.tsv text eol=lf
+
 # Lottie animations: packages, and JSON that must stay as it is.
 *.lottie binary
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/Lottie/Fixtures/*.json -text
