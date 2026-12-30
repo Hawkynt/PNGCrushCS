@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using FileFormat.Core;
 using FileFormat.OpenDocumentDrawing;
+using FileFormat.Visio;
 
 namespace Hawkynt.FileFormats.Images.Tests;
 
@@ -577,6 +578,9 @@ internal static class WriterOracleTool {
   /// (Apache-2.0), an implementation of the specification independent of this one, which reads it
   /// and reads what this writer produces pixel for pixel. A build that refuses it cannot read
   /// Aseprite at all, and a build that reads it is still held to this writer's output.
+  /// <para/>
+  /// Visio has one because LibreOffice reads it with a module that also needs libwpg. Where that library
+  /// is missing, it says nothing of the kind but opens the file as text and makes a picture of the letters.
   /// </remarks>
   private static (string File, string What)? _ControlFileFor(FormatEntry entry) => entry.Format switch {
     ImageFormat.Heif => (
@@ -585,6 +589,9 @@ internal static class WriterOracleTool {
     ImageFormat.Aseprite => (
       Path.Combine(AppContext.BaseDirectory, "Fixtures", "Aseprite", "aseprite_py_control.aseprite"),
       "an Aseprite sprite aseprite-py wrote to the specification, not this package"),
+    ImageFormat.Visio => (
+      Path.Combine(AppContext.BaseDirectory, "VisioFixtures", "Visio6TextFieldsWithUnits.vsd"),
+      "a drawing Visio wrote, not this package"),
     _ => null,
   };
 
@@ -618,7 +625,7 @@ internal static class WriterOracleTool {
       var (exitCode, diagnostics) = _Run(executable, _Arguments(oracle, control.Value.File, output), oracle);
 
       // It read a file nobody here wrote, so its refusal of ours is about ours.
-      if (exitCode == 0 && _ReadPng(output) != null)
+      if (exitCode == 0 && _ReadPng(output) != null && !_TookItForText(oracle, diagnostics))
         return false;
 
       detail = $"handed {Path.GetFileName(control.Value.File)} — {control.Value.What} — it answered "
@@ -629,6 +636,10 @@ internal static class WriterOracleTool {
       _DeleteOutput(oracle, output);
     }
   }
+
+  /// <summary>Whether LibreOffice opened a drawing as a letter, which it does with files it has no reader for.</summary>
+  private static bool _TookItForText(ConformanceOracle oracle, string diagnostics)
+    => oracle == ConformanceOracle.LibreOffice && diagnostics.Contains("as a Writer document", StringComparison.Ordinal);
 
   /// <summary>The tool's own account of which build it is, so a skip can name the binary that could not.</summary>
   /// <remarks>
@@ -845,6 +856,11 @@ internal static class WriterOracleTool {
     // A drawing states its page to a hundredth of a millimetre, so the pixels are asked for by number.
     if (Path.GetExtension(input).ToLowerInvariant() is ".odg" or ".otg" or ".fodg" or ".sxd" or ".std") {
       var info = OpenDocumentDrawingFile.ReadImageInfo(File.ReadAllBytes(input))!.Value;
+      return ["--convert-to", _PngOf(info.Width, info.Height), "--outdir", directory, input];
+    }
+
+    if (Path.GetExtension(input).ToLowerInvariant() is ".vsdx" or ".vdx" or ".vsd") {
+      var info = VisioFile.ReadImageInfo(File.ReadAllBytes(input))!.Value;
       return ["--convert-to", _PngOf(info.Width, info.Height), "--outdir", directory, input];
     }
 

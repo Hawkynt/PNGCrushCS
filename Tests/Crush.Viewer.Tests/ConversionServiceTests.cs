@@ -1143,6 +1143,36 @@ public sealed class ConversionServiceTests {
     }
   }
 
+  [TestCase("cropped-pictures.vsdx")]
+  [TestCase("Visio5TextFieldsWithUnits.vsd")]
+  public void ConvertBatch_VisioToAndFromPngTiffAndJpeg(string name) {
+    using var scratch = new ScratchFolder("batch-visio");
+    var entry = FormatRegistry.GetEntry(ImageFormat.Visio)!;
+    Assert.That(FormatRegistry.SupportedWriteFormats, Does.Contain(entry));
+
+    var source = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", name));
+    var first = FormatRegistry.Read(source)!;
+    Assert.That(first.Width * first.Height, Is.GreaterThan(1));
+
+    foreach (var format in new[] { ImageFormat.Png, ImageFormat.Tiff, ImageFormat.Jpeg }) {
+      // When it is converted to a picture, then that shows the first page.
+      var target = scratch.Sub("to-" + format);
+      var results = ConversionService.ConvertBatch([source], FormatRegistry.GetEntry(format)!, target, overwrite: true);
+      Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var picture = target.GetFiles().First();
+      if (format != ImageFormat.Jpeg)
+        Assert.That(FormatRegistry.Read(picture)!.ToRgba32(), Is.EqualTo(first.ToRgba32()), format.ToString());
+
+      // And when that picture is converted back, then the drawing has it as its page.
+      var drawings = scratch.Sub("from-" + format);
+      var back = ConversionService.ConvertBatch([picture], entry, drawings, overwrite: true);
+      Assert.That(back.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var written = drawings.GetFiles("*.vsdx").Single();
+      Assert.That(FormatRegistry.DetectFromFile(written), Is.EqualTo(ImageFormat.Visio));
+      Assert.That(FormatRegistry.Read(written)!.ToRgba32(), Is.EqualTo(FormatRegistry.Read(picture)!.ToRgba32()), format.ToString());
+    }
+  }
+
   [TestCase("Brushes.emf", 240, 180)]
   [TestCase("TestEmfPlusFillClosedCurve.emf", 968, 484)]
   public void ConvertBatch_EmfPlusToAndFromPngTiffAndJpeg(string name, int width, int height) {

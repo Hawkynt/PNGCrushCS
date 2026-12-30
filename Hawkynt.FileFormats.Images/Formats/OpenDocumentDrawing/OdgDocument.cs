@@ -64,7 +64,12 @@ internal sealed class OdgDocument {
   }
 
   /// <summary>Reads a drawing that is one XML file.</summary>
-  public OdgDocument(OdgNode document) {
+  /// <param name="document">The file.</param>
+  /// <param name="parts">What the drawing refers to and the file does not hold itself, or null.</param>
+  public OdgDocument(OdgNode document, IReadOnlyDictionary<string, byte[]>? parts = null) {
+    foreach (var (name, data) in parts ?? new Dictionary<string, byte[]>())
+      this._parts[name] = data;
+
     this.PageStyles = this.MasterStyles = new(this._common);
     this._AddFonts(document);
     this._common.Add(document.Child("office:styles"));
