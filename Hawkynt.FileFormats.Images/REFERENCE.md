@@ -49301,6 +49301,53 @@ Implements `IEquatable<VirtualBoyTileFile>`, `IImageFormatMetadata<VirtualBoyTil
 | --- | --- | --- |
 | `ToBytes` | `static byte[] ToBytes(VirtualBoyTileFile file)` |  |
 
+### Namespace `FileFormat.Visio`
+
+[`VisioFile`](#visiofile) · [`VisioKind`](#visiokind) · [`VisioReader`](#visioreader) · [`VisioWriter`](#visiowriter)
+
+#### `VisioFile`
+
+Implements `IImageFormatMetadata<VisioFile>`, `IImageFormatReader<VisioFile>`, `IImageFormatWriter<VisioFile>`, `IImageFromRawImage<VisioFile>`, `IImageInfoReader<VisioFile>`, `IImageToRawImage<VisioFile>`, `IMultiImageFileFormat<VisioFile>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Height` | `int Height { get; }` |  |
+| `Kind` | `VisioKind Kind { get; }` |  |
+| `PageNames` | `IReadOnlyList<string> PageNames { get; }` |  |
+| `Texts` | `IReadOnlyList<TextMetadataEntry> Texts { get; }` |  |
+| `Width` | `int Width { get; }` |  |
+| `FromRawImage` | `static VisioFile FromRawImage(RawImage image)` |  |
+| `FromRawImage` | `static VisioFile FromRawImage(RawImage image, string extension)` |  |
+| `FromRawImages` | `static VisioFile FromRawImages(IReadOnlyList<RawImage> images, VisioKind kind = 0)` |  |
+| `ImageCount` | `static int ImageCount(VisioFile file)` |  |
+| `NotDrawn` | `IReadOnlyCollection<string> NotDrawn(int index = 0)` |  |
+| `ReadImageInfo` | `static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header)` |  |
+| `ToRawImage` | `static RawImage ToRawImage(VisioFile file)` |  |
+| `ToRawImage` | `static RawImage ToRawImage(VisioFile file, int index)` |  |
+
+#### `VisioKind`
+
+| Value | Numeric | Summary |
+| --- | --- | --- |
+| `Package` | `0` |  |
+| `Xml` | `1` |  |
+| `Binary` | `2` |  |
+
+#### `VisioReader`
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FromBytes` | `static VisioFile FromBytes(byte[] data)` |  |
+| `FromFile` | `static VisioFile FromFile(FileInfo file)` |  |
+| `FromSpan` | `static VisioFile FromSpan(ReadOnlySpan<byte> data)` |  |
+| `FromStream` | `static VisioFile FromStream(Stream stream)` |  |
+
+#### `VisioWriter`
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `ToBytes` | `static byte[] ToBytes(VisioFile file)` |  |
+
 ### Namespace `FileFormat.Vista`
 
 [`VistaAttribute`](#vistaattribute) · [`VistaFile`](#vistafile) · [`VistaImage`](#vistaimage) · [`VistaList`](#vistalist) · [`VistaObject`](#vistaobject) · [`VistaReader`](#vistareader) · [`VistaRepresentation`](#vistarepresentation) · [`VistaRepresentations`](#vistarepresentations) · [`VistaText`](#vistatext) · [`VistaValue`](#vistavalue) · [`VistaWriter`](#vistawriter)
@@ -55242,109 +55289,110 @@ Implements `IEquatable<FormatEntry>`.
 | `Vip` | `996` |  |
 | `Vips` | `997` |  |
 | `VirtualBoyTile` | `998` |  |
-| `Vista` | `999` |  |
-| `Vitec` | `1000` |  |
-| `Vivid` | `1001` |  |
-| `Vp3` | `1002` |  |
-| `Vp4` | `1003` |  |
-| `Vp8` | `1004` |  |
-| `Vp8L` | `1005` |  |
-| `Vrml` | `1006` |  |
-| `Vtf` | `1007` |  |
-| `VtkImage` | `1008` |  |
-| `Vue` | `1009` |  |
-| `Wad2` | `1010` |  |
-| `Wad3` | `1011` |  |
-| `Wal` | `1012` |  |
-| `Wbmp` | `1013` |  |
-| `WebP` | `1014` |  |
-| `WebShots` | `1015` |  |
-| `WestwoodShp` | `1016` |  |
-| `WhyPic` | `1017` |  |
-| `Wic` | `1018` |  |
-| `WigmoreArtist` | `1019` |  |
-| `WilcomEmb` | `1020` |  |
-| `WinFax` | `1021` |  |
-| `WinMips` | `1022` |  |
-| `WindowsFont` | `1023` |  |
-| `WizSolitaireDeck` | `1024` |  |
-| `Wmf` | `1025` |  |
-| `Woff` | `1026` |  |
-| `Woff2` | `1027` |  |
-| `WonderSwanTile` | `1028` |  |
-| `Word` | `1029` |  |
-| `WorldportFax` | `1030` |  |
-| `Wpg` | `1031` |  |
-| `Wsq` | `1032` |  |
-| `Wzl` | `1033` |  |
-| `X11Puzzle` | `1034` |  |
-| `X3f` | `1035` |  |
-| `XBin` | `1036` |  |
-| `XFliEditor` | `1037` |  |
-| `Xar` | `1038` |  |
-| `Xbm` | `1039` |  |
-| `XbmColor` | `1040` |  |
-| `XboxXpr` | `1041` |  |
-| `Xcf` | `1042` |  |
-| `Xcursor` | `1043` |  |
-| `XeroxDoodleBrush` | `1044` |  |
-| `Ximage` | `1045` |  |
-| `XionicsSmp` | `1046` |  |
-| `Xisf` | `1047` |  |
-| `XlPaint` | `1048` |  |
-| `Xld4` | `1049` |  |
-| `Xnb` | `1050` |  |
-| `Xpm` | `1051` |  |
-| `XvThumbnail` | `1052` |  |
-| `Xwd` | `1053` |  |
-| `Xxx` | `1054` |  |
-| `Xyz` | `1055` |  |
-| `YanagisawaPic` | `1056` |  |
-| `Ybm` | `1057` |  |
-| `YoungPicasso` | `1058` |  |
-| `YuvRaw` | `1059` |  |
-| `ZeissBivas` | `1060` |  |
-| `ZeissCzi` | `1061` |  |
-| `ZeissLsm` | `1062` |  |
-| `ZengHsingZhs` | `1063` |  |
-| `Zinc` | `1064` |  |
-| `ZonerBrush` | `1065` |  |
-| `Zoom4` | `1066` |  |
-| `Zoomatic` | `1067` |  |
-| `Zpng` | `1068` |  |
-| `ZsStaffKid98` | `1069` |  |
-| `ZskDsb` | `1070` |  |
-| `ZskDsz` | `1071` |  |
-| `ZskZxy` | `1072` |  |
-| `Zx81` | `1073` |  |
-| `ZxArtStudio` | `1074` |  |
-| `ZxAttributes` | `1075` |  |
-| `ZxAttributesGigascreen` | `1076` |  |
-| `ZxBigFont` | `1077` |  |
-| `ZxBorderMulticolor` | `1078` |  |
-| `ZxBorderScreen` | `1079` |  |
-| `ZxChrd` | `1080` |  |
-| `ZxFlash` | `1081` |  |
-| `ZxFont` | `1082` |  |
-| `ZxGigascreen` | `1083` |  |
-| `ZxMlg` | `1084` |  |
-| `ZxMultiArtist` | `1085` |  |
-| `ZxMulticolor` | `1086` |  |
-| `ZxNext` | `1087` |  |
-| `ZxNextImage` | `1088` |  |
-| `ZxPaintbrush` | `1089` |  |
-| `ZxPaintyOne` | `1090` |  |
-| `ZxPaintyOneRaw` | `1091` |  |
-| `ZxRgb3` | `1092` |  |
-| `ZxSnapshot` | `1093` |  |
-| `ZxSpectrum` | `1094` |  |
-| `ZxTimex` | `1095` |  |
-| `ZxTimexUlaPlus` | `1096` |  |
-| `ZxTrefiBorderScreen` | `1097` |  |
-| `ZxTricolor` | `1098` |  |
-| `ZxUlaPlus` | `1099` |  |
-| `ZxUnoRadastan` | `1100` |  |
-| `ZzRough` | `1101` |  |
+| `Visio` | `999` |  |
+| `Vista` | `1000` |  |
+| `Vitec` | `1001` |  |
+| `Vivid` | `1002` |  |
+| `Vp3` | `1003` |  |
+| `Vp4` | `1004` |  |
+| `Vp8` | `1005` |  |
+| `Vp8L` | `1006` |  |
+| `Vrml` | `1007` |  |
+| `Vtf` | `1008` |  |
+| `VtkImage` | `1009` |  |
+| `Vue` | `1010` |  |
+| `Wad2` | `1011` |  |
+| `Wad3` | `1012` |  |
+| `Wal` | `1013` |  |
+| `Wbmp` | `1014` |  |
+| `WebP` | `1015` |  |
+| `WebShots` | `1016` |  |
+| `WestwoodShp` | `1017` |  |
+| `WhyPic` | `1018` |  |
+| `Wic` | `1019` |  |
+| `WigmoreArtist` | `1020` |  |
+| `WilcomEmb` | `1021` |  |
+| `WinFax` | `1022` |  |
+| `WinMips` | `1023` |  |
+| `WindowsFont` | `1024` |  |
+| `WizSolitaireDeck` | `1025` |  |
+| `Wmf` | `1026` |  |
+| `Woff` | `1027` |  |
+| `Woff2` | `1028` |  |
+| `WonderSwanTile` | `1029` |  |
+| `Word` | `1030` |  |
+| `WorldportFax` | `1031` |  |
+| `Wpg` | `1032` |  |
+| `Wsq` | `1033` |  |
+| `Wzl` | `1034` |  |
+| `X11Puzzle` | `1035` |  |
+| `X3f` | `1036` |  |
+| `XBin` | `1037` |  |
+| `XFliEditor` | `1038` |  |
+| `Xar` | `1039` |  |
+| `Xbm` | `1040` |  |
+| `XbmColor` | `1041` |  |
+| `XboxXpr` | `1042` |  |
+| `Xcf` | `1043` |  |
+| `Xcursor` | `1044` |  |
+| `XeroxDoodleBrush` | `1045` |  |
+| `Ximage` | `1046` |  |
+| `XionicsSmp` | `1047` |  |
+| `Xisf` | `1048` |  |
+| `XlPaint` | `1049` |  |
+| `Xld4` | `1050` |  |
+| `Xnb` | `1051` |  |
+| `Xpm` | `1052` |  |
+| `XvThumbnail` | `1053` |  |
+| `Xwd` | `1054` |  |
+| `Xxx` | `1055` |  |
+| `Xyz` | `1056` |  |
+| `YanagisawaPic` | `1057` |  |
+| `Ybm` | `1058` |  |
+| `YoungPicasso` | `1059` |  |
+| `YuvRaw` | `1060` |  |
+| `ZeissBivas` | `1061` |  |
+| `ZeissCzi` | `1062` |  |
+| `ZeissLsm` | `1063` |  |
+| `ZengHsingZhs` | `1064` |  |
+| `Zinc` | `1065` |  |
+| `ZonerBrush` | `1066` |  |
+| `Zoom4` | `1067` |  |
+| `Zoomatic` | `1068` |  |
+| `Zpng` | `1069` |  |
+| `ZsStaffKid98` | `1070` |  |
+| `ZskDsb` | `1071` |  |
+| `ZskDsz` | `1072` |  |
+| `ZskZxy` | `1073` |  |
+| `Zx81` | `1074` |  |
+| `ZxArtStudio` | `1075` |  |
+| `ZxAttributes` | `1076` |  |
+| `ZxAttributesGigascreen` | `1077` |  |
+| `ZxBigFont` | `1078` |  |
+| `ZxBorderMulticolor` | `1079` |  |
+| `ZxBorderScreen` | `1080` |  |
+| `ZxChrd` | `1081` |  |
+| `ZxFlash` | `1082` |  |
+| `ZxFont` | `1083` |  |
+| `ZxGigascreen` | `1084` |  |
+| `ZxMlg` | `1085` |  |
+| `ZxMultiArtist` | `1086` |  |
+| `ZxMulticolor` | `1087` |  |
+| `ZxNext` | `1088` |  |
+| `ZxNextImage` | `1089` |  |
+| `ZxPaintbrush` | `1090` |  |
+| `ZxPaintyOne` | `1091` |  |
+| `ZxPaintyOneRaw` | `1092` |  |
+| `ZxRgb3` | `1093` |  |
+| `ZxSnapshot` | `1094` |  |
+| `ZxSpectrum` | `1095` |  |
+| `ZxTimex` | `1096` |  |
+| `ZxTimexUlaPlus` | `1097` |  |
+| `ZxTrefiBorderScreen` | `1098` |  |
+| `ZxTricolor` | `1099` |  |
+| `ZxUlaPlus` | `1100` |  |
+| `ZxUnoRadastan` | `1101` |  |
+| `ZzRough` | `1102` |  |
 
 #### `MagicSignature`
 
