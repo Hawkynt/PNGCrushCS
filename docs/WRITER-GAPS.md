@@ -56,6 +56,16 @@ The compiled registry has 200 demuxers.
 `Lmlm4`, `LuoDat`, `Lvf`, `MagicLanternDiff`, `MgsVp3`, `Mpls`, `MsnwcTcp`, `Mvr`, `Mxg`,
 `Rt4`, `Sma`, `Ty`, `Vid1`.
 
+## Authoring specifications for image writer gaps
+
+| Registry key | Independently checked profile | Remaining native evidence |
+| --- | --- | --- |
+| [QuickTake](../Hawkynt.FileFormats.Images/Formats/QuickTake/SPEC.md) | 100 predictor packing, 150 Kodak RADC, both sizes and native PICT thumbnail and picture framing | Camera-specific exposure fields and fresh-file acceptance by Apple software |
+| [FotomanPixtura](../Hawkynt.FileFormats.Images/Formats/FotomanPixtura/SPEC.md) | 768 × 512 mixed-tree Kodak RADC with sensor samples recovered by LibRaw | Original PXN header records, preview and vendor acceptance |
+| [SinarSti](../Hawkynt.FileFormats.Images/Formats/SinarSti/SPEC.md) | One and four exposures in either TIFF byte order. LibRaw recovered each plane, the composite and tested metadata | Original multi-shot CaptureShop layouts, including sixteen-shot STI, and other private settings |
+| [Flir](../Hawkynt.FileFormats.Images/Formats/Flir/SPEC.md#fff-and-radiometric-jpeg-authoring) | Standalone FFF and multipart radiometric JPEG. Raw and PNG samples in both directory byte orders with exact ExifTool extraction | JPEG-LS and sequence writer oracles, proprietary checksums and editable metadata |
+| [FlirFpf](../Hawkynt.FileFormats.Images/Formats/Flir/SPEC.md#fpf-authoring-profile) | Native version 2 temperature export and all four sample types in both byte orders with typed row verification | Native version 1 and big-endian specimens and other producer image types |
+
 ## Writer oracle checks
 
 - **Casio BAY.** The writer packs all 21 known native sensor layouts. Repacking
