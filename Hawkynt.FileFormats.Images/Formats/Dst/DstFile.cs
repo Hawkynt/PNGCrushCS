@@ -31,9 +31,10 @@ public sealed class DstFile :
 
   /// <summary>
   /// The largest canvas, in pixels, a stitch list may need before drawing it is refused rather
-  /// than attempted. Sixteen times the area of a 400 mm square hoop at the format's resolution.
+  /// than attempted. The bound every embroidery format draws under: a few flipped bits in a small
+  /// file cannot make a decode take more memory than a viewer grants one.
   /// </summary>
-  public const long MaximumCanvasPixels = 1L << 28;
+  public const long MaximumCanvasPixels = Embroidery.EmbroideryCanvas.MaximumCanvasPixels;
 
   static string IImageFormatMetadata<DstFile>.PrimaryExtension => ".dst";
   static string[] IImageFormatMetadata<DstFile>.FileExtensions => [".dst"];

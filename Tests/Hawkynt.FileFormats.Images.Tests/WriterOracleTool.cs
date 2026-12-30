@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using FileFormat.Core;
+using FileFormat.OpenDocumentDrawing;
 
 namespace Hawkynt.FileFormats.Images.Tests;
 
@@ -841,6 +842,12 @@ internal static class WriterOracleTool {
   /// is handed over inside a drawing whose page it fills, and exported with the size its header states.
   /// </remarks>
   private static string[] _LibreOfficeConversion(string input, string directory) {
+    // A drawing states its page to a hundredth of a millimetre, so the pixels are asked for by number.
+    if (Path.GetExtension(input).ToLowerInvariant() is ".odg" or ".otg" or ".fodg" or ".sxd" or ".std") {
+      var info = OpenDocumentDrawingFile.ReadImageInfo(File.ReadAllBytes(input))!.Value;
+      return ["--convert-to", _PngOf(info.Width, info.Height), "--outdir", directory, input];
+    }
+
     if (!input.EndsWith(".emf", StringComparison.OrdinalIgnoreCase))
       return ["--convert-to", "png", "--outdir", directory, input];
 
@@ -855,8 +862,9 @@ internal static class WriterOracleTool {
       <office:master-styles><style:master-page style:name="M" style:page-layout-name="P"/></office:master-styles>
       <office:body><office:drawing><draw:page draw:master-page-name="M"><draw:frame svg:x="0cm" svg:y="0cm" svg:width="21cm" svg:height="29.7cm"><draw:image draw:mime-type="image/x-emf"><office:binary-data>{Convert.ToBase64String(file)}</office:binary-data></draw:image></draw:frame></draw:page></office:drawing></office:body></office:document>
       """);
-    var size = $$$"""{"PixelWidth":{"type":"long","value":"{{{width}}}"},"PixelHeight":{"type":"long","value":"{{{height}}}"}}""";
-    return ["--convert-to", "png:draw_png_Export:" + size, "--outdir", directory, page];
+    return ["--convert-to", _PngOf(width, height), "--outdir", directory, page];
+
+    static string _PngOf(double width, double height) => $$$"""png:draw_png_Export:{"PixelWidth":{"type":"long","value":"{{{width}}}"},"PixelHeight":{"type":"long","value":"{{{height}}}"}}""";
   }
 
   /// <summary>Where the tool is, or null when the machine has not got it.</summary>

@@ -157,6 +157,16 @@
     </None>
   </ItemGroup>
 
+  <!-- A drawing of two pages and one of StarOffice, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\OpenDocumentDrawing\Fixtures\TwoPages.odg" Link="Fixtures\TwoPages.odg">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\OpenDocumentDrawing\Fixtures\StarOffice.sxd" Link="Fixtures\StarOffice.sxd">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- Metafiles of EMF+ records, shared from the format tests. -->
   <ItemGroup>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Emf\Fixtures\Brushes.emf" Link="Fixtures\Brushes.emf">

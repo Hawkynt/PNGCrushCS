@@ -175,4 +175,21 @@ public sealed class PfaffPcsTests {
 
     Assert.Throws<ArgumentException>(() => PfaffPcsWriter.ToBytes(new PfaffPcsFile { Stitches = stitches, Threads = threads }));
   }
+
+  /// <summary>
+  /// A damaged coordinate must not make a small file draw a picture of hundreds of megabytes; a
+  /// design of more than a metre each way is still drawn.
+  /// </summary>
+  [Test]
+  [Category("Unit")]
+  public void ADesignSpreadTooFarToDrawIsRefused() {
+    static byte[] Pcs(int side) => PfaffPcsWriter.ToBytes(new PfaffPcsFile { Stitches = [new(0, 0, DstCommand.Stitch), new(side, side, DstCommand.Stitch)], Threads = [new(0)] });
+    static byte[] Pcm(int side) => PfaffPcmWriter.ToBytes(new PfaffPcmFile { Stitches = [new(0, 0, DstCommand.Stitch), new(side, side, DstCommand.Stitch)], Threads = [new(PfaffPcmFile.Table[0])] });
+    Assert.Multiple(() => {
+      Assert.That(PfaffPcsReader.FromBytes(Pcs(11000)).Stitches, Is.Not.Empty);
+      Assert.That(PfaffPcmReader.FromBytes(Pcm(11000)).Stitches, Is.Not.Empty);
+      Assert.Throws<InvalidDataException>(() => PfaffPcsReader.FromBytes(Pcs(13000)));
+      Assert.Throws<InvalidDataException>(() => PfaffPcmReader.FromBytes(Pcm(13000)));
+    });
+  }
 }
