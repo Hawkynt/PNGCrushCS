@@ -33,13 +33,11 @@ A frame is treated as a concatenation of records without extra alignment:
 | 6 | 4 | Unsigned elapsed recording time in milliseconds |
 | 10 | length - 10 | Command arguments, preserved verbatim |
 
-The capture routine at `GDICAP97.DRV` address `1000:45c2` stores the difference
-between `timeGetTime()` and the recording's saved base clock at byte 6. It
-rounds up an odd argument size when calculating the record's inclusive length.
-The original recorder thereby emits even-sized records, with any padding
+The time at byte 6 counts from the start of the recording. An odd argument size is
+rounded up in the record's inclusive length. The original recorder thereby emits even-sized records, with any padding
 included in the length. Timestamps are nondecreasing over all 17,495 commands
-in Resistance.avi, from 2 to 85,669 ms. Within a packet the replay dispatch
-uses command order without reading the elapsed time.
+in Resistance.avi, from 2 to 85,669 ms. Within a packet the commands are
+replayed in order, regardless of the elapsed time.
 
 ## Original driver and replay
 
