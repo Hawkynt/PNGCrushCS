@@ -76,6 +76,7 @@ internal static class WriterOracleTool {
     ConformanceOracle.LifFile,
     ConformanceOracle.Gimp,
     ConformanceOracle.Deark,
+    ConformanceOracle.AnsiLove,
   ];
 
   /// <summary>Where <c>i_view64.exe</c> is, in the shape the platform running it wants.</summary>
@@ -509,6 +510,8 @@ internal static class WriterOracleTool {
     ConformanceOracle.Gimp => new[] { ".gih", ".abr" },
     // Deark opens far more, and names what it writes differently for each; the names are known for resource forks.
     ConformanceOracle.Deark => new[] { ".rsrc" },
+    // ansilove takes any other name for an ANSI file, and of .bin files it does not read the width.
+    ConformanceOracle.AnsiLove => new[] { ".adf", ".idf" },
     ConformanceOracle.Ghostscript => new[] {
       ".ps", ".ps1", ".ps2", ".ps3", ".prn", ".pdx",
       ".eps", ".epsf", ".epsi", ".epi", ".ept",
@@ -814,6 +817,7 @@ internal static class WriterOracleTool {
     ConformanceOracle.LifFile => ["-I", "-c", LifFileRenderer, input, output],
     ConformanceOracle.Gimp => ["-i", "-d", "-f", "-s", "--batch-interpreter=python-fu-eval", "-b", _GimpCommand(input, output), "--quit"],
     ConformanceOracle.Deark => ["-q", "-m", "macrsrc", "-od", Path.GetDirectoryName(output)!, "-o", "deark", input],
+    ConformanceOracle.AnsiLove => ["-q", "-o", output, input],
     ConformanceOracle.Ghostscript => [
       "-dQUIET", "-dBATCH", "-dNOPAUSE", "-dSAFER",
       "-sDEVICE=png16m",
@@ -946,6 +950,7 @@ internal static class WriterOracleTool {
       ConformanceOracle.LibreOffice => ("LIBREOFFICE", "soffice"),
       ConformanceOracle.Basisu => ("BASISU", "basisu"),
       ConformanceOracle.Deark => ("DEARK", "deark"),
+      ConformanceOracle.AnsiLove => ("ANSILOVE", "ansilove"),
       ConformanceOracle.Ghostscript => ("GHOSTSCRIPT", OperatingSystem.IsWindows() ? "gswin64c" : "gs"),
       ConformanceOracle.Gdal => ("GDAL_TRANSLATE", "gdal_translate"),
       _ => (null, null),

@@ -155,10 +155,26 @@
     </None>
   </ItemGroup>
 
+  <!-- Text screens made from the specifications, with what ansilove and FFmpeg draw of them. -->
+  <ItemGroup>
+    <None Include="Formats\TextScreens\Fixtures\*.*">
+      <Link>TextScreenFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- A document of Procreate, and pixels of others with what it made of them. -->
   <ItemGroup>
     <None Include="Formats\Procreate\Fixtures\*.*">
       <Link>ProcreateFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- The beginning of a PaintTool SAI document, and pixels of others with what the application made of them. -->
+  <ItemGroup>
+    <None Include="Formats\Sai\Fixtures\*.*">
+      <Link>SaiFixtures\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>
