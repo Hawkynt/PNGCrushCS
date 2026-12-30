@@ -1081,6 +1081,36 @@ public sealed class ConversionServiceTests {
     }
   }
 
+  [Test]
+  public void ConvertBatch_ClipStudioDocumentsToAndFromPngAndJpeg() {
+    using var scratch = new ScratchFolder("batch-clip-studio");
+    var entry = FormatRegistry.GetEntry(ImageFormat.ClipStudio)!;
+    Assert.That(FormatRegistry.SupportedWriteFormats, Does.Contain(entry));
+
+    // Given a document of several layers.
+    var source = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", "layers.clip"));
+    var document = FormatRegistry.Read(source)!;
+    Assert.That((document.Width, document.Height), Is.EqualTo((300, 260)));
+
+    foreach (var format in new[] { ImageFormat.Png, ImageFormat.Jpeg }) {
+      // When it is converted to a picture, then that shows the document.
+      var target = scratch.Sub("to-" + format);
+      var results = ConversionService.ConvertBatch([source], FormatRegistry.GetEntry(format)!, target, overwrite: true);
+      Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var picture = target.GetFiles().Single();
+      if (format == ImageFormat.Png)
+        Assert.That(FormatRegistry.Read(picture)!.ToRgba32().AsSpan().SequenceEqual(document.ToRgba32()), Is.True);
+
+      // And when that picture is converted back, then the document has it as its layer.
+      var documents = scratch.Sub("from-" + format);
+      var back = ConversionService.ConvertBatch([picture], entry, documents, overwrite: true);
+      Assert.That(back.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var written = documents.GetFiles("*.clip").Single();
+      Assert.That(FormatRegistry.DetectFromFile(written), Is.EqualTo(ImageFormat.ClipStudio));
+      Assert.That(FormatRegistry.Read(written)!.ToRgba32().AsSpan().SequenceEqual(FormatRegistry.Read(picture)!.ToRgba32()), Is.True, format.ToString());
+    }
+  }
+
   [TestCase(ImageFormat.Sai)]
   [TestCase(ImageFormat.Sai2)]
   public void ConvertBatch_SaiDocumentsToAndFromPngAndJpeg(ImageFormat kind) {

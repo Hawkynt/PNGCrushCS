@@ -191,6 +191,12 @@ Tests/Hawkynt.FileFormats.Images.Tests/Formats/FontCollection/Fixtures/* -text
 *.pfb binary
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/Type1Font/Fixtures/* -text
 
+# CLIP STUDIO PAINT documents, pixels of the pictures it made of them, and the tables of a new one.
+*.clip binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/ClipStudio/Fixtures/*.tsv text eol=lf
+Hawkynt.FileFormats.Images/Formats/ClipStudio/*.tsv text eol=lf
+Hawkynt.FileFormats.Images/Formats/ClipStudio/*.sql text eol=lf
+
 # Procreate documents, and pixels of the pictures Procreate made of them.
 *.procreate binary
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/Procreate/Fixtures/*.tsv text eol=lf
