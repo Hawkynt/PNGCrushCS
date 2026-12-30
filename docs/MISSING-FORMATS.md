@@ -512,7 +512,7 @@ Embroidery machine stitch files. Tracked in [#522](https://github.com/Hawkynt/PN
 | Bernina ART | Image | `.art` | read + write | missing | low | [#1094](https://github.com/Hawkynt/PNGCrushCS/issues/1094) |
 | Brother PHB, PHC and PMV | Image | `.phb`, `.phc`, `.pmv` | read + write | partial (PHB, PHC read only; PMV no picture writer) | low | [#1095](https://github.com/Hawkynt/PNGCrushCS/issues/1095) |
 | Husqvarna Viking / Pfaff VP4 | Image | `.vp4` | read + write | partial (read only; writer layout not understood) | low | [#1096](https://github.com/Hawkynt/PNGCrushCS/issues/1096) |
-| Husqvarna Viking SHV | Image | `.shv` | read + write | partial (read only; nothing writes SHV) | low | [#1098](https://github.com/Hawkynt/PNGCrushCS/issues/1098) |
+| Husqvarna Viking SHV. [Authoring profiles](../Hawkynt.FileFormats.Images/Formats/Shv/SPEC.md) cover original and compatible writer layouts. Designer I disk companion files and native machine acceptance remain open. | Image | `.shv` | read + write | partial | low | [#1098](https://github.com/Hawkynt/PNGCrushCS/issues/1098) |
 | Melco DesignShop OFM | Image | `.ofm` | read + write | partial (embedded preview only; stitch objects undocumented) | low | [#1100](https://github.com/Hawkynt/PNGCrushCS/issues/1100) |
 | Pfaff PCS, PCD, PCM, PCQ, KSM, MAX | Image | `.pcs`, `.pcd`, `.pcm`, `.pcq`, `.ksm`, `.max` | read + write | partial (PCS, PCD, PCQ, PCM done; KSM, MAX read only) | low | [#1102](https://github.com/Hawkynt/PNGCrushCS/issues/1102) |
 | Singer / Husqvarna CSD (POEM, Huskygram) | Image | `.csd` | read + write | partial (read only; second scramble variant refused) | low | [#1104](https://github.com/Hawkynt/PNGCrushCS/issues/1104) |
