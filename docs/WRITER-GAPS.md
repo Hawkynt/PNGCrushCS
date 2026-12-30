@@ -96,7 +96,7 @@ which export revision the authoring application actually emits.
 | `PfaffMax` | Header/geometry, fixed-width coordinate records and stitch-command metadata. |
 | `Phb` | Brother PHB wrapper revision, embedded PEC offsets, thread and preview fields. |
 | `Phc` | Brother PHC wrapper revision, embedded PEC placement, thread and preview fields. |
-| `Sew` | Janome palette and stitch limits, no-motion controls, header identity and terminators. Check current Pyembroidery and a native export. |
+| `Sew` | [Janome SEW compact and preview profiles](../Hawkynt.FileFormats.Images/Formats/Sew/SPEC.md) cover native block counts, palettes, bitmap slots, and stitch records. Native machine and complete hoop settings remain open. |
 | `Shv` | Husqvarna header presets, thread count/colors, coordinates and thumbnail data. Check current Pyembroidery and a native export. |
 | `SpxEmbroidery` | Nine-byte stitch layout plus opaque bytes and required header/control fields from an original writer. |
 | `Toyota100` | 100/101 sign coding, zero and limit displacements, stitch/color controls and unknown byte. |
