@@ -32,14 +32,23 @@ internal static class TextScreenFitter {
   public readonly record struct Screen(byte[] Cells, byte[] Font, byte[] Levels);
 
   /// <summary>Fits a picture with characters of a font and 16 colours that cannot be changed.</summary>
-  public static byte[] Fit(RawImage image, byte[] font, byte[] palette) {
+  /// <param name="image">The picture, whole cells of 8×16.</param>
+  /// <param name="font">256 glyphs of 16 rows.</param>
+  /// <param name="palette">16 colours.</param>
+  /// <param name="missing">Characters that cannot be used.</param>
+  /// <param name="reluctant">Characters to use only for cells they fit exactly.</param>
+  public static byte[] Fit(RawImage image, byte[] font, byte[] palette, ReadOnlySpan<byte> missing = default, ReadOnlySpan<byte> reluctant = default) {
     var glyphs = new Pattern[_Glyphs];
     for (var i = 0; i < _Dots * _Glyphs; ++i)
       if ((font[i / _CellWidth] & (0x80 >> (i % _CellWidth))) != 0)
         glyphs[i / _Dots] = glyphs[i / _Dots].With(i % _Dots);
 
+    // A second blank is never the nearest glyph, the first is asked before it.
+    foreach (var character in missing)
+      glyphs[character] = glyphs[_Blank];
+
     var patterns = _Reduce(image, palette, out var attributes);
-    return _Assemble(patterns, attributes, glyphs);
+    return _Assemble(patterns, attributes, glyphs, reluctant);
   }
 
   /// <summary>Fits a picture with a font and colours made for it.</summary>
@@ -56,12 +65,12 @@ internal static class TextScreenFitter {
   }
 
   /// <summary>Checks a size that has to be whole cells.</summary>
-  public static void RequireSize(RawImage image, int minColumns, int maxColumns, int columnStep, string format) {
+  public static void RequireSize(RawImage image, int minColumns, int maxColumns, int columnStep, string format, int maxCells = TextScreenPainter.MaxCells) {
     var columns = image.Width / _CellWidth;
     if (image.Width % (_CellWidth * columnStep) != 0 || columns < minColumns || columns > maxColumns)
       throw new ArgumentException($"{format} is {(minColumns == maxColumns ? $"{minColumns}" : $"{minColumns} to {maxColumns}")} cells of 8 pixels wide, not {image.Width} pixels.", nameof(image));
-    if (image.Height <= 0 || image.Height % _CellHeight != 0 || (long)columns * image.Height / _CellHeight > TextScreenPainter.MaxCells)
-      throw new ArgumentException($"{format} has rows of 16 pixels and at most {TextScreenPainter.MaxCells} cells; {image.Height} pixels do not fit.", nameof(image));
+    if (image.Height <= 0 || image.Height % _CellHeight != 0 || (long)columns * image.Height / _CellHeight > maxCells)
+      throw new ArgumentException($"{format} has rows of 16 pixels and at most {maxCells} cells; {image.Height} pixels do not fit.", nameof(image));
   }
 
   /// <summary>The colours of the picture in six bits a channel, or 16 that come near them.</summary>
@@ -156,12 +165,12 @@ internal static class TextScreenFitter {
   }
 
   /// <summary>Gives every cell the glyph nearest to its pattern, inverted with swapped colours where that is nearer.</summary>
-  private static byte[] _Assemble(Pattern[] patterns, byte[] attributes, Pattern[] glyphs) {
+  private static byte[] _Assemble(Pattern[] patterns, byte[] attributes, Pattern[] glyphs, ReadOnlySpan<byte> reluctant = default) {
     Dictionary<Pattern, (byte Character, bool Inverted)> known = [];
     var cells = new byte[patterns.Length * 2];
     for (var i = 0; i < patterns.Length; ++i) {
       if (!known.TryGetValue(patterns[i], out var match))
-        known[patterns[i]] = match = _Nearest(patterns[i], glyphs);
+        known[patterns[i]] = match = _Nearest(patterns[i], glyphs, reluctant);
 
       cells[i * 2] = match.Character;
       cells[i * 2 + 1] = patterns[i] == default && glyphs[match.Character] != default
@@ -173,7 +182,7 @@ internal static class TextScreenFitter {
   }
 
   /// <summary>The nearest glyph; of equal ones the blank, then one that needs no swap, then the first.</summary>
-  private static (byte Character, bool Inverted) _Nearest(Pattern pattern, Pattern[] glyphs) {
+  private static (byte Character, bool Inverted) _Nearest(Pattern pattern, Pattern[] glyphs, ReadOnlySpan<byte> reluctant = default) {
     // Twice the distance, so that a swap costs a little.
     var best = (Character: (byte)_Blank, Inverted: false);
     var least = pattern.DistanceTo(glyphs[_Blank]) * 2;
@@ -181,7 +190,7 @@ internal static class TextScreenFitter {
       var distance = pattern.DistanceTo(glyphs[i]);
       var inverted = distance > _Dots / 2;
       var cost = inverted ? (_Dots - distance) * 2 + 1 : distance * 2;
-      if (cost >= least)
+      if (cost >= least || (cost > 1 && reluctant.Contains((byte)i)))
         continue;
 
       least = cost;
