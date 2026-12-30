@@ -2,6 +2,7 @@ using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
+using System.Numerics;
 using FileFormat.Core;
 
 namespace FileFormat.Eva;
@@ -34,11 +35,16 @@ public sealed class EvaContainer : IVideoContainerReader<EvaContainer> {
   public int Height { get; }
   /// <summary>Declared colour depth in bits per pixel.</summary>
   public int BitsPerPixel { get; }
-  /// <summary>Declared frames per second, or zero if unspecified.</summary>
-  public int FramesPerSecond { get; }
+  /// <summary>The aspect byte of EVA5 in sixteenths (0x18 is 1.5), or zero for EVA3 and EVA4, which have none.</summary>
+  public int AspectParameter { get; }
+  /// <summary>
+  /// Pictures per second: declared by EVA3 and EVA4, and in EVA5 the rate at which its sound blocks play.
+  /// Unknown where the file has neither.
+  /// </summary>
+  public Rational FrameRate { get; }
 
   private EvaContainer(ReadOnlyMemory<byte> data, int version, int commentLength, int packetOffset,
-    int frameCount, int width, int height, int depth, int fps, int audioBits, int sampleRate, int audioBlockSize) {
+    int frameCount, int width, int height, int depth, int aspect, Rational rate, int audioBits, int sampleRate, int audioBlockSize) {
     this._data = data;
     this.Version = version;
     this.Comment = data.Slice(4, commentLength);
@@ -47,7 +53,8 @@ public sealed class EvaContainer : IVideoContainerReader<EvaContainer> {
     this.Width = width;
     this.Height = height;
     this.BitsPerPixel = depth;
-    this.FramesPerSecond = fps;
+    this.AspectParameter = aspect;
+    this.FrameRate = rate;
     this._audioBits = audioBits;
     this._sampleRate = sampleRate;
     this._audioBlockSize = audioBlockSize;
@@ -89,30 +96,34 @@ public sealed class EvaContainer : IVideoContainerReader<EvaContainer> {
 
     int frames = BinaryPrimitives.ReadUInt16LittleEndian(header);
     if (version != 5)
-      return new(data, version, commentLength, at + headerLength, frames, 96, 92, 2, header[2], 0, 0, 0);
+      return new(data, version, commentLength, at + headerLength, frames, 96, 92, 2, 0,
+        header[2] == 0 ? Rational.Unknown : new(header[2], 1), 0, 0, 0);
 
     int width = BinaryPrimitives.ReadUInt16LittleEndian(header[2..]);
     int height = BinaryPrimitives.ReadUInt16LittleEndian(header[4..]);
-    int depth = header[6], fps = header[7], selector = header[8];
+    int depth = header[6], aspect = header[7], selector = header[8];
     int sampleRate = BinaryPrimitives.ReadUInt16LittleEndian(header[9..]);
     int audioSize = BinaryPrimitives.ReadUInt16LittleEndian(header[11..]);
     if (width == 0 || height == 0 || depth == 0)
       throw new InvalidDataException("EVA5 declares zero width, height or colour depth.");
     if (audioSize != 0 && selector > 1)
       throw new NotSupportedException($"EVA5 audio depth selector {selector} is not documented.");
-    return new(data, version, commentLength, at + headerLength, frames, width, height, depth, fps,
+    var samples = selector == 1 ? 2 * audioSize : audioSize;
+    var divisor = (int)BigInteger.GreatestCommonDivisor(sampleRate, samples);
+    var rate = sampleRate == 0 || samples == 0 ? Rational.Unknown : new Rational(sampleRate / divisor, samples / divisor);
+    return new(data, version, commentLength, at + headerLength, frames, width, height, depth, aspect, rate,
       selector switch { 0 => 8, 1 => 4, _ => 0 }, sampleRate, audioSize);
   }
 
   public static IReadOnlyList<MediaStreamInfo> Streams(EvaContainer container) {
     ArgumentNullException.ThrowIfNull(container);
-    var fps = container.FramesPerSecond;
-    var timeBase = fps == 0 ? Rational.Unknown : new Rational(1, fps);
+    var rate = container.FrameRate;
+    var timeBase = rate.IsKnown ? new Rational(rate.Denominator, rate.Numerator) : Rational.Unknown;
     var tag = CodecTag.FromCharacters($"EVA{container.Version}");
     var video = new MediaStreamInfo {
       Index = 0, Kind = MediaStreamKind.Video, Codec = tag, Handler = tag,
       Width = container.Width, Height = container.Height, BitsPerPixel = container.BitsPerPixel,
-      TimeBase = timeBase, FrameRate = fps == 0 ? Rational.Unknown : new Rational(fps, 1),
+      TimeBase = timeBase, FrameRate = rate,
       DeclaredFrameCount = container.FrameCount,
     };
 
@@ -164,7 +175,7 @@ public sealed class EvaContainer : IVideoContainerReader<EvaContainer> {
       metadata[i] = new(streams[i].Index, streams[i].Kind, streams[i].Codec, Name: streams[i].CodecId);
     return new() {
       Streams = metadata,
-      Duration = container.FramesPerSecond == 0 ? null : TimeSpan.FromSeconds((double)container.FrameCount / container.FramesPerSecond),
+      Duration = container.FrameRate.IsKnown ? streams[0].TimeBase.Scale(container.FrameCount) : null,
     };
   }
 }
