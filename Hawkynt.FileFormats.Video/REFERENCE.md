@@ -14295,11 +14295,12 @@ Implements `IVideoContainerReader<EvaContainer>`, `IVideoFormatMetadata<EvaConta
 
 | Member | Signature | Summary |
 | --- | --- | --- |
+| `AspectParameter` | `int AspectParameter { get; }` | The aspect byte of EVA5 in sixteenths (0x18 is 1.5), or zero for EVA3 and EVA4, which have none. |
 | `BitsPerPixel` | `int BitsPerPixel { get; }` | Declared colour depth in bits per pixel. |
 | `Comment` | `ReadOnlyMemory<byte> Comment { get; }` | The original comment bytes, excluding their DOS EOF terminator. |
 | `FileExtensions` | `static string[] FileExtensions { get; }` |  |
 | `FrameCount` | `int FrameCount { get; }` | The number of pictures declared in the file header. |
-| `FramesPerSecond` | `int FramesPerSecond { get; }` | Declared frames per second, or zero if unspecified. |
+| `FrameRate` | `Rational FrameRate { get; }` | Pictures per second: declared by EVA3 and EVA4, and in EVA5 the rate at which its sound blocks play. Unknown where the file has neither. |
 | `Height` | `int Height { get; }` | Picture height in pixels. |
 | `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
 | `Version` | `int Version { get; }` | The version stated by the signature (3, 4 or 5). |
