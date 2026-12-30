@@ -1029,6 +1029,28 @@ public sealed class ConversionServiceTests {
     }
   }
 
+  [TestCase("iso-high444-rct-12.jxsc", 75, 41)]
+  [TestCase("iso-main422-10.jxsc", 96, 50)]
+  public void ConvertBatch_JpegXsToPngTiffAndJpeg_ButNotBack(string name, int width, int height) {
+    using var scratch = new ScratchFolder("batch-jpegxs");
+    Assert.That(FormatRegistry.SupportedWriteFormats, Does.Not.Contain(FormatRegistry.GetEntry(ImageFormat.JpegXs)!));
+
+    // Given a codestream.
+    var source = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", name));
+    var first = FormatRegistry.Read(source)!;
+    Assert.That((first.Width, first.Height), Is.EqualTo((width, height)));
+
+    foreach (var format in new[] { ImageFormat.Png, ImageFormat.Tiff, ImageFormat.Jpeg }) {
+      // When it is converted to a picture, then that shows the same.
+      var target = scratch.Sub("to-" + format);
+      var results = ConversionService.ConvertBatch([source], FormatRegistry.GetEntry(format)!, target, overwrite: true);
+      Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var picture = target.GetFiles().Single();
+      if (format == ImageFormat.Png)
+        Assert.That(FormatRegistry.Read(picture)!.ToRgba32().AsSpan().SequenceEqual(first.ToRgba32()), Is.True);
+    }
+  }
+
   [Test]
   public void ConvertBatch_PaintingsToAndFromPngAndJpeg() {
     using var scratch = new ScratchFolder("batch-procreate");
