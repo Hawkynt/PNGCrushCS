@@ -10722,6 +10722,7 @@ Reads and writes raw LZ4 blocks without the surrounding frame format.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
+| `DecodeInto` | `static int DecodeInto(ReadOnlySpan<byte> data, Span<byte> target, int produced)` | Decodes one complete raw LZ4 block into `target` at `produced` and returns how many bytes it produced. |
 | `PackLiteralOnly` | `static byte[] PackLiteralOnly(ReadOnlySpan<byte> data)` | Writes one valid raw LZ4 block containing only literals. |
 | `UnpackAtMost` | `static byte[] UnpackAtMost(ReadOnlySpan<byte> data, int maximumLength)` | Unpacks one raw LZ4 block whose length is only bounded, into at most `maximumLength` bytes. |
 | `Unpack` | `static byte[] Unpack(ReadOnlySpan<byte> data, int unpackedLength)` | Unpacks exactly one raw LZ4 block to exactly `unpackedLength` bytes. |

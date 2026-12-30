@@ -246,3 +246,7 @@ Source: https://github.com/LJMUAstroecology/flirpy
 ## Windows enhanced metafiles (LibreOffice, Wine)
 
 `Formats/Emf` converts what the EMF and EMF+ records mean from LibreOffice (commit `1302b679`, `emfio/source/reader` and `drawinglayer/source/tools/emfp*`, Mozilla Public License 2.0), and the widening of lines, the hatch patterns and the gradient ramps from the GDI+ of Wine 11.0 (`dlls/gdiplus`, LGPL-2.1-or-later). Which file went where, the copyright notices and the licence text are in `Formats/Emf/THIRD-PARTY-NOTICE.LibreOffice.txt` and `Formats/Emf/THIRD-PARTY-NOTICE.Wine.txt`.
+
+## Procreate documents (Silicate)
+
+`Formats/Procreate` converts the reading of the archive and of the tiles, the orientations and the first form of the blend modes from Silicate (MIT, Copyright (c) 2021-2026 An Tran, commit `920d484c`). The licence text is in `Formats/Procreate/THIRD-PARTY-NOTICE.Silicate.txt`.

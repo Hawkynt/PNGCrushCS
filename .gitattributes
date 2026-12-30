@@ -190,3 +190,7 @@ Tests/Hawkynt.FileFormats.Images.Tests/Formats/FontCollection/Fixtures/* -text
 # Type 1 fonts: PostScript in front, encrypted bytes behind it.
 *.pfb binary
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/Type1Font/Fixtures/* -text
+
+# Procreate documents, and pixels of the pictures Procreate made of them.
+*.procreate binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/Procreate/Fixtures/*.tsv text eol=lf
