@@ -131,6 +131,14 @@
     </None>
   </ItemGroup>
 
+  <!-- JPEG XS codestreams of two other encoders, and hashes of what the reference decoder makes of the conformance streams. -->
+  <ItemGroup>
+    <None Include="Formats\JpegXs\Fixtures\*.*">
+      <Link>JpegXsFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- Lottie animations, with what lottie-web shows of them. -->
   <ItemGroup>
     <None Include="Formats\Lottie\Fixtures\*.*">

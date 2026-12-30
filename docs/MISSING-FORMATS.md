@@ -35,7 +35,7 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 
 | Category | Tracking issue | Images | Codecs | Containers | Encoders | Total |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| [Modern & standard still-image codecs](#modern--standard-still-image-codecs) | [#513](https://github.com/Hawkynt/PNGCrushCS/issues/513) | 32 | 0 | 0 | 0 | 32 |
+| [Modern & standard still-image codecs](#modern--standard-still-image-codecs) | [#513](https://github.com/Hawkynt/PNGCrushCS/issues/513) | 31 | 0 | 0 | 0 | 31 |
 | [Camera RAW & sensor data](#camera-raw--sensor-data) | [#514](https://github.com/Hawkynt/PNGCrushCS/issues/514) | 4 | 0 | 0 | 0 | 4 |
 | [Geospatial & remote sensing](#geospatial--remote-sensing) | [#515](https://github.com/Hawkynt/PNGCrushCS/issues/515) | 72 | 0 | 0 | 0 | 72 |
 | [Medical & scientific imaging](#medical--scientific-imaging) | [#516](https://github.com/Hawkynt/PNGCrushCS/issues/516) | 20 | 0 | 0 | 0 | 20 |
@@ -52,7 +52,7 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 2 | 0 | 0 | 2 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 4 | 5 | 0 | 9 |
 | [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 0 | 0 | 0 |
-| **All** | | **401** | **74** | **184** | **0** | **659** |
+| **All** | | **400** | **74** | **184** | **0** | **658** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -63,7 +63,6 @@ JPEG/JPEG 2000/HEIF variants, wavelet, HDR and research still-image codecs. Trac
 | Format | Kind | Extensions / ids | Needs | Status | Priority | Issue |
 | --- | --- | --- | --- | --- | --- | --- |
 | AVIF image sequence (animated AVIF, 'avis') | Image | `.avifs`, `.avif` | read + write | partial | medium | [#531](https://github.com/Hawkynt/PNGCrushCS/issues/531) |
-| JPEG XS | Image | `.jxs` | read + write | missing | medium | [#536](https://github.com/Hawkynt/PNGCrushCS/issues/536) |
 | AOL ART (Johnson-Grace compressed image) | Image | `.art` | read + write | missing | low | [#538](https://github.com/Hawkynt/PNGCrushCS/issues/538) |
 | BCIF | Image | `.bcif` | read + write | missing | low | [#539](https://github.com/Hawkynt/PNGCrushCS/issues/539) |
 | BEF (Unified Color HDR) | Image | `.bef` | read + write | missing | low | [#540](https://github.com/Hawkynt/PNGCrushCS/issues/540) |

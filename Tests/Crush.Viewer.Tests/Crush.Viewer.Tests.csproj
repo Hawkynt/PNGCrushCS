@@ -157,6 +157,16 @@
     </None>
   </ItemGroup>
 
+  <!-- JPEG XS codestreams, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\JpegXs\Fixtures\iso-high444-rct-12.jxsc" Link="Fixtures\iso-high444-rct-12.jxsc">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\JpegXs\Fixtures\iso-main422-10.jxsc" Link="Fixtures\iso-main422-10.jxsc">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- A Lottie package of two animations, shared from the format tests. -->
   <ItemGroup>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Lottie\Fixtures\multi_anim_theme.lottie" Link="Fixtures\multi_anim_theme.lottie">

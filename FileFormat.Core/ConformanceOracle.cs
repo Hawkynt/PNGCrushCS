@@ -278,6 +278,12 @@ public enum ConformanceOracle {
 
   /// <summary>liffile, the Python library for the image files of Leica's microscopes.</summary>
   LifFile,
+
+  /// <summary>The JPEG XS reference software of ISO/IEC 21122-5.</summary>
+  JpegXsReference,
+
+  /// <summary>SVT-JPEG-XS, Intel's encoder and decoder.</summary>
+  SvtJpegXs,
 }
 
 /// <summary>Display names and home pages for <see cref="ConformanceOracle"/>.</summary>
@@ -378,6 +384,8 @@ public static class ConformanceOracles {
     ConformanceOracle.MrTrix => "MRtrix3",
     ConformanceOracle.LibCups => "libcups",
     ConformanceOracle.LifFile => "liffile",
+    ConformanceOracle.JpegXsReference => "JPEG XS reference software",
+    ConformanceOracle.SvtJpegXs => "SVT-JPEG-XS",
     _ => oracle.ToString(),
   };
 
@@ -472,6 +480,8 @@ public static class ConformanceOracles {
     ConformanceOracle.MrTrix => "https://www.mrtrix.org/",
     ConformanceOracle.LibCups => "https://openprinting.github.io/cups/",
     ConformanceOracle.LifFile => "https://github.com/cgohlke/liffile",
+    ConformanceOracle.JpegXsReference => "https://www.iso.org/standard/86420.html",
+    ConformanceOracle.SvtJpegXs => "https://github.com/OpenVisualCloud/SVT-JPEG-XS",
     _ => null,
   };
 }

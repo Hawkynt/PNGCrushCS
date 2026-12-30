@@ -251,6 +251,10 @@ Source: https://github.com/LJMUAstroecology/flirpy
 
 `Formats/Procreate` converts the reading of the archive and of the tiles, the orientations and the first form of the blend modes from Silicate (MIT, Copyright (c) 2021-2026 An Tran, commit `920d484c`). The licence text is in `Formats/Procreate/THIRD-PARTY-NOTICE.Silicate.txt`.
 
+## JPEG XS (SVT-JPEG-XS, oxideav-jpegxs)
+
+`Formats/JpegXs` converts the codestream (packets, wavelet, transforms, output curves, weight tables) from SVT-JPEG-XS (BSD-2-Clause-Patent, Copyright (c) 2024 Intel Corporation, commit `0ac67429`), and the boxes and the order of bands and packets from oxideav-jpegxs (MIT, Copyright (c) 2026 Karpelès Lab Inc., commit `763650ae`). The licence texts are in `Formats/JpegXs/THIRD-PARTY-NOTICE.SvtJpegXs.txt` and `Formats/JpegXs/THIRD-PARTY-NOTICE.OxideAvJpegXs.txt`.
+
 ## Lottie animations (lottie-web, ThorVG)
 
 `Formats/Lottie` converts keyframes, shapes, modifiers and the layout of texts from lottie-web 5.13.0 (MIT, Copyright (c) 2015 Bodymovin), and the names and defaults of the JSON, slots, the widening of masks and the effects from ThorVG (MIT, Copyright (c) 2020 - 2026 ThorVG Project, commit `75f0860b`). The licence texts are in `Formats/Lottie/THIRD-PARTY-NOTICE.LottieWeb.txt` and `Formats/Lottie/THIRD-PARTY-NOTICE.ThorVG.txt`.
