@@ -29,6 +29,9 @@ Hawkynt.FileFormats.Images/README.md text eol=crlf
 # with a NUL, but a conformance bitstream is evidence and nothing may rewrite it in a checkout.
 *.bit binary
 
+# Metafiles, from LibreOffice's tests and made by hand.
+*.emf binary
+
 # WhyPic is one arithmetic code after two letters, so a short file can hold no zero byte at all
 # and would be taken for text; two of its fixtures are exactly that.
 *.ypc binary

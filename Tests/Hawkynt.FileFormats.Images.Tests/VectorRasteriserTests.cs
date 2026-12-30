@@ -293,4 +293,41 @@ public sealed class VectorRasteriserTests {
       Assert.That(pixels[0], Is.EqualTo(255), "and the colour under it is the one it was cleared to");
     });
   }
+
+  /// <summary>A paint that takes the place of what is there, or turns its colours round.</summary>
+  private sealed class ReplacingPaint(Rgba32? colour) : VectorPaint {
+    public override bool Replaces => true;
+    public override Rgba32 At(double x, double y) => colour ?? default;
+    public override Rgba32 Onto(double x, double y, Rgba32 below) => colour ?? new((byte)(255 - below.R), (byte)(255 - below.G), (byte)(255 - below.B), below.A);
+  }
+
+  private static VectorPath _LeftHalf() {
+    var path = new VectorPath();
+    path.MoveTo(0, 0);
+    path.LineTo(50.5, 0);
+    path.LineTo(50.5, 100);
+    path.LineTo(0, 100);
+    path.Close();
+    return path;
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void Fill_WithAReplacingPaint_LeavesAHoleWhereThePaintIsClear() {
+    var canvas = _Blank();
+    canvas.Fill(_LeftHalf(), FillRule.NonZero, new ReplacingPaint(new(0, 0, 0, 0)), null, null);
+    var pixels = canvas.ToRawImage().PixelData;
+
+    // Whole pixels are gone, the one the edge cuts in half is half gone, and the rest is as it was.
+    Assert.That(new[] { pixels[10 * 4 + 3], pixels[50 * 4 + 3], pixels[60 * 4 + 3] }, Is.EqualTo(new byte[] { 0, 128, 255 }).Within(2));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void Fill_WithAReplacingPaint_IsGivenTheColourBelow() {
+    var canvas = new VectorCanvas(_Size, _Size, new Rgba32(10, 200, 30, 255));
+    canvas.Fill(_LeftHalf(), FillRule.NonZero, new ReplacingPaint(null), null, null);
+
+    Assert.That(canvas.ToRawImage().PixelData.AsSpan(40, 4).ToArray(), Is.EqualTo(new byte[] { 245, 55, 225, 255 }).Within(1));
+  }
 }

@@ -999,6 +999,40 @@ public sealed class ConversionServiceTests {
     }
   }
 
+  [TestCase("Brushes.emf", 240, 180)]
+  [TestCase("TestEmfPlusFillClosedCurve.emf", 968, 484)]
+  public void ConvertBatch_EmfPlusToAndFromPngTiffAndJpeg(string name, int width, int height) {
+    using var scratch = new ScratchFolder("batch-emf");
+    var entry = FormatRegistry.GetEntry(ImageFormat.Emf)!;
+    Assert.That(FormatRegistry.SupportedWriteFormats, Does.Contain(entry));
+
+    // Given a drawing made of EMF+ records.
+    var source = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", name));
+    var first = FormatRegistry.Read(source)!;
+    Assert.That((first.Width, first.Height), Is.EqualTo((width, height)));
+
+    foreach (var format in new[] { ImageFormat.Png, ImageFormat.Tiff, ImageFormat.Jpeg }) {
+      // When it is converted to a picture, then that shows the drawing.
+      var target = scratch.Sub("to-" + format);
+      var results = ConversionService.ConvertBatch([source], FormatRegistry.GetEntry(format)!, target, overwrite: true);
+      Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var picture = target.GetFiles().Single();
+      if (format != ImageFormat.Jpeg)
+        Assert.That(FormatRegistry.Read(picture)!.ToRgba32(), Is.EqualTo(first.ToRgba32()), format.ToString());
+
+      // And when that picture is converted back, then the metafile shows the same, clear places included.
+      var drawings = scratch.Sub("from-" + format);
+      var back = ConversionService.ConvertBatch([picture], entry, drawings, overwrite: true);
+      Assert.That(back.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var written = drawings.GetFiles("*.emf").Single();
+      Assert.That(FormatRegistry.DetectFromFile(written), Is.EqualTo(ImageFormat.Emf));
+      var again = FormatRegistry.Read(written)!;
+      Assert.That((again.Width, again.Height), Is.EqualTo((width, height)));
+      if (format != ImageFormat.Jpeg)
+        Assert.That(again.ToRgba32(), Is.EqualTo(first.ToRgba32()), format.ToString());
+    }
+  }
+
   [TestCase("ecc-regular_latlon_surface.grib1", 16, 31)]
   [TestCase("gdal-two_bands_with_bitmap.grib2", 20, 20)]
   public void ConvertBatch_GribToAndFromPngTiffAndJpeg(string name, int width, int height) {

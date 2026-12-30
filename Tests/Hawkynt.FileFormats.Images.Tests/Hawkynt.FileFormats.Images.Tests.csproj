@@ -131,6 +131,14 @@
     </None>
   </ItemGroup>
 
+  <!-- Metafiles from LibreOffice's tests and from a generator, with what LibreOffice and Wine draw from them. -->
+  <ItemGroup>
+    <None Include="Formats\Emf\Fixtures\*.*" Exclude="Formats\Emf\Fixtures\*.py">
+      <Link>EmfFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- Leica files made without this package, projects of many files among them, with what liffile reads of each. -->
   <ItemGroup>
     <None Include="Formats\LeicaLif\Fixtures\**\*.*" Exclude="Formats\LeicaLif\Fixtures\*.py">
