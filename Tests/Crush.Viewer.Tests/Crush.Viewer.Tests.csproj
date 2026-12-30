@@ -157,6 +157,13 @@
     </None>
   </ItemGroup>
 
+  <!-- A Lottie package of two animations, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Lottie\Fixtures\multi_anim_theme.lottie" Link="Fixtures\multi_anim_theme.lottie">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- A painting of Procreate, shared from the format tests. -->
   <ItemGroup>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Procreate\Fixtures\Mask_Test_File.procreate" Link="Fixtures\Mask_Test_File.procreate">

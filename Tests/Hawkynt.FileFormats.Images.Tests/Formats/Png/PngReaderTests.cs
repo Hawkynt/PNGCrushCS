@@ -73,4 +73,21 @@ public sealed class PngReaderTests {
     Assert.That(result.BitDepth, Is.EqualTo(8));
     Assert.That(result.ColorType, Is.EqualTo(PngColorType.RGB));
   }
+
+  [Test]
+  [Category("Unit")]
+  public void ToRawImage_FewerRowsThanTheHeaderSays_ShowsTheRestAsEmpty() {
+    var data = PngWriter.ToBytes(new() { Width = 3, Height = 2, BitDepth = 8, ColorType = PngColorType.RGB, PixelData = [[1, 2, 3, 4, 5, 6, 7, 8, 9], [9, 8, 7, 6, 5, 4, 3, 2, 1]] });
+
+    // The header says five rows, its data still has two.
+    data[23] = 5;
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(29), System.IO.Hashing.Crc32.HashToUInt32(data.AsSpan(12, 17)));
+    var image = PngFile.ToRawImage(PngReader.FromBytes(data));
+
+    Assert.Multiple(() => {
+      Assert.That((image.Width, image.Height), Is.EqualTo((3, 5)));
+      Assert.That(image.PixelData[..18], Is.EqualTo(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 9, 8, 7, 6, 5, 4, 3, 2, 1 }));
+      Assert.That(image.PixelData[18..], Has.Length.EqualTo(27).And.All.Zero);
+    });
+  }
 }

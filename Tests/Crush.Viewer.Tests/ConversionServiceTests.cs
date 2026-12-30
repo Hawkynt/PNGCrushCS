@@ -1000,6 +1000,36 @@ public sealed class ConversionServiceTests {
   }
 
   [Test]
+  public void ConvertBatch_AnimationsToAndFromPngAndJpeg() {
+    using var scratch = new ScratchFolder("batch-lottie");
+    var entry = FormatRegistry.GetEntry(ImageFormat.Lottie)!;
+    Assert.That(FormatRegistry.SupportedWriteFormats, Does.Contain(entry));
+
+    // Given a package of two animations, each of 150 frames.
+    var source = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", "multi_anim_theme.lottie"));
+    var first = FormatRegistry.Read(source)!;
+    Assert.That((first.Width, first.Height, entry.GetImageCount!(source)), Is.EqualTo((512, 512, 300)));
+
+    foreach (var format in new[] { ImageFormat.Png, ImageFormat.Jpeg }) {
+      // When it is converted to a picture, then that shows its first frame.
+      var target = scratch.Sub("to-" + format);
+      var results = ConversionService.ConvertBatch([source], FormatRegistry.GetEntry(format)!, target, overwrite: true);
+      Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var picture = target.GetFiles().OrderBy(f => f.Name, StringComparer.Ordinal).First();
+      if (format == ImageFormat.Png)
+        Assert.That(FormatRegistry.Read(picture)!.ToRgba32().AsSpan().SequenceEqual(first.ToRgba32()), Is.True);
+
+      // And when that picture is converted back, then the animation has it as its frame.
+      var animations = scratch.Sub("from-" + format);
+      var back = ConversionService.ConvertBatch([picture], entry, animations, overwrite: true);
+      Assert.That(back.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var written = animations.GetFiles("*.lottie").Single();
+      Assert.That(FormatRegistry.DetectFromFile(written), Is.EqualTo(ImageFormat.Lottie));
+      Assert.That(FormatRegistry.Read(written)!.ToRgba32().AsSpan().SequenceEqual(FormatRegistry.Read(picture)!.ToRgba32()), Is.True, format.ToString());
+    }
+  }
+
+  [Test]
   public void ConvertBatch_PaintingsToAndFromPngAndJpeg() {
     using var scratch = new ScratchFolder("batch-procreate");
     var entry = FormatRegistry.GetEntry(ImageFormat.Procreate)!;

@@ -250,3 +250,7 @@ Source: https://github.com/LJMUAstroecology/flirpy
 ## Procreate documents (Silicate)
 
 `Formats/Procreate` converts the reading of the archive and of the tiles, the orientations and the first form of the blend modes from Silicate (MIT, Copyright (c) 2021-2026 An Tran, commit `920d484c`). The licence text is in `Formats/Procreate/THIRD-PARTY-NOTICE.Silicate.txt`.
+
+## Lottie animations (lottie-web, ThorVG)
+
+`Formats/Lottie` converts keyframes, shapes, modifiers and the layout of texts from lottie-web 5.13.0 (MIT, Copyright (c) 2015 Bodymovin), and the names and defaults of the JSON, slots, the widening of masks and the effects from ThorVG (MIT, Copyright (c) 2020 - 2026 ThorVG Project, commit `75f0860b`). The licence texts are in `Formats/Lottie/THIRD-PARTY-NOTICE.LottieWeb.txt` and `Formats/Lottie/THIRD-PARTY-NOTICE.ThorVG.txt`.
