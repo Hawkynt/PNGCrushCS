@@ -324,9 +324,141 @@ public sealed class StrContainerTests {
     Assert.That(failure!.Message, Does.Contain("channel"));
   }
 
+  /// <summary>IKI counts through the channels with every sector, so a picture lies on several of them.</summary>
+  [Test]
+  [Category("Unit")]
+  public void AnIkiFilmGoesAcrossTheChannels() {
+    var first = _FullChunkPayload(0xAA);
+    var file = _Iki(_VideoSector(0, 2, 1, 2020, 32, 16, first, channel: 0))
+      .Concat(_Iki(_VideoSector(1, 2, 1, 2020, 32, 16, _Bytes(4), channel: 1)))
+      .Concat(_Iki(_VideoSector(0, 1, 2, 8, 32, 16, _Bytes(8), channel: 2)))
+      .ToArray();
+
+    var packets = StrContainer.ReadPackets(StrContainer.FromBytes(file)).ToArray();
+    Assert.That(packets.Select(static p => p.Data.Length), Is.EqualTo(new[] { 2020, 8 }));
+  }
+
+  // ============================================================================================
+  // Films whose sectors do not repeat the header of the picture, and films that repeat a number
+  // ============================================================================================
+
+  /// <summary>Final Fantasy VII leaves the fields empty where other films repeat the picture's header.</summary>
+  [Test]
+  [Category("Unit")]
+  public void AFilmWithoutTheRepeatedPictureHeaderIsReadAndWritten() {
+    var sector = _VideoSector(0, 1, 1, 60, 320, 224, _Bytes(60));
+    sector.AsSpan(24 + 20, 12).Clear();
+    var container = StrContainer.FromBytes(sector);
+    var packet = StrContainer.ReadPackets(container).Single();
+    Assert.That((container.Width, container.Height, packet.Data.Length), Is.EqualTo((320, 224, 60)));
+
+    var again = StrContainer.ReadPackets(StrContainer.FromBytes(VideoIO.Mux<StrWriter>(StrContainer.Streams(container), [packet]))).Single();
+    Assert.That(again.Data.ToArray(), Is.EqualTo(packet.Data.ToArray()));
+    Assert.That(again.ContainerPrivateData.ToArray(), Is.EqualTo(new byte[12]));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void TimeGoesOnWhereAPictureNumberIsRepeated() {
+    var file = _Film(4, static n => n * 10);
+    for (var n = 2; n < 4; ++n)
+      BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(n * 10 * _SectorSize + 24 + 8), 2);
+    var container = StrContainer.FromBytes(file);
+    Assert.That(StrContainer.ReadPackets(container).Select(static p => p.PresentationTimestamp), Is.EqualTo(new long?[] { 0, 1, 2, 3 }));
+    Assert.That(StrContainer.Streams(container)[0].FrameRate, Is.EqualTo(new Rational(15, 1)));
+  }
+
+  // ============================================================================================
+  // Frame rate — sectors between the pictures, at the speed of the drive
+  // ============================================================================================
+
+  [TestCase(10, 15, 1)]
+  [TestCase(5, 30, 1)]
+  [TestCase(6, 25, 1)]
+  [Category("Unit")]
+  public void TheFrameRateIsWhatTheDriveDelivers(int sectorsPerPicture, int numerator, int denominator) {
+    var stream = StrContainer.Streams(StrContainer.FromBytes(_Film(8, n => n * sectorsPerPicture)))[0];
+    Assert.That((stream.FrameRate, stream.TimeBase), Is.EqualTo((new Rational(numerator, denominator), new Rational(denominator, numerator))));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void PicturesOfSevenAndEightSectorsAreTwentyASecond()
+    => Assert.That(StrContainer.Streams(StrContainer.FromBytes(_Film(40, static n => n * 15 / 2)))[0].FrameRate, Is.EqualTo(new Rational(20, 1)));
+
+  /// <summary>Stereo at 37800 Hz needs a sector every fourth one at single speed and every eighth at double speed.</summary>
+  [TestCase(4, 15, 2)]
+  [TestCase(8, 15, 1)]
+  [Category("Unit")]
+  public void TheSoundTellsTheSpeedOfTheDrive(int stride, int numerator, int denominator) {
+    var film = _Film(5, static n => n * 10);
+    for (var i = stride - 1; i < film.Length / _SectorSize; i += stride)
+      if (i % 10 != 0)
+        _AudioSector(_Bytes(2304)).CopyTo(film, i * _SectorSize);
+    Assert.That(StrContainer.Streams(StrContainer.FromBytes(film))[0].FrameRate, Is.EqualTo(new Rational(numerator, denominator)));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void AFilmOfOnePictureStatesNoFrameRate()
+    => Assert.That(StrContainer.Streams(StrContainer.FromBytes(_Film(1, static _ => 0)))[0].FrameRate.IsKnown, Is.False);
+
+  [Test]
+  [Category("Unit")]
+  public void ADamagedPictureNumberStatesNoFrameRate() {
+    var file = _Film(3, static n => n * 10);
+    BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(20 * _SectorSize + 24 + 8), 0xFFFFFFF0);
+    Assert.That(StrContainer.Streams(StrContainer.FromBytes(file))[0].FrameRate.IsKnown, Is.False);
+  }
+
+  /// <summary>Written films keep their rate, and timestamps of another clock become picture numbers.</summary>
+  [TestCase(15, 1)]
+  [TestCase(24, 1)]
+  [TestCase(25, 1)]
+  [Category("Unit")]
+  public void AWrittenFilmPlaysAtTheRateOfItsStream(int numerator, int denominator) {
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("MDEC"), Width = 16, Height = 16,
+      TimeBase = new(1, 90000), FrameRate = new(numerator, denominator),
+    };
+    var file = VideoIO.Mux<StrWriter>([stream], Enumerable.Range(0, 30).Select(n =>
+      new CodedPacket(0, _Bytes(8), PresentationTimestamp: 90000L * n * denominator / numerator, IsKeyFrame: true)));
+    var container = StrContainer.FromBytes(file);
+    Assert.That(StrContainer.Streams(container)[0].FrameRate, Is.EqualTo(new Rational(numerator, denominator)));
+    Assert.That(StrContainer.ReadPackets(container).Select(static p => p.PresentationTimestamp), Is.EqualTo(Enumerable.Range(0, 30).Select(static n => (long?)n)));
+    Assert.That(StrContainer.ReadPackets(container).Select(static p => p.Data.Length), Is.All.EqualTo(8));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void ALongPauseIsWrittenAsTenSecondsAtMost() {
+    var stream = new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("MDEC"), Width = 16, Height = 16,
+      TimeBase = new(1, 15), FrameRate = new(15, 1),
+    };
+    var file = VideoIO.Mux<StrWriter>([stream], new long[] { 0, 1_000_000, 1_000_001 }.Select(static n => new CodedPacket(0, new byte[8], PresentationTimestamp: n)));
+    Assert.That(file.Length / _SectorSize, Is.EqualTo(10 + 1500 + 10));
+  }
+
   // ============================================================================================
   // Helpers
   // ============================================================================================
+
+  /// <summary>A film of one-sector pictures that start at the given sectors, with empty ones between them.</summary>
+  private static byte[] _Film(int pictures, Func<int, int> start) {
+    var film = new byte[(start(pictures - 1) + 1) * _SectorSize];
+    for (var i = 0; i < film.Length; i += _SectorSize)
+      _Sync.CopyTo(film, i);
+    for (var n = 0; n < pictures; ++n)
+      _VideoSector(0, 1, (uint)n + 1, 8, 16, 16, _Bytes(8)).CopyTo(film, start(n) * _SectorSize);
+    return film;
+  }
+
+  /// <summary>Repeats the picture size where IKI sectors have it.</summary>
+  private static byte[] _Iki(byte[] sector) {
+    sector.AsSpan(24 + 16, 4).CopyTo(sector.AsSpan(24 + 24));
+    return sector;
+  }
 
   private static byte[] _Bytes(int length, int seed = 0) {
     var bytes = new byte[length];

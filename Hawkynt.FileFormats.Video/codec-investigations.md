@@ -3918,7 +3918,7 @@ specification; most are described on MultimediaWiki from reverse engineering. Th
 preservation rather than reach, and each is
 small.
 
-**Everything else** — `indeo2`, `mdec`, `mimic`, `amv`, `mxpeg`, `sp5x`,
+**Everything else** — `indeo2`, `mimic`, `amv`, `mxpeg`, `sp5x`,
 `truemotion2` and the remainder. `cljr` came out of this group and reached exact equality; it is the
 one lossy packing among the fixed layouts, measured against ffmpeg's own decode rather than the
 source because its encoder dithers. `asv1` came out of the group too, on a genuine specification —

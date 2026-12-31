@@ -21,6 +21,10 @@ public sealed class StrContainer : IVideoContainerReader<StrContainer> {
   public required int Width { get; init; }
   public required int Height { get; init; }
   public required int VideoFrameCount { get; init; }
+
+  /// <summary>The frame rate the layout of the sectors amounts to; unknown for a film of one picture.</summary>
+  public Rational FrameRate { get; init; } = Rational.Unknown;
+
   public required bool HasAudio { get; init; }
   public required int AudioPacketCount { get; init; }
 
@@ -34,7 +38,7 @@ public sealed class StrContainer : IVideoContainerReader<StrContainer> {
   public required int AudioBitsPerSample { get; init; }
 
   public static string PrimaryExtension => ".str";
-  public static string[] FileExtensions => [".str"];
+  public static string[] FileExtensions => [".str", ".iki", ".ik2"];
   public static bool? MatchesSignature(ReadOnlySpan<byte> header) => StrReader.LooksPlausible(header);
 
   public static StrContainer FromSpan(ReadOnlySpan<byte> data) => StrReader.Open(data.ToArray());
@@ -60,8 +64,8 @@ public sealed class StrContainer : IVideoContainerReader<StrContainer> {
       Codec = StrReader.VideoCodec,
       Width = container.Width,
       Height = container.Height,
-      TimeBase = Rational.Unknown,
-      FrameRate = Rational.Unknown,
+      TimeBase = container.FrameRate.IsKnown ? new(container.FrameRate.Denominator, container.FrameRate.Numerator) : Rational.Unknown,
+      FrameRate = container.FrameRate,
       DeclaredFrameCount = container.VideoFrameCount,
     };
 

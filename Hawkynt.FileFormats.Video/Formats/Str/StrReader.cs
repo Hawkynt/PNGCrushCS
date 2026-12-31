@@ -23,6 +23,12 @@ internal static class StrReader {
   private const int _XaAdpcmDataLength = 2304;
   private const int _RiffPreambleSearchLimit = 2048;
 
+  /// <summary>Sectors a second at the drive's two speeds.</summary>
+  private const int _SingleSpeed = 75, _DoubleSpeed = 150;
+
+  /// <summary>Four-bit samples in an audio sector, over all channels.</summary>
+  private const int _SamplesPerAudioSector = 18 * 8 * 28;
+
   private const byte _SubmodeAudio = 0x04;
   private const byte _SubmodeForm2 = 0x20;
 
@@ -81,7 +87,17 @@ internal static class StrReader {
     => payload.Length >= _ChunkHeaderLength
        && BinaryPrimitives.ReadUInt16LittleEndian(payload) == _ChunkMarker0
        && BinaryPrimitives.ReadUInt16LittleEndian(payload[2..]) == _ChunkMarker1
-       && BinaryPrimitives.ReadUInt16LittleEndian(payload[22..]) == _ChunkMagic;
+       && BinaryPrimitives.ReadUInt16LittleEndian(payload[4..]) < BinaryPrimitives.ReadUInt16LittleEndian(payload[6..])
+       && BinaryPrimitives.ReadUInt16LittleEndian(payload[16..]) != 0
+       && BinaryPrimitives.ReadUInt16LittleEndian(payload[18..]) != 0;
+
+  /// <summary>
+  /// Whether the picture is IKI, whose sectors count through the channels: the channel a sector is on
+  /// then says nothing about which film it belongs to. IKI states the picture size a second time.
+  /// </summary>
+  private static bool _IsIki(ReadOnlySpan<byte> payload)
+    => BinaryPrimitives.ReadUInt16LittleEndian(payload[22..]) == _ChunkMagic
+       && payload.Slice(24, 4).SequenceEqual(payload.Slice(16, 4));
 
   internal static StrContainer Open(ReadOnlyMemory<byte> data) {
     var syncStart = LocateSyncStart(data.Span);
@@ -108,6 +124,11 @@ internal static class StrReader {
     var chunksSeen = 0;
     var videoChannel = -1;
     var audioChannel = -1;
+    var openedAt = 0;
+    var firstPicture = (Sector: -1, Number: 0L);
+    var lastPicture = firstPicture;
+    var lastAudio = -1;
+    var audioStride = int.MaxValue;
 
     for (var i = 0; i < sectorCount; ++i) {
       var sector = data.Span.Slice(syncStart + i * SectorSize, SectorSize);
@@ -138,6 +159,9 @@ internal static class StrReader {
               + $"to {sampleRate} Hz/{channels}ch/{bitsPerSample}-bit inside one stream.");
 
           ++audioPacketCount;
+          if (lastAudio >= 0)
+            audioStride = Math.Min(audioStride, i - lastAudio);
+          lastAudio = i;
         }
 
         continue;
@@ -147,7 +171,9 @@ internal static class StrReader {
       if (!_LooksLikeChunkHeader(payload))
         continue;
 
-      if (videoChannel < 0)
+      if (_IsIki(payload)) {
+        // Every channel belongs to the one film.
+      } else if (videoChannel < 0)
         videoChannel = channel;
       else if (videoChannel != channel)
         throw new NotSupportedException(
@@ -159,6 +185,7 @@ internal static class StrReader {
       var chunkCount = BinaryPrimitives.ReadUInt16LittleEndian(payload[6..]);
 
       if (chunkIndex == 0) {
+        openedAt = i;
         if (width == 0 && chunkCount > 0) {
           width = BinaryPrimitives.ReadUInt16LittleEndian(payload[16..]);
           height = BinaryPrimitives.ReadUInt16LittleEndian(payload[18..]);
@@ -175,6 +202,10 @@ internal static class StrReader {
       if (frameOpen && chunksSeen == expectedChunks) {
         ++videoFrameCount;
         frameOpen = false;
+        var number = (long)BinaryPrimitives.ReadUInt32LittleEndian(payload[8..]);
+        lastPicture = (openedAt, firstPicture.Sector < 0 ? number : Math.Max(number, lastPicture.Number + 1));
+        if (firstPicture.Sector < 0)
+          firstPicture = lastPicture;
       }
     }
 
@@ -189,12 +220,52 @@ internal static class StrReader {
       Width = width,
       Height = height,
       VideoFrameCount = videoFrameCount,
+      FrameRate = _FrameRate(
+        lastPicture.Sector - firstPicture.Sector,
+        lastPicture.Number - firstPicture.Number,
+        _SectorsPerSecond(audioStride, audioSampleRate, audioChannels, audioBitsPerSample)),
       HasAudio = audioPacketCount > 0,
       AudioPacketCount = audioPacketCount,
       AudioSampleRate = audioSampleRate,
       AudioChannels = audioChannels,
       AudioBitsPerSample = audioBitsPerSample,
     };
+  }
+
+  /// <summary>
+  /// How fast the drive reads: 150 sectors a second, or 75 where the sound, whose sectors come at the
+  /// pace they are played, says so.
+  /// </summary>
+  private static int _SectorsPerSecond(int audioStride, int sampleRate, int channels, int bitsPerSample) {
+    if (audioStride == int.MaxValue)
+      return _DoubleSpeed;
+    var samples = _SamplesPerAudioSector * 4 / bitsPerSample / channels;
+    return Math.Abs(audioStride * (double)sampleRate / samples - _SingleSpeed) < 1 ? _SingleSpeed : _DoubleSpeed;
+  }
+
+  /// <summary>
+  /// The frame rate, which no header states: how many sectors lie between the pictures. A picture starts
+  /// on a whole sector, so the simplest number of sectors a picture that is right to one sector over the
+  /// whole film is the one meant.
+  /// </summary>
+  private static Rational _FrameRate(long sectors, long pictures, int sectorsPerSecond) {
+    // A picture takes a sector at least; numbers that say otherwise are damaged.
+    if (pictures <= 0 || sectors < pictures)
+      return Rational.Unknown;
+    for (var denominator = 1L; denominator < pictures; ++denominator) {
+      var numerator = (sectors * denominator + pictures / 2) / pictures;
+      if (numerator > 0 && Math.Abs(sectors * denominator - numerator * pictures) <= denominator)
+        return _Reduce(sectorsPerSecond * denominator, numerator);
+    }
+
+    return _Reduce(sectorsPerSecond * pictures, sectors);
+  }
+
+  private static Rational _Reduce(long numerator, long denominator) {
+    var (a, b) = (numerator, denominator);
+    while (b != 0)
+      (a, b) = (b, a % b);
+    return new((int)(numerator / a), (int)(denominator / a));
   }
 
   /// <summary>
@@ -213,7 +284,15 @@ internal static class StrReader {
     var expectedChunks = 0;
     var frameSize = 0u;
     long? firstFrameNumber = null;
+    var nextTimestamp = 0L;
     var frameOpen = false;
+
+    // IKI films repeat the number of the last picture; time goes on all the same.
+    long Timestamp(long frameNumber) {
+      var timestamp = Math.Max(frameNumber - firstFrameNumber!.Value, nextTimestamp);
+      nextTimestamp = timestamp + 1;
+      return timestamp;
+    }
 
     for (var i = 0; i < sectorCount; ++i) {
       var sectorOffset = syncStart + i * SectorSize;
@@ -250,14 +329,14 @@ internal static class StrReader {
           chunks!.Add(payload.Slice(_ChunkHeaderLength, _ChunkPayloadLength).ToArray());
 
         if (frameOpen && chunks!.Count == expectedChunks) {
-          yield return _CompleteFrame(chunks, frameSize, frameNumber - firstFrameNumber.Value, framePrivate!);
+          yield return _CompleteFrame(chunks, frameSize, Timestamp(frameNumber), framePrivate!);
           frameOpen = false;
         }
       } else if (frameOpen) {
         chunks!.Add(payload.Slice(_ChunkHeaderLength, _ChunkPayloadLength).ToArray());
         if (chunks.Count == expectedChunks) {
           var frameNumber = (long)BinaryPrimitives.ReadUInt32LittleEndian(payload.Span[8..]);
-          yield return _CompleteFrame(chunks, frameSize, frameNumber - firstFrameNumber!.Value, framePrivate!);
+          yield return _CompleteFrame(chunks, frameSize, Timestamp(frameNumber), framePrivate!);
           frameOpen = false;
         }
       }

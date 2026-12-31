@@ -27,6 +27,9 @@ internal static class EaChunkType {
   internal const uint pQGT = 0x54475170; // "pQGT" TGQ picture, in .UV files
   internal const uint pIQT = 0x54514970; // "pIQT" TQI picture, in .UV2 and .WVE files
 
+  // ---- PlayStation MDEC ----
+  internal const uint mTCD = 0x4443546D; // "mTCD" MDEC picture, in .DCT files
+
   // ---- Electronic Arts SEAD ----
   internal const uint SEAD = 0x44414553; // "SEAD" header
   internal const uint SNDC = 0x43444E53; // "SNDC" data

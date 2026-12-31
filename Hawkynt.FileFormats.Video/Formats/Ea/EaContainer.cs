@@ -30,7 +30,7 @@ public sealed class EaContainer : IVideoContainerReader<EaContainer> {
   public bool BigEndian { get; init; }
 
   public static string PrimaryExtension => ".wve";
-  public static string[] FileExtensions => [".wve", ".cmv", ".tgv", ".uv", ".uv2", ".mad", ".tgq", ".tqi"];
+  public static string[] FileExtensions => [".wve", ".cmv", ".tgv", ".uv", ".uv2", ".mad", ".tgq", ".tqi", ".dct"];
 
   public static bool? MatchesSignature(ReadOnlySpan<byte> header) => EaReader.LooksPlausible(header) ? true : null;
 
@@ -60,9 +60,10 @@ public sealed class EaContainer : IVideoContainerReader<EaContainer> {
         EaVideoCodecKind.Mad => (CodecTag.FromCharacters("mad "),
           container.FrameDurationMilliseconds > 0 ? new Rational(container.FrameDurationMilliseconds, 1000) : Rational.Unknown,
           container.FrameDurationMilliseconds > 0 ? new Rational(1000, container.FrameDurationMilliseconds) : Rational.Unknown),
-        // FFmpeg's demuxer gives TGQ and TQI fifteen pictures a second where nothing else says.
+        // FFmpeg's demuxer gives TGQ, TQI and MDEC fifteen pictures a second where nothing else says.
         EaVideoCodecKind.Tgq => (CodecTag.FromCharacters("tgq "), new Rational(1, 15), new Rational(15, 1)),
         EaVideoCodecKind.Tqi => (CodecTag.FromCharacters("tqi "), new Rational(1, 15), new Rational(15, 1)),
+        EaVideoCodecKind.Mdec => (CodecTag.FromCharacters("MDEC"), new Rational(1, 15), new Rational(15, 1)),
         _ => (CodecTag.FromCharacters("tgv "), Rational.Unknown, Rational.Unknown),
       };
 
@@ -114,4 +115,5 @@ public enum EaVideoCodecKind {
   Mad,
   Tgq,
   Tqi,
+  Mdec,
 }

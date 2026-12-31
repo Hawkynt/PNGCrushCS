@@ -10,6 +10,7 @@ namespace FileFormat.Str;
 /// Writes raw PlayStation STR sectors, including the CD-ROM XA Mode-2 Form-1 EDC/ECC and Form-2 EDC
 /// bytes required by a real disc sector rather than merely by this package's demuxer.
 /// </summary>
+[VerifiedBy(ConformanceOracle.FFmpeg)]
 public sealed class StrWriter : IVideoContainerWriter<StrWriter> {
 
   private const int _SectorSize = 2352;
@@ -17,6 +18,12 @@ public sealed class StrWriter : IVideoContainerWriter<StrWriter> {
   private const int _ChunkHeaderLength = 32;
   private const int _ChunkPayloadLength = 2016;
   private const int _XaAudioLength = 2304;
+
+  /// <summary>Sectors a second at the speed films are read at.</summary>
+  private const int _SectorsPerSecond = 150;
+
+  /// <summary>The longest pause a picture is given empty sectors for, ten seconds.</summary>
+  private const int _LongestPause = 10 * _SectorsPerSecond;
 
   private static readonly byte[] _Sync = [0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00];
   private static readonly uint[] _EdcLut = new uint[256];
@@ -28,6 +35,8 @@ public sealed class StrWriter : IVideoContainerWriter<StrWriter> {
   private uint _sectorOrdinal;
   private uint _nextFrameNumber = 1;
   private int _videoPackets;
+  private uint _firstFrameNumber;
+  private long _padding;
   private bool _finished;
 
   static StrWriter() {
@@ -51,7 +60,7 @@ public sealed class StrWriter : IVideoContainerWriter<StrWriter> {
       throw new NotSupportedException("PlayStation STR needs one MDEC video stream and optionally one XA-ADPCM audio stream.");
 
     var video = streams[0];
-    if (video.Index != 0 || video.Kind != MediaStreamKind.Video || !video.Codec.EqualsIgnoringCase(CodecTag.FromCharacters("MDEC")))
+    if (video.Index != 0 || video.Kind != MediaStreamKind.Video || !video.Codec.EqualsIgnoringCase(StrReader.VideoCodec))
       throw new NotSupportedException("PlayStation STR stream 0 must be MDEC video.");
     if (video.Width is <= 0 or > ushort.MaxValue || video.Height is <= 0 or > ushort.MaxValue)
       throw new NotSupportedException("PlayStation STR video dimensions must fit the sector header's 16-bit fields.");
@@ -72,7 +81,7 @@ public sealed class StrWriter : IVideoContainerWriter<StrWriter> {
   }
 
   public static string PrimaryExtension => ".str";
-  public static string[] FileExtensions => [".str"];
+  public static string[] FileExtensions => [".str", ".iki", ".ik2"];
   public static StrWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata) => new(streams, metadata);
 
   public void WritePacket(CodedPacket packet) {
@@ -106,7 +115,7 @@ public sealed class StrWriter : IVideoContainerWriter<StrWriter> {
       throw new NotSupportedException("One STR frame needs more than 65,535 CD sectors.");
 
     uint frameNumber;
-    if (packet.PresentationTimestamp is { } timestamp) {
+    if (this._PictureIndex(packet.PresentationTimestamp) is { } timestamp) {
       if (timestamp is < 0 or >= uint.MaxValue)
         throw new NotSupportedException("STR video presentation timestamps must fit the 32-bit frame-number field after the one-based offset.");
       frameNumber = checked((uint)timestamp + 1);
@@ -116,6 +125,10 @@ public sealed class StrWriter : IVideoContainerWriter<StrWriter> {
       if (this._nextFrameNumber != uint.MaxValue)
         ++this._nextFrameNumber;
     }
+
+    if (this._videoPackets == 0)
+      this._firstFrameNumber = frameNumber;
+    chunkCount = this._Pace(chunkCount, frameNumber);
 
     var video = this._streams[0];
     for (var chunkIndex = 0; chunkIndex < chunkCount; ++chunkIndex) {
@@ -134,8 +147,9 @@ public sealed class StrWriter : IVideoContainerWriter<StrWriter> {
       this._WriteFramePrivateHeader(packet, header[20..]);
 
       var sourceOffset = chunkIndex * _ChunkPayloadLength;
-      var take = Math.Min(_ChunkPayloadLength, data.Length - sourceOffset);
-      data.Span.Slice(sourceOffset, take).CopyTo(sector.AsSpan(_PayloadOffset + _ChunkHeaderLength, take));
+      var take = Math.Clamp(data.Length - sourceOffset, 0, _ChunkPayloadLength);
+      if (take > 0)
+        data.Span.Slice(sourceOffset, take).CopyTo(sector.AsSpan(_PayloadOffset + _ChunkHeaderLength, take));
 
       _StampMode2Form1(sector);
       this._output.Write(sector);
@@ -145,6 +159,33 @@ public sealed class StrWriter : IVideoContainerWriter<StrWriter> {
     ++this._videoPackets;
   }
 
+  /// <summary>The number of the picture a timestamp stands for: what an STR film counts is pictures.</summary>
+  private long? _PictureIndex(long? timestamp) {
+    var video = this._streams[0];
+    if (timestamp is not { } ticks || !video.TimeBase.IsKnown || !video.FrameRate.IsKnown)
+      return timestamp;
+    return (long)Math.Round((double)ticks * video.TimeBase.Numerator * video.FrameRate.Numerator / video.TimeBase.Denominator / video.FrameRate.Denominator);
+  }
+
+  /// <summary>
+  /// How many sectors a picture gets so that the film plays at its frame rate: the console shows
+  /// pictures as the drive delivers them, and an STR film states its rate nowhere else.
+  /// </summary>
+  private int _Pace(int needed, uint frameNumber) {
+    var rate = this._streams[0].FrameRate;
+    if (!rate.IsKnown || rate.Numerator <= 0)
+      return needed;
+
+    var end = Math.Round(((long)frameNumber - this._firstFrameNumber + 1) * (double)_SectorsPerSecond * rate.Denominator / rate.Numerator);
+    var wanted = end - this._sectorOrdinal - this._padding;
+    if (wanted > _LongestPause) {
+      this._padding += (long)wanted - _LongestPause;
+      wanted = _LongestPause;
+    }
+
+    return Math.Max(needed, (int)wanted);
+  }
+
   private void _WriteFramePrivateHeader(CodedPacket packet, Span<byte> destination) {
     destination.Clear();
     if (!packet.ContainerPrivateData.IsEmpty) {
@@ -152,12 +193,9 @@ public sealed class StrWriter : IVideoContainerWriter<StrWriter> {
         throw new InvalidDataException("STR video ContainerPrivateData must be the twelve bytes from sector-header offsets 20..31.");
       packet.ContainerPrivateData.Span.CopyTo(destination);
     } else if (packet.Data.Length >= 8)
-      packet.Data.Span[..8].CopyTo(destination);
-    else
-      BinaryPrimitives.WriteUInt16LittleEndian(destination[2..], 0x3800);
-
-    if (BinaryPrimitives.ReadUInt16LittleEndian(destination[2..]) != 0x3800)
-      throw new NotSupportedException("STR's replicated MDEC frame header must carry the 0x3800 magic word.");
+      // Final Fantasy VII has other data in front of the picture and leaves these bytes empty then.
+      if (BinaryPrimitives.ReadUInt16LittleEndian(packet.Data.Span[2..]) == 0x3800)
+        packet.Data.Span[..8].CopyTo(destination);
   }
 
   private void _WriteAudio(CodedPacket packet) {
