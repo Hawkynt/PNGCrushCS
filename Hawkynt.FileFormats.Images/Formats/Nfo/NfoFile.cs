@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using FileFormat.Core;
 using FileFormat.TextMode;
 
@@ -51,6 +52,9 @@ public readonly record struct NfoFile : IImageFormatReader<NfoFile>, IImageForma
     return new() { Width = img.Width, Height = img.Height, Format = PixelFormat.Rgb24, PixelData = img.PixelData };
   }
 
+  /// <summary>The one ground and the one letter colour there are, the latter in every other place of the palette.</summary>
+  private static readonly byte[] _LightOnBlack = [.. new byte[3], .. Enumerable.Repeat((byte)0xAA, 45)];
+
   public static NfoFile FromRawImage(RawImage image) {
     ArgumentNullException.ThrowIfNull(image);
     image = image.EnsureFormat(PixelFormat.Rgb24);
@@ -59,7 +63,7 @@ public readonly record struct NfoFile : IImageFormatReader<NfoFile>, IImageForma
       throw new ArgumentException($"NFO requires the source image to align to the {font.CellWidth}×{font.CellHeight} text cell grid.", nameof(image));
     var cols = image.Width / font.CellWidth;
     var rows = image.Height / font.CellHeight;
-    var screen = TextScreenQuantizer.FromRgb24(image.PixelData, image.Width, image.Height, cols, rows, font);
+    var screen = TextScreenQuantizer.FromRgb24(image.PixelData, image.Width, image.Height, cols, rows, font, _LightOnBlack, groundColors: 1);
     var bytes = new byte[cols * rows];
     for (var i = 0; i < bytes.Length; ++i) bytes[i] = screen.Cells[i].CodePoint;
     return new NfoFile { ColumnCount = cols, RowCount = rows, CellBytes = bytes };

@@ -38,6 +38,8 @@ public static class XBinReader {
       throw new InvalidDataException($"XBIN reports implausible dimensions: {width}×{height}.");
     if (fontHeight is 0 or > 32)
       throw new InvalidDataException($"XBIN reports implausible font height: {fontHeight}.");
+    if (width * height > TextScreenPainter.MaxCells)
+      throw new InvalidDataException($"XBIN: {width * height} cells are more than the {TextScreenPainter.MaxCells} that are drawn.");
 
     var offset = 11;
     byte[]? palette = null;
@@ -101,6 +103,7 @@ public static class XBinReader {
           }
           break;
         case 1: {
+          if (ix >= src.Length) throw new InvalidDataException("XBIN RLE char-run truncated.");
           var cp = src[ix++];
           for (var k = 0; k < count; ++k) {
             if (ix >= src.Length || di >= dst.Length) throw new InvalidDataException("XBIN RLE char-run overflow.");
@@ -110,6 +113,7 @@ public static class XBinReader {
         }
         case 2: {
           // Attribute first, then 'count' code points.
+          if (ix >= src.Length) throw new InvalidDataException("XBIN RLE attr-run truncated.");
           var attr = src[ix++];
           for (var k = 0; k < count; ++k) {
             if (ix >= src.Length || di >= dst.Length) throw new InvalidDataException("XBIN RLE attr-run overflow.");

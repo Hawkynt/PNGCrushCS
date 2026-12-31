@@ -20101,7 +20101,7 @@ Implements `IEquatable<TextCell>`.
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `TextCell` | `TextCell(byte CodePoint, byte Foreground, byte Background, bool Blink = false)` | One screen cell: a code-page byte + foreground/background palette index (0-15) + blink flag. |
-| `AttributeByte` | `byte AttributeByte { get; }` | VGA text-mode attribute byte: blink (1) + bg (3) + fg (4) = 8 bits. |
+| `AttributeByte` | `byte AttributeByte { get; }` | VGA text-mode attribute byte: blink or bright ground (1) + bg (3) + fg (4) = 8 bits. |
 | `Background` | `byte Background { get; init; }` |  |
 | `Blink` | `bool Blink { get; init; }` |  |
 | `CodePoint` | `byte CodePoint { get; init; }` |  |
@@ -20131,6 +20131,7 @@ Implements `IEquatable<TextScreen>`.
 | `Font` | `BitmapFont Font { get; init; }` | Embedded font (null = use `DefaultVga8x16`). |
 | `Palette` | `byte[] Palette { get; init; }` | 16-colour palette as 48 bytes (R,G,B per entry). Null = use `DefaultEga`. |
 | `RowCount` | `int RowCount { get; init; }` |  |
+| `UpperFont` | `BitmapFont UpperFont { get; init; }` | The upper half of a font of 512 characters, for the cells whose foreground has bit 3 set; null for a font of 256. |
 | `GetCell` | `TextCell GetCell(int column, int row)` |  |
 
 #### `TextScreenQuantizer`
@@ -20139,7 +20140,7 @@ Quantizes an RGB24 pixel grid into a `TextScreen` by picking the best CP437 glyp
 
 | Member | Signature | Summary |
 | --- | --- | --- |
-| `FromRgb24` | `static TextScreen FromRgb24(byte[] rgb, int width, int height, int columns, int rows, BitmapFont font = null, byte[] palette = null)` |  |
+| `FromRgb24` | `static TextScreen FromRgb24(byte[] rgb, int width, int height, int columns, int rows, BitmapFont font = null, byte[] palette = null, int groundColors = 16)` | Fits a picture with the glyphs of a font and 16 colours. |
 
 #### `TextScreenRenderer`
 

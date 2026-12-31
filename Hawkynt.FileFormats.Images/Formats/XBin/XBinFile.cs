@@ -7,11 +7,12 @@ namespace FileFormat.XBin;
 /// <summary>
 /// XBIN binary text-mode art. 11-byte header: "XBIN" magic + EOF (0x1A) + width (LE16) + height (LE16) +
 /// font height (1 byte) + flags (1 byte). Flags bit 0 = palette present (48 bytes RGB), bit 1 = font present
-/// (256 × font-height bytes), bit 2 = compressed (RLE), bit 3 = non-blink (16 bg colours), bit 4 = 512-char font.
+/// (256 × font-height bytes), bit 2 = compressed (RLE), bit 3 = non-blink (16 bg colours), bit 4 = 512-char font,
+/// whose upper half is taken by the cells with bit 3 of the attribute set. Without a font it is that of the VGA.
 /// Cells = width × height × (codepoint, attribute) pairs, optionally RLE-compressed.
 /// </summary>
 [FormatMagicBytes([(byte)'X', (byte)'B', (byte)'I', (byte)'N', 0x1A])]
-[VerifiedBy(ConformanceOracle.FFmpeg)]
+[VerifiedBy(ConformanceOracle.FFmpeg, ConformanceOracle.AnsiLove)]
 public readonly record struct XBinFile : IImageFormatReader<XBinFile>, IImageFormatWriter<XBinFile>, IImageToRawImage<XBinFile>, IImageFromRawImage<XBinFile> {
 
   static string IImageFormatMetadata<XBinFile>.PrimaryExtension => ".xb";
@@ -29,14 +30,25 @@ public readonly record struct XBinFile : IImageFormatReader<XBinFile>, IImageFor
   public int FontHeight { get; init; }
   public XBinFlags Flags { get; init; }
   public byte[]? Palette { get; init; }   // 48 bytes RGB if Flags.Palette
-  public byte[]? Font { get; init; }      // 256×FontHeight bytes if Flags.Font
+  public byte[]? Font { get; init; }      // 256×FontHeight bytes if Flags.Font, twice that if Flags.Font512
   public TextCell[] Cells { get; init; }
 
   public static RawImage ToRawImage(XBinFile file) {
     ArgumentNullException.ThrowIfNull(file.Cells);
-    BitmapFont? font = null;
-    if (file.Font is { Length: > 0 } && file.FontHeight > 0)
-      font = BitmapFont.FromBytes(8, file.FontHeight, file.Font);
+    BitmapFont font;
+    BitmapFont? upperFont = null;
+    if (file.Font is { Length: > 0 } glyphs && file.FontHeight > 0) {
+      var half = 256 * file.FontHeight;
+      font = BitmapFont.FromBytes(8, file.FontHeight, glyphs.Length > half ? glyphs[..half] : glyphs);
+      if ((file.Flags & XBinFlags.Font512) != 0)
+        upperFont = BitmapFont.FromBytes(8, file.FontHeight, glyphs[half..]);
+    } else
+      font = file.FontHeight switch {
+        8 => BitmapFontEmbedded.IbmCga8x8,
+        14 => BitmapFontEmbedded.IbmEga8x14,
+        _ => BitmapFontEmbedded.IbmVga8x16,
+      };
+
     var palette = file.Palette is { Length: 48 } ? _ScaleSixBitPalette(file.Palette) : null;
     var screen = new TextScreen {
       ColumnCount = file.ColumnCount,
@@ -44,8 +56,9 @@ public readonly record struct XBinFile : IImageFormatReader<XBinFile>, IImageFor
       Cells = file.Cells,
       Palette = palette,
       Font = font,
+      UpperFont = upperFont,
     };
-    var img = TextScreenRenderer.Render(screen, font);
+    var img = TextScreenRenderer.Render(screen);
     return new() { Width = img.Width, Height = img.Height, Format = PixelFormat.Rgb24, PixelData = img.PixelData };
   }
 
@@ -58,11 +71,14 @@ public readonly record struct XBinFile : IImageFormatReader<XBinFile>, IImageFor
     var cols = image.Width / font.CellWidth;
     var rows = image.Height / font.CellHeight;
     var screen = TextScreenQuantizer.FromRgb24(image.PixelData, image.Width, image.Height, cols, rows, font);
+
+    // Without a font every program draws its own, and those of the VGA differ from each other in some characters.
     return new XBinFile {
       ColumnCount = cols,
       RowCount = rows,
       FontHeight = font.CellHeight,
-      Flags = XBinFlags.NonBlink,
+      Flags = XBinFlags.NonBlink | XBinFlags.Font,
+      Font = font.GlyphData,
       Cells = screen.Cells,
     };
   }

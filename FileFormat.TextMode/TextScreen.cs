@@ -18,6 +18,9 @@ public sealed record TextScreen {
   /// <summary>Embedded font (null = use <see cref="BitmapFont.DefaultVga8x16"/>).</summary>
   public BitmapFont? Font { get; init; }
 
+  /// <summary>The upper half of a font of 512 characters, for the cells whose foreground has bit 3 set; null for a font of 256.</summary>
+  public BitmapFont? UpperFont { get; init; }
+
   public TextCell GetCell(int column, int row) {
     if ((uint)column >= (uint)ColumnCount) throw new ArgumentOutOfRangeException(nameof(column));
     if ((uint)row >= (uint)RowCount) throw new ArgumentOutOfRangeException(nameof(row));
