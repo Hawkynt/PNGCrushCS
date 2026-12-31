@@ -3728,7 +3728,7 @@ LGPL-2.1-or-later sources under the sourcing ladder; each section above says so.
 
 **On2 and RealVideo** — `vp4`, `vp5`, `vp6`, `vp7`. `rv30`, `rv40` and `rv60` came out of this group, with `rv20`:
 all four decoders are converted from FFmpeg and match it picture for picture on the public samples (RealVideo 2
-bar a few macroblocks of two B-picture films), and each has a
+but for three defects of FFmpeg's, named in its specification), and each has a
 small encoder of this package's own that FFmpeg decodes exactly. VP3 shares almost all of
 its structure with Theora, which is done and exact, so it is the cheapest of these by a wide margin.
 VP4, VP6 and VP7 are the three already investigated, and none is implemented, for three different

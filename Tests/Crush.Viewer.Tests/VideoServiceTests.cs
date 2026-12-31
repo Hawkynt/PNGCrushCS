@@ -3666,6 +3666,27 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void RealVideo2SavesOpensStepsAndConvertsBack() {
+    using var scratch = new ScratchFolder("video-rv20");
+    var (source, _) = _Film(scratch.Directory, "source.avi");
+    var film = new FileInfo(Path.Combine(scratch.Directory.FullName, "film.rm"));
+    var back = new FileInfo(Path.Combine(scratch.Directory.FullName, "back.avi"));
+    var saved = VideoService.Convert(source, VideoFormat.RealMedia, CodecTag.FromCharacters("RV20"), film, overwrite: false);
+    Assert.That(saved.Succeeded, Is.True, saved.Message);
+    var converted = VideoService.Convert(film, VideoFormat.Avi, CodecTag.FromCharacters("I420"), back, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+
+    // RealVideo 2 is lossy: what the film decodes to is what has to come back.
+    var expected = _Frames(film);
+    var video = VideoService.Open(film);
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video!.FrameCount, Is.EqualTo(_FRAMES));
+    Assert.That(video.Frame(_FRAMES - 1)!.ToRgb24(), Is.EqualTo(expected[^1]));
+    Assert.That(video.Frame(0)!.ToRgb24(), Is.EqualTo(expected[0]));
+    Assert.That(_Frames(back), Is.EqualTo(expected));
+  }
+
+  [Test]
   public void MotionJpeg2000SavesOpensStepsAndConvertsBack() {
     using var scratch = new ScratchFolder("video-mj2");
     var (source, pictures) = _Film(scratch.Directory, "source.avi");
