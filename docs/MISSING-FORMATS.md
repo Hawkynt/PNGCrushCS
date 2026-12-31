@@ -42,7 +42,7 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 | [GPU textures & game assets](#gpu-textures--game-assets) | [#517](https://github.com/Hawkynt/PNGCrushCS/issues/517) | 0 | 0 | 0 | 0 | 0 |
 | [Retro computer & legacy platforms](#retro-computer--legacy-platforms) | [#518](https://github.com/Hawkynt/PNGCrushCS/issues/518) | 82 | 0 | 0 | 0 | 82 |
 | [Vector, document & print](#vector-document--print) | [#519](https://github.com/Hawkynt/PNGCrushCS/issues/519) | 83 | 0 | 0 | 0 | 83 |
-| [Fonts, text-mode & teletext](#fonts-text-mode--teletext) | [#520](https://github.com/Hawkynt/PNGCrushCS/issues/520) | 47 | 0 | 0 | 0 | 47 |
+| [Fonts, text-mode & teletext](#fonts-text-mode--teletext) | [#520](https://github.com/Hawkynt/PNGCrushCS/issues/520) | 46 | 0 | 0 | 0 | 46 |
 | [Editor & application native](#editor--application-native) | [#521](https://github.com/Hawkynt/PNGCrushCS/issues/521) | 43 | 0 | 0 | 0 | 43 |
 | [Embroidery & industrial](#embroidery--industrial) | [#522](https://github.com/Hawkynt/PNGCrushCS/issues/522) | 10 | 0 | 0 | 0 | 10 |
 | [Standard & broadcast video](#standard--broadcast-video) | [#523](https://github.com/Hawkynt/PNGCrushCS/issues/523) | 0 | 21 | 7 | 0 | 28 |
@@ -52,7 +52,7 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 2 | 0 | 0 | 2 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 4 | 5 | 0 | 9 |
 | [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 0 | 0 | 0 |
-| **All** | | **392** | **74** | **184** | **0** | **650** |
+| **All** | | **391** | **74** | **184** | **0** | **649** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -446,7 +446,6 @@ Bitmap/outline fonts, ANSI/text-mode art, teletext. Tracked in [#520](https://gi
 | Teletext packets (T42) and raw teletext dumps | Image | `.t42`, `.bin` | read + write | missing | low | [#1030](https://github.com/Hawkynt/PNGCrushCS/issues/1030) |
 | TeX Packed Font (PK) and Generic Font (GF) | Image | `.pk`, `.gf` | read + write | missing | low | [#1031](https://github.com/Hawkynt/PNGCrushCS/issues/1031) |
 | TexFont texture-mapped font (TXF) | Image | `.txf` | read + write | missing | low | [#1032](https://github.com/Hawkynt/PNGCrushCS/issues/1032) |
-| TheDraw font (TDF) | Image | `.tdf` | read + write | missing | low | [#1033](https://github.com/Hawkynt/PNGCrushCS/issues/1033) |
 | TheDraw save file (.TD) and TheDraw COM | Image | `.td`, `.com` | read + write | missing | low | [#1034](https://github.com/Hawkynt/PNGCrushCS/issues/1034) |
 | Universal BitMap Format (UBF) font | Image | `.ubf` | read + write | missing | low | [#1036](https://github.com/Hawkynt/PNGCrushCS/issues/1036) |
 | X-Motif UIL pixmap table | Image | `.uil` | read + write | missing | low | [#1037](https://github.com/Hawkynt/PNGCrushCS/issues/1037) |

@@ -1183,6 +1183,7 @@ public sealed class ConversionServiceTests {
   [TestCase("plain.bin", ImageFormat.BinaryText)]
   [TestCase("codes.pcb", ImageFormat.PcBoard)]
   [TestCase("colours.tnd", ImageFormat.Tundra)]
+  [TestCase("letters.tdf", ImageFormat.TheDrawFont)]
   public void ConvertBatch_TextScreenToAndFromPngTiffAndJpeg(string name, ImageFormat screen) {
     using var scratch = new ScratchFolder("batch-text-screen");
     var entry = FormatRegistry.GetEntry(screen)!;
