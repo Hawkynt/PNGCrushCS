@@ -68,7 +68,7 @@ public static class Jbig2Reader {
     }
 
     // Process segments using the full codec pipeline
-    var context = new Jbig2SegmentParser.DecodingContext();
+    var context = new Jbig2SegmentParser.DecodingContext(dataArray.Length);
     foreach (var segment in segments)
       Jbig2SegmentParser.ProcessSegment(segment, context);
 

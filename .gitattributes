@@ -215,3 +215,9 @@ Tests/Hawkynt.FileFormats.Images.Tests/Formats/Lottie/Fixtures/*.json -text
 *.jxs binary
 *.jxsc binary
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/JpegXs/Fixtures/*.tsv text eol=lf
+
+# FIGlet and TOIlet fonts: texts the tests compare byte for byte, and what the programs print with them.
+*.flf -text
+*.tlf -text
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/TextScreens/Fixtures/*.figlet.txt -text
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/TextScreens/Fixtures/*.toilet.txt -text

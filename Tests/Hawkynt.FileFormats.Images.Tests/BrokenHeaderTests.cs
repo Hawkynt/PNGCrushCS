@@ -371,4 +371,58 @@ public sealed class BrokenHeaderTests {
     var spr = _Written(ImageFormat.QuakeSpr);
     _AssertReadSafely(spr[..(spr.Length / 2)], ".spr", "Quake sprite cut in half");
   }
+
+  /// <summary>A packed version 3 VDC BitMap with the escape bytes 1 to 5 and no comment.</summary>
+  private static byte[] _PackedVdcBitmap(ushort width, ushort height, params byte[] stream) => [
+    (byte)'B', (byte)'M', 0xCB, 3, (byte)(width >> 8), (byte)width, (byte)(height >> 8), (byte)height,
+    1, 1, 2, 3, 4, 5, 0, 0, 0, 0, .. stream,
+  ];
+
+  [Test]
+  [Category("Unit")]
+  public void VdcBitmap_StatingFarMoreThanItsStreamCanUnpackTo_IsRefused()
+    => _AssertReadSafely(_PackedVdcBitmap(0xFFFF, 0xFFFF, new byte[310]), ".vbm", "VDC BitMap of 65535 x 65535 in 328 bytes");
+
+  [Test]
+  [Category("Unit")]
+  public void VdcBitmap_PackedAsTightlyAsTheFormatAllows_IsRead() {
+    // Two bytes, "255 times all set", are the most a stream can say in so little.
+    var file = FileFormat.VdcBitmap.VdcBitmapReader.FromBytes(_PackedVdcBitmap(8, 510, 3, 255, 3, 255));
+    Assert.That(file.Bitmap, Has.Length.EqualTo(510).And.All.EqualTo((byte)255));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void Bmp_WhosePaletteLiesPastItsEnd_IsRefused() {
+    // Half a billion colours behind a header as long as the file: nothing was left to hold the count against.
+    var bmp = new byte[328];
+    "BM"u8.CopyTo(bmp);
+    BinaryPrimitives.WriteInt32LittleEndian(bmp.AsSpan(10), 300);
+    BinaryPrimitives.WriteInt32LittleEndian(bmp.AsSpan(14), 0xFFFF);
+    BinaryPrimitives.WriteInt32LittleEndian(bmp.AsSpan(18), 8);
+    BinaryPrimitives.WriteInt32LittleEndian(bmp.AsSpan(22), 1);
+    BinaryPrimitives.WriteUInt16LittleEndian(bmp.AsSpan(28), 8);
+    BinaryPrimitives.WriteInt32LittleEndian(bmp.AsSpan(46), 0x1FFFFFFF);
+    Assert.That(() => FileFormat.Bmp.BmpReader.FromBytes(bmp), Throws.TypeOf<InvalidDataException>());
+    _AssertReadSafely(bmp, ".bmp", "BMP with 536870911 colours past its end");
+  }
+
+  [Test]
+  [Category("Unit")]
+  [TestCase(-0x40000000)]
+  [TestCase(0x7FFFFFFF)]
+  public void Bmp_WhosePixelsLieOutsideIt_IsRefused(int offset) {
+    var bmp = _Written(ImageFormat.Bmp);
+    BinaryPrimitives.WriteInt32LittleEndian(bmp.AsSpan(10), offset);
+    Assert.That(() => FileFormat.Bmp.BmpReader.FromBytes(bmp), Throws.TypeOf<InvalidDataException>());
+    _AssertReadSafely(bmp, ".bmp", $"BMP with its pixels at {offset}");
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void Jbig2_StatingSixteenMillionRows_IsRefused() {
+    var jbig2 = _Jbig2([0x00, 0x30, 0x00, 0x01, 0x00, 0x00, 0x00, 0x13, 0x00, 0x00, 0x00, 0x40, 0x01, 0x00, 0x00, 0x28]);
+    Assert.That(() => FileFormat.Jbig2.Jbig2Reader.FromBytes(jbig2), Throws.TypeOf<InvalidDataException>());
+    _AssertReadSafely(jbig2, ".jb2", "JBIG2 of 64 x 16777256 in 115 bytes");
+  }
 }
