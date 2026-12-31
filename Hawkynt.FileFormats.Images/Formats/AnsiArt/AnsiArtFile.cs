@@ -65,35 +65,43 @@ public readonly record struct AnsiArtFile : IImageFormatReader<AnsiArtFile>, IIm
   private static CellColor _Ega(byte color) => TextPalette.DefaultEga.AsSpan((color & 0x0F) * 3, 3) is [var r, var g, var b] ? new(r, g, b) : default;
 
   public static AnsiArtFile FromRawImage(RawImage image) {
+    var screen = Fit(image, "ANSI");
+    return new() {
+      ColumnCount = screen.ColumnCount,
+      RowCount = screen.RowCount,
+      Cells = screen.Cells,
+      Sauce = (SauceRecord.FromMetadata(image.Metadata) ?? new()) with {
+        DataType = SauceRecord.CharacterDataType,
+        FileType = SauceFileType,
+        TInfo1 = (ushort)screen.ColumnCount,
+        TInfo2 = (ushort)Math.Min(screen.RowCount, ushort.MaxValue),
+        Flags = SauceFlags.NonBlink | SauceFlags.EightDots,
+        FontName = SauceRecord.NameOf(screen.Font),
+      },
+    };
+  }
+
+  /// <summary>Draws a picture with characters that text with codes in it can have.</summary>
+  /// <param name="image">The picture, whole cells of the font.</param>
+  /// <param name="format">Name of the format, for messages.</param>
+  /// <param name="palette">16 colours, or null for those of the EGA.</param>
+  /// <param name="groundColors">How many of them, from the first, a ground can have.</param>
+  internal static TextScreen Fit(RawImage image, string format, byte[]? palette = null, int groundColors = TextPalette.ColorCount) {
     ArgumentNullException.ThrowIfNull(image);
 
     // The font that stands for none chosen has made-up shapes; a file without a font is shown with that of the VGA.
     var font = ReferenceEquals(BitmapFont.Default, BitmapFont.DefaultVga8x16) ? BitmapFontEmbedded.IbmVga8x16 : BitmapFont.Default;
     if (image.Width % font.CellWidth != 0 || image.Height % font.CellHeight != 0)
-      throw new ArgumentException($"ANSI requires the source image to align to the {font.CellWidth}×{font.CellHeight} text-cell grid.", nameof(image));
+      throw new ArgumentException($"{format} requires the source image to align to the {font.CellWidth}×{font.CellHeight} text-cell grid.", nameof(image));
     var cols = image.Width / font.CellWidth;
     var rows = image.Height / font.CellHeight;
     if (cols > SauceRecord.MaxColumns || (long)cols * rows > TextScreenPainter.MaxCells)
-      throw new ArgumentException($"ANSI has at most {SauceRecord.MaxColumns} columns and {TextScreenPainter.MaxCells} cells, not {cols}×{rows}.", nameof(image));
+      throw new ArgumentException($"{format} has at most {SauceRecord.MaxColumns} columns and {TextScreenPainter.MaxCells} cells, not {cols}×{rows}.", nameof(image));
 
-    var sauce = SauceRecord.FromMetadata(image.Metadata) ?? new();
     image = image.EnsureFormat(PixelFormat.Rgb24);
-    var screen = TextScreenQuantizer.FromRgb24(
-      image.PixelData, image.Width, image.Height, cols, rows, font,
+    return TextScreenQuantizer.FromRgb24(
+      image.PixelData, image.Width, image.Height, cols, rows, font, palette, groundColors,
       missing: [.. AnsiArtWriter.NotCharacters, AnsiArtReader.Escape], reluctant: VgaTextFont.DifferentElsewhere);
-    return new() {
-      ColumnCount = cols,
-      RowCount = rows,
-      Cells = screen.Cells,
-      Sauce = sauce with {
-        DataType = SauceRecord.CharacterDataType,
-        FileType = SauceFileType,
-        TInfo1 = (ushort)cols,
-        TInfo2 = (ushort)Math.Min(rows, ushort.MaxValue),
-        Flags = SauceFlags.NonBlink | SauceFlags.EightDots,
-        FontName = font.CellHeight switch { 8 => "IBM VGA50", 14 => "IBM EGA", _ => "IBM VGA" },
-      },
-    };
   }
 }
 

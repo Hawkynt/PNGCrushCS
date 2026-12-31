@@ -70,9 +70,9 @@ public sealed class TextScreenQuantizerTests {
   public void GivenTextOnBlack_WhenStoredAsNfo_ThenTheCharactersStay() {
     var text = Enumerable.Range(0, 80).Select(static i => i switch { 0 => (byte)0xDB, 1 => (byte)0xDC, 2 => (byte)0xDF, < 40 => (byte)('A' + i % 26), _ => (byte)0x20 }).ToArray();
 
-    var again = NfoFile.FromRawImage(NfoFile.ToRawImage(new() { ColumnCount = 80, RowCount = 1, CellBytes = text }));
+    var again = NfoFile.FromRawImage(NfoFile.ToRawImage(new() { Screen = new() { ColumnCount = 80, RowCount = 1, Cells = [.. text.Select(static c => new TextCell(c, 7, 0))] } }));
 
-    Assert.That(again.CellBytes, Is.EqualTo(text));
+    Assert.That(again.Screen.Cells.Select(static c => c.CodePoint), Is.EqualTo(text));
   }
 
   [Test]

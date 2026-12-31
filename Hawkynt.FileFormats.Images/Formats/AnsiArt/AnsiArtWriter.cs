@@ -16,12 +16,7 @@ public static class AnsiArtWriter {
   internal static ReadOnlySpan<byte> NotCharacters => [AnsiArtReader.Tab, AnsiArtReader.LineFeed, AnsiArtReader.CarriageReturn, AnsiArtReader.EndOfFile];
 
   public static byte[] ToBytes(AnsiArtFile file) {
-    ArgumentNullException.ThrowIfNull(file.Cells);
-    ArgumentOutOfRangeException.ThrowIfLessThan(file.ColumnCount, 1);
-    ArgumentOutOfRangeException.ThrowIfGreaterThan(file.ColumnCount, SauceRecord.MaxColumns);
-    if (file.RowCount < 1 || file.Cells.Length != (long)file.ColumnCount * file.RowCount || file.TrueColors is { } colors && colors.Length != file.Cells.Length)
-      throw new ArgumentException($"ANSI art has whole rows of cells, not {file.Cells.Length} for {file.ColumnCount}×{file.RowCount}.", nameof(file));
-
+    Check(file, AnsiArtFile.Name);
     var hasBrightGround = file.Cells.Any(static c => c.Background >= _Bright);
     if (hasBrightGround && file.Cells.Any(static c => c.Blink))
       throw new ArgumentException("ANSI art has either blinking letters or bright grounds.", nameof(file));
@@ -39,9 +34,6 @@ public static class AnsiArtWriter {
 
       for (var i = first; i < first + used; ++i) {
         var cell = file.Cells[i];
-        if (NotCharacters.Contains(cell.CodePoint))
-          throw new ArgumentException($"ANSI art cannot show character {cell.CodePoint:X2}.", nameof(file));
-
         Look wanted = new((byte)(cell.Foreground & 0x0F), (byte)(cell.Background & 0x07), cell.Blink || cell.Background >= _Bright, file.TrueColors?[i] ?? default);
 
         // Nobody sees the colour of a blank.
@@ -64,6 +56,19 @@ public static class AnsiArtWriter {
 
     _SauceOf(file, hasBrightGround)?.Append(target, target.Length);
     return target.ToArray();
+  }
+
+  /// <summary>Refuses a screen that is not whole rows, or has characters that text cannot show.</summary>
+  internal static void Check(AnsiArtFile file, string format) {
+    ArgumentNullException.ThrowIfNull(file.Cells);
+    ArgumentOutOfRangeException.ThrowIfLessThan(file.ColumnCount, 1);
+    ArgumentOutOfRangeException.ThrowIfGreaterThan(file.ColumnCount, SauceRecord.MaxColumns);
+    if (file.RowCount < 1 || file.Cells.Length != (long)file.ColumnCount * file.RowCount || file.TrueColors is { } colors && colors.Length != file.Cells.Length)
+      throw new ArgumentException($"{format} has whole rows of cells, not {file.Cells.Length} for {file.ColumnCount}×{file.RowCount}.", nameof(file));
+
+    foreach (var cell in file.Cells)
+      if (NotCharacters.Contains(cell.CodePoint))
+        throw new ArgumentException($"{format} cannot show character {cell.CodePoint:X2}.", nameof(file));
   }
 
   /// <summary>The record of the file, with what has to be known to read the text as it was meant.</summary>

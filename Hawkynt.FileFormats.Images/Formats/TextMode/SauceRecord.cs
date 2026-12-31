@@ -102,6 +102,9 @@ public sealed record SauceRecord {
     };
   }
 
+  /// <summary>The name of the IBM font of that size.</summary>
+  internal static string NameOf(BitmapFont? font) => font?.CellHeight switch { 8 => "IBM VGA50", 14 => "IBM EGA", _ => "IBM VGA" };
+
   /// <summary>The font for text with codes in it: a VGA has other shapes for cells of nine dots than for those of eight.</summary>
   internal static BitmapFont FontOfText(SauceRecord? sauce, string format, bool canSubstitute = false)
     => FontOf(sauce, format, sauce?.HasNineDots == true ? VgaTextFont.Text8x16 : BitmapFontEmbedded.IbmVga8x16, canSubstitute);

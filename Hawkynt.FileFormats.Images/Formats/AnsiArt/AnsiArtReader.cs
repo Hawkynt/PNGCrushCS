@@ -16,7 +16,7 @@ public static class AnsiArtReader {
   internal const byte CarriageReturn = 0x0D;
   internal const byte EndOfFile = 0x1A;
 
-  private const int _TabWidth = 8;
+  internal const int TabWidth = 8;
 
   /// <summary>The colours of the codes in the order of the EGA, which is its own inverse.</summary>
   internal static ReadOnlySpan<byte> ColorOrder => [0, 4, 2, 6, 1, 5, 3, 7];
@@ -38,14 +38,22 @@ public static class AnsiArtReader {
   public static AnsiArtFile FromSpan(ReadOnlySpan<byte> data) {
     var sauce = SauceRecord.Detach(data, out var content);
     var end = content.IndexOf(EndOfFile);
-    var columns = SauceRecord.ColumnsOfText(sauce, AnsiArtFile.Name);
-    var canvas = _Draw(end < 0 ? content : content[..end], columns, sauce?.Flags.HasFlag(SauceFlags.NonBlink) == true);
+    return FromText(end < 0 ? content : content[..end], sauce, AnsiArtFile.Name);
+  }
+
+  /// <summary>Reads the text before the end-of-file byte.</summary>
+  /// <param name="text">Characters and codes.</param>
+  /// <param name="sauce">The record that stood behind it, or null.</param>
+  /// <param name="format">Name of the format, for messages.</param>
+  internal static AnsiArtFile FromText(ReadOnlySpan<byte> text, SauceRecord? sauce, string format) {
+    var columns = SauceRecord.ColumnsOfText(sauce, format);
+    var canvas = _Draw(text, columns, sauce?.Flags.HasFlag(SauceFlags.NonBlink) == true, format);
 
     Cell blank = new(new((byte)' ', Style.DefaultLetter, 0), default);
     var cells = canvas.IsEmpty ? [.. Enumerable.Repeat(blank, columns)] : canvas.ToCells(blank);
     var hasTrueColors = cells.Any(static c => c.Colors != default);
     if (hasTrueColors && cells.Length > TextScreenPainter.MaxTrueColorCells)
-      throw new InvalidDataException($"{AnsiArtFile.Name}: {cells.Length} cells are more than the {TextScreenPainter.MaxTrueColorCells} that are drawn in 24 bits.");
+      throw new InvalidDataException($"{format}: {cells.Length} cells are more than the {TextScreenPainter.MaxTrueColorCells} that are drawn in 24 bits.");
 
     return new() {
       ColumnCount = columns,
@@ -56,8 +64,8 @@ public static class AnsiArtReader {
     };
   }
 
-  private static TextCanvas<Cell> _Draw(ReadOnlySpan<byte> text, int columns, bool nonBlink) {
-    TextCanvas<Cell> canvas = new(columns, TextScreenPainter.MaxCells, AnsiArtFile.Name);
+  private static TextCanvas<Cell> _Draw(ReadOnlySpan<byte> text, int columns, bool nonBlink, string format) {
+    TextCanvas<Cell> canvas = new(columns, TextScreenPainter.MaxCells, format);
     Style style = new();
     (int Row, int Column) saved = default;
     List<int> numbers = [];
@@ -70,7 +78,7 @@ public static class AnsiArtReader {
           canvas.NextRow();
           break;
         case Tab:
-          canvas.Advance(_TabWidth - canvas.Column % _TabWidth);
+          canvas.Advance(TabWidth - canvas.Column % TabWidth);
           break;
         case Escape when i + 1 < text.Length && text[i + 1] == Bracket:
           i += 2;
