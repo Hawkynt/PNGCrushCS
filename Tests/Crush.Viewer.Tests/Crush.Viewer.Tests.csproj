@@ -60,6 +60,13 @@
     </None>
   </ItemGroup>
 
+  <!-- An H.266 film, shared from the codec tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Video.Tests\Fixtures\Vvc\lowdelay.mp4" Link="Fixtures\vvc.mp4">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- Coloured brushes that GIMP wrote, shared from the format tests. -->
   <ItemGroup>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\GimpBrushPipe\Fixtures\gimp-color.gih" Link="Fixtures\gimp-color.gih">

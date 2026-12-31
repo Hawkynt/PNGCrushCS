@@ -239,21 +239,21 @@ public sealed class VideoFormatRegistryTests {
   [Test]
   [Category("Unit")]
   public void AnUnknownCodecIsRefusedByItsFourCharacterCode() {
-    // VVC, which nothing here decodes. The codecs this test used to name were VP9 and AV1, and it had
+    // EVC, which nothing here decodes. The codecs this test used to name were VP9, AV1 and VVC, and it had
     // to be given another one when each gained a decoder — a test that stands for "a code nothing reads"
     // has to keep being given a code nothing reads.
     var stream = new MediaStreamInfo {
       Index = 0,
       Kind = MediaStreamKind.Video,
-      Codec = CodecTag.FromCharacters("VVC1"),
-      Handler = CodecTag.FromCharacters("vvc1"),
+      Codec = CodecTag.FromCharacters("EVC1"),
+      Handler = CodecTag.FromCharacters("evc1"),
     };
 
     Assert.That(VideoFormatRegistry.CanDecode(stream), Is.False);
 
     var failure = Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.CreateDecoder(stream));
-    Assert.That(failure!.Message, Does.Contain("VVC1"));
-    Assert.That(failure.Message, Does.Contain("vvc1"));
+    Assert.That(failure!.Message, Does.Contain("EVC1"));
+    Assert.That(failure.Message, Does.Contain("evc1"));
   }
 
   [Test]

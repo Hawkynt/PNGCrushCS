@@ -516,6 +516,7 @@ public static class TransportStreamReader {
       case 0x24: // H.265
       case JPEG_XS:
       case 0x33: // H.266
+      case 0x35: // EVC
       case 0x42: // Chinese AVS1-P2 / AVS+ (GB/T 20090.2, GY/T 257.1)
       case 0x51: // AV1
       case 0xDB: // H.264 under HLS SAMPLE-AES
@@ -586,6 +587,8 @@ public static class TransportStreamReader {
       0x0F or 0x11 or 0x1C => CodecTag.FromCharacters("mp4a"),
       0x1B => CodecTag.FromCharacters("H264"),
       0x24 => CodecTag.FromCharacters("HEVC"),
+      0x33 => CodecTag.FromCharacters("vvc1"),
+      0x35 => CodecTag.FromCharacters("evc1"),
       0x51 => CodecTag.FromCharacters("AV01"),
       0x81 or 0x87 => CodecTag.FromCharacters("ac-3"),
       _ => new((uint)streamType),
