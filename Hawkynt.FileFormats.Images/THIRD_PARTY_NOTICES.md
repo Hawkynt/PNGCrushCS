@@ -283,6 +283,10 @@ Source: https://github.com/LJMUAstroecology/flirpy
 
 `Formats/FigletFont` converts the reading of fonts from FIGlet 2.2.5 (BSD-3-Clause, Copyright (c) 1991-2012 Glenn Chappell, Ian Chai, John Cowan, Christiaan Keet and Claudio Matsuoka), and the colours and the widths of characters from libcaca (WTFPL-2, Copyright (c) 2002-2018 Sam Hocevar). `Formats/FigletFont/Unscii16.dfl` is unscii-16 2.1 by Viznut (public domain, http://viznut.fi/unscii/) without the characters for private use. The notices are in `Formats/FigletFont/THIRD-PARTY-NOTICE.Figlet-Libcaca-Unscii.txt`. The font `standard.flf` of the tests comes with FIGlet under the same licence.
 
+## AV2 (AV2 specification)
+
+`Codecs/Av2` converts the pseudo code and copies the tables of the AV2 Bitstream & Decoding Process Specification 1.0.0 (Copyright 2026, Alliance for Open Media). The notice is in `Codecs/Av2/THIRD-PARTY-NOTICE.AOM.txt`.
+
 ## H.266 / VVC (FFmpeg)
 
 `Codecs/H266` converts FFmpeg's H.266 decoder (`libavcodec/vvc`, LGPL-2.1-or-later, Copyright (c) 2021-2023 Nuo Mi, 2022 Xu Mu, 2024 Wu Jianhua, 2024 Intel Corporation), and through it the transform matrices of the VVC Test Model (BSD-3-Clause, Copyright (c) 2010-2021 ITU/ISO/IEC). The notices are in `Codecs/H266/THIRD-PARTY-NOTICE.FFmpeg.txt`.

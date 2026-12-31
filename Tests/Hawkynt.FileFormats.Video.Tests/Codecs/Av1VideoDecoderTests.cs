@@ -87,7 +87,7 @@ public sealed class Av1VideoDecoderTests {
   [TestCase("av01", null, ExpectedResult = true)]
   [TestCase("AV01", null, ExpectedResult = true)]
   [TestCase("\0\0\0\0", "V_AV1", ExpectedResult = true)]
-  [TestCase("av02", null, ExpectedResult = false)]
+  [TestCase("av03", null, ExpectedResult = false)]
   [Category("Unit")]
   public bool TheRegistryKnowsTheTags(string tag, string? codecId) => VideoFormatRegistry.CanDecode(
     new() { Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters(tag), CodecId = codecId });

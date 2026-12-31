@@ -1,0 +1,142 @@
+--- a/apps/avmenc.c
++++ b/apps/avmenc.c
+@@ -1669,6 +1669,18 @@
+   AVM_CODEC_CONTROL_TYPECHECKED(&stream->encoder,
+                                 AV2E_SET_FILM_GRAIN_BLOCK_SIZE,
+                                 stream->config.film_grain_block_size);
++  if (getenv("AVH_QM")) {
++    static uint8_t a[3][64], b[3][32], c[3][32];
++    int mode = atoi(getenv("AVH_QM"));
++    for (int p = 0; p < 3; ++p) {
++      for (int i = 0; i < 64; ++i) a[p][i] = mode == 2 ? 24 + (i / 8 + i % 8) * 3 : 32 + ((i * 7 + p * 11) % 40);
++      for (int i = 0; i < 32; ++i) b[p][i] = 30 + ((i * 5 + p * 3) % 50), c[p][i] = 31 + ((i * 9 + p) % 45);
++    }
++    for (int l = 0; l < 15; l += mode) {
++      avm_user_defined_qm_t q = { l, 3, { a[0], a[1], a[2] }, { b[0], b[1], b[2] }, { c[0], c[1], c[2] } };
++      if (avm_codec_control(&stream->encoder, AV2E_SET_USER_DEFINED_QMATRIX, &q)) fprintf(stderr, "qm refused\n");
++    }
++  }
+   AVM_CODEC_CONTROL_TYPECHECKED(&stream->encoder, AV2E_SET_COLOR_RANGE,
+                                 stream->config.color_range);
+ 
+--- a/av2/common/mvref_common.c
++++ b/av2/common/mvref_common.c
+@@ -3732,7 +3732,7 @@
+       }
+     }
+   }
+-  if (large_count > small_count * 2) {
++  if (getenv("AVH_STEP") || large_count > small_count * 2) {
+     cm->tmvp_sample_step = 2;
+     cm->tmvp_sample_stepl2 = 1;
+   }
+--- a/av2/encoder/av2_quantize.c
++++ b/av2/encoder/av2_quantize.c
+@@ -533,6 +533,12 @@
+   *v_dc_delta_q = 0;
+   *u_ac_delta_q = 0;
+   *v_ac_delta_q = 0;
++  if (getenv("AVH_DQ")) {
++    int m = atoi(getenv("AVH_DQ"));
++    *u_ac_delta_q = -5; *v_ac_delta_q = m == 3 ? -5 : 7;
++    if (m != 2) { *y_dc_delta_q = -9; *u_dc_delta_q = 6; *v_dc_delta_q = m == 3 ? 6 : -4; }
++    else { *u_dc_delta_q = *u_ac_delta_q; *v_dc_delta_q = *v_ac_delta_q; }
++  }
+ }
+ 
+ // A version of set_qm_params() used when the
+--- a/av2/encoder/encoder.c
++++ b/av2/encoder/encoder.c
+@@ -657,6 +657,13 @@
+     seq->base_uv_dc_delta_q = 0;
+     seq->base_uv_ac_delta_q = 0;
+   }
++  if (getenv("AVH_DQ")) {
++    int m = atoi(getenv("AVH_DQ"));
++    seq->equal_ac_dc_q = m == 2;
++    seq->y_dc_delta_q_enabled = m != 2; seq->uv_dc_delta_q_enabled = m != 2; seq->uv_ac_delta_q_enabled = 1;
++    seq->separate_uv_delta_q = m != 3;
++    seq->base_y_dc_delta_q = m != 2 ? 3 : 0; seq->base_uv_ac_delta_q = -2; seq->base_uv_dc_delta_q = m != 2 ? 4 : -2;
++  }
+   assert(IMPLIES(seq->equal_ac_dc_q, seq->y_dc_delta_q_enabled == 0 &&
+                                          seq->base_y_dc_delta_q == 0));
+   assert(IMPLIES(seq->equal_ac_dc_q,
+@@ -4820,6 +4827,7 @@
+   } else {
+     cpi->common.features.cur_frame_force_integer_mv = 0;
+   }
++  if (getenv("AVH_INT") && cpi->common.features.allow_screen_content_tools && !frame_is_intra_only(cm)) cpi->common.features.cur_frame_force_integer_mv = 1;
+   set_max_drl_bits(cpi);
+ 
+   // Set various flags etc to special state if it is a key frame.
+--- a/av2/encoder/global_motion_facade.c
++++ b/av2/encoder/global_motion_facade.c
+@@ -276,6 +276,7 @@
+     cur_frame_gm_disabled = disable_gm_search_based_on_stats(cpi);
+   }
+ 
++  if (getenv("AVH_GM")) { cur_frame_gm_disabled = 0; cpi->sf.gm_sf.max_ref_frames = INTER_REFS_PER_FRAME; ref_pruning_enabled = 0; }
+   for (int frame = cm->ref_frames_info.num_total_refs - 1; frame >= 0;
+        --frame) {
+     const MV_REFERENCE_FRAME ref_frame[2] = { frame, NONE_FRAME };
+@@ -602,6 +603,32 @@
+       av2_global_motion_estimation_mt(cpi);
+     else
+       global_motion_estimation(cpi);
++    if (getenv("AVH_GM") && atoi(getenv("AVH_GM")) > 1) {
++      for (int f = 0; f < cm->ref_frames_info.num_total_refs; ++f) {
++        RefCntBuffer *b = get_ref_frame_buf(cm, f);
++        if (!b || b->is_restricted) continue;
++        int d = (int)cm->cur_frame->display_order_hint - (int)b->display_order_hint;
++        if (!d || (f & 3) == 3) continue;
++        if (d > 6) d = 6;
++        if (d < -6) d = -6;
++        WarpedMotionParams *m = &cm->global_motion[f];
++        *m = default_warp_params;
++        m->wmmat[0] = 8192 * 8 * d;
++        m->wmmat[1] = -8192 * 8 * 3 * d;
++        m->wmmat[2] = 65536 + 256 * d;
++        m->wmmat[3] = 256 * 2 * d;
++        m->wmmat[4] = -m->wmmat[3];
++        m->wmmat[5] = m->wmmat[2];
++        m->wmtype = ROTZOOM;
++        if (atoi(getenv("AVH_GM")) == 3 && (f & 1) == 0) {
++          m->wmmat[5] += 256 * d; m->wmmat[4] += 512; m->wmtype = AFFINE;
++        }
++        av2_reduce_warp_model(m);
++        av2_get_shear_params(m, NULL);
++        if (m->invalid) { *m = default_warp_params; continue; }
++        gm_info->erroradvantage[f] = 0;
++      }
++    }
+ 
+     // Once we have determined the best motion model for each ref frame,
+     // choose the base parameters to minimize the total encoding cost
+--- a/av2/encoder/rdopt.c
++++ b/av2/encoder/rdopt.c
+@@ -2874,6 +2874,7 @@
+                   mode_costs->bawp_flg_cost[1][mbmi->bawp_flag[1] == 1];
+             }
+ 
++            if (getenv("AVH_GM") && (this_mode == GLOBALMV || this_mode == GLOBAL_GLOBALMV) && ((xd->mi_row + xd->mi_col) & 8)) rd_stats->rate = 0;
+             MOTION_MODE motion_mode = mbmi->motion_mode;
+             bool continue_motion_mode_signaling =
+                 (mbmi->mode != WARPMV && mbmi->mode != WARP_NEWMV);
+@@ -2888,6 +2889,7 @@
+                 // signaling are already accounted for by
+                 // `av2_handle_inter_intra_mode`
+                 continue_motion_mode_signaling = false;
++                if (getenv("AVH_II") && ((xd->mi_row + xd->mi_col) & 4)) rd_stats->rate = 0;
+               }
+             }
+ 
+--- a/av2/encoder/speed_features.c
++++ b/av2/encoder/speed_features.c
+@@ -1041,6 +1041,7 @@
+   if (oxcf->mode == GOOD)
+     set_good_speed_features_framesize_independent(cpi, sf, speed);
+ 
++  if (getenv("AVH_II")) { sf->inter_sf.disable_wedge_interintra_search = 0; sf->inter_sf.disable_smooth_interintra = 0; }
+   if (!cpi->seq_params_locked) {
+     cpi->common.seq_params.enable_restoration &= !sf->lpf_sf.disable_lr_filter;
+ 

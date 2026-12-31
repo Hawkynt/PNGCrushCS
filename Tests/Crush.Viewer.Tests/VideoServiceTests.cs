@@ -4334,6 +4334,21 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void OpensAnAv2FilmAndConvertsIt() {
+    using var scratch = new ScratchFolder("video-av2");
+    var source = new FileInfo(Path.Combine(TestContext.CurrentContext.TestDirectory, "Fixtures", "av2.webm"));
+
+    var opened = VideoService.Open(source);
+    Assert.That(opened, Is.Not.Null);
+    Assert.That(opened!.FrameCount, Is.EqualTo(4));
+
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.mkv"));
+    var converted = VideoService.Convert(source, VideoFormat.Matroska, CodecTag.FromCharacters("mp4v"), target, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+    Assert.That(_Frames(target), Has.Count.EqualTo(4));
+  }
+
+  [Test]
   public void OpensAnH266FilmAndConvertsIt() {
     using var scratch = new ScratchFolder("video-vvc");
     var source = new FileInfo(Path.Combine(TestContext.CurrentContext.TestDirectory, "Fixtures", "vvc.mp4"));

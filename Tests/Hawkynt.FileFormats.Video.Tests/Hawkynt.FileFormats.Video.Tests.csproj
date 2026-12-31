@@ -162,6 +162,13 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>
+  <!-- AV2 streams with the MD5 of what the reference decoder makes of them. -->
+  <ItemGroup>
+    <None Include="Fixtures\Av2\*" Exclude="Fixtures\Av2\*.sh;Fixtures\Av2\*.patch">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- H.266 streams with the MD5 of what VTM and VVdeC decode them to. -->
   <ItemGroup>
     <None Include="Fixtures\Vvc\*" Exclude="Fixtures\Vvc\*.sh">
