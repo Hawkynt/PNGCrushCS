@@ -43,7 +43,7 @@ public static class JpegXsReader {
         return boxes.Width > 0 && boxes.Height > 0 ? new(boxes.Width, boxes.Height, 0, null, "JPEG XS") : null;
 
       var header = JpegXsHeader.Parse(boxes == null ? data : data.Slice(boxes.Codestream.Start, boxes.Codestream.Length));
-      var model = _Model(header, boxes);
+      var model = Model(header, _NamesRgb(boxes));
       var scale = model == JpegXsColorModel.Bayer ? 2 : 1;
       var samples = header.Components.Sum(component => (double)component.BitDepth / (component.SubsamplingX * component.SubsamplingY));
       return new(header.Width * scale, header.Height * scale, (int)Math.Round(samples / (scale * scale)), _Mode(header, model),
@@ -65,17 +65,30 @@ public static class JpegXsReader {
   }
 
   /// <exception cref="InvalidDataException">The data is no JPEG XS picture, damaged or cut off.</exception>
-  /// <exception cref="NotSupportedException">The picture depends on another one, or has more components than a picture has colours.</exception>
+  /// <exception cref="NotSupportedException">The picture depends on another one or is the first of a film, or has more components than a picture has colours.</exception>
   public static JpegXsFile FromBytes(byte[] data) {
     ArgumentNullException.ThrowIfNull(data);
     var boxes = JpegXsBoxes.Match(data) ? JpegXsBoxes.Parse(data) : null;
     var codestream = boxes == null ? data : data.AsMemory(boxes.Codestream.Start, boxes.Codestream.Length);
     var header = JpegXsHeader.Parse(codestream.Span);
-    var model = _Model(header, boxes);
-    var bayer = model == JpegXsColorModel.Bayer;
+    var model = Model(header, _NamesRgb(boxes));
+    if (boxes == null && MatchesHeader(codestream.Span[JpegXsDecoder.Measure(codestream.Span, header)..]) == true)
+      throw new NotSupportedException("Several JPEG XS codestreams in a row are a film, which the video formats read, and not a picture.");
+
     var color = boxes?.CodePoints is { } points
       ? RawImageColorInfo.FromCodePoints(points.Primaries, points.Transfer, points.Matrix, points.FullRange)
       : null;
+    return Picture(header, model, color, JpegXsDecoder.Decode(codestream, header)) with {
+      IsPremultiplied = boxes?.Premultiplied == true && header.Components.Length == 4 && model != JpegXsColorModel.Bayer,
+      Exif = boxes?.Exif,
+      Xmp = boxes?.Xmp,
+      OtherBoxes = boxes?.Others,
+    };
+  }
+
+  /// <summary>Puts decoded planes together with what is known of them.</summary>
+  internal static JpegXsFile Picture(JpegXsHeader header, JpegXsColorModel model, RawImageColorInfo? color, ushort[][] planes) {
+    var bayer = model == JpegXsColorModel.Bayer;
     if (model == JpegXsColorModel.YCbCr)
       color = color == null || color.Matrix is RawMatrixCoefficients.Unspecified or RawMatrixCoefficients.Identity
         ? (color ?? DefaultYCbCr) with { Matrix = DefaultYCbCr.Matrix }
@@ -86,19 +99,22 @@ public static class JpegXsReader {
       Height = bayer ? 2 * header.Height : header.Height,
       ColorModel = model,
       Components = header.Components,
-      Planes = JpegXsDecoder.Decode(codestream, header),
+      Planes = planes,
       BayerPattern = bayer ? JpegXsColor.Pattern(header.Registration!) : null,
-      IsPremultiplied = boxes?.Premultiplied == true && header.Components.Length == 4 && !bayer,
       ColorInfo = color,
-      Exif = boxes?.Exif,
-      Xmp = boxes?.Xmp,
-      OtherBoxes = boxes?.Others,
       Comments = header.Comments,
     };
   }
 
-  /// <summary>Works out what the components mean, which a codestream does not say by itself.</summary>
-  private static JpegXsColorModel _Model(JpegXsHeader header, JpegXsBoxes? boxes) {
+  private static bool _NamesRgb(JpegXsBoxes? boxes)
+    => boxes != null && (boxes.CodePoints is { Matrix: 0 } || boxes.CodePoints == null && boxes.NamesRgb);
+
+  /// <summary>Works out what the components mean, for which a codestream may need a word from outside.</summary>
+  internal static JpegXsColorModel Model(JpegXsHeader header, bool namesRgb)
+    => KnownModel(header) ?? (namesRgb ? JpegXsColorModel.Rgb : JpegXsColorModel.YCbCr);
+
+  /// <summary>What the components mean, or null where the codestream leaves open if they are R, G, B or Y, Cb, Cr.</summary>
+  internal static JpegXsColorModel? KnownModel(JpegXsHeader header) {
     var components = header.Components;
     switch (header.ColorTransform) {
       case JpegXsColorTransform.StarTetrix:
@@ -127,6 +143,6 @@ public static class JpegXsReader {
       return JpegXsColorModel.YCbCr;
     if (components.Length == 4 && header.Registration is { } registration && registration.AsSpan().ContainsAnyExcept((ushort)0))
       return JpegXsColorModel.Bayer;
-    return boxes != null && (boxes.CodePoints is { Matrix: 0 } || boxes.CodePoints == null && boxes.NamesRgb) ? JpegXsColorModel.Rgb : JpegXsColorModel.YCbCr;
+    return null;
   }
 }
