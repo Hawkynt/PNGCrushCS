@@ -37,7 +37,9 @@ internal sealed class Jpeg2000PictureHeader {
   internal int? AlphaChannel { get; private set; }
 
   /// <summary>Whether the header states chroma and luma rather than RGB or grey.</summary>
-  internal bool IsLumaChroma => this._codePoints is { } stated ? stated.Matrix != RawMatrixCoefficients.Identity : this.ColourSpace is BT709_LIMITED or BT601_FULL or BT601_LIMITED or SYCC or BT709_LIMITED_1125;
+  internal bool IsLumaChroma => this._codePoints is { Matrix: not RawMatrixCoefficients.Unspecified } stated
+    ? stated.Matrix != RawMatrixCoefficients.Identity
+    : this.ColourSpace is BT709_LIMITED or BT601_FULL or BT601_LIMITED or SYCC or BT709_LIMITED_1125;
 
   /// <summary>What a parameterized colour specification (METH 5, T.814 D.4) states in H.273 code points, or null.</summary>
   private RawImageColorInfo? _codePoints;

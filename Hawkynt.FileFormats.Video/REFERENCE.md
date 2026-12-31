@@ -15885,18 +15885,20 @@ Implements `IVideoContainerReader<ImfContainer>`, `IVideoFormatMetadata<ImfConta
 | `Id` | `string Id { get; }` |  |
 | `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
 | `FromBytes` | `static ImfContainer FromBytes(byte[] data)` | Opens a CPL from its bytes; the asset map must be embedded in it (see `ReadSelfContained`). |
-| `FromFile` | `static ImfContainer FromFile(FileInfo file)` | Opens a CPL file, finding its track files through the `ASSETMAP.xml` beside it. |
+| `FromFile` | `static ImfContainer FromFile(FileInfo file)` | Opens a CPL file, finding its track files through the asset maps `ReadSelfContained` names. |
+| `FromFile` | `static ImfContainer FromFile(FileInfo file, IReadOnlyList<FileInfo> assetMaps)` | Opens a CPL file whose track files may also be listed in `assetMaps`, those of the packages it supplements. |
 | `FromSpan` | `static ImfContainer FromSpan(ReadOnlySpan<byte> data)` |  |
 | `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` | An XML document whose root is a Composition Playlist in an ST 2067-3 namespace. |
 | `Metadata` | `static VideoMetadata Metadata(ImfContainer container)` |  |
 | `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(ImfContainer container)` | Every virtual track's packets, read from the track whose playback time is least. |
 | `ReadPackets` | `static IEnumerable<CodedPacket> ReadPackets(ImfContainer container, int streamIndex)` |  |
-| `ReadSelfContained` | `static byte[] ReadSelfContained(FileInfo file)` | The CPL with the package's asset map embedded and its paths made absolute, so the bytes still lead to the track files wherever they are held. |
+| `ReadSelfContained` | `static byte[] ReadSelfContained(FileInfo file)` | The CPL with the package's asset map embedded and its paths made absolute, so the bytes still lead to the track files wherever they are held. Track files the package does not hold itself, as in a supplemental package, are looked for in the asset maps of the folders next to the package's. |
+| `ReadSelfContained` | `static byte[] ReadSelfContained(FileInfo file, IReadOnlyList<FileInfo> assetMaps)` | As `ReadSelfContained`, with the asset maps of other packages, which are asked before the folders next to this one. |
 | `Streams` | `static IReadOnlyList<MediaStreamInfo> Streams(ImfContainer container)` |  |
 
 #### `ImfWriter`
 
-Writes an IMF package: an MXF image track file with the CPL, packing list and asset map around it.
+Writes an IMF package: MXF track files with the CPL, packing list and asset map around them.
 
 Implements `IVideoContainerWriter<ImfWriter>`, `IVideoFormatMetadata<ImfWriter>`.
 
@@ -15905,8 +15907,8 @@ Implements `IVideoContainerWriter<ImfWriter>`, `IVideoFormatMetadata<ImfWriter>`
 | `FileExtensions` | `static string[] FileExtensions { get; }` |  |
 | `PrimaryExtension` | `static string PrimaryExtension { get; }` |  |
 | `Create` | `static ImfWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata)` |  |
-| `FinishFiles` | `IReadOnlyList<ContainerFile> FinishFiles(string fileName)` | The package: CPL as `fileName`, the image track file, the packing list and ASSETMAP.xml. |
-| `Finish` | `byte[] Finish()` | The CPL alone, with the asset map embedded and the image track file inlined as a `data:` URI. |
+| `FinishFiles` | `IReadOnlyList<ContainerFile> FinishFiles(string fileName)` | The package: CPL as `fileName`, the track files, the packing list and ASSETMAP.xml. |
+| `Finish` | `byte[] Finish()` | The CPL alone, with the asset map embedded and the track files inlined as `data:` URIs. |
 | `WritePacket` | `void WritePacket(CodedPacket packet)` |  |
 
 ### Namespace `FileFormat.Imv`

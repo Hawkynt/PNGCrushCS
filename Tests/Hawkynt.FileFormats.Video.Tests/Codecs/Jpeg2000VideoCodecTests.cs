@@ -341,4 +341,21 @@ public sealed class Jpeg2000VideoCodecTests {
       Assert.That(film.AsSpan().IndexOf((ReadOnlySpan<byte>)[(byte)'c', (byte)'o', (byte)'l', (byte)'r', 5]), Is.GreaterThan(0), "a colour specification of method 5");
     });
   }
+
+  [TestCase(PixelFormat.Rgb48)]
+  [TestCase(PixelFormat.Yuv444P10)]
+  [Category("Unit")]
+  public void CodePointsWithoutAMatrixLeaveTheEnumeratedSpaceInCharge(PixelFormat format) {
+    var colour = new RawImageColorInfo {
+      Range = format == PixelFormat.Rgb48 ? RawColorRange.Full : RawColorRange.Limited, Primaries = RawColorPrimaries.Bt2020, Transfer = RawTransferCharacteristic.Smpte2084,
+      Matrix = format == PixelFormat.Rgb48 ? RawMatrixCoefficients.Identity : RawMatrixCoefficients.Bt2020NonConstantLuminance,
+    };
+    var picture = _Picture(format, colour: colour);
+    var film = _Film([picture]);
+    for (int at, from = 0; (at = film.AsSpan(from).IndexOf((ReadOnlySpan<byte>)[(byte)'c', (byte)'o', (byte)'l', (byte)'r', 5])) >= 0; from += at + 5)
+      BinaryPrimitives.WriteUInt16BigEndian(film.AsSpan(from + at + 11), 2);
+    var back = _Decode(film).Single();
+    Assert.That(back.Format, Is.EqualTo(format));
+    Assert.That(back.PixelData, Is.EqualTo(picture.PixelData));
+  }
 }
