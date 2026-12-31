@@ -79,7 +79,7 @@ which export revision the authoring application actually emits.
 | Registry key | Fields and cases to settle for writing |
 | --- | --- |
 | `AmecoNew` | [NEW authoring](../Hawkynt.FileFormats.Images/Formats/Embroidery/SPEC.md#ameco-new-gunold-stc-and-inbro-inb-authoring) covers the pre-terminal count, repeated end and movement records. Native trim and color semantics remain open. |
-| `BitsVoltsBro` | Native header name and dimensions, short steps and extended jump/needle controls. |
+| `BitsVoltsBro` | [BRO authoring](../Hawkynt.FileFormats.Images/Formats/BitsVoltsBro/SPEC.md) covers named and blank headers, signed moves, 15 needle codes, three terminal profiles and Wilcom split positioning. Native acceptance remains open. |
 | `BrotherPmv` | Brother sewing-pattern point spacing, bounds and control sections. Start with Pyembroidery's PMV writer. |
 | `Csd` | Distinct CSD header/record dialects, stitch encoding and color/needle tables. Use supported vendor import/export for any protected variant. |
 | `DataStitchStx` | [STX authoring](../Hawkynt.FileFormats.Images/Formats/DataStitchStx/SPEC.md) covers 1.00 and 1.10 offsets, palette edits, GIF relocation and EXP controls. Further producer metadata and native acceptance remain open. |
