@@ -324,4 +324,21 @@ public sealed class Jpeg2000VideoCodecTests {
       worst = Math.Max(worst, Math.Abs(At(a, i) - At(b, i)));
     return worst;
   }
+
+  [TestCase(RawColorPrimaries.Bt2020, RawTransferCharacteristic.Smpte2084)]
+  [TestCase(RawColorPrimaries.Bt2020, RawTransferCharacteristic.HybridLogGamma)]
+  [TestCase(RawColorPrimaries.DisplayP3, RawTransferCharacteristic.Smpte2084)]
+  [Category("Unit")]
+  public void WideAndHighRangeColourIsStatedAsCodePoints(RawColorPrimaries primaries, RawTransferCharacteristic transfer) {
+    var rgb = new RawImageColorInfo { Range = RawColorRange.Full, Primaries = primaries, Transfer = transfer, Matrix = RawMatrixCoefficients.Identity };
+    var picture = _Picture(PixelFormat.Rgb48, colour: rgb);
+    var film = _Film([picture]);
+    var back = _Decode(film).Single();
+    Assert.Multiple(() => {
+      Assert.That(back.PixelData, Is.EqualTo(picture.PixelData));
+      Assert.That(back.ColorInfo?.Primaries, Is.EqualTo(primaries));
+      Assert.That(back.ColorInfo?.Transfer, Is.EqualTo(transfer));
+      Assert.That(film.AsSpan().IndexOf((ReadOnlySpan<byte>)[(byte)'c', (byte)'o', (byte)'l', (byte)'r', 5]), Is.GreaterThan(0), "a colour specification of method 5");
+    });
+  }
 }

@@ -106,6 +106,37 @@ public sealed class ImfContainerTests {
 
   [Test]
   [Category("Unit")]
+  public void ASupplementalPackageFindsTheTrackFilesOfTheOneItAddsTo() {
+    // Given a package, and beside it another whose playlist plays the first one's track file and whose asset map lists none.
+    var root = Directory.CreateTempSubdirectory("imf-vf-");
+    var (original, cpl) = _Package(4);
+    try {
+      var map = File.ReadAllText(Path.Combine(original.FullName, "ASSETMAP.xml"));
+      var empty = XDocument.Parse(map);
+      empty.Descendants().Where(static e => e.Name.LocalName == "Asset").Remove();
+      var supplement = root.CreateSubdirectory("VF");
+      var version = Path.Combine(supplement.FullName, "CPL_vf.xml");
+      File.Copy(cpl, version);
+      empty.Save(Path.Combine(supplement.FullName, "ASSETMAP.xml"));
+
+      // Then nothing is found alone, but with the other asset map given, and with the other package next to it.
+      var alone = Assert.Throws<InvalidDataException>(() => ImfContainer.FromFile(new(version)));
+      Assert.That(alone!.Message, Does.Contain(XDocument.Load(cpl).Descendants(_Cpl + "TrackFileId").Single().Value[9..]).IgnoreCase, "the missing file is named");
+      Assert.That(ImfContainer.ReadPackets(ImfContainer.FromFile(new(version), [new(Path.Combine(original.FullName, "ASSETMAP.xml"))])).Count(), Is.EqualTo(4));
+
+      File.WriteAllText(Path.Combine(root.CreateSubdirectory("A").FullName, "ASSETMAP.xml"), "not a map");
+      var beside = root.CreateSubdirectory("OV");
+      foreach (var file in original.GetFiles())
+        file.CopyTo(Path.Combine(beside.FullName, file.Name));
+      Assert.That(ImfContainer.ReadPackets(ImfContainer.FromFile(new(version))).Count(), Is.EqualTo(4));
+    } finally {
+      original.Delete(true);
+      root.Delete(true);
+    }
+  }
+
+  [Test]
+  [Category("Unit")]
   public void BrokenOrHostileCompositionsAreRefused() {
     var (folder, cpl) = _Package(4);
     try {
@@ -113,15 +144,12 @@ public sealed class ImfContainerTests {
       var unlocated = Encoding.UTF8.GetBytes(text);
       var malformed = Encoding.UTF8.GetBytes(text[..(text.Length / 2)]);
       _Retime(cpl, (0, 1, int.MaxValue));
-      var (stream, _) = _Clip(1);
-      var audio = new MediaStreamInfo { Index = 1, Kind = MediaStreamKind.Audio, Codec = new(1), SampleRate = 48000, Channels = 2, BitsPerSample = 24 };
       Assert.Multiple(() => {
         Assert.Throws<InvalidDataException>(() => ImfContainer.FromBytes(unlocated), "no asset map travels with bare bytes");
         Assert.Throws<InvalidDataException>(() => ImfContainer.FromBytes(malformed));
         Assert.Throws<InvalidDataException>(() => ImfContainer.FromFile(new(cpl)), "a repeat count past the resource bound");
         Assert.That(() => ImfContainer.FromBytes("<?xml version=\"1.0\"?><MPD xmlns=\"urn:mpeg:dash:schema:mpd:2011\"/>"u8.ToArray()), Throws.InstanceOf<NotSupportedException>());
         Assert.That(VideoFormatRegistry.Detect("<?xml version=\"1.0\"?><AssetMap xmlns=\"http://www.smpte-ra.org/schemas/429-9/2007/AM\"/>"u8.ToArray()), Is.Not.EqualTo(VideoFormat.Imf));
-        Assert.Throws<NotSupportedException>(() => ImfWriter.Create([stream, audio], VideoMetadata.Empty));
       });
     } finally {
       folder.Delete(true);

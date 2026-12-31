@@ -15,7 +15,8 @@ bmx `mxf_labels_and_keys.h` (BSD-3-Clause); no bmx code was taken and no bmx too
 - **Mux:** OP1a, frame-wrapped, one picture track (MPEG-2, DV, VC-3, ProRes, UYVY, v210) plus any number
   of 16/24-bit little-endian PCM tracks; closed complete header, body and footer partitions, primer pack,
   VBE index in the footer with MPEG-2 flags and temporal offsets as FFmpeg computes them, and a random
-  index pack. Labels are taken from FFmpeg's `mxfenc.c` tables.
+  index pack. Labels are taken from FFmpeg's `mxfenc.c` tables. The one-track files of IMF packages, with
+  JPEG 2000 or clip-wrapped PCM, are a separate writer: see `Formats/Imf/SPEC.md`.
 - **Refused by name:** encrypted essence (SMPTE ST 429-6), OP2/OP3 edit decisions (tracks are read, the
   edit list is not applied), AS-02 bundles and multi-file OP-Atom groups (one file at a time), AS-11/RDD 9
   descriptive metadata schemes, and writing AVC, JPEG 2000, D-10, OP-Atom or clip-wrapped files.

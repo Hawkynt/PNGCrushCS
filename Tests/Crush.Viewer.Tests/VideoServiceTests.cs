@@ -4202,6 +4202,22 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void SavesAnImfPackageAndOpensItsPlaylist() {
+    using var scratch = new ScratchFolder("video-imf");
+    var (source, pictures) = _Film(scratch.Directory, "clip.avi");
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "CPL_clip.xml"));
+
+    var converted = VideoService.Convert(source, VideoFormat.Imf, CodecTag.FromCharacters("mjp2"), target, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+    Assert.That(File.Exists(Path.Combine(scratch.Directory.FullName, "CPL_clip-image.mxf")), Is.True);
+
+    var opened = VideoService.Open(target);
+    Assert.That(opened, Is.Not.Null);
+    Assert.That(opened!.FrameCount, Is.EqualTo(_FRAMES));
+    Assert.That(_Frames(target), Is.EqualTo(pictures.Select(static p => p.ToRgb24())));
+  }
+
+  [Test]
   public void FilmstripSerAndNewEncoders_ConvertAndOpenEndToEndInViewer() {
     using var scratch = new ScratchFolder("video-batch3-viewer");
     var (source, pictures) = _Film(scratch.Directory, "src.avi");

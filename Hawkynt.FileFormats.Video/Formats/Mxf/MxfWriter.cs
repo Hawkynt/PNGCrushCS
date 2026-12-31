@@ -28,8 +28,8 @@ namespace FileFormat.Mxf;
 /// dropped. Each element after the picture starts an index slice of its own, which is how ST 377 lets
 /// the sound of every edit unit be found without any element having a constant size.
 /// <para/>
-/// Refused by name: more or fewer than one video stream; AVC, JPEG 2000 and every other video codec this
-/// writer has no essence mapping for; big-endian, 8-bit or compressed sound; data and subtitle streams;
+/// Refused by name: more or fewer than one video stream; AVC, JPEG 2000 (which <see cref="MxfTrackFile"/> writes for
+/// IMF packages) and every other video codec this writer has no essence mapping for; big-endian, 8-bit or compressed sound; data and subtitle streams;
 /// D-10 (SMPTE ST 386), which needs SDTI-CP system items and the 525/625 constraints this writer does
 /// not produce; OP-Atom and clip wrapping, which this writer does not produce.
 /// </remarks>
@@ -41,6 +41,35 @@ public sealed class MxfWriter : IVideoContainerWriter<MxfWriter> {
   private const uint _BODY_SID = 1;
   private const uint _INDEX_SID = 2;
   private const uint _TIMECODE_TRACK_ID = 1;
+
+  // Local tags this writer gives to the items that have no static one.
+  internal const int SUB_DESCRIPTORS = 0xFFFF;
+  internal const int J2K_RSIZ = 0xFFFE;
+  internal const int J2K_XSIZ = 0xFFFD;
+  internal const int J2K_YSIZ = 0xFFFC;
+  internal const int J2K_XOSIZ = 0xFFFB;
+  internal const int J2K_YOSIZ = 0xFFFA;
+  internal const int J2K_XTSIZ = 0xFFF9;
+  internal const int J2K_YTSIZ = 0xFFF8;
+  internal const int J2K_XTOSIZ = 0xFFF7;
+  internal const int J2K_YTOSIZ = 0xFFF6;
+  internal const int J2K_CSIZ = 0xFFF5;
+  internal const int J2K_COMPONENT_SIZING = 0xFFF4;
+  internal const int J2K_CODING_STYLE = 0xFFF3;
+  internal const int J2K_QUANTIZATION = 0xFFF2;
+  internal const int J2K_LAYOUT = 0xFFF1;
+  internal const int MCA_LABEL_DICTIONARY_ID = 0xFFF0;
+  internal const int MCA_TAG_SYMBOL = 0xFFEF;
+  internal const int MCA_TAG_NAME = 0xFFEE;
+  internal const int MCA_LINK_ID = 0xFFED;
+  internal const int MCA_SOUNDFIELD_GROUP_LINK_ID = 0xFFEC;
+  internal const int MCA_CHANNEL_ID = 0xFFEB;
+  internal const int MCA_SPOKEN_LANGUAGE = 0xFFEA;
+  internal const int MCA_TITLE = 0xFFE9;
+  internal const int MCA_TITLE_VERSION = 0xFFE8;
+  internal const int MCA_CONTENT_KIND = 0xFFE7;
+  internal const int MCA_ELEMENT_KIND = 0xFFE6;
+  internal const int REFERENCE_IMAGE_EDIT_RATE = 0xFFE5;
 
   /// <summary>Local tag to its SMPTE RP 210 label, for the primer pack (FFmpeg <c>mxf_local_tag_batch</c>).</summary>
   private static readonly Dictionary<int, byte[]> _LocalTags = new() {
@@ -144,6 +173,37 @@ public sealed class MxfWriter : IVideoContainerWriter<MxfWriter> {
     [0x4406] = [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 0x01, 0x02, 0x03, 0x02, 0x01, 0x02, 0x0C, 0x00, 0x00, 0x00], // User Comments
     [0x5001] = [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 0x01, 0x02, 0x03, 0x02, 0x01, 0x02, 0x09, 0x01, 0x00, 0x00], // Name
     [0x5003] = [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 0x01, 0x02, 0x03, 0x02, 0x01, 0x02, 0x0A, 0x01, 0x00, 0x00], // Value
+    [0x3B08] = [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 0x01, 0x04, 0x06, 0x01, 0x01, 0x04, 0x01, 0x08, 0x00, 0x00], // Primary Package
+    [0x3405] = [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 0x01, 0x05, 0x04, 0x01, 0x04, 0x04, 0x01, 0x00, 0x00, 0x00], // Scanning Direction
+    [0x3D32] = [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 0x01, 0x07, 0x04, 0x02, 0x01, 0x01, 0x05, 0x00, 0x00, 0x00], // Channel Assignment
+    // Items without a static tag; the primer pack is what gives a tag its meaning, and these count down from the top of the dynamic range.
+    [SUB_DESCRIPTORS] = [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 0x01, 0x09, 0x06, 0x01, 0x01, 0x04, 0x06, 0x10, 0x00, 0x00], // Sub Descriptors
+    [J2K_RSIZ] = [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 0x01, 0x0A, 0x04, 0x01, 0x06, 0x03, 0x01, 0x00, 0x00, 0x00], // JPEG 2000 Rsiz
+    [J2K_XSIZ] = [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 0x01, 0x0A, 0x04, 0x01, 0x06, 0x03, 0x02, 0x00, 0x00, 0x00], // JPEG 2000 Xsiz
+    [J2K_YSIZ] = [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 0x01, 0x0A, 0x04, 0x01, 0x06, 0x03, 0x03, 0x00, 0x00, 0x00], // JPEG 2000 Ysiz
+    [J2K_XOSIZ] = [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 0x01, 0x0A, 0x04, 0x01, 0x06, 0x03, 0x04, 0x00, 0x00, 0x00], // JPEG 2000 Xosiz
+    [J2K_YOSIZ] = [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 0x01, 0x0A, 0x04, 0x01, 0x06, 0x03, 0x05, 0x00, 0x00, 0x00], // JPEG 2000 Yosiz
+    [J2K_XTSIZ] = [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 0x01, 0x0A, 0x04, 0x01, 0x06, 0x03, 0x06, 0x00, 0x00, 0x00], // JPEG 2000 Xtsiz
+    [J2K_YTSIZ] = [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 0x01, 0x0A, 0x04, 0x01, 0x06, 0x03, 0x07, 0x00, 0x00, 0x00], // JPEG 2000 Ytsiz
+    [J2K_XTOSIZ] = [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 0x01, 0x0A, 0x04, 0x01, 0x06, 0x03, 0x08, 0x00, 0x00, 0x00], // JPEG 2000 Xtosiz
+    [J2K_YTOSIZ] = [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 0x01, 0x0A, 0x04, 0x01, 0x06, 0x03, 0x09, 0x00, 0x00, 0x00], // JPEG 2000 Ytosiz
+    [J2K_CSIZ] = [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 0x01, 0x0A, 0x04, 0x01, 0x06, 0x03, 0x0A, 0x00, 0x00, 0x00], // JPEG 2000 Csiz
+    [J2K_COMPONENT_SIZING] = [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 0x01, 0x0A, 0x04, 0x01, 0x06, 0x03, 0x0B, 0x00, 0x00, 0x00], // JPEG 2000 Picture Component Sizing
+    [J2K_CODING_STYLE] = [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 0x01, 0x0A, 0x04, 0x01, 0x06, 0x03, 0x0C, 0x00, 0x00, 0x00], // JPEG 2000 Coding Style Default
+    [J2K_QUANTIZATION] = [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 0x01, 0x0A, 0x04, 0x01, 0x06, 0x03, 0x0D, 0x00, 0x00, 0x00], // JPEG 2000 Quantization Default
+    [J2K_LAYOUT] = [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 0x01, 0x0E, 0x04, 0x01, 0x06, 0x03, 0x0E, 0x00, 0x00, 0x00], // JPEG 2000 J2C Layout
+    [MCA_LABEL_DICTIONARY_ID] = [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 0x01, 0x0E, 0x01, 0x03, 0x07, 0x01, 0x01, 0x00, 0x00, 0x00], // MCA Label Dictionary ID
+    [MCA_TAG_SYMBOL] = [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 0x01, 0x0E, 0x01, 0x03, 0x07, 0x01, 0x02, 0x00, 0x00, 0x00], // MCA Tag Symbol
+    [MCA_TAG_NAME] = [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 0x01, 0x0E, 0x01, 0x03, 0x07, 0x01, 0x03, 0x00, 0x00, 0x00], // MCA Tag Name
+    [MCA_LINK_ID] = [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 0x01, 0x0E, 0x01, 0x03, 0x07, 0x01, 0x05, 0x00, 0x00, 0x00], // MCA Link ID
+    [MCA_SOUNDFIELD_GROUP_LINK_ID] = [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 0x01, 0x0E, 0x01, 0x03, 0x07, 0x01, 0x06, 0x00, 0x00, 0x00], // Soundfield Group Link ID
+    [MCA_CHANNEL_ID] = [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 0x01, 0x0E, 0x01, 0x03, 0x04, 0x0A, 0x00, 0x00, 0x00, 0x00], // MCA Channel ID
+    [MCA_SPOKEN_LANGUAGE] = [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 0x01, 0x0D, 0x03, 0x01, 0x01, 0x02, 0x03, 0x15, 0x00, 0x00], // RFC 5646 Spoken Language
+    [MCA_TITLE] = [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 0x01, 0x0E, 0x01, 0x05, 0x10, 0x00, 0x00, 0x00, 0x00, 0x00], // MCA Title
+    [MCA_TITLE_VERSION] = [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 0x01, 0x0E, 0x01, 0x05, 0x11, 0x00, 0x00, 0x00, 0x00, 0x00], // MCA Title Version
+    [MCA_CONTENT_KIND] = [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 0x01, 0x0E, 0x03, 0x02, 0x01, 0x02, 0x20, 0x00, 0x00, 0x00], // MCA Audio Content Kind
+    [MCA_ELEMENT_KIND] = [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 0x01, 0x0E, 0x03, 0x02, 0x01, 0x02, 0x21, 0x00, 0x00, 0x00], // MCA Audio Element Kind
+    [REFERENCE_IMAGE_EDIT_RATE] = [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 0x01, 0x0E, 0x04, 0x02, 0x01, 0x01, 0x06, 0x00, 0x00, 0x00], // Reference Image Edit Rate
     [0xDFD9] = [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 0x01, 0x0E, 0x04, 0x01, 0x06, 0x0C, 0x06, 0x00, 0x00, 0x00], // FFV1 Micro-version
     [0xDFDA] = [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 0x01, 0x0E, 0x04, 0x01, 0x06, 0x0C, 0x05, 0x00, 0x00, 0x00], // FFV1 Version
     [0xDFDB] = [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 0x01, 0x0E, 0x04, 0x01, 0x06, 0x0C, 0x01, 0x00, 0x00, 0x00], // FFV1 Initialization Metadata
@@ -267,7 +327,7 @@ public sealed class MxfWriter : IVideoContainerWriter<MxfWriter> {
   // The file
   // ============================================================================================
 
-  private sealed class Layout {
+  internal sealed class Layout {
 
     private readonly MxfWriter _w;
     private readonly byte[] _base;
@@ -342,13 +402,13 @@ public sealed class MxfWriter : IVideoContainerWriter<MxfWriter> {
       for (var i = 0; i < this._editUnits; ++i) {
         cpOffsets[i] = body.Position;
         sliceOffsets[i] = new uint[soundCount];
-        _WriteElement(body, MxfLabels.EssenceElementPrefix, trackNumbers[w._video], frames[i]);
+        WriteElement(body, MxfLabels.EssenceElementPrefix, trackNumbers[w._video], frames[i]);
 
         var k = 0;
         foreach (var s in order.Skip(1)) {
           sliceOffsets[i][k++] = checked((uint)(body.Position - cpOffsets[i]));
           var (from, to) = this._SoundRange(w._streams[s].SampleRate, i, soundBytes[s].Length / blockAlign[s]);
-          _WriteElement(body, MxfLabels.EssenceElementPrefix, trackNumbers[s], soundBytes[s].AsSpan(from * blockAlign[s], (to - from) * blockAlign[s]));
+          WriteElement(body, MxfLabels.EssenceElementPrefix, trackNumbers[s], soundBytes[s].AsSpan(from * blockAlign[s], (to - from) * blockAlign[s]));
         }
       }
 
@@ -371,12 +431,12 @@ public sealed class MxfWriter : IVideoContainerWriter<MxfWriter> {
       var footerOffset = bodyPartitionOffset + packSize + body.Length;
 
       using var file = new MemoryStream();
-      _WritePartition(file, MxfLabels.PartitionHeader, 0, 0, footerOffset, headerMetadata.Length, 0, 0, 0, 0, opLabel, essenceContainers);
+      WritePartition(file, MxfLabels.PartitionHeader, 0, 0, footerOffset, headerMetadata.Length, 0, 0, 0, 0, opLabel, essenceContainers);
       file.Write(headerMetadata);
-      _WritePartition(file, MxfLabels.PartitionBody, bodyPartitionOffset, 0, footerOffset, 0, 0, 0, 0, _BODY_SID, opLabel, essenceContainers);
+      WritePartition(file, MxfLabels.PartitionBody, bodyPartitionOffset, 0, footerOffset, 0, 0, 0, 0, _BODY_SID, opLabel, essenceContainers);
       body.Position = 0;
       body.CopyTo(file);
-      _WritePartition(file, MxfLabels.PartitionFooter, footerOffset, bodyPartitionOffset, footerOffset, 0, index.Length, _INDEX_SID, 0, 0, opLabel, essenceContainers);
+      WritePartition(file, MxfLabels.PartitionFooter, footerOffset, bodyPartitionOffset, footerOffset, 0, index.Length, _INDEX_SID, 0, 0, opLabel, essenceContainers);
       file.Write(index);
 
       // Random index pack: every partition's body SID and offset, then the pack's own length.
@@ -406,7 +466,7 @@ public sealed class MxfWriter : IVideoContainerWriter<MxfWriter> {
       return (from, Math.Max(from, to));
     }
 
-    private static void _WriteElement(Stream output, ReadOnlySpan<byte> prefix, uint trackNumber, ReadOnlySpan<byte> value) {
+    internal static void WriteElement(Stream output, ReadOnlySpan<byte> prefix, uint trackNumber, ReadOnlySpan<byte> value) {
       Span<byte> header = stackalloc byte[16 + 9];
       prefix.CopyTo(header);
       BinaryPrimitives.WriteUInt32BigEndian(header[12..], trackNumber);
@@ -421,7 +481,7 @@ public sealed class MxfWriter : IVideoContainerWriter<MxfWriter> {
       output.Write(value);
     }
 
-    private static void _WritePartition(
+    internal static void WritePartition(
       Stream output, byte kind, long thisPartition, long previous, long footer, long headerBytes, long indexBytes,
       uint indexSid, long bodyOffset, uint bodySid, byte[] op, List<byte[]> containers) {
       var value = new byte[88 + 8 + 16 * containers.Count];
@@ -711,7 +771,7 @@ public sealed class MxfWriter : IVideoContainerWriter<MxfWriter> {
       }
 
       var duration = (long)this._editUnits;
-      var timestamp = _Timestamp(w._metadata.CreationTime);
+      var timestamp = Timestamp(w._metadata.CreationTime);
       var materialUmid = this._Umid(0x00);
       var sourceUmid = this._Umid(0x10);
 
@@ -739,7 +799,7 @@ public sealed class MxfWriter : IVideoContainerWriter<MxfWriter> {
       identification.Text(0x3C01, "Hawkynt");
       identification.Text(0x3C02, "Hawkynt.FileFormats.Video");
       identification.Text(0x3C04, typeof(MxfWriter).Assembly.GetName().Version?.ToString() ?? "0");
-      identification.Bytes(0x3C05, _ProductUid);
+      identification.Bytes(0x3C05, ProductUid);
       identification.Bytes(0x3C06, timestamp);
 
       var storage = New(MxfLabels.SetContentStorage);
@@ -839,7 +899,15 @@ public sealed class MxfWriter : IVideoContainerWriter<MxfWriter> {
       ecd.UInt32(0x3F06, _INDEX_SID);
 
       using var output = new MemoryStream();
-      // Primer pack: every local tag the sets use, with its label.
+      WritePrimer(output, used);
+      foreach (var (key, set) in sets)
+        set.WriteTo(output, key);
+
+      return output.ToArray();
+    }
+
+    /// <summary>The primer pack: every local tag the sets use, with its label.</summary>
+    internal static void WritePrimer(Stream output, SortedSet<int> used) {
       var primer = new byte[8 + 18 * used.Count];
       BinaryPrimitives.WriteUInt32BigEndian(primer, (uint)used.Count);
       BinaryPrimitives.WriteUInt32BigEndian(primer.AsSpan(4), 18);
@@ -855,13 +923,9 @@ public sealed class MxfWriter : IVideoContainerWriter<MxfWriter> {
       MxfLabels.WriteBer4(ber, primer.Length);
       output.Write(ber);
       output.Write(primer);
-      foreach (var (key, set) in sets)
-        set.WriteTo(output, key);
-
-      return output.ToArray();
     }
 
-    private static readonly byte[] _ProductUid = [0x48, 0x61, 0x77, 0x6B, 0x79, 0x6E, 0x74, 0x4D, 0x58, 0x46, 0x57, 0x72, 0x69, 0x74, 0x65, 0x72];
+    internal static readonly byte[] ProductUid = [0x48, 0x61, 0x77, 0x6B, 0x79, 0x6E, 0x74, 0x4D, 0x58, 0x46, 0x57, 0x72, 0x69, 0x74, 0x65, 0x72];
 
     private void _Track(SetWriter track, byte[] uid, uint trackId, uint trackNumber, byte[] sequenceUid) {
       track.Bytes(0x3C0A, uid);
@@ -987,7 +1051,7 @@ public sealed class MxfWriter : IVideoContainerWriter<MxfWriter> {
       set.UInt32(0x3D09, (uint)(blockAlign * stream.SampleRate));
     }
 
-    private static byte[] _Timestamp(DateTimeOffset? time) {
+    internal static byte[] Timestamp(DateTimeOffset? time) {
       var bytes = new byte[8];
       if (time is not { } t)
         return bytes;
@@ -1005,7 +1069,7 @@ public sealed class MxfWriter : IVideoContainerWriter<MxfWriter> {
   }
 
   /// <summary>Collects the items of one local set and writes it as a KLV with a four-byte BER length.</summary>
-  private sealed class SetWriter(SortedSet<int>? used) {
+  internal sealed class SetWriter(SortedSet<int>? used) {
 
     private readonly List<(int Tag, byte[] Value)> _items = [];
 

@@ -21,7 +21,7 @@ namespace FileFormat.Codecs;
 public sealed class Jpeg2000VideoDecoder : IVideoCodecDecoder<Jpeg2000VideoDecoder> {
 
   /// <summary>The largest picture taken from a packet whose container states a smaller one or none.</summary>
-  private const long _MAXIMUM_UNSTATED_PIXELS = 1L << 24;
+  internal const long MAXIMUM_UNSTATED_PIXELS = 1L << 24;
 
   private const uint _MAXIMUM_AXIS = 1 << 16;
 
@@ -34,7 +34,7 @@ public sealed class Jpeg2000VideoDecoder : IVideoCodecDecoder<Jpeg2000VideoDecod
     if (Mj2Container.SampleEntryBox(entry, "jp2h") is { } header)
       this._header = Jpeg2000PictureHeader.Parse(header);
     this._bottomFieldFirst = Mj2Container.SampleEntryBox(entry, "fiel") is [2, 6 or 14, ..];
-    this._maximumPixels = Math.Max((long)stream.Width * stream.Height, _MAXIMUM_UNSTATED_PIXELS);
+    this._maximumPixels = Math.Max((long)stream.Width * stream.Height, MAXIMUM_UNSTATED_PIXELS);
   }
 
   public static string CodecName => "Motion JPEG 2000";
@@ -72,12 +72,12 @@ public sealed class Jpeg2000VideoDecoder : IVideoCodecDecoder<Jpeg2000VideoDecod
 
   private Jpeg2000Planes _Decode(ReadOnlySpan<byte> codestream) {
     // Morgan's encoder leaves remains of its buffer behind EOC.
-    var length = this._CheckedLength(codestream);
+    var length = CheckedLength(codestream, this._maximumPixels);
     return Jpeg2000Planes.FromCodestream(codestream[..length]);
   }
 
   /// <summary>Checks the SIZ marker segment (A.5.1) and the tile-parts before planes are allocated for them, and returns the length up to EOC.</summary>
-  private int _CheckedLength(ReadOnlySpan<byte> data) {
+  internal static int CheckedLength(ReadOnlySpan<byte> data, long maximumPixels) {
     if (data.Length < 45)
       throw new InvalidDataException("A JPEG 2000 codestream ends inside its SIZ marker segment.");
 
@@ -96,7 +96,7 @@ public sealed class Jpeg2000VideoDecoder : IVideoCodecDecoder<Jpeg2000VideoDecod
     if (x1 <= x0 || y1 <= y0 || tileWidth == 0 || tileHeight == 0 || tileX0 > x0 || tileY0 > y0
         || (ulong)tileX0 + tileWidth <= x0 || (ulong)tileY0 + tileHeight <= y0)
       throw new InvalidDataException("The JPEG 2000 image area or tile grid is empty.");
-    if (x1 > _MAXIMUM_AXIS || y1 > _MAXIMUM_AXIS || (long)(x1 - x0) * (y1 - y0) > this._maximumPixels)
+    if (x1 > _MAXIMUM_AXIS || y1 > _MAXIMUM_AXIS || (long)(x1 - x0) * (y1 - y0) > maximumPixels)
       throw new NotSupportedException($"A JPEG 2000 picture of {x1 - x0}x{y1 - y0} is larger than the stream states.");
 
     var tiles = (long)((x1 - tileX0 + (ulong)tileWidth - 1) / tileWidth) * (long)((y1 - tileY0 + (ulong)tileHeight - 1) / tileHeight);

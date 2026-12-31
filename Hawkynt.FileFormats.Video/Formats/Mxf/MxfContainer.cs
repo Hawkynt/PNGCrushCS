@@ -964,7 +964,7 @@ public sealed class MxfContainer : IVideoContainerReader<MxfContainer> {
       var duration = sequence.Int(0x0202) ?? clip.Int(0x0202) ?? 0;
       var track = _DescribeTrack(
         tracks.Count, trackSet, sourceTrack, descriptor, header, dataDefinition, editRate, duration,
-        (uint)(ecd?.Int(0x3F07) ?? 0), (uint)(ecd?.Int(0x3F06) ?? 0), isAtom, cryptographic, _ArrirawCfaLayout(descriptor, Get));
+        (uint)(ecd?.Int(0x3F07) ?? 0), (uint)(ecd?.Int(0x3F06) ?? 0), isAtom, cryptographic, _ArrirawCfaLayout(descriptor, Get), _SpokenLanguage(descriptor, Get));
       if (track != null)
         tracks.Add(track);
     }
@@ -994,10 +994,61 @@ public sealed class MxfContainer : IVideoContainerReader<MxfContainer> {
     return null;
   }
 
+  /// <summary>The language of the first soundfield group of a sound descriptor (ST 377-4 RFC 5646 Spoken Language), or null.</summary>
+  private static string? _SpokenLanguage(MxfSet? descriptor, Func<UInt128?, MxfSet?> get) {
+    if (descriptor?.TagOf(MxfLabels.SubDescriptorsItem) is not (>= 0 and var references))
+      return null;
+
+    foreach (var reference in descriptor.References(references))
+      if (get(reference) is { Type: MxfLabels.SetSoundfieldGroupLabelSubDescriptor } group
+          && group.TagOf(MxfLabels.SpokenLanguageItem) is var tag and >= 0) {
+        var text = System.Text.Encoding.ASCII.GetString(group.Raw(tag)).TrimEnd('\0');
+        return text is "" or "und" ? null : text;
+      }
+
+    return null;
+  }
+
+  /// <summary>
+  /// An <c>mjp2</c> sample entry that tells what a bare codestream cannot: that a CDCI descriptor's components are
+  /// luma and chroma, their range and matrix, and for either kind of descriptor the colour of a wide or HDR picture.
+  /// </summary>
+  private static byte[] _Jpeg2000SampleEntry(MxfSet? descriptor, int width, int height) {
+    if (width is <= 0 or > ushort.MaxValue || height is <= 0 or > ushort.MaxValue)
+      return [];
+
+    int Code(int tag, ReadOnlySpan<byte> codes) {
+      var label = descriptor!.Label(tag);
+      return !label.IsEmpty && MxfLabels.Matches(label, [0x06, 0x0E, 0x2B, 0x34, 0x04, 0x01, 0x01, 0x00, 0x04, 0x01, 0x01, 0x01], 12) && label[13] < codes.Length ? codes[label[13]] : 2;
+    }
+
+    if (descriptor?.Type is not (MxfLabels.SetCdciDescriptor or MxfLabels.SetRgbaDescriptor))
+      return [];
+
+    var isLumaChroma = descriptor.Type == MxfLabels.SetCdciDescriptor;
+    var depth = isLumaChroma ? descriptor.Int(0x3301) ?? 8 : descriptor.Raw(0x3401) is { Length: >= 2 } layout ? layout[1] : 8;
+    var fullRange = isLumaChroma ? descriptor.Int(0x3304) == 0 : descriptor.Int(0x3407) is null or 0;
+    // SMPTE RP 224: colour primaries, transfer characteristic and coding equations by byte 14 of their labels, as H.273 code points.
+    var colour = RawImageColorInfo.FromCodePoints(
+      Code(0x3219, [2, 6, 5, 1, 9, 10, 12, 2, 2, 2, 11]),
+      Code(0x3210, [2, 4, 1, 7, 1, 12, 8, 17, 11, 14, 16, 18, 2, 13]),
+      isLumaChroma ? Code(0x321A, [2, 6, 1, 7, 8, 0, 9]) : 0,
+      fullRange);
+    var codePoints = Codecs.Jpeg2000.Jpeg2000PictureWriter.NeedsCodePoints(colour);
+    if (!isLumaChroma && codePoints == null || depth is < 1 or > 16)
+      return [];
+
+    var spaces = isLumaChroma ? Codecs.Jpeg2000.Jpeg2000PictureWriter.LumaChromaSpaces(colour, width, height) : [Codecs.Jpeg2000.Jpeg2000PictureHeader.SRGB];
+    var bits = (byte)(depth - 1);
+    return Mj2.Mj2Writer.SampleEntry(
+      new(width, height, [bits, bits, bits], [1, 1, 1]), height, 1,
+      Codecs.Jpeg2000.Jpeg2000PictureWriter.Header(width, height, 3, (int)depth, spaces, codePoints));
+  }
+
   private static MxfTrack? _DescribeTrack(
     int index, MxfSet materialTrack, MxfSet sourceTrack, MxfSet? descriptor, MxfPartition header,
     ReadOnlySpan<byte> dataDefinition, Rational editRate, long duration, uint bodySid, uint indexSid,
-    bool isAtom, bool cryptographic, byte[]? cfaLayout = null) {
+    bool isAtom, bool cryptographic, byte[]? cfaLayout = null, string? language = null) {
     var trackNumber = (uint)(sourceTrack.Int(0x4804) ?? 0);
     var containerLabel = descriptor != null ? descriptor.Label(0x3004) : [];
     if (containerLabel.IsEmpty && header.EssenceContainers.Length > 0)
@@ -1073,6 +1124,7 @@ public sealed class MxfContainer : IVideoContainerReader<MxfContainer> {
           SampleRate = rate,
           Channels = channels,
           BitsPerSample = bits,
+          Language = language,
           Name = name,
         },
         TrackNumber = trackNumber,
@@ -1115,7 +1167,8 @@ public sealed class MxfContainer : IVideoContainerReader<MxfContainer> {
         Width = Math.Max(0, width),
         Height = Math.Max(0, height),
         BitsPerPixel = isArriraw ? arrirawPrecision : codec == CodecTag.FromCharacters("UYVY") ? 16 : codec == CodecTag.FromCharacters("v210") ? 20 : 0,
-        CodecPrivateData = isArriraw && cfaLayout != null ? cfaLayout : ReadOnlyMemory<byte>.Empty,
+        CodecPrivateData = isArriraw && cfaLayout != null ? cfaLayout
+          : codec == CodecTag.FromCharacters("mjp2") && layout == 0 ? _Jpeg2000SampleEntry(descriptor, width, height) : ReadOnlyMemory<byte>.Empty,
         Name = name,
       },
       TrackNumber = trackNumber,
@@ -1178,6 +1231,9 @@ public sealed class MxfContainer : IVideoContainerReader<MxfContainer> {
     return $"{seconds / 3600 % 24:D2}:{seconds / 60 % 60:D2}:{seconds % 60:D2}{(drop ? ';' : ':')}{ff:D2}";
   }
 
+  /// <summary>A century; a damaged file that states more has no duration, instead of one a <see cref="TimeSpan"/> cannot hold.</summary>
+  private const double _LONGEST_FILM_IN_SECONDS = 100 * 366 * 86400.0;
+
   private static VideoMetadata _BuildMetadata(
     List<MxfTrack> tracks, PackageInfo info, string operationalPattern, string? timecode, MxfPartition header, int runIn) {
     var texts = new List<TextMetadataEntry> {
@@ -1197,8 +1253,8 @@ public sealed class MxfContainer : IVideoContainerReader<MxfContainer> {
 
     TimeSpan? duration = null;
     var video = tracks.FirstOrDefault(static t => t.Info.Kind == MediaStreamKind.Video && t.EditRate.IsKnown && t.Duration > 0);
-    if (video != null)
-      duration = TimeSpan.FromSeconds(video.Duration * (double)video.EditRate.Denominator / video.EditRate.Numerator);
+    if (video != null && video.Duration * (double)video.EditRate.Denominator / video.EditRate.Numerator is >= 0 and < _LONGEST_FILM_IN_SECONDS and var seconds)
+      duration = TimeSpan.FromSeconds(seconds);
 
     return new() {
       Title = info.MaterialName,

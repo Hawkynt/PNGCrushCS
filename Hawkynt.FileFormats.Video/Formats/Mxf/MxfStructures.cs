@@ -82,6 +82,9 @@ internal sealed class MxfSet {
   /// <summary>How much the partition it was read from is believed (see <see cref="MxfPartition.Score"/>).</summary>
   public long Score { get; }
 
+  /// <summary>The local tags of its items.</summary>
+  public IEnumerable<int> Tags => this._items.Keys;
+
   public bool Has(int tag) => this._items.ContainsKey(tag);
 
   /// <summary>The primer pack of the partition the set came from: dynamic local tag to item UL.</summary>
