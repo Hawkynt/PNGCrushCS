@@ -19,7 +19,7 @@ namespace FileFormat.Ea;
 public sealed class EaWriter : IVideoContainerWriter<EaWriter> {
 
   private const int _HEADER_SEARCH = 5;
-  private static readonly string[] _VideoCodecs = ["cmv ", "tgv ", "mad ", "tgq ", "tqi "];
+  private static readonly string[] _VideoCodecs = ["cmv ", "tgv ", "mad ", "tgq ", "tqi ", "MDEC"];
 
   private readonly IReadOnlyList<MediaStreamInfo> _streams;
   private readonly MemoryStream _output = new();
@@ -42,7 +42,7 @@ public sealed class EaWriter : IVideoContainerWriter<EaWriter> {
 
       if (stream.Kind == MediaStreamKind.Video) {
         if (videoSeen || !Array.Exists(_VideoCodecs, tag => stream.Codec.EqualsIgnoringCase(CodecTag.FromCharacters(tag))))
-          throw new NotSupportedException("EA video must be a single CMV, TGV, MAD, TGQ or TQI logical stream.");
+          throw new NotSupportedException("EA video must be a single CMV, TGV, MAD, TGQ, TQI or MDEC logical stream.");
         videoSeen = true;
       } else if (stream.Kind == MediaStreamKind.Audio) {
         if (audioSeen || !stream.Codec.EqualsIgnoringCase(CodecTag.FromCharacters("EAAU")))
@@ -56,7 +56,7 @@ public sealed class EaWriter : IVideoContainerWriter<EaWriter> {
   }
 
   public static string PrimaryExtension => ".wve";
-  public static string[] FileExtensions => [".wve", ".cmv", ".tgv", ".uv", ".uv2", ".mad", ".tgq", ".tqi"];
+  public static string[] FileExtensions => [".wve", ".cmv", ".tgv", ".uv", ".uv2", ".mad", ".tgq", ".tqi", ".dct"];
   public static EaWriter Create(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata) => new(streams, metadata);
 
   public void WritePacket(CodedPacket packet) {
@@ -71,11 +71,12 @@ public sealed class EaWriter : IVideoContainerWriter<EaWriter> {
 
     var stream = this._streams[packet.StreamIndex];
 
-    // TGQ and TQI films open with a sound header, which FFmpeg's demuxer needs to recognise them; a
+    // TGQ, TQI and MDEC films open with a sound header, which FFmpeg's demuxer needs to recognise them; a
     // film written without sound gets one that declares none, and the frame rate.
     var tqi = stream.Codec.EqualsIgnoringCase(CodecTag.FromCharacters("tqi "));
+    var mdec = stream.Codec.EqualsIgnoringCase(CodecTag.FromCharacters("MDEC"));
     if (!this._preambleWritten && this._output.Length == 0 && stream.Kind == MediaStreamKind.Video
-        && (tqi || stream.Codec.EqualsIgnoringCase(CodecTag.FromCharacters("tgq ")))
+        && (tqi || mdec || stream.Codec.EqualsIgnoringCase(CodecTag.FromCharacters("tgq ")))
         && !_HasAudio(this._streams))
       this._WritePreamble(stream);
     this._preambleWritten = true;
@@ -84,6 +85,19 @@ public sealed class EaWriter : IVideoContainerWriter<EaWriter> {
     if (tqi) {
       this._WriteUInt32(EaChunkType.pIQT);
       this._WriteUInt32(checked((uint)data.Length + 8));
+      this._output.Write(data);
+      ++this._chunks;
+      return;
+    }
+
+    // Nor do MDEC pictures have theirs, nor the size that stands between it and the picture.
+    if (mdec) {
+      if (stream.Width is < 1 or > ushort.MaxValue || stream.Height is < 1 or > ushort.MaxValue)
+        throw new NotSupportedException($"An EA film cannot state an MDEC picture of {stream.Width}x{stream.Height}.");
+      this._WriteUInt32(EaChunkType.mTCD);
+      this._WriteUInt32(checked((uint)data.Length + 8 + EaReader.MdecHeaderLength));
+      this._WriteUInt32(0);
+      this._WriteUInt32((uint)(stream.Width | (stream.Height << 16)));
       this._output.Write(data);
       ++this._chunks;
       return;
