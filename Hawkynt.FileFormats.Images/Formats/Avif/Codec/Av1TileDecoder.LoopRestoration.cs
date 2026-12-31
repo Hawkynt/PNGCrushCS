@@ -22,7 +22,7 @@ internal sealed partial class Av1TileDecoder {
     var h = Av1StructureTables.MiSizeHigh[(int)blockSize];
 
     for (var plane = 0; plane < this._numPlanes; ++plane) {
-      if (this._fh.LrType[plane] == (int)Av1RestorationType.None)
+      if (this._fh.LrType[plane] == Av1RestorationType.None)
         continue;
 
       var subX = this._frame.SubX[plane];
@@ -33,10 +33,17 @@ internal sealed partial class Av1TileDecoder {
 
       var rowStep = _MI_SIZE >> subY;
       var colStep = _MI_SIZE >> subX;
+      var colUnit = unitSize;
+      if (this._fh.UseSuperRes) {
+        // The units divide the upscaled frame, the blocks lie in the one before it.
+        colStep *= this._fh.SuperResDenom;
+        colUnit *= Av1Constants.SuperResNumerator;
+      }
+
       var unitRowStart = (miRow * rowStep + unitSize - 1) / unitSize;
       var unitRowEnd = Math.Min(unitRows, ((miRow + h) * rowStep + unitSize - 1) / unitSize);
-      var unitColStart = (miCol * colStep + unitSize - 1) / unitSize;
-      var unitColEnd = Math.Min(unitCols, ((miCol + w) * colStep + unitSize - 1) / unitSize);
+      var unitColStart = (miCol * colStep + colUnit - 1) / colUnit;
+      var unitColEnd = Math.Min(unitCols, ((miCol + w) * colStep + colUnit - 1) / colUnit);
 
       for (var unitRow = unitRowStart; unitRow < unitRowEnd; ++unitRow)
         for (var unitCol = unitColStart; unitCol < unitColEnd; ++unitCol)
@@ -46,7 +53,7 @@ internal sealed partial class Av1TileDecoder {
 
   private void _ReadLoopRestorationUnit(int plane, int unit) {
     var units = this._restoration!;
-    var frameType = (Av1RestorationType)this._fh.LrType[plane];
+    var frameType = this._fh.LrType[plane];
 
     var restorationType = frameType switch {
       Av1RestorationType.Wiener =>

@@ -21,9 +21,8 @@ public static partial class AvifReader {
   /// file has no such track.
   /// </summary>
   /// <remarks>
-  /// The AV1 decoder reconstructs intra-coded frames only, so a sequence decodes when every sample is a
-  /// key frame or intra-only frame (as <c>avifenc --keyframe 1</c>, or libheif's intra-only GOP, write).
-  /// A sample that uses inter prediction is refused by the decoder, by name.
+  /// Each track keeps its own decoder from the first sample to the last, because a sample may refer to
+  /// the pictures before it.
   /// </remarks>
   private static IReadOnlyList<AvifFrame> _DecodeSequence(byte[] bytes) {
     var tracks = IsoBmffTracks.Read(bytes);
@@ -44,23 +43,21 @@ public static partial class AvifReader {
         $"AVIF: the image sequence holds {colour.Samples.Count} pictures of {colour.Width}x{colour.Height}, more than "
         + $"the {_MAX_SEQUENCE_BYTES >> 20} MiB of decoded frames this reader keeps in memory.");
 
-    var colourHeaders = _ConfigurationObus(colour);
-    var alphaHeaders = alpha != null ? _ConfigurationObus(alpha) : [];
-    byte[]? colourSequence = null, alphaSequence = null;
+    var colourDecoder = _TrackDecoder(colour);
+    var alphaDecoder = alpha != null ? _TrackDecoder(alpha) : null;
     var frames = new AvifFrame[colour.Samples.Count];
     for (var i = 0; i < frames.Length; ++i) {
       var sample = colour.Samples[i];
-      var coded = _WithHeaders(colourHeaders, ref colourSequence, bytes, sample);
-      var (width, height, rgb) = Av1FrameDecoder.Decode(coded, 0, coded.Length);
+      var picture = _DecodeSample(colourDecoder, bytes, sample, i);
+      var (width, height) = (picture.Picture.Width, picture.Picture.Height);
       if ((long)width * height * (alpha != null ? 4 : 3) > perFrame)
         throw new InvalidDataException(
           $"AVIF: frame {i + 1} is {width}x{height}, larger than the {colour.Width}x{colour.Height} its sample entry states.");
 
-      var pixels = rgb;
-      if (alpha != null) {
-        var alphaCoded = _WithHeaders(alphaHeaders, ref alphaSequence, bytes, alpha.Samples[i]);
-        pixels = _Interleave(rgb, _DecodeAlphaPlane(alphaCoded, width, height), width, height);
-      }
+      var pixels = Av1FrameDecoder.ConvertToRgb(picture);
+      if (alphaDecoder != null)
+        pixels = _Interleave(
+          pixels, _AlphaPlane(_DecodeSample(alphaDecoder, bytes, alpha!.Samples[i], i), width, height), width, height);
 
       var duration = colour.Timescale == 0 ? 0 : (int)Math.Min(int.MaxValue, sample.Duration * 1000L / colour.Timescale);
       frames[i] = new() {
@@ -76,60 +73,21 @@ public static partial class AvifReader {
     return frames;
   }
 
-  /// <summary>The configuration OBUs of the track's <c>av1C</c>, which precede every sample when decoding.</summary>
-  private static byte[] _ConfigurationObus(IsoBmffTrack track) {
+  /// <summary>A decoder that has read the configuration OBUs of the track's <c>av1C</c>.</summary>
+  private static Av1Decoder _TrackDecoder(IsoBmffTrack track) {
     if (!track.SampleEntryChildren.TryGetValue("av1C", out var av1C) || av1C.Length < 4)
       throw new InvalidDataException("AVIF: the av01 sample entry has no av1C box.");
-    return av1C[4..];
+
+    var decoder = new Av1Decoder();
+    decoder.Decode(av1C, 4, av1C.Length - 4);
+    return decoder;
   }
 
-  /// <summary>
-  /// The bytes the decoder gets for one sample: the av1C configuration OBUs, then the most recent
-  /// sequence header when the sample does not repeat it (encoders write it with key frames only),
-  /// then the sample.
-  /// </summary>
-  private static byte[] _WithHeaders(byte[] headers, ref byte[]? lastSequenceHeader, byte[] file, IsoBmffSample sample) {
-    var data = file.AsSpan(sample.Offset, sample.Size);
-    var own = _FindSequenceHeader(data);
-    byte[] carried = [];
-    if (own != null)
-      lastSequenceHeader = own;
-    else if (headers.Length == 0 && lastSequenceHeader != null)
-      carried = lastSequenceHeader;
+  private static Av1DecodeResult _DecodeSample(Av1Decoder decoder, byte[] file, IsoBmffSample sample, int index) {
+    if (sample.Offset < 0 || sample.Size < 0 || sample.Offset > file.Length - sample.Size)
+      throw new InvalidDataException($"AVIF: frame {index + 1} lies outside the file.");
 
-    var result = new byte[headers.Length + carried.Length + data.Length];
-    headers.CopyTo(result, 0);
-    carried.CopyTo(result, headers.Length);
-    data.CopyTo(result.AsSpan(headers.Length + carried.Length));
-    return result;
-  }
-
-  /// <summary>The first OBU_SEQUENCE_HEADER (AV1 5.3.1, obu_type 1) in a run of sized OBUs, or <c>null</c>.</summary>
-  private static byte[]? _FindSequenceHeader(ReadOnlySpan<byte> data) {
-    var at = 0;
-    while (at < data.Length) {
-      var header = data[at];
-      var type = (header >> 3) & 0xF;
-      var hasExtension = (header & 0x04) != 0;
-      if ((header & 0x02) == 0)
-        return null; // an OBU without obu_size runs to the end; nothing after it can be found
-      var cursor = at + 1 + (hasExtension ? 1 : 0);
-      ulong size = 0;
-      for (var i = 0; i < 8; ++i) {
-        if (cursor >= data.Length)
-          return null;
-        var b = data[cursor++];
-        size |= (ulong)(b & 0x7F) << (7 * i);
-        if ((b & 0x80) == 0)
-          break;
-      }
-      if (size > (ulong)(data.Length - cursor))
-        return null;
-      var end = cursor + (int)size;
-      if (type == 1)
-        return data[at..end].ToArray();
-      at = end;
-    }
-    return null;
+    var pictures = decoder.Decode(file, sample.Offset, sample.Size);
+    return pictures.Count > 0 ? pictures[^1] : throw new InvalidDataException($"AVIF: frame {index + 1} shows no picture.");
   }
 }

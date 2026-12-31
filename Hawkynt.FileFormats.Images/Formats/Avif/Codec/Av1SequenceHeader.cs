@@ -33,7 +33,7 @@ internal sealed class Av1SequenceHeader {
   public int OperatingPointsCount { get; set; }
 
   /// <summary>Temporal and spatial layer mask per operating point.</summary>
-  public int[] OperatingPointIdc { get; set; } = [];
+  public int[] OperatingPointIdc { get; set; } = [0];
   public bool TimingInfoPresent { get; set; }
   public bool DecoderModelInfoPresent { get; set; }
   public bool FrameIdNumbersPresent { get; set; }
@@ -90,6 +90,20 @@ internal sealed class Av1SequenceHeader {
   public Av1ChromaSamplePosition ChromaSamplePosition { get; set; }
   public bool SeparateUvDeltaQ { get; set; }
   public int NumPlanes => MonoChrome ? 1 : 3;
+
+  /// <summary>Whether frame headers carry film grain parameters.</summary>
+  public bool FilmGrainParamsPresent { get; set; }
+
+  /// <summary>AV1 5.9.3 get_relative_dist(): how far order hint <paramref name="a"/> lies after
+  /// <paramref name="b"/>, negative when it lies before.</summary>
+  public int RelativeDistance(int a, int b) {
+    if (!this.EnableOrderHint)
+      return 0;
+
+    var difference = a - b;
+    var sign = 1 << (this.OrderHintBits - 1);
+    return (difference & (sign - 1)) - (difference & sign);
+  }
 
   public static Av1SequenceHeader Parse(byte[] data, int offset, int length) {
     var reader = new Av1BitReader(data, offset, length);
@@ -212,7 +226,7 @@ internal sealed class Av1SequenceHeader {
     sh.EnableCdef = reader.ReadBool();
     sh.EnableRestoration = reader.ReadBool();
     _ParseColorConfig(reader, sh);
-    reader.ReadBool(); // film_grain_params_present
+    sh.FilmGrainParamsPresent = reader.ReadBool();
     return sh;
   }
 

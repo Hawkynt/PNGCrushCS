@@ -83,7 +83,7 @@ public static partial class AvifReader {
     byte[]? alpha = null;
     if (alphaItem is { } alphaId) {
       var alphaCoded = _GatherCodedData(bytes, layout, alphaId);
-      alpha = _DecodeAlphaPlane(alphaCoded, width, height);
+      alpha = _AlphaPlane(Av1FrameDecoder.DecodeToPlanes(alphaCoded, 0, alphaCoded.Length), width, height);
     }
 
     var pixelData = alpha == null ? rgb : _Interleave(rgb, alpha, width, height);
@@ -121,8 +121,7 @@ public static partial class AvifReader {
     return result;
   }
 
-  private static byte[] _DecodeAlphaPlane(byte[] coded, int width, int height) {
-    var result = Av1FrameDecoder.DecodeToPlanes(coded, 0, coded.Length);
+  private static byte[] _AlphaPlane(Av1DecodeResult result, int width, int height) {
     if (!result.Sequence.MonoChrome)
       throw new NotSupportedException("AVIF: the alpha auxiliary item is not monochrome.");
 
@@ -133,7 +132,7 @@ public static partial class AvifReader {
 
     for (var y = 0; y < height; ++y)
       for (var x = 0; x < width; ++x) {
-        var sample = y < result.Frame.FrameHeight && x < result.Frame.FrameWidth ? plane[y * stride + x] : 255 << shift;
+        var sample = y < result.Picture.Height && x < result.Picture.Width ? plane[y * stride + x] : 255 << shift;
         alpha[y * width + x] = (byte)Math.Clamp(sample >> shift, 0, 255);
       }
 

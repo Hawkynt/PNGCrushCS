@@ -13,7 +13,8 @@ namespace FileFormat.Avif.Tests;
 /// The fixtures are four synthetic 64x48 plasma frames (<c>avif_src.rgb</c>) that libheif 1.23.7's
 /// <c>heif-enc -S -A</c> coded with libaom 3.15: <c>seq_av1_intra.avif</c> losslessly with an
 /// intra-only GOP, which FFmpeg 7 (libdav1d) decodes back to the source exactly, and
-/// <c>seq_av1.avif</c> with libaom's default GOP, whose later frames use inter prediction.
+/// <c>seq_av1.avif</c> with libaom's default GOP, whose later frames use inter prediction. The exact samples of such streams are the subject of
+/// <c>Av1StreamTests</c>.
 /// </remarks>
 [TestFixture]
 public sealed class ImageSequenceTests {
@@ -40,13 +41,19 @@ public sealed class ImageSequenceTests {
   }
 
   [Test]
-  public void InterPredictedSequence_KeepsTheStillAndNamesWhyTheFramesAreMissing() {
+  [Category("Conformance")]
+  public void InterPredictedSequence_DecodesEveryFrame() {
     var file = AvifReader.FromBytes(_Fixture("seq_av1.avif"));
-    Assert.Multiple(() => {
-      Assert.That((file.Width, file.Height), Is.EqualTo((64, 48)));
-      Assert.That(file.Frames, Is.Empty);
-      Assert.That(file.SequenceRefusal, Does.Contain("inter").IgnoreCase);
-    });
+    var source = _Fixture("avif_src.rgb");
+    const int frameBytes = 64 * 48 * 3;
+
+    Assert.That(file.SequenceRefusal, Is.Null);
+    Assert.That(AvifFile.ImageCount(file), Is.EqualTo(4));
+    for (var i = 0; i < 4; ++i) {
+      var pixels = AvifFile.ToRawImage(file, i).PixelData;
+      var error = pixels.Zip(source.Skip(i * frameBytes), (a, b) => (double)(a - b) * (a - b)).Average();
+      Assert.That(10 * Math.Log10(255 * 255 / Math.Max(error, 1e-9)), Is.GreaterThan(30), $"PSNR of frame {i} against the source");
+    }
   }
 
   [TestCase(64, 48)]
