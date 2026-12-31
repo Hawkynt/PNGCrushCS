@@ -31,7 +31,8 @@ namespace FileFormat.Codecs;
 /// <para/>
 /// <b>What is left out, and what refuses.</b> Non-primary, preview, depth and alpha frames (PBU types 2,
 /// 25, 26 and 27), access unit information, metadata and filler are read past: they describe or
-/// accompany the primary picture and are not it, which is FFmpeg's behaviour too. A PBU whose
+/// accompany the primary picture and are not it, which is FFmpeg's behaviour too;
+/// <see cref="ApvMetadata.Read"/> lists the metadata of a packet. A PBU whose
 /// reserved byte is set is ignored as RFC 9924, 5.3.3 requires. Refused by name: an access unit
 /// without a primary frame or with more than one, a reserved chroma format or bit depth, OpenAPV's
 /// companded 16C12 profiles (they set reserved <c>frame_info()</c> bits), and every structural

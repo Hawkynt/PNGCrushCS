@@ -272,6 +272,45 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void ApvConvertsOpensStepsAndRemuxesInViewer() {
+    using var scratch = new ScratchFolder("apv-video");
+    var (source, _) = _Film(scratch.Directory, "source.avi");
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "apv.mp4"));
+    var result = VideoService.Convert(source, VideoFormat.Mp4, CodecTag.FromCharacters("apv1"), target, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+
+    var expected = _Frames(target);
+    var opened = VideoService.Open(target)!;
+    Assert.That(opened, Is.Not.Null);
+    Assert.That(opened.CodecName, Is.EqualTo("Advanced Professional Video (APV)"));
+    Assert.That(opened.FrameCount, Is.EqualTo(_FRAMES));
+    for (var i = _FRAMES - 1; i >= 0; --i)
+      Assert.That(opened.Frame(i)!.ToRgb24(), Is.EqualTo(expected[i]));
+
+    var original = _Frames(source);
+    for (var i = 0; i < _FRAMES; ++i)
+      Assert.That(expected[i].Zip(original[i], static (a, b) => Math.Abs(a - b)).Average(), Is.LessThan(6), $"frame {i} shows the source");
+
+    foreach (var (container, name) in new[] { (VideoFormat.ApvVideo, "copy.apv"), (VideoFormat.Dash, "copy.mpd"), (VideoFormat.Hls, "copy.m3u8") }) {
+      var copy = new FileInfo(Path.Combine(scratch.Directory.FullName, name));
+      result = VideoService.Convert(target, container, null, copy, overwrite: false);
+      if (container == VideoFormat.Hls) {
+        // The writer's default segments are transport streams, which no published binding carries APV in.
+        Assert.That(result.Succeeded, Is.False);
+        continue;
+      }
+
+      Assert.That(result.Succeeded, Is.True, result.Message);
+      Assert.That(_Frames(copy), Is.EqualTo(expected), name);
+    }
+
+    var lossless = new FileInfo(Path.Combine(scratch.Directory.FullName, "lossless.avi"));
+    result = VideoService.Convert(target, VideoFormat.Avi, CodecTag.FromCharacters("HFYU"), lossless, overwrite: false);
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    Assert.That(_Frames(lossless), Is.EqualTo(expected));
+  }
+
+  [Test]
   public void Vcr1ConvertsOpensSeeksAndRemuxesInViewer() {
     using var scratch = new ScratchFolder("vcr1-video");
     var (source, _) = _Film(scratch.Directory, "source.avi");

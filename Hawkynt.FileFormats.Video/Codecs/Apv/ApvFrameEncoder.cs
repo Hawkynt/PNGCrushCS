@@ -5,7 +5,7 @@ namespace FileFormat.Codecs.Apv;
 
 /// <summary>
 /// Codes one picture into an APV access unit: <c>aPv1</c>, one primary-frame PBU, its frame header and
-/// its tiles, RFC 9924, 5.3.
+/// its tiles, and a metadata PBU when there is metadata, RFC 9924, 5.3.
 /// </summary>
 /// <remarks>
 /// A constant-QP encoder: every tile component is quantised at the QP the settings give, with
@@ -19,17 +19,28 @@ internal static class ApvFrameEncoder {
   /// <summary>The <c>group_id</c> the primary frame is written with; zero is reserved for non-frame PBUs.</summary>
   internal const int GROUP_ID = 1;
 
-  internal static byte[] EncodeAccessUnit(ApvPicture picture, ApvFrameHeader template, ReadOnlySpan<int> tileQp) {
+  /// <summary>The access unit of one picture; <paramref name="metadata"/> is the payload of a metadata PBU behind the frame, empty for none.</summary>
+  internal static byte[] EncodeAccessUnit(ApvPicture picture, ApvFrameHeader template, ReadOnlySpan<int> tileQp, ReadOnlySpan<byte> metadata = default) {
     var frame = EncodeFrame(picture, template, tileQp);
-    var accessUnit = new byte[4 + 4 + 4 + frame.Length];
+    var accessUnit = new byte[4 + _PBU_OVERHEAD + frame.Length + (metadata.IsEmpty ? 0 : _PBU_OVERHEAD + metadata.Length)];
     var span = accessUnit.AsSpan();
     BinaryPrimitives.WriteUInt32BigEndian(span, ApvAccessUnit.SIGNATURE);
-    BinaryPrimitives.WriteUInt32BigEndian(span[4..], checked((uint)(4 + frame.Length)));
-    span[8] = ApvPbu.PRIMARY_FRAME;
-    BinaryPrimitives.WriteUInt16BigEndian(span[9..], GROUP_ID);
-    span[11] = 0;
-    frame.CopyTo(span[12..]);
+    _WritePbu(span[4..], ApvPbu.PRIMARY_FRAME, frame);
+    if (!metadata.IsEmpty)
+      _WritePbu(span[(4 + _PBU_OVERHEAD + frame.Length)..], ApvPbu.METADATA, metadata);
+
     return accessUnit;
+  }
+
+  /// <summary><c>pbu_size</c> and <c>pbu_header()</c>.</summary>
+  private const int _PBU_OVERHEAD = 8;
+
+  private static void _WritePbu(Span<byte> target, int type, ReadOnlySpan<byte> payload) {
+    BinaryPrimitives.WriteUInt32BigEndian(target, checked((uint)(4 + payload.Length)));
+    target[4] = (byte)type;
+    BinaryPrimitives.WriteUInt16BigEndian(target[5..], GROUP_ID);
+    target[7] = 0;
+    payload.CopyTo(target[_PBU_OVERHEAD..]);
   }
 
   /// <summary>

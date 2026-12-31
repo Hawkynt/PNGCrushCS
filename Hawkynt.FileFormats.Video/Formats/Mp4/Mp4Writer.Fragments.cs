@@ -35,11 +35,7 @@ public sealed partial class Mp4Writer {
     /// <summary>Lays out the timing of every packet up front, as the classic writer does when it finishes.</summary>
     internal FragmentBuilder(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata, IReadOnlyList<CodedPacket> packets) {
       this._layout = new(streams, metadata);
-      foreach (var stream in streams)
-        if (_IsApv(stream))
-          throw new NotSupportedException(
-            $"Track {stream.Index} is APV, whose samples carry an au_size the fragmented writer does not add; write it with the classic MP4 writer.");
-
+      packets = _Framed(streams, packets);
       this._packets = packets;
       this._samples = new SampleState[packets.Count];
 
@@ -60,6 +56,9 @@ public sealed partial class Mp4Writer {
         track.Timescale = timescale;
 
         var indices = byTrack[t];
+        if (indices.Count != 0)
+          track.FirstSample = packets[indices[0]].Data;
+
         for (var n = 0; n < indices.Count; ++n) {
           var packet = packets[indices[n]];
           var dtsSource = packet.DecodeTimestamp ?? packet.PresentationTimestamp ?? n;
@@ -96,6 +95,24 @@ public sealed partial class Mp4Writer {
           track.MediaStart = -earliest;
         }
       }
+    }
+
+    /// <summary>The packets as an MP4 stores them: APV access units behind their <c>au_size</c>, all others as they are.</summary>
+    private static IReadOnlyList<CodedPacket> _Framed(IReadOnlyList<MediaStreamInfo> streams, IReadOnlyList<CodedPacket> packets) {
+      var isApv = new bool[streams.Count];
+      for (var i = 0; i < isApv.Length; ++i)
+        isApv[i] = _IsApv(streams[i]);
+
+      if (Array.IndexOf(isApv, true) < 0)
+        return packets;
+
+      var framed = new CodedPacket[packets.Count];
+      for (var i = 0; i < framed.Length; ++i)
+        framed[i] = (uint)packets[i].StreamIndex < (uint)isApv.Length && isApv[packets[i].StreamIndex]
+          ? packets[i] with { Data = FileFormat.ApvVideo.ApvConfigurationRecord.ToSample(packets[i].Data.Span) }
+          : packets[i];
+
+      return framed;
     }
 
     /// <summary>The time scale track <paramref name="stream"/> counts in.</summary>

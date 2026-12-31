@@ -90,10 +90,11 @@ public sealed class ApvVideoDecoderTests {
     // RFC 9924, 8.2.3 orders the primaries R, G, B.
     var display = metadata[2].Payload.MasteringDisplay();
     Assert.Multiple(() => {
-      Assert.That(display.PrimariesX, Is.EqualTo(new ushort[] { 34000, 13250, 7500 }));
-      Assert.That(display.PrimariesY, Is.EqualTo(new ushort[] { 16000, 34500, 3000 }));
-      Assert.That((display.WhiteX, display.WhiteY), Is.EqualTo(((ushort)15635, (ushort)16450)));
-      Assert.That((display.MaximumLuminance, display.MinimumLuminance), Is.EqualTo((10_000_000u, 1u)));
+      Assert.That(display.Red, Is.EqualTo((34000 / 65536.0, 16000 / 65536.0)));
+      Assert.That(display.Green, Is.EqualTo((13250 / 65536.0, 34500 / 65536.0)));
+      Assert.That(display.Blue, Is.EqualTo((7500 / 65536.0, 3000 / 65536.0)));
+      Assert.That(display.White, Is.EqualTo((15635 / 65536.0, 16450 / 65536.0)));
+      Assert.That((display.MaximumLuminance, display.MinimumLuminance), Is.EqualTo((10_000_000 / 256.0, 1 / 16384.0)));
     });
 
     var rewritten = ApvMetadata.Parse(ApvMetadata.Write(metadata.Select(static m => m.Payload)));

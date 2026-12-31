@@ -17,6 +17,7 @@ namespace FileFormat.Codecs;
 /// <param name="TileHeightInMbs">Tile height in macroblocks, at least 8 (RFC 9924's minimum tile height); zero picks 16, heightened when the frame would need more than 20 tile rows.</param>
 /// <param name="TileSizesInFrameHeader">Whether the frame header repeats the tile sizes (<c>tile_size_present_in_fh_flag</c>).</param>
 /// <param name="QuantizationMatrix">Sixty-four weights, 1 to 255, in raster order, applied to every component; <c>null</c> for the flat sixteen.</param>
+/// <param name="Metadata">What every access unit says about its picture beside it, in this order: mastering display, light level, T.35, user data; <c>null</c> for nothing.</param>
 public sealed record ApvEncoderSettings(
   int ChromaFormatIdc = 2,
   int BitDepth = 10,
@@ -25,14 +26,16 @@ public sealed record ApvEncoderSettings(
   int TileWidthInMbs = 0,
   int TileHeightInMbs = 0,
   bool TileSizesInFrameHeader = true,
-  byte[]? QuantizationMatrix = null);
+  byte[]? QuantizationMatrix = null,
+  IReadOnlyList<ApvMetadataPayload>? Metadata = null);
 
 /// <summary>
 /// Encodes Advanced Professional Video (APV), RFC 9924, in any of its seven profiles.
 /// </summary>
 /// <remarks>
 /// <b>What it writes.</b> One access unit per picture: the signature, one primary-frame PBU, its frame
-/// header and its tiles — no access unit information, metadata or filler, all of which are optional.
+/// header and its tiles, then the metadata of the settings in one PBU — no access unit information and
+/// no filler, both of which are optional.
 /// Every tile component is quantised at one constant QP with OpenAPV's forward transform, quantiser and
 /// dead zones (<c>oapv_tq.c</c>, BSD-3-Clause, converted), and coded with the variable-length codes of
 /// RFC 9924, 7.2. It is deliberately simpler than OpenAPV: no rate control, no RDOQ, no per-tile QP
@@ -44,7 +47,8 @@ public sealed record ApvEncoderSettings(
 /// <b>What it takes.</b> A picture already in the stream's planar format — <c>Yuv422P10</c> for 422-10,
 /// <c>Gray10</c> for 400-10 and so on — is coded sample for sample. Anything else is converted: through
 /// BT.709 in the limited range to the planar format, and for 4:4:4:4 from sixteen-bit RGBA with its
-/// alpha; the frame header then states that colour description.
+/// alpha. The frame header describes the colour: what a picture coded as it is states about itself, and
+/// for a converted one that matrix with the source's own primaries and transfer.
 /// <para/>
 /// <b>Verified.</b> FFmpeg's <c>apv</c> decoder decodes every stream this writes to exactly the picture
 /// <see cref="ApvVideoDecoder"/> reconstructs, sample for sample, for every profile; OpenAPV's
@@ -62,10 +66,12 @@ public sealed class ApvVideoEncoder : IVideoCodecEncoder<ApvVideoEncoder> {
   private readonly MediaStreamInfo _requested;
   private readonly ApvFrameHeader _template;
   private readonly int[] _tileQp;
-  private MediaStreamInfo? _stream;
+  private readonly byte[] _metadata;
+  private ApvFrameHeader? _first;
 
-  private ApvVideoEncoder(MediaStreamInfo requested, ApvFrameHeader template, int[] tileQp) {
+  private ApvVideoEncoder(MediaStreamInfo requested, ApvFrameHeader template, int[] tileQp, byte[] metadata) {
     this._requested = requested;
+    this._metadata = metadata;
     this._template = template;
     this._tileQp = tileQp;
   }
@@ -118,6 +124,14 @@ public sealed class ApvVideoEncoder : IVideoCodecEncoder<ApvVideoEncoder> {
     if (settings.QuantizationMatrix is { } custom && (custom.Length != 64 || Array.IndexOf(custom, (byte)0) >= 0))
       throw new NotSupportedException("An APV quantisation matrix is sixty-four weights from 1 to 255.");
 
+    var metadata = settings.Metadata ?? [];
+    if (metadata.Count > ApvMetadata.MAXIMUM_PAYLOADS)
+      throw new NotSupportedException($"APV decoders read up to {ApvMetadata.MAXIMUM_PAYLOADS} metadata payloads in an access unit; {metadata.Count} were given.");
+
+    foreach (var payload in metadata)
+      if (!payload.IsWellFormed)
+        throw new NotSupportedException($"{payload.Data.Length} bytes are no APV metadata payload of type {payload.Type}, RFC 9924, 8.2.");
+
     // RFC 9924 requires tiles of at least 16 x 8 macroblocks; FFmpeg's apv decoder refused smaller ones.
     if (settings.TileWidthInMbs is > 0 and < _MINIMUM_TILE_WIDTH_MBS || settings.TileHeightInMbs is > 0 and < _MINIMUM_TILE_HEIGHT_MBS)
       throw new NotSupportedException($"APV tiles are at least {_MINIMUM_TILE_WIDTH_MBS} x {_MINIMUM_TILE_HEIGHT_MBS} macroblocks; {settings.TileWidthInMbs} x {settings.TileHeightInMbs} was asked for.");
@@ -165,7 +179,7 @@ public sealed class ApvVideoEncoder : IVideoCodecEncoder<ApvVideoEncoder> {
     for (var c = 0; c < components; ++c)
       tileQp[c] = c == 0 ? settings.Qp : Math.Clamp(settings.Qp + settings.ChromaQpOffset, 0, maximumQp);
 
-    return new(stream, template, tileQp);
+    return new(stream, template, tileQp, metadata.Count == 0 ? [] : ApvMetadata.Write(metadata));
   }
 
   /// <summary>Codes one picture into one access unit, always a key frame.</summary>
@@ -182,8 +196,11 @@ public sealed class ApvVideoEncoder : IVideoCodecEncoder<ApvVideoEncoder> {
 
   public IEnumerable<CodedPacket> Flush() => [];
 
-  /// <summary>The stream as a muxer needs it, with the <c>apv1</c> sample entry and its <c>apvC</c> record.</summary>
-  public MediaStreamInfo DescribeStream() => this._stream ??= new() {
+  /// <summary>
+  /// The stream as a muxer needs it, with the <c>apv1</c> sample entry and its <c>apvC</c> record. The
+  /// record states the colour of the first picture, so it is complete once one has been coded.
+  /// </summary>
+  public MediaStreamInfo DescribeStream() => new() {
     Index = this._requested.Index,
     Kind = MediaStreamKind.Video,
     Codec = Codec,
@@ -200,7 +217,8 @@ public sealed class ApvVideoEncoder : IVideoCodecEncoder<ApvVideoEncoder> {
     CodecPrivateData = ApvConfigurationRecord.SampleEntry(new(
       this._template.ProfileIdc, this._template.LevelIdc, this._template.BandIdc, this._template.Width, this._template.Height,
       this._template.ChromaFormatIdc, this._template.BitDepth, this._template.CaptureTimeDistance,
-      ColorDescriptionPresent: false, 2, 2, 2, FullRange: false)),
+      this._first is { ColorDescriptionPresent: true }, this._first?.ColorPrimaries ?? 2, this._first?.TransferCharacteristics ?? 2,
+      this._first?.MatrixCoefficients ?? 2, this._first is { FullRange: true })),
   };
 
   /// <summary>Codes one picture into the bytes of one access unit.</summary>
@@ -214,14 +232,14 @@ public sealed class ApvVideoEncoder : IVideoCodecEncoder<ApvVideoEncoder> {
       throw new InvalidDataException("The source RawImage does not contain enough pixel data for its declared format and dimensions.");
 
     var picture = ApvPicture.Allocate(frame.Width, frame.Height, this._template.ChromaFormatIdc, this._template.BitDepth);
-    var converted = this._Fill(picture, frame);
-    var header = converted ? _WithBt709(this._template) : this._template;
-    return ApvFrameEncoder.EncodeAccessUnit(picture, header, this._tileQp);
+    var header = _WithColour(this._template, this._Fill(picture, frame) ? _ConvertedColour(picture, frame) : frame.ColorInfo);
+    this._first ??= header;
+    return ApvFrameEncoder.EncodeAccessUnit(picture, header, this._tileQp, this._metadata);
   }
 
   /// <summary>Codes planes that are already in the stream's format, sample for sample.</summary>
   internal byte[] EncodeAccessUnit(ApvPicture picture)
-    => ApvFrameEncoder.EncodeAccessUnit(picture, this._template, this._tileQp);
+    => ApvFrameEncoder.EncodeAccessUnit(picture, this._template, this._tileQp, this._metadata);
 
   /// <summary>Copies or converts the frame into the planes; true when a colour conversion was made.</summary>
   private bool _Fill(ApvPicture picture, RawImage frame) {
@@ -281,16 +299,37 @@ public sealed class ApvVideoEncoder : IVideoCodecEncoder<ApvVideoEncoder> {
     }
   }
 
-  private static ApvFrameHeader _WithBt709(ApvFrameHeader template) => new() {
-    ProfileIdc = template.ProfileIdc, LevelIdc = template.LevelIdc, BandIdc = template.BandIdc,
-    Width = template.Width, Height = template.Height,
-    ChromaFormatIdc = template.ChromaFormatIdc, BitDepth = template.BitDepth,
-    CaptureTimeDistance = template.CaptureTimeDistance,
-    ColorDescriptionPresent = true, ColorPrimaries = 1, TransferCharacteristics = 1, MatrixCoefficients = 1, FullRange = false,
-    UseQuantizationMatrix = template.UseQuantizationMatrix, QuantizationMatrix = template.QuantizationMatrix,
-    TileWidthInMbs = template.TileWidthInMbs, TileHeightInMbs = template.TileHeightInMbs,
-    TileSizePresentInFrameHeader = template.TileSizePresentInFrameHeader,
+  /// <summary>
+  /// What a converted picture holds: BT.709 components in the limited range, or full-range grey. The
+  /// conversion touches neither primaries nor transfer, so those stay the source's where it states them.
+  /// </summary>
+  private static RawImageColorInfo _ConvertedColour(ApvPicture picture, RawImage source) => new() {
+    Primaries = source.ColorInfo is { Primaries: not RawColorPrimaries.Unspecified } p ? p.Primaries : RawColorPrimaries.Bt709,
+    Transfer = source.ColorInfo is { Transfer: not RawTransferCharacteristic.Unspecified } t ? t.Transfer : RawTransferCharacteristic.Bt709,
+    Matrix = RawMatrixCoefficients.Bt709,
+    Range = picture.ChromaFormatIdc == 0 ? RawColorRange.Full : RawColorRange.Limited,
   };
+
+  private static ApvFrameHeader _WithColour(ApvFrameHeader template, RawImageColorInfo? colour) {
+    if (colour == null)
+      return template;
+
+    var (primaries, transfer, matrix) = ApvColour.CodePoints(colour);
+    var fullRange = colour.Range == RawColorRange.Full;
+    if ((primaries, transfer, matrix, fullRange) == (2, 2, 2, false))
+      return template;
+
+    return new() {
+      ProfileIdc = template.ProfileIdc, LevelIdc = template.LevelIdc, BandIdc = template.BandIdc,
+      Width = template.Width, Height = template.Height,
+      ChromaFormatIdc = template.ChromaFormatIdc, BitDepth = template.BitDepth,
+      CaptureTimeDistance = template.CaptureTimeDistance,
+      ColorDescriptionPresent = true, ColorPrimaries = primaries, TransferCharacteristics = transfer, MatrixCoefficients = matrix, FullRange = fullRange,
+      UseQuantizationMatrix = template.UseQuantizationMatrix, QuantizationMatrix = template.QuantizationMatrix,
+      TileWidthInMbs = template.TileWidthInMbs, TileHeightInMbs = template.TileHeightInMbs,
+      TileSizePresentInFrameHeader = template.TileSizePresentInFrameHeader,
+    };
+  }
 
   private static byte[] _Flat() {
     var flat = new byte[64];
