@@ -94,14 +94,14 @@ which export revision the authoring application actually emits.
 | `MitsubishiMit` | Quantization at 0.2 mm, interleaved command bits, color-change sequences and termination. |
 | `Ofm` | [Compound, OFM8 and OFM9 authoring](../Hawkynt.FileFormats.Images/Formats/Ofm/SPEC.md) covers preview and project-title rewrites, hybrid offset updates, expanded stitch records and thread metadata. Native shell checks cover OFM8 and the compound BMP. Full editor, machine and newer object schema verification remains open. |
 | `PfaffMax` | Header/geometry, fixed-width coordinate records and stitch-command metadata. |
-| `Phb` | Brother PHB wrapper revision, embedded PEC offsets, thread and preview fields. |
-| `Phc` | Brother PHC wrapper revision, embedded PEC placement, thread and preview fields. |
+| `Phb` | [PHB0003 template authoring](../Hawkynt.FileFormats.Images/Formats/Phb/SPEC.md) covers the label, enclosing lengths and equivalent PEC encodings. Native acceptance and other revisions remain open. |
+| `Phc` | [PHC0012 authoring](../Hawkynt.FileFormats.Images/Formats/Phc/SPEC.md) covers three native section headers, previews and nested length changes. Machine placement and other revisions remain open. |
 | `Sew` | [Janome SEW compact and preview profiles](../Hawkynt.FileFormats.Images/Formats/Sew/SPEC.md) cover native block counts, palettes, bitmap slots, and stitch records. Native machine and complete hoop settings remain open. |
-| `Shv` | Husqvarna header presets, thread count/colors, coordinates and thumbnail data. Check current Pyembroidery and a native export. |
+| `Shv` | [SHV authoring](../Hawkynt.FileFormats.Images/Formats/Shv/SPEC.md) covers both framing variants, four producer profiles and indexed previews. Designer I companions and native acceptance remain open. |
 | `SpxEmbroidery` | Nine-byte stitch layout plus opaque bytes and required header/control fields from an original writer. |
 | `Toyota100` | 100/101 sign coding, zero and limit displacements, stitch/color controls and unknown byte. |
 | `Toyota10o` | 10o command/control words and optional 00o design sidecar. Verify content retention independently. |
-| `Vp4` | Multi-design/blocks, thread and palette metadata, lengths, control records and graphics fields. |
+| `Vp4` | [VP4 structural authoring](../Hawkynt.FileFormats.Images/Formats/Vp4/SPEC.md) covers native presence flags, nested transforms, thread and notes edits, and a checked synthetic two-design file. Rotation, native acceptance and other artwork metadata remain open. |
 | `WilcomEmb` | Design document creation through a supported Wilcom exporter, OLE stream hierarchy, properties and preview payloads. Preserve opaque design streams on container-only repacks. |
 | `ZengHsingZhs` | HSING11 offsets, packed coordinates, checksum controls, and thread catalog/description fields. |
 | `ZskDsb` | [DSB authoring](../Hawkynt.FileFormats.Images/Formats/Embroidery/SPEC.md#zsk-dsz-gold-thread-gt-and-barudan-dsb-authoring) covers Wilcom and sign-clear control dialects. Native sign-clear writing limits and machine acceptance remain open. |
