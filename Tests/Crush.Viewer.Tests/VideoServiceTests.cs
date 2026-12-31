@@ -3686,12 +3686,14 @@ public sealed class VideoServiceTests {
     Assert.That(_Frames(back), Is.EqualTo(expected));
   }
 
-  /// <summary>A JPEG XS film opens, steps and converts to another codec; there is no way back, for nothing here writes JPEG XS.</summary>
+  /// <summary>A JPEG XS film opens, steps, is copied into another container and converts to another codec; there is no way back, for nothing here codes JPEG XS.</summary>
   [Test]
-  public void JpegXsOpensStepsAndConvertsToAnotherCodec() {
+  public void JpegXsOpensStepsAndIsCopiedAndConverted() {
     using var scratch = new ScratchFolder("video-jpegxs");
     var film = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", "svt-444-8.jxs"));
     var picture = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", "iso-main422-10.jxsc"));
+    var temporal = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", "tdc-lossless-8.jxs"));
+    var copy = new FileInfo(Path.Combine(scratch.Directory.FullName, "film.ts"));
     var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "film.avi"));
 
     var video = VideoService.Open(film);
@@ -3707,9 +3709,13 @@ public sealed class VideoServiceTests {
     Assert.That((shown.PageCount, shown.Video != null, shown.Entry == null), Is.EqualTo((5, true, true)));
     Assert.That(PictureLoader.Decode(picture).PageCount, Is.EqualTo(1));
 
-    var converted = VideoService.Convert(film, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), target, overwrite: false);
+    // Its codestreams go into a transport stream as they are, and one with RGB pictures and temporal coding becomes ZMBV.
+    var saved = VideoService.Convert(film, VideoFormat.TransportStream, null, copy, overwrite: false);
+    Assert.That(saved.Succeeded, Is.True, saved.Message);
+    Assert.That(_Frames(copy), Is.EqualTo(expected));
+    var converted = VideoService.Convert(temporal, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), target, overwrite: false);
     Assert.That(converted.Succeeded, Is.True, converted.Message);
-    Assert.That(_Frames(target), Is.EqualTo(expected));
+    Assert.That(_Frames(target), Is.EqualTo(_Frames(temporal)));
   }
 
   [Test]
