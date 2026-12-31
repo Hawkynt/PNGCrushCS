@@ -14,6 +14,10 @@ namespace FileFormat.Codecs.Dirac;
 /// few rows at a time, interleaved across levels; this runs every lifting step over a whole level
 /// before the next, which reads the same rows in the same state and so produces the same samples.
 /// <para/>
+/// In two places the standard is followed and not FFmpeg: the last shift of the Daubechies filter rounds to
+/// the nearest (15.4.3 step 4), and the (13,7) filter repeats the outermost high-pass sample of a row of fewer
+/// than three (15.4.4.2). The BBC reference decoder and the Schroedinger decoder do so as well.
+/// <para/>
 /// The coefficients live where FFmpeg keeps them: one buffer per plane, the subbands of a level
 /// interleaved by rows (low-pass on even rows, high-pass on odd) and side by side across, so a level
 /// reconstructs in place into the low-pass quadrant of the next finer one.
@@ -28,16 +32,25 @@ internal static class DiracInverseWavelet {
   internal const int Fidelity = 5;
   internal const int Daubechies97 = 6;
 
-  /// <summary>Inverse transforms a plane of <paramref name="width"/> by <paramref name="height"/> coefficients.</summary>
+  /// <summary>
+  /// Inverse transforms a plane of <paramref name="width"/> by <paramref name="height"/> coefficients: first the
+  /// levels that double the width alone (15.4.2), then those that double both (15.4.3).
+  /// </summary>
   /// <param name="buffer">The coefficient buffer; <paramref name="origin"/> is the first coefficient and at least one element precedes it.</param>
   /// <param name="origin">Where the first coefficient is.</param>
-  /// <param name="width">The padded width, a multiple of 2^<paramref name="depth"/>.</param>
+  /// <param name="width">The padded width, a multiple of 2^(<paramref name="depth"/> + <paramref name="horizontalDepth"/>).</param>
   /// <param name="height">The padded height, a multiple of 2^<paramref name="depth"/>.</param>
   /// <param name="stride">Elements from one row to the next.</param>
-  /// <param name="wavelet">The ST 2042-1 Table 15 filter index.</param>
-  /// <param name="depth">The number of transform levels.</param>
+  /// <param name="wavelet">The ST 2042-1 Table 15 index of the filter that runs down the columns.</param>
+  /// <param name="horizontalWavelet">The index of the filter that runs along the rows; the shift after a level is this one's.</param>
+  /// <param name="depth">The number of transform levels both ways.</param>
+  /// <param name="horizontalDepth">The number of further, coarser levels across only.</param>
   /// <param name="temp">Scratch of at least <paramref name="width"/> + 16 elements.</param>
-  internal static void Synthesise(int[] buffer, int origin, int width, int height, int stride, int wavelet, int depth, int[] temp) {
+  internal static void Synthesise(int[] buffer, int origin, int width, int height, int stride, int wavelet, int horizontalWavelet, int depth, int horizontalDepth, int[] temp) {
+    for (var level = depth + horizontalDepth - 1; level >= depth; --level)
+      for (var row = 0; row < height >> depth; ++row)
+        _Horizontal(buffer, origin + row * (stride << depth), width >> level, temp, horizontalWavelet);
+
     for (var level = depth - 1; level >= 0; --level) {
       var levelWidth = width >> level;
       var levelHeight = height >> level;
@@ -45,7 +58,7 @@ internal static class DiracInverseWavelet {
 
       _Vertical(buffer, origin, levelWidth, levelHeight, levelStride, wavelet);
       for (var row = 0; row < levelHeight; ++row)
-        _Horizontal(buffer, origin + row * levelStride, levelWidth, temp, wavelet);
+        _Horizontal(buffer, origin + row * levelStride, levelWidth, temp, horizontalWavelet);
     }
   }
 
@@ -183,11 +196,9 @@ internal static class DiracInverseWavelet {
         break;
 
       case DeslauriersDubuc137:
-        temp[t] = _Dd137Low(b[row + w2], b[row + w2], b[row], b[row + w2], b[row + w2 + 1]);
-        temp[t + 1] = _Dd137Low(b[row + w2], b[row + w2], b[row + 1], b[row + w2 + 1], b[row + w2 + 2]);
-        for (var x = 2; x < w2 - 1; ++x)
-          temp[t + x] = _Dd137Low(b[row + x + w2 - 2], b[row + x + w2 - 1], b[row + x], b[row + x + w2], b[row + x + w2 + 1]);
-        temp[t + w2 - 1] = _Dd137Low(b[row + w - 3], b[row + w - 2], b[row + w2 - 1], b[row + w - 1], b[row + w - 1]);
+        for (var x = 0; x < w2; ++x)
+          temp[t + x] = _Dd137Low(
+            b[row + w2 + Math.Max(x - 2, 0)], b[row + w2 + Math.Max(x - 1, 0)], b[row + x], b[row + w2 + x], b[row + w2 + Math.Min(x + 1, w2 - 1)]);
         _DeslauriersDubucHighHorizontal(b, row, temp, t, w2);
         break;
 
@@ -230,15 +241,15 @@ internal static class DiracInverseWavelet {
 
         var b0 = temp[t] + ((217 * (temp[t + w2] + temp[t + w2]) + 2048) >> 12);
         var b2 = b0;
-        b[row] = b0 >> 1;
+        b[row] = (b0 + 1) >> 1;
         for (var x = 1; x < w2; ++x) {
           b2 = temp[t + x] + ((217 * (temp[t + x + w2 - 1] + temp[t + x + w2]) + 2048) >> 12);
           var b1 = temp[t + x + w2 - 1] + ((6497 * (b0 + b2) + 2048) >> 12);
-          b[row + 2 * x - 1] = b1 >> 1;
-          b[row + 2 * x] = b2 >> 1;
+          b[row + 2 * x - 1] = (b1 + 1) >> 1;
+          b[row + 2 * x] = (b2 + 1) >> 1;
           b0 = b2;
         }
-        b[row + w - 1] = (temp[t + w - 1] + ((6497 * (b2 + b2) + 2048) >> 12)) >> 1;
+        b[row + w - 1] = (temp[t + w - 1] + ((6497 * (b2 + b2) + 2048) >> 12) + 1) >> 1;
         break;
       }
 

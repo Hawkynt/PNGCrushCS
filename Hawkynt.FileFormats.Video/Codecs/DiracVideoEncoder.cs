@@ -23,6 +23,10 @@ namespace FileFormat.Codecs;
 /// <b>Lossless by default.</b> Quantisation index 0 with the LeGall (5,3) filter over three levels
 /// reproduces every sample exactly; <see cref="DiracEncoderOptions"/> chooses any of the seven filters,
 /// a coarser quantiser or a size budget per picture sample.
+/// <para/>
+/// <b>Version 3 on request.</b> Transforms with further levels across only or another filter along the rows, and
+/// pictures cut into fragments, make the stream VC-2 version 3. FFmpeg decodes none of that; the reference
+/// decoder of the standard's conformance suite does and is what they are checked against.
 /// </remarks>
 [VerifiedBy(ConformanceOracle.FFmpeg)]
 public sealed class DiracVideoEncoder : IVideoCodecEncoder<DiracVideoEncoder> {
@@ -63,6 +67,13 @@ public sealed class DiracVideoEncoder : IVideoCodecEncoder<DiracVideoEncoder> {
       throw new ArgumentOutOfRangeException(nameof(options), options.Wavelet, "ST 2042-1 Table 15 defines wavelet indices 0 to 6.");
     if (options.Depth is < 0 or > DiracStreamDecoder.MaximumWaveletDepth)
       throw new ArgumentOutOfRangeException(nameof(options), options.Depth, $"Transform depths 0 to {DiracStreamDecoder.MaximumWaveletDepth} are written.");
+    if (options.HorizontalWavelet is < 0 or > 6)
+      throw new ArgumentOutOfRangeException(nameof(options), options.HorizontalWavelet, "ST 2042-1 Table 15 defines wavelet indices 0 to 6.");
+    if (options.HorizontalDepth < 0 || options.HorizontalDepth > DiracStreamDecoder.MaximumWaveletDepth - options.Depth)
+      throw new ArgumentOutOfRangeException(
+        nameof(options), options.HorizontalDepth, $"At most {DiracStreamDecoder.MaximumWaveletDepth} transform levels are written, those across only included.");
+    if (options.SlicesPerFragment is < 0 or > ushort.MaxValue)
+      throw new ArgumentOutOfRangeException(nameof(options), options.SlicesPerFragment, $"A VC-2 fragment holds up to {ushort.MaxValue} slices.");
     if (options.Quantiser is < 0 or > DiracQuantiser.MaximumIndex)
       throw new ArgumentOutOfRangeException(nameof(options), options.Quantiser, "A VC-2 high-quality slice states quantisation indices 0 to 255.");
     if (options.SliceWidth < 1 || options.SliceHeight < 1)

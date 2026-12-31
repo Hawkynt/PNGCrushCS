@@ -20,6 +20,9 @@ public sealed class DiracVideoCodecTests {
     Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("drac"), Width = 64, Height = 48,
   };
 
+  /// <summary>The most by which FFmpeg's rounding of the Daubechies filter moves a sample of the streams here.</summary>
+  private const int _DAUBECHIES_TOLERANCE = 4;
+
   // ---------------------------------------------------------------------------------------------
   // Synthetic pictures
   // ---------------------------------------------------------------------------------------------
@@ -145,9 +148,11 @@ public sealed class DiracVideoCodecTests {
   /// <remarks>
   /// FFmpeg's SSE2 inverse transforms for 8-bit pictures add in 16-bit lanes where its C routines promote to
   /// <see langword="int"/>, so the two disagree on coarsely quantised pictures with four or more levels; the C
-  /// routines are the ones that follow the specification, and the ones compared against.
+  /// routines are the ones that follow the specification, and the ones compared against. Its Daubechies filter
+  /// rounds the last shift of each level down where ST 2042-1 15.4.3, the BBC reference decoder and Schroedinger
+  /// round to the nearest, so quantised pictures of that filter are allowed <paramref name="tolerance"/> steps.
   /// </remarks>
-  private static void _AssertMatchesFFmpeg(byte[] stream, string label) {
+  private static void _AssertMatchesFFmpeg(byte[] stream, string label, int tolerance = 0) {
     var path = _Temp(".drc");
     try {
       File.WriteAllBytes(path, stream);
@@ -160,7 +165,9 @@ public sealed class DiracVideoCodecTests {
       var at = 0;
       for (var i = 0; i < ours.Count; ++i) {
         var mine = ours[i].PixelData;
-        var first = mine.AsSpan().CommonPrefixLength(theirs.AsSpan(at, mine.Length));
+        var first = 0;
+        while (first < mine.Length && Math.Abs(mine[first] - theirs[at + first]) <= tolerance)
+          ++first;
         Assert.That(first, Is.EqualTo(mine.Length), $"{label}: picture {i} differs from ffmpeg's at byte {first}");
         at += mine.Length;
       }
@@ -400,7 +407,7 @@ public sealed class DiracVideoCodecTests {
       [_Picture(96, 64, format, 3), _Picture(96, 64, format, 4)],
       new() { Wavelet = wavelet, Depth = depth, Quantiser = quantiser });
 
-    _AssertMatchesFFmpeg(stream, $"wavelet {wavelet}, depth {depth}, {format}, quantiser {quantiser}");
+    _AssertMatchesFFmpeg(stream, $"wavelet {wavelet}, depth {depth}, {format}, quantiser {quantiser}", wavelet == 6 && quantiser > 0 ? _DAUBECHIES_TOLERANCE : 0);
   }
 
   /// <summary>The stream survives FFmpeg's muxers into the containers that carry Dirac, and decodes from each.</summary>
@@ -451,7 +458,213 @@ public sealed class DiracVideoCodecTests {
   public void CoreSyntaxStreamsDecodeAsFFmpegDecodesThem(string name) {
     FFmpegOracle.RequireAvailable();
     var path = Path.Combine(TestContext.CurrentContext.TestDirectory, "Fixtures", "Dirac", name);
-    _AssertMatchesFFmpeg(File.ReadAllBytes(path), name);
+    _AssertMatchesFFmpeg(File.ReadAllBytes(path), name, name == "intra_w6.drc" ? _DAUBECHIES_TOLERANCE : 0);
+  }
+
+  /// <summary>
+  /// The Daubechies stream decodes to exactly what Schroedinger 1.0.11, whose encoder wrote it, decodes it to:
+  /// the SHA-256 is that of its twelve 64x64 4:2:0 pictures.
+  /// </summary>
+  [Test]
+  public void TheDaubechiesFilterRoundsAsTheStandardAndSchroedingerDo() {
+    var path = Path.Combine(TestContext.CurrentContext.TestDirectory, "Fixtures", "Dirac", "intra_w6.drc");
+
+    var pictures = _DecodeOurs(File.ReadAllBytes(path));
+
+    Assert.That(_Hash(pictures), Is.EqualTo("6210ea2954edd735019ec4193ac953224bf482e33be5108ffeeabec18ca73139"));
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // VC-2 version 3, against the reference decoder of the BBC's conformance suite
+  // ---------------------------------------------------------------------------------------------
+
+  private static string _Hash(IEnumerable<RawImage> pictures)
+    => Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(pictures.SelectMany(static p => p.PixelData).ToArray()));
+
+  private static string _Vc2Directory => Path.Combine(TestContext.CurrentContext.TestDirectory, "Fixtures", "Dirac", "Vc2");
+
+  private static IEnumerable<TestCaseData> _Vc2Fixtures() {
+    foreach (var line in File.ReadLines(Path.Combine(_Vc2Directory, "expected.txt"))) {
+      var parts = line.Split(' ');
+      yield return new TestCaseData(parts[0], int.Parse(parts[1]), parts[2]).SetName($"BbcVc2({parts[0]})");
+    }
+  }
+
+  /// <summary>
+  /// Streams of the BBC's encoder decode as its reference decoder decodes them: levels across only (<c>ho</c>),
+  /// another filter along the rows (<c>wh</c>, <c>mix</c>), fragments with and without padding between them,
+  /// fields, and low-delay slices of 16, 32, 40 and 64 bytes. A fragmented picture is one packet.
+  /// </summary>
+  [TestCaseSource(nameof(_Vc2Fixtures))]
+  public void StandardStreamsDecodeAsTheReferenceDecoderDecodesThem(string name, int frames, string expected) {
+    var file = File.ReadAllBytes(Path.Combine(_Vc2Directory, name + ".vc2"));
+    var packets = VideoFormatRegistry.ReadPackets(file, 0).ToArray();
+    var decoder = DiracVideoDecoder.Create(_Stream);
+    var pictures = new List<RawImage>();
+    foreach (var packet in packets)
+      if (decoder.TryDecode(packet, out var picture))
+        pictures.Add(picture);
+    pictures.AddRange(decoder.Flush());
+
+    Assert.Multiple(() => {
+      Assert.That(pictures, Has.Count.EqualTo(frames));
+      Assert.That(_Hash(pictures), Is.EqualTo(expected));
+      // One packet a picture (two pictures a frame for fields), and the end of the sequence.
+      Assert.That(packets, Has.Length.EqualTo((name == "fields" ? 2 : 1) * frames + 1));
+    });
+  }
+
+  private static IEnumerable<TestCaseData> _Version3Cases() {
+    static TestCaseData Case(string name, DiracEncoderOptions options, PixelFormat format, int width, int height)
+      => new TestCaseData(options, format, width, height).SetName($"Version3({name})");
+
+    for (var wavelet = 0; wavelet <= 6; ++wavelet)
+      yield return Case($"filter {wavelet}, two levels and two across", new() { Wavelet = wavelet, Depth = 2, HorizontalDepth = 2 }, PixelFormat.Yuv420P8, 64, 48);
+    yield return Case("Haar down, LeGall along", new() { Wavelet = 3, HorizontalWavelet = 1, Depth = 2 }, PixelFormat.Yuv422P10, 48, 32);
+    yield return Case("Fidelity down, Daubechies along, own matrix", new() { Wavelet = 5, HorizontalWavelet = 6, Depth = 1, HorizontalDepth = 1 }, PixelFormat.Yuv444P12, 40, 24);
+    yield return Case("levels across only", new() { Depth = 0, HorizontalDepth = 8 }, PixelFormat.Yuv444P8, 300, 5);
+    yield return Case("fragments", new() { SlicesPerFragment = 5 }, PixelFormat.Yuv444P8, 77, 53);
+    yield return Case("one fragment", new() { SlicesPerFragment = 65535 }, PixelFormat.Yuv420P8, 64, 48);
+    yield return Case("fragments of fields", new() { SlicesPerFragment = 3, HorizontalDepth = 1, FieldCoding = true }, PixelFormat.Yuv420P8, 64, 48);
+    yield return Case("one sample", new() { Depth = 1, HorizontalDepth = 1, SlicesPerFragment = 1 }, PixelFormat.Yuv444P8, 1, 1);
+  }
+
+  [TestCaseSource(nameof(_Version3Cases))]
+  public void Version3ReproducesEverySampleAtQuantiserZero(DiracEncoderOptions options, PixelFormat format, int width, int height) {
+    var source = _Picture(width, height, format);
+    var stream = _EncodeOurs([source], options);
+
+    var decoded = _DecodeOurs(stream);
+
+    Assert.That(decoded, Has.Count.EqualTo(1));
+    Assert.That(decoded[0].PixelData, Is.EqualTo(source.PixelData));
+  }
+
+  /// <summary>
+  /// The BBC's validator finds nothing to object to in what the encoder writes and decodes it to the same samples.
+  /// Set <c>VC2_VALIDATOR</c> to the <c>vc2-bitstream-validator</c> of the Python package vc2_conformance.
+  /// </summary>
+  [TestCaseSource(nameof(_Version3Cases))]
+  public void TheReferenceDecoderAcceptsVersion3(DiracEncoderOptions options, PixelFormat format, int width, int height) {
+    var tool = Environment.GetEnvironmentVariable("VC2_VALIDATOR");
+    if (string.IsNullOrWhiteSpace(tool) || !File.Exists(tool))
+      Assert.Inconclusive("Set VC2_VALIDATOR to the BBC's vc2-bitstream-validator.");
+
+    var stream = _EncodeOurs([_Picture(width, height, format, 1), _Picture(width, height, format, 2)], options);
+    var directory = Directory.CreateTempSubdirectory("vc2-validator-");
+    try {
+      var input = Path.Combine(directory.FullName, "in.vc2");
+      File.WriteAllBytes(input, stream);
+      using var process = Process.Start(new ProcessStartInfo(tool!, [input, "--no-status", "--output", Path.Combine(directory.FullName, "out_%d.raw")]) {
+        RedirectStandardOutput = true, RedirectStandardError = true,
+      })!;
+      var errors = process.StandardError.ReadToEndAsync();
+      var log = process.StandardOutput.ReadToEnd() + errors.Result;
+      process.WaitForExit();
+
+      Assert.That(process.ExitCode, Is.Zero, log);
+      // The validator writes fields, one after another, and has a sign wrong in the Fidelity filter (-10 for the +10
+      // of ST 2042-1 Table 21), so there it only judges the stream.
+      if (options.FieldCoding || options.Wavelet == 5)
+        return;
+
+      var expected = _DecodeOurs(stream).SelectMany(static p => p.PixelData).ToArray();
+      Assert.That(Enumerable.Range(0, 2).SelectMany(n => File.ReadAllBytes(Path.Combine(directory.FullName, $"out_{n}.raw"))).ToArray(), Is.EqualTo(expected));
+    } finally {
+      directory.Delete(true);
+    }
+  }
+
+  [Test]
+  public void AStreamStatesVersion3OnlyWhenItUsesIt() {
+    static int Version(DiracEncoderOptions options) {
+      var stream = _EncodeOurs([_Picture(64, 48, PixelFormat.Yuv420P8)], options);
+      return DiracSequenceHeader.Parse(stream, 13, _UnitLength(stream, 0) - 13).MajorVersion;
+    }
+
+    Assert.Multiple(() => {
+      Assert.That(Version(new()), Is.EqualTo(2));
+      Assert.That(Version(new() { HorizontalWavelet = 1 }), Is.EqualTo(2));
+      Assert.That(Version(new() { HorizontalWavelet = 4 }), Is.EqualTo(3));
+      Assert.That(Version(new() { HorizontalDepth = 1 }), Is.EqualTo(3));
+      Assert.That(Version(new() { SlicesPerFragment = 1 }), Is.EqualTo(3));
+    });
+  }
+
+  [Test]
+  public void TransformsAndFragmentsTheStandardHasNotAreNotWritten() {
+    Assert.Multiple(() => {
+      Assert.Throws<ArgumentOutOfRangeException>(() => DiracVideoEncoder.Create(_Stream, new() { HorizontalWavelet = 7 }));
+      Assert.Throws<ArgumentOutOfRangeException>(() => DiracVideoEncoder.Create(_Stream, new() { Depth = 4, HorizontalDepth = 5 }));
+      Assert.Throws<ArgumentOutOfRangeException>(() => DiracVideoEncoder.Create(_Stream, new() { SlicesPerFragment = 65536 }));
+    });
+  }
+
+  /// <summary>The data units of a stream, each with its parse info.</summary>
+  private static List<byte[]> _Units(byte[] stream) {
+    var units = new List<byte[]>();
+    for (var at = 0; at < stream.Length;) {
+      var length = _UnitLength(stream, at) is var stated and > 0 ? stated : 13; // the end of a sequence states none
+      units.Add(stream[at..(at + length)]);
+      at += length;
+    }
+
+    return units;
+  }
+
+  /// <summary>
+  /// Fragments lost, repeated, out of order or of another picture: never a picture with a hole in it, and the next
+  /// whole picture decodes again.
+  /// </summary>
+  [TestCase("lost")]
+  [TestCase("repeated")]
+  [TestCase("swapped")]
+  [TestCase("opening lost")]
+  [TestCase("last lost")]
+  [TestCase("renumbered")]
+  public void AFragmentedPictureWithAFaultInItIsRefused(string fault) {
+    var source = _Picture(64, 48, PixelFormat.Yuv420P8);
+    var stream = _EncodeOurs([source], new() { SlicesPerFragment = 2 });
+    var units = _Units(stream); // header, opening fragment, three fragments of two slices, end
+    Assert.That(units, Has.Count.EqualTo(6));
+    switch (fault) {
+      case "lost": units.RemoveAt(3); break;
+      case "repeated": units.Insert(3, units[2]); break;
+      case "swapped": (units[2], units[3]) = (units[3], units[2]); break;
+      case "opening lost": units.RemoveAt(1); break;
+      case "last lost": units.RemoveAt(4); break;
+      case "renumbered": units[3][16] ^= 1; break;
+    }
+
+    var decoder = DiracVideoDecoder.Create(_Stream);
+    var thrown = 0;
+    foreach (var unit in units)
+      try {
+        Assert.That(decoder.TryDecode(new(0, unit), out _), Is.False);
+      } catch (InvalidDataException) {
+        ++thrown;
+      }
+
+    Assert.That(thrown, Is.GreaterThan(0));
+    Assert.That(decoder.Flush(), Is.Empty);
+    var after = new List<RawImage>();
+    if (decoder.TryDecode(new(0, stream), out var picture))
+      after.Add(picture);
+    after.AddRange(decoder.Flush());
+    Assert.That(after, Has.Count.EqualTo(1));
+    Assert.That(after[0].PixelData, Is.EqualTo(source.PixelData));
+  }
+
+  /// <summary>A film that ends amid a picture gives the pictures before it, as with pictures that are one unit.</summary>
+  [Test]
+  public void AFilmCutAmidAFragmentedPictureKeepsThePicturesBefore() {
+    var frames = new[] { _Picture(64, 48, PixelFormat.Yuv420P8, 1), _Picture(64, 48, PixelFormat.Yuv420P8, 2) };
+    var units = _Units(_EncodeOurs(frames, new() { SlicesPerFragment = 2 }));
+
+    var decoded = _DecodeOurs(units.Take(9).SelectMany(static u => u).ToArray());
+
+    Assert.That(decoded, Has.Count.EqualTo(1));
+    Assert.That(decoded[0].PixelData, Is.EqualTo(frames[0].PixelData));
   }
 
   /// <summary>Real films from a local directory (DIRAC_SAMPLES), each decoded here and by FFmpeg.</summary>

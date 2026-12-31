@@ -13,6 +13,29 @@ public sealed record DiracEncoderOptions {
   public int Depth { get; init; } = 3;
 
   /// <summary>
+  /// The filter along the rows when it is another than <see cref="Wavelet"/>, which then runs down the columns
+  /// only; <see langword="null"/> for the same one. Needs VC-2 version 3, which FFmpeg does not decode.
+  /// </summary>
+  public int? HorizontalWavelet { get; init; }
+
+  /// <summary>
+  /// Further transform levels that halve the width alone, at most 8 together with <see cref="Depth"/>. Suits
+  /// fields and wide pictures cut into low slices. Needs VC-2 version 3, which FFmpeg does not decode.
+  /// </summary>
+  public int HorizontalDepth { get; init; }
+
+  /// <summary>
+  /// When positive, each picture is cut into fragments of up to this many slices (ST 2042-1 clause 14), so a
+  /// sender need not hold a whole picture; 0 writes whole pictures. Needs VC-2 version 3, which FFmpeg does not decode.
+  /// </summary>
+  public int SlicesPerFragment { get; init; }
+
+  internal int RowWavelet => this.HorizontalWavelet ?? this.Wavelet;
+
+  /// <summary>ST 2042-1 11.2.2: version 3 only for a stream that uses what version 3 brought, else 2 for its high-quality pictures.</summary>
+  internal int MajorVersion => this.SlicesPerFragment > 0 || this.HorizontalDepth > 0 || this.RowWavelet != this.Wavelet ? 3 : 2;
+
+  /// <summary>
   /// The quantisation index every slice is coded with, 0 to 255; 0 is lossless with every filter, and
   /// each further 4 halves the precision of the coefficients.
   /// </summary>

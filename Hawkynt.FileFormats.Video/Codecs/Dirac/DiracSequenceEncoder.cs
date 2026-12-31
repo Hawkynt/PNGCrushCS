@@ -10,7 +10,7 @@ namespace FileFormat.Codecs.Dirac;
 /// </summary>
 /// <remarks>
 /// Written from SMPTE ST 2042-1:2022: the parse info header (10.5), the sequence header (11), the
-/// picture header and transform parameters (12), the high-quality slice (13.5.4) and the forward
+/// picture header and transform parameters (12), the high-quality slice (13.5.4), fragments (14) and the forward
 /// transform of <see cref="DiracForwardWavelet"/>. Every frame is its own sequence, the way FFmpeg's VC-2
 /// encoder writes them too, so any packet can be decoded, cut or copied on its own.
 /// <para/>
@@ -35,6 +35,7 @@ internal sealed class DiracSequenceEncoder {
   private readonly (int Numerator, int Denominator) _frameRate;
   private readonly DiracCoefficientPlane[] _planes = [new(), new(), new()];
   private readonly int[,] _quantMatrix;
+  private readonly bool _customMatrix;
   private uint _pictureNumber;
 
   /// <summary>Prepares to write sequences of one picture format.</summary>
@@ -56,24 +57,14 @@ internal sealed class DiracSequenceEncoder {
     this._fullRange = depth == 8 && fullRange;
     this._colorSpec = colorSpec;
     this._frameRate = frameRate;
-    this._quantMatrix = BuildQuantMatrix(options.Wavelet, options.Depth);
-  }
 
-  /// <summary>The quantisation matrix a picture of this wavelet and depth is coded with: Annex D up to four levels, flat beyond.</summary>
-  internal static int[,] BuildQuantMatrix(int wavelet, int depth) {
-    var matrix = new int[Math.Max(depth, 1), 4];
-    if (depth is 0 or > 4)
-      return matrix;
-
-    for (var level = 0; level < depth; ++level)
-      for (var orientation = 0; orientation < 4; ++orientation) {
-        int value = DiracTables.DefaultQuantMatrix[wavelet, level, orientation];
-        if (wavelet == DiracInverseWavelet.HaarNoShift)
-          value += 4 * (depth - 1 - level);
-        matrix[level, orientation] = value;
-      }
-
-    return matrix;
+    // Annex D where it has a matrix for the transform, else a flat one that is written out; the matrix of
+    // a transform of no levels is flat too and has always been written.
+    var standard = options.Depth + options.HorizontalDepth == 0
+      ? null
+      : DiracTables.DefaultQuantMatrix(options.Wavelet, options.RowWavelet, options.Depth, options.HorizontalDepth);
+    this._customMatrix = standard == null;
+    this._quantMatrix = standard ?? new int[Math.Max(options.Depth + options.HorizontalDepth, 1), 4];
   }
 
   private int ChromaShiftX => this._chromaFormat == 0 ? 0 : 1;
@@ -83,10 +74,10 @@ internal sealed class DiracSequenceEncoder {
   internal byte[] Encode(int[][] planes) {
     var units = new List<(byte Code, byte[] Payload)> { (0x00, this._SequenceHeader()) };
     if (this._options.FieldCoding) {
-      units.Add((0xE8, this._Picture(planes, 0, 2)));
-      units.Add((0xE8, this._Picture(planes, 1, 2)));
+      this._AddPicture(units, planes, 0, 2);
+      this._AddPicture(units, planes, 1, 2);
     } else
-      units.Add((0xE8, this._Picture(planes, 0, 1)));
+      this._AddPicture(units, planes, 0, 1);
     units.Add((0x10, []));
 
     var total = 0;
@@ -115,7 +106,7 @@ internal sealed class DiracSequenceEncoder {
 
   private byte[] _SequenceHeader() {
     var bits = new DiracBitWriter();
-    bits.WriteUInt(2); // major version: the high-quality profile needs version 2
+    bits.WriteUInt((uint)this._options.MajorVersion);
     bits.WriteUInt(0);
     bits.WriteUInt(3); // profile: high quality
     bits.WriteUInt(0); // level: unconstrained
@@ -153,7 +144,8 @@ internal sealed class DiracSequenceEncoder {
     return bits.ToArray();
   }
 
-  private byte[] _Picture(int[][] planes, int firstRow, int rowStep) {
+  /// <summary>Codes one picture and adds it as one data unit, or as a run of fragments.</summary>
+  private void _AddPicture(List<(byte Code, byte[] Payload)> units, int[][] planes, int firstRow, int rowStep) {
     var options = this._options;
     var pictureHeight = this._height / rowStep;
     var offset = 1 << (this._depth - 1);
@@ -163,7 +155,7 @@ internal sealed class DiracSequenceEncoder {
       var frameHeight = c == 0 ? this._height : this._height >> this.ChromaShiftY;
       var height = c == 0 ? pictureHeight : pictureHeight >> this.ChromaShiftY;
       var plane = this._planes[c];
-      plane.Configure(width, height, options.Depth);
+      plane.Configure(width, height, options.Depth, options.HorizontalDepth);
       var source = planes[c];
       for (var y = 0; y < plane.PaddedHeight; ++y) {
         var sourceRow = Math.Min(y, height - 1) * rowStep + firstRow;
@@ -174,7 +166,8 @@ internal sealed class DiracSequenceEncoder {
           plane.Buffer[row + x] = source[sourceRow * width + Math.Min(x, width - 1)] - offset;
       }
 
-      DiracForwardWavelet.Analyse(plane.Buffer, plane.Origin, plane.PaddedWidth, plane.PaddedHeight, plane.Stride, options.Wavelet, options.Depth);
+      DiracForwardWavelet.Analyse(plane.Buffer, plane.Origin, plane.PaddedWidth, plane.PaddedHeight, plane.Stride,
+        options.Wavelet, options.RowWavelet, options.Depth, options.HorizontalDepth);
     }
 
     var sliceCountX = Math.Clamp(this._planes[0].PaddedWidth / Math.Max(options.SliceWidth, 1), 1, this._width);
@@ -199,34 +192,65 @@ internal sealed class DiracSequenceEncoder {
 
     var scaler = Math.Max(1, (largest + 254) / 255);
     var bits = new DiracBitWriter();
-    bits.WriteBits(this._pictureNumber++, 32);
-    bits.ByteAlign();
     bits.WriteUInt((uint)options.Wavelet);
     bits.WriteUInt((uint)options.Depth);
+    if (options.MajorVersion >= 3) {
+      bits.WriteBool(options.RowWavelet != options.Wavelet);
+      if (options.RowWavelet != options.Wavelet)
+        bits.WriteUInt((uint)options.RowWavelet);
+      bits.WriteBool(options.HorizontalDepth > 0);
+      if (options.HorizontalDepth > 0)
+        bits.WriteUInt((uint)options.HorizontalDepth);
+    }
+
     bits.WriteUInt((uint)sliceCountX);
     bits.WriteUInt((uint)sliceCountY);
     bits.WriteUInt(0); // prefix bytes
     bits.WriteUInt((uint)scaler);
-    var custom = options.Depth is 0 or > 4;
-    bits.WriteBool(custom);
-    if (custom)
-      foreach (var (level, orientation) in DiracCoefficientPlane.CodingOrder(options.Depth))
+    bits.WriteBool(this._customMatrix);
+    if (this._customMatrix)
+      foreach (var (level, orientation) in DiracCoefficientPlane.CodingOrder(options.Depth, options.HorizontalDepth))
         bits.WriteUInt((uint)this._quantMatrix[level, orientation]);
     bits.ByteAlign();
 
-    var data = new List<byte>(bits.ToArray());
-    foreach (var (quantiser, components) in slices) {
+    var number = this._pictureNumber++;
+    var fragmented = options.SlicesPerFragment > 0;
+    var data = new List<byte>();
+    _WriteBigEndian(data, number, 4);
+    if (fragmented) {
+      _WriteBigEndian(data, 0, 2); // fragment_data_length, which the standard leaves undefined
+      _WriteBigEndian(data, 0, 2); // no slices: this one brings the transform parameters
+    }
+
+    data.AddRange(bits.ToArray());
+    for (var n = 0; n < slices.Count; ++n) {
+      if (fragmented && n % options.SlicesPerFragment == 0) {
+        units.Add((0xEC, [.. data]));
+        data.Clear();
+        _WriteBigEndian(data, number, 4);
+        _WriteBigEndian(data, 0, 2);
+        _WriteBigEndian(data, (uint)Math.Min(options.SlicesPerFragment, slices.Count - n), 2);
+        _WriteBigEndian(data, (uint)(n % sliceCountX), 2);
+        _WriteBigEndian(data, (uint)(n / sliceCountX), 2);
+      }
+
+      var (quantiser, components) = slices[n];
       data.Add((byte)quantiser);
       foreach (var component in components) {
-        var units = (component.Length + scaler - 1) / scaler;
-        data.Add((byte)units);
+        var length = (component.Length + scaler - 1) / scaler;
+        data.Add((byte)length);
         data.AddRange(component);
-        for (var i = component.Length; i < units * scaler; ++i)
+        for (var i = component.Length; i < length * scaler; ++i)
           data.Add(0xFF);
       }
     }
 
-    return [.. data];
+    units.Add((fragmented ? (byte)0xEC : (byte)0xE8, [.. data]));
+  }
+
+  private static void _WriteBigEndian(List<byte> data, uint value, int bytes) {
+    for (var shift = 8 * (bytes - 1); shift >= 0; shift -= 8)
+      data.Add((byte)(value >> shift));
   }
 
   private int _ChooseQuantiser(int sx, int sy, int countX, int countY, double budgetBits) {
@@ -265,7 +289,7 @@ internal sealed class DiracSequenceEncoder {
 
   private void _VisitSlice(int component, int sx, int sy, int countX, int countY, int quantiser, Action<int> visit) {
     var plane = this._planes[component];
-    foreach (var (level, orientation) in DiracCoefficientPlane.CodingOrder(this._options.Depth)) {
+    foreach (var (level, orientation) in DiracCoefficientPlane.CodingOrder(this._options.Depth, this._options.HorizontalDepth)) {
       var band = plane.Bands[level, orientation];
       var exact = DiracTables.QuantFactor(Math.Max(quantiser - this._quantMatrix[level, orientation], 0));
       var factor = exact > (Int128)long.MaxValue / 8 ? long.MaxValue : (long)exact;
