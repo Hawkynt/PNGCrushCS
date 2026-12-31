@@ -84,9 +84,9 @@ which export revision the authoring application actually emits.
 | `Csd` | Distinct CSD header/record dialects, stitch encoding and color/needle tables. Use supported vendor import/export for any protected variant. |
 | `DataStitchStx` | STX1 header offsets and style fields around EXP commands, including trim and color transitions. |
 | `ElnaEmd` | [JEMD0 template and stitch-stream profile](../Hawkynt.FileFormats.Images/Formats/Embroidery/SPEC.md#elna-emd-authoring). Native producer count, machine limits and additional header variants remain open. |
-| `EltacExy` | EXY/E00–E02 header and Tajima-style commands, split jobs, coordinates and length limits. |
+| `EltacExy` | [EXY authoring](../Hawkynt.FileFormats.Images/Formats/Embroidery/SPEC.md#eltac-exy-and-fortron-fxy-authoring) covers the common header and Tajima stream, verified by pairs and translated files. Standalone count and native split jobs remain open. |
 | `EmbroideryDat` | Sunstar versus Barudan DAT identity and each variant's distinct command/header layout. |
-| `FortronFxy` | FXY/F00–F02 headers, DSZ-like control bytes and naming/split-job rules. |
+| `FortronFxy` | [FXY authoring](../Hawkynt.FileFormats.Images/Formats/Embroidery/SPEC.md#eltac-exy-and-fortron-fxy-authoring) covers signed bounds, counts, stitch controls and format-specific termination. Native split jobs and other controls remain open. |
 | `GunoldStc` | Design name field, relative steps, needle selection and file bounds. |
 | `InbroInb` | Design header and padded section, moves during color changes, command ordering and signed magnitudes. |
 | `JanomeJpx` | Thread indices, record offsets, thumbnail/metadata records and color-change moves. |
