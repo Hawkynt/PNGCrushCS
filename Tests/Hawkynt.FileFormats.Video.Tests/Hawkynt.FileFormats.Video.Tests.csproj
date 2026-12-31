@@ -45,6 +45,14 @@
       <Link>Fixtures\Dirac\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
+    <!-- VC-2 streams the encoder of the BBC's vc2_conformance 1.0 wrote from synthetic pictures: version 3 transforms and
+         fragments, and low-delay slices of whole powers of two. expected.txt gives for each the number of frames and the
+         SHA-256 of what its reference decoder makes of them (with Table 21's +10 in the Fidelity filter, where the
+         package has a sign wrong). -->
+    <None Include="Codecs\Dirac\Fixtures\Vc2\*">
+      <Link>Fixtures\Dirac\Vc2\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
 
   <ItemGroup>

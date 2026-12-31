@@ -13,7 +13,7 @@ namespace FileFormat.Codecs.Dirac;
 /// runs the same steps in reverse order with the opposite sign, which undoes each exactly whatever its
 /// rounding, so at quantisation index 0 every filter is lossless. A level is analysed horizontally and
 /// then vertically, the reverse of synthesis, after the low-pass band has been scaled up by the filter
-/// shift (15.4.3 note 2).
+/// shift (15.4.3 note 2). The levels across only, which synthesis starts with (15.4.2), come last here.
 /// </remarks>
 internal static class DiracForwardWavelet {
 
@@ -36,28 +36,32 @@ internal static class DiracForwardWavelet {
   ];
 
   /// <summary>Analyses the plane in place into the subband layout <see cref="DiracCoefficientPlane"/> describes.</summary>
-  internal static void Analyse(int[] buffer, int origin, int width, int height, int stride, int wavelet, int depth) {
-    if (wavelet is < 0 or > 6)
-      throw new InvalidDataException($"VC-2 wavelet index {wavelet} is not one of the seven ST 2042-1 Table 15 defines.");
+  internal static void Analyse(int[] buffer, int origin, int width, int height, int stride, int wavelet, int horizontalWavelet, int depth, int horizontalDepth) {
+    if (wavelet is < 0 or > 6 || horizontalWavelet is < 0 or > 6)
+      throw new InvalidDataException($"VC-2 wavelet indices {wavelet} and {horizontalWavelet} are not both among the seven ST 2042-1 Table 15 defines.");
 
-    var (steps, shift) = _Filters[wavelet];
+    var steps = _Filters[wavelet].Steps;
+    var (horizontalSteps, shift) = _Filters[horizontalWavelet];
     var line = new int[Math.Max(width, height)];
-    for (var level = 0; level < depth; ++level) {
+    for (var level = 0; level < depth + horizontalDepth; ++level) {
       var w = width >> level;
-      var h = height >> level;
-      var rowStride = stride << level;
+      var h = height >> Math.Min(level, depth);
+      var rowStride = stride << Math.Min(level, depth);
 
       for (var y = 0; y < h; ++y) {
         var row = origin + y * rowStride;
         for (var x = 0; x < w; ++x)
           line[x] = buffer[row + x] << shift;
-        _AnalyseLine(line, w, steps);
+        _AnalyseLine(line, w, horizontalSteps);
         var half = w >> 1;
         for (var x = 0; x < half; ++x) {
           buffer[row + x] = line[2 * x];
           buffer[row + half + x] = line[2 * x + 1];
         }
       }
+
+      if (level >= depth)
+        continue;
 
       for (var x = 0; x < w; ++x) {
         for (var y = 0; y < h; ++y)

@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using FileFormat.H264Video;
 using System.IO;
 using System.Linq;
+using FileFormat.Codecs;
 using FileFormat.Core;
 using FileFormat.Gif;
 using Hawkynt.FileFormats.Images;
@@ -3683,6 +3684,43 @@ public sealed class VideoServiceTests {
     Assert.That(video.Frame(0)!.ToRgb24(), Is.EqualTo(expected[0]));
     Assert.That(_Frames(mj2), Is.EqualTo(expected));
     Assert.That(_Frames(back), Is.EqualTo(expected));
+  }
+
+  /// <summary>A VC-2 version 3 film, whose pictures come in fragments, has as many frames as pictures.</summary>
+  [Test]
+  public void FragmentedVc2OpensStepsAndConverts() {
+    using var scratch = new ScratchFolder("video-vc2");
+    var encoder = DiracVideoEncoder.Create(
+      new() { Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("drac"), TimeBase = new Rational(1, 10), FrameRate = new Rational(10, 1) },
+      new() { SlicesPerFragment = 1, HorizontalDepth = 1 });
+    var packets = new List<CodedPacket>();
+    for (var i = 0; i < _FRAMES; ++i) {
+      Assert.That(encoder.TryEncode(ViewerTestPictures.Flat(64, 48, (byte)(48 + i * 24), 100, 160), i, out var packet), Is.True);
+      packets.Add(packet);
+    }
+
+    var film = new FileInfo(Path.Combine(scratch.Directory.FullName, "film.vc2"));
+    File.WriteAllBytes(film.FullName, VideoFormatRegistry.Mux(VideoFormat.DiracVideo, [encoder.DescribeStream()], packets));
+    var saved = new FileInfo(Path.Combine(scratch.Directory.FullName, "saved.avi"));
+    var again = new FileInfo(Path.Combine(scratch.Directory.FullName, "again.drc"));
+    var converted = VideoService.Convert(film, VideoFormat.Avi, CodecTag.FromCharacters("I420"), saved, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+    var back = VideoService.Convert(saved, VideoFormat.DiracVideo, CodecTag.FromCharacters("drac"), again, overwrite: false);
+    Assert.That(back.Succeeded, Is.True, back.Message);
+
+    var video = VideoService.Open(film);
+    Assert.That(video, Is.Not.Null);
+    var frames = _Frames(film);
+    Assert.That(frames, Has.Count.EqualTo(_FRAMES));
+    Assert.That(frames.Select(static f => f[2]).Distinct().Count(), Is.EqualTo(_FRAMES), "every picture has another blue");
+    Assert.That(video!.Frame(_FRAMES - 1)!.ToRgb24(), Is.EqualTo(frames[^1]));
+    Assert.That(video.Frame(0)!.ToRgb24(), Is.EqualTo(frames[0]));
+
+    // I420 in an AVI states no colour matrix, so the samples are compared and not the RGB made of them.
+    static List<byte[]> Samples(FileInfo file) => VideoFormatRegistry.DecodeFrames(file).Select(static f => f.Image.PixelData).ToList();
+    var samples = Samples(film);
+    Assert.That(Samples(saved), Is.EqualTo(samples));
+    Assert.That(Samples(again), Is.EqualTo(samples));
   }
 
   [Test]
