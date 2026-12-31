@@ -1712,10 +1712,11 @@ Implements `IEquatable<ApvEncoderSettings>`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
-| `ApvEncoderSettings` | `ApvEncoderSettings(int ChromaFormatIdc = 2, int BitDepth = 10, int Qp = 24, int ChromaQpOffset = 0, int TileWidthInMbs = 0, int TileHeightInMbs = 0, bool TileSizesInFrameHeader = true, byte[] QuantizationMatrix = null)` | The choices an APV stream is written with; every profile of RFC 9924, 9.3 is reachable. |
+| `ApvEncoderSettings` | `ApvEncoderSettings(int ChromaFormatIdc = 2, int BitDepth = 10, int Qp = 24, int ChromaQpOffset = 0, int TileWidthInMbs = 0, int TileHeightInMbs = 0, bool TileSizesInFrameHeader = true, byte[] QuantizationMatrix = null, IReadOnlyList<ApvMetadataPayload> Metadata = null)` | The choices an APV stream is written with; every profile of RFC 9924, 9.3 is reachable. |
 | `BitDepth` | `int BitDepth { get; init; }` | 10, or 12 for the chroma formats whose profiles define it (not 4:0:0). |
 | `ChromaFormatIdc` | `int ChromaFormatIdc { get; init; }` | 0 (4:0:0), 2 (4:2:2), 3 (4:4:4) or 4 (4:4:4:4, the fourth component alpha). |
 | `ChromaQpOffset` | `int ChromaQpOffset { get; init; }` | Added to `Qp` for every other component, clipped to the range. |
+| `Metadata` | `IReadOnlyList<ApvMetadataPayload> Metadata { get; init; }` | What every access unit says about its picture beside it, in this order: mastering display, light level, T.35, user data; `null` for nothing. |
 | `Qp` | `int Qp { get; init; }` | The tile QP every luma component is coded at: qP of RFC 9924, 6.3, 0 to 51 + 6 * (BitDepth - 8). |
 | `QuantizationMatrix` | `byte[] QuantizationMatrix { get; init; }` | Sixty-four weights, 1 to 255, in raster order, applied to every component; `null` for the flat sixteen. |
 | `TileHeightInMbs` | `int TileHeightInMbs { get; init; }` | Tile height in macroblocks, at least 8 (RFC 9924's minimum tile height); zero picks 16, heightened when the frame would need more than 20 tile rows. |
@@ -1747,7 +1748,7 @@ Implements `IVideoCodecEncoder<ApvVideoEncoder>`, `IVideoPacketEncoder`.
 | `Codec` | `static CodecTag Codec { get; }` |  |
 | `Create` | `static ApvVideoEncoder Create(MediaStreamInfo stream)` | Builds an encoder for the stream described. When its `CodecPrivateData` is an `apv1` sample entry — a stream read from an MP4 — the chroma format and depth are taken from its `apvC` record; otherwise the stream is 422-10. |
 | `Create` | `static ApvVideoEncoder Create(MediaStreamInfo stream, ApvEncoderSettings settings)` | Builds an encoder for the stream described, with the settings given. |
-| `DescribeStream` | `MediaStreamInfo DescribeStream()` | The stream as a muxer needs it, with the `apv1` sample entry and its `apvC` record. |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` | The stream as a muxer needs it, with the `apv1` sample entry and its `apvC` record. The record states the colour of the first picture, so it is complete once one has been coded. |
 | `Flush` | `IEnumerable<CodedPacket> Flush()` |  |
 | `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` | Codes one picture into one access unit, always a key frame. |
 
@@ -9225,6 +9226,57 @@ Implements `IVideoCodecEncoder<ZmbvVideoEncoder>`, `IVideoPacketEncoder`.
 | `Create` | `static ZmbvVideoEncoder Create(MediaStreamInfo stream)` |  |
 | `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
 | `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
+
+### Namespace `FileFormat.Codecs.Apv`
+
+[`ApvMasteringDisplay`](#apvmasteringdisplay) · [`ApvMetadata`](#apvmetadata) · [`ApvMetadataPayload`](#apvmetadatapayload)
+
+#### `ApvMasteringDisplay`
+
+The display a picture was graded on, `metadata_mdcv()` of RFC 9924, 8.2.3.
+
+Implements `IEquatable<ApvMasteringDisplay>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `ApvMasteringDisplay` | `ApvMasteringDisplay(ValueTuple<double, double> Red, ValueTuple<double, double> Green, ValueTuple<double, double> Blue, ValueTuple<double, double> White, double MaximumLuminance, double MinimumLuminance)` | The display a picture was graded on, `metadata_mdcv()` of RFC 9924, 8.2.3. |
+| `Blue` | `ValueTuple<double, double> Blue { get; init; }` | CIE 1931 x and y of the blue primary. |
+| `Green` | `ValueTuple<double, double> Green { get; init; }` | CIE 1931 x and y of the green primary. |
+| `MaximumLuminance` | `double MaximumLuminance { get; init; }` | Candelas per square metre, stored in steps of 1/256. |
+| `MinimumLuminance` | `double MinimumLuminance { get; init; }` | Candelas per square metre, stored in steps of 1/16384. |
+| `Red` | `ValueTuple<double, double> Red { get; init; }` | CIE 1931 x and y of the red primary. |
+| `White` | `ValueTuple<double, double> White { get; init; }` | CIE 1931 x and y of the white point. |
+
+#### `ApvMetadata`
+
+Reads and writes the `metadata()` PBU payload of RFC 9924, 5.3.10.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Read` | `static IReadOnlyList<ApvMetadataPayload> Read(ReadOnlySpan<byte> accessUnit)` | The metadata an access unit — a packet of an APV stream — carries for its primary frame. |
+
+#### `ApvMetadataPayload`
+
+One `metadata_payload()` of RFC 9924, 8.1, kept as its bytes.
+
+Implements `IEquatable<ApvMetadataPayload>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `ApvMetadataPayload` | `ApvMetadataPayload(int Type, byte[] Data)` | One `metadata_payload()` of RFC 9924, 8.1, kept as its bytes. |
+| `CONTENT_LIGHT_LEVEL` | `const int CONTENT_LIGHT_LEVEL` |  |
+| `FILLER` | `const int FILLER` |  |
+| `ITU_T_T35` | `const int ITU_T_T35` |  |
+| `MASTERING_DISPLAY` | `const int MASTERING_DISPLAY` |  |
+| `USER_DEFINED` | `const int USER_DEFINED` |  |
+| `Data` | `byte[] Data { get; init; }` | The payload's payloadSize bytes. |
+| `Type` | `int Type { get; init; }` | payloadType: 4 ITU-T T.35, 5 mastering display, 6 content light level, 10 filler, 170 user-defined. |
+| `ContentLightLevel` | `ValueTuple<ushort, ushort> ContentLightLevel()` | Reads a payload of type `CONTENT_LIGHT_LEVEL`. |
+| `ForContentLightLevel` | `static ApvMetadataPayload ForContentLightLevel(ushort maxCll, ushort maxFall)` | `metadata_cll()`, 8.2.4: MaxCLL and MaxFALL in candelas per square metre. |
+| `ForItuTT35` | `static ApvMetadataPayload ForItuTT35(byte countryCode, ReadOnlySpan<byte> payload)` | `metadata_itu_t_t35()`, 8.2.2. Behind country code 0xFF the first byte is the country code's extension. |
+| `ForMasteringDisplay` | `static ApvMetadataPayload ForMasteringDisplay(ApvMasteringDisplay display)` | `metadata_mdcv()`, 8.2.3, every value rounded to the nearest step it is stored in. |
+| `ForUserDefined` | `static ApvMetadataPayload ForUserDefined(Guid uuid, ReadOnlySpan<byte> payload)` | `metadata_user_defined()`, 8.2.5: the UUID in RFC 9562 byte order, then the data. |
+| `MasteringDisplay` | `ApvMasteringDisplay MasteringDisplay()` | Reads a payload of type `MASTERING_DISPLAY`. |
 
 ### Namespace `FileFormat.Codecs.Lza`
 

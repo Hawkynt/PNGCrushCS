@@ -289,7 +289,8 @@ public sealed class DashWriter : IVideoContainerWriter<DashWriter> {
 
   /// <summary>
   /// The RFC 6381 <c>codecs</c> value where the sample entry states it without decoding anything:
-  /// <c>avc1.PPCCLL</c> from <c>avcC</c>'s profile, compatibility and level bytes; otherwise none,
+  /// <c>avc1.PPCCLL</c> from <c>avcC</c>'s profile, compatibility and level bytes, and
+  /// <c>apv1.apvf33.apvl60.apvb3</c> from <c>apvC</c> as OpenAPV's binding defines it; otherwise none,
   /// which the attribute's being optional allows.
   /// </summary>
   private static string? _Codecs(MediaStreamInfo stream) {
@@ -303,6 +304,9 @@ public sealed class DashWriter : IVideoContainerWriter<DashWriter> {
       if (avcC > 0 && avcC + 8 <= entry.Length)
         return $"{type}.{entry[avcC + 5]:X2}{entry[avcC + 6]:X2}{entry[avcC + 7]:X2}";
     }
+
+    if (type is "apv1" && FileFormat.ApvVideo.ApvConfigurationRecord.TryReadSampleEntry(entry, out var apv))
+      return $"{type}.apvf{apv.ProfileIdc}.apvl{apv.LevelIdc}.apvb{apv.BandIdc}";
 
     return null;
   }

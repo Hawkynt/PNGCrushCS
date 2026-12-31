@@ -1,5 +1,6 @@
 using System;
 using System.Buffers.Binary;
+using FileFormat.Core;
 
 namespace FileFormat.Codecs.Apv;
 
@@ -22,6 +23,51 @@ internal static class ApvColour {
     9 or 10 => (0.2627, 0.0593),
     _ => (0.2126, 0.0722),
   };
+
+  /// <summary>
+  /// The H.273 code points of a colour description, the inverse of <see cref="RawImageColorInfo.FromCodePoints"/>;
+  /// 2, unspecified, for what is not stated or has no code point.
+  /// </summary>
+  internal static (int Primaries, int Transfer, int Matrix) CodePoints(RawImageColorInfo colour) => (
+    colour.Primaries switch {
+      RawColorPrimaries.Bt709 => 1,
+      RawColorPrimaries.Bt470M => 4,
+      RawColorPrimaries.Bt470Bg => 5,
+      RawColorPrimaries.Smpte170M => 6,
+      RawColorPrimaries.Smpte240M => 7,
+      RawColorPrimaries.Film => 8,
+      RawColorPrimaries.Bt2020 => 9,
+      RawColorPrimaries.DciP3 => 11,
+      RawColorPrimaries.DisplayP3 => 12,
+      _ => 2,
+    },
+    colour.Transfer switch {
+      RawTransferCharacteristic.Bt709 => 1,
+      RawTransferCharacteristic.Gamma22 => 4,
+      RawTransferCharacteristic.Gamma28 => 5,
+      RawTransferCharacteristic.Smpte240M => 7,
+      RawTransferCharacteristic.Linear => 8,
+      RawTransferCharacteristic.Log100 => 9,
+      RawTransferCharacteristic.Log316 => 10,
+      RawTransferCharacteristic.Iec61966_2_4 => 11,
+      RawTransferCharacteristic.Bt1361 => 12,
+      RawTransferCharacteristic.Srgb => 13,
+      RawTransferCharacteristic.Smpte2084 => 16,
+      RawTransferCharacteristic.Smpte428 => 17,
+      RawTransferCharacteristic.HybridLogGamma => 18,
+      _ => 2,
+    },
+    colour.Matrix switch {
+      RawMatrixCoefficients.Identity => 0,
+      RawMatrixCoefficients.Bt709 => 1,
+      RawMatrixCoefficients.Fcc => 4,
+      RawMatrixCoefficients.Bt601 => 6,
+      RawMatrixCoefficients.Smpte240M => 7,
+      RawMatrixCoefficients.YCgCo => 8,
+      RawMatrixCoefficients.Bt2020NonConstantLuminance => 9,
+      RawMatrixCoefficients.Bt2020ConstantLuminance => 10,
+      _ => 2,
+    });
 
   /// <summary>Widens a sample of <paramref name="bitDepth"/> bits to sixteen by bit replication.</summary>
   internal static ushort Widen(int sample, int bitDepth)
