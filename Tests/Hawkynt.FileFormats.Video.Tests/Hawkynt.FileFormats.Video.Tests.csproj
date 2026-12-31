@@ -162,5 +162,11 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>
+  <!-- H.266 streams with the MD5 of what VTM and VVdeC decode them to. -->
+  <ItemGroup>
+    <None Include="Fixtures\Vvc\*" Exclude="Fixtures\Vvc\*.sh">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
 
 </Project>

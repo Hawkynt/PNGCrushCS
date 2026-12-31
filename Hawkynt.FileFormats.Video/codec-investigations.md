@@ -3692,13 +3692,13 @@ no place for either.
 Grouping matters because codecs within a family share a bitstream ancestor, and one decoder usually
 opens several names. The families are roughly in descending order of what they buy.
 
-**Modern standards** — `vvc`. `av1`, `dirac`, `snow`, `cavs` and `apv` came out of this group: each of the last four now has a
+**Modern standards** — `vvc`, `av1`, `dirac`, `snow`, `cavs` and `apv` came out of this group: each of the last four now has a
 decoder converted from FFmpeg and an encoder FFmpeg decodes exactly (Chinese AVS against FFmpeg's git master for
 the decoder). HEVC is decoded for intra
 pictures; its predicted and bidirectional slices are written but refused, for the reason given in
 `README.md`. AV1 is
 decoded by the decoder the AVIF reader uses, which gained inter prediction, reference frames and film
-grain; see [notes/av1.md](notes/av1.md).
+grain; see [notes/av1.md](notes/av1.md). VVC is decoded in full and not encoded; see [notes/vvc.md](notes/vvc.md).
 
 **Windows Media before VC-1** — `wmv1`, `wmv2`, `msmpeg4v1`, `msmpeg4` (that is version 3), `msp2`,
 `mss1`, `mss2`, `msa1`, `mts2`. Version 2 is done. Versions 1 and 3 are argued in `README.md` to be
