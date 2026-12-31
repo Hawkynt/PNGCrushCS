@@ -57,7 +57,7 @@ semantics independently of raster digitization.
 | `Ipg` | [IPK01 and IPK03 handoff](https://github.com/Hawkynt/PNGCrushCS/pull/1972) | Encoded atlas, mask, edge or preview payloads, size groups and tile settings. Both generations can start from the wire spec. Native editor saves for all IPK03 groups and rendering-setting authoring still need evidence. |
 | `Lytro` | [LFP, LFR and XRAW authoring](../Hawkynt.FileFormats.Images/Formats/Lytro/SPEC.md#package-authoring) | TNT verifies F01, Illum and XRAW sensor packages and nine modern image/depth combinations. Desktop H.264 playback, standalone calibration packages and additional editable fields remain open. |
 | `MinoltaRd175` | [MDC physical layout](../Hawkynt.FileFormats.Images/Formats/MinoltaRd175/SPEC.md#physical-mdc-authoring) | The original Windows reader verifies the 512-byte header and permutation of all 1,482 CCD rows. The complete planes include samples lost in the LibRaw projection. Editable capture settings and full Grabber acceptance remain open. |
-| `MrSid` | [SDK generations and metadata](https://www.extensis.com/support/developers), [reader](../Hawkynt.FileFormats.Images/Formats/MrSid/SPEC.md) | Raster or scene tiles, MG2/3/4, lossless/lossy settings, band types, CRS, nodata and composite metadata. Generate a licensed GeoExpress corpus for the three generations. |
+| `MrSid` | [Raster authoring and metadata rewrites](../Hawkynt.FileFormats.Images/Formats/MrSid/SPEC.md#raster-authoring-and-metadata-rewrites) | All samples recover from seven fresh MG3 and MG4 raw-plane rasters, including 16-bit and NIR bands. Two native lossy MG3 payloads reconstruct exactly by plane selection. Metadata edits preserve coded rasters in all three generations. MG2 coding, other metadata and sample types, composite mosaics and native acceptance remain open. |
 | `PhaseOne` | [IIQ and EIP authoring](../Hawkynt.FileFormats.Images/Formats/CameraRaw/PhaseOne/SPEC.md) | LibRaw verifies five IIQ modes in both byte orders, including row controls. Legacy EIP manifests and ZIP payload preservation are specified. Native Capture One acceptance, newer EIP profiles, IIQ-X and model-specific calibration remain open. |
 | `QuickTake` | [QuickTake 100/150 and 200](../Hawkynt.FileFormats.Images/Formats/QuickTake/SPEC.md) | LibRaw verifies sensor authoring for 100 and 150. Original files establish native PICT wrapping and both thumbnail profiles. Exposure metadata and Apple application acceptance of fresh files remain open. |
 | `SinarSti` | [CaptureShop exposure authoring](../Hawkynt.FileFormats.Images/Formats/SinarSti/SPEC.md#structured-authoring) | LibRaw verifies one and four physical shots, the four-slot composite, both TIFF byte orders and tested private WB text. Original CaptureShop multi-shot dialects and sixteen exposures remain open. |
@@ -83,7 +83,7 @@ which export revision the authoring application actually emits.
 | `BrotherPmv` | Brother sewing-pattern point spacing, bounds and control sections. Start with Pyembroidery's PMV writer. |
 | `Csd` | Distinct CSD header/record dialects, stitch encoding and color/needle tables. Use supported vendor import/export for any protected variant. |
 | `DataStitchStx` | STX1 header offsets and style fields around EXP commands, including trim and color transitions. |
-| `ElnaEmd` | JEMD0 header, forward-skip controls, trims, jumps and end records. |
+| `ElnaEmd` | [JEMD0 template and stitch-stream profile](../Hawkynt.FileFormats.Images/Formats/Embroidery/SPEC.md#elna-emd-authoring). Native producer count, machine limits and additional header variants remain open. |
 | `EltacExy` | EXY/E00–E02 header and Tajima-style commands, split jobs, coordinates and length limits. |
 | `EmbroideryDat` | Sunstar versus Barudan DAT identity and each variant's distinct command/header layout. |
 | `FortronFxy` | FXY/F00–F02 headers, DSZ-like control bytes and naming/split-job rules. |
@@ -92,11 +92,11 @@ which export revision the authoring application actually emits.
 | `JanomeJpx` | Thread indices, record offsets, thumbnail/metadata records and color-change moves. |
 | `Ksm` | Header/bounds, Pfaff needle and movement records including stop and trim cases. |
 | `MitsubishiMit` | Quantization at 0.2 mm, interleaved command bits, color-change sequences and termination. |
-| `Ofm` | Document/object model, machine stitch layer, coordinates, thread catalogs and metadata. Obtain native OFM save fixtures. |
+| `Ofm` | [Compound, OFM8 and OFM9 authoring](../Hawkynt.FileFormats.Images/Formats/Ofm/SPEC.md) covers preview and project-title rewrites, hybrid offset updates, expanded stitch records and thread metadata. Native shell checks cover OFM8 and the compound BMP. Full editor, machine and newer object schema verification remains open. |
 | `PfaffMax` | Header/geometry, fixed-width coordinate records and stitch-command metadata. |
 | `Phb` | Brother PHB wrapper revision, embedded PEC offsets, thread and preview fields. |
 | `Phc` | Brother PHC wrapper revision, embedded PEC placement, thread and preview fields. |
-| `Sew` | Janome palette and stitch limits, no-motion controls, header identity and terminators. Check current Pyembroidery and a native export. |
+| `Sew` | [Janome SEW compact and preview profiles](../Hawkynt.FileFormats.Images/Formats/Sew/SPEC.md) cover native block counts, palettes, bitmap slots, and stitch records. Native machine and complete hoop settings remain open. |
 | `Shv` | Husqvarna header presets, thread count/colors, coordinates and thumbnail data. Check current Pyembroidery and a native export. |
 | `SpxEmbroidery` | Nine-byte stitch layout plus opaque bytes and required header/control fields from an original writer. |
 | `Toyota100` | 100/101 sign coding, zero and limit displacements, stitch/color controls and unknown byte. |
@@ -104,8 +104,8 @@ which export revision the authoring application actually emits.
 | `Vp4` | Multi-design/blocks, thread and palette metadata, lengths, control records and graphics fields. |
 | `WilcomEmb` | Design document creation through a supported Wilcom exporter, OLE stream hierarchy, properties and preview payloads. Preserve opaque design streams on container-only repacks. |
 | `ZengHsingZhs` | HSING11 offsets, packed coordinates, checksum controls, and thread catalog/description fields. |
-| `ZskDsb` | Distinct DSB control-byte dialects and DST-style name/header fields. Verify explicit and implicit needle variants. |
-| `ZskDsz` | DST-style text fields, Z record controls, needle numbering and the compatible Gold Thread variant. |
+| `ZskDsb` | [DSB authoring](../Hawkynt.FileFormats.Images/Formats/Embroidery/SPEC.md#zsk-dsz-gold-thread-gt-and-barudan-dsb-authoring) covers Wilcom and sign-clear control dialects. Native sign-clear writing limits and machine acceptance remain open. |
+| `ZskDsz` | [DSZ and GT authoring](../Hawkynt.FileFormats.Images/Formats/Embroidery/SPEC.md#zsk-dsz-gold-thread-gt-and-barudan-dsb-authoring) covers needle controls, observed header variants, and terminal framing. Native GT exports and machine acceptance remain open. |
 | `ZskZxy` | Leading design and thread blocks, RGB and needle IDs, and both single-block and multi-block layouts. |
 
 ## Demuxers without muxers (38)

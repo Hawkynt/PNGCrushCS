@@ -10,6 +10,9 @@ internal static class TextScreenPainter {
   /// <summary>The most cells that are drawn; the picture then has 256 MiB.</summary>
   public const int MaxCells = 1 << 21;
 
+  /// <summary>The most cells that are drawn with colours of 24 bits; the picture then has 192 MiB.</summary>
+  public const int MaxTrueColorCells = 1 << 19;
+
   /// <summary>Colours a screen has at a time.</summary>
   public const int Colors = 16;
 
@@ -64,6 +67,38 @@ internal static class TextScreenPainter {
       PixelData = pixels,
       Palette = palette,
       PaletteCount = Colors,
+      Metadata = metadata,
+    };
+  }
+
+  /// <summary>Draws cells that have two colours of 24 bits each.</summary>
+  public static RawImage Paint(ReadOnlySpan<TrueColorCell> cells, int columns, BitmapFont font, bool nineDots, ImageMetadata? metadata) {
+    var rows = cells.Length / columns;
+    var cellWidth = nineDots ? 9 : 8;
+    var stride = columns * cellWidth * 3;
+    var pixels = new byte[stride * rows * font.CellHeight];
+    for (var cell = 0; cell < cells.Length; ++cell) {
+      var (character, letter, ground) = cells[cell];
+      var (row, column) = Math.DivRem(cell, columns);
+      var line = row * font.CellHeight * stride + column * cellWidth * 3;
+      foreach (var bits in font.GlyphData.AsSpan(character * font.CellHeight, font.CellHeight)) {
+        // The ninth dot repeats the eighth in line-drawing characters.
+        var dots = bits << 1 | (character is >= 0xC0 and <= 0xDF ? bits & 1 : 0);
+        for (var x = 0; x < cellWidth; ++x) {
+          var color = (dots & (0x100 >> x)) != 0 ? letter : ground;
+          var at = line + x * 3;
+          (pixels[at], pixels[at + 1], pixels[at + 2]) = (color.Red, color.Green, color.Blue);
+        }
+
+        line += stride;
+      }
+    }
+
+    return new() {
+      Width = columns * cellWidth,
+      Height = rows * font.CellHeight,
+      Format = PixelFormat.Rgb24,
+      PixelData = pixels,
       Metadata = metadata,
     };
   }

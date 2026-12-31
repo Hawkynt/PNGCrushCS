@@ -192,6 +192,12 @@
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\TextScreens\Fixtures\plain.bin" Link="Fixtures\plain.bin">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\TextScreens\Fixtures\codes.pcb" Link="Fixtures\codes.pcb">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\TextScreens\Fixtures\colours.tnd" Link="Fixtures\colours.tnd">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
 
   <!-- A painting of Procreate, shared from the format tests. -->

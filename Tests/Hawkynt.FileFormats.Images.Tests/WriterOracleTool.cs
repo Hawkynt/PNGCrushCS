@@ -511,7 +511,7 @@ internal static class WriterOracleTool {
     // Deark opens far more, and names what it writes differently for each; the names are known for resource forks.
     ConformanceOracle.Deark => new[] { ".rsrc" },
     // ansilove takes any other name for an ANSI file, and of .bin files it does not read the width.
-    ConformanceOracle.AnsiLove => new[] { ".adf", ".idf", ".xb" },
+    ConformanceOracle.AnsiLove => new[] { ".adf", ".idf", ".pcb", ".tnd", ".xb" },
     ConformanceOracle.Ghostscript => new[] {
       ".ps", ".ps1", ".ps2", ".ps3", ".prn", ".pdx",
       ".eps", ".epsf", ".epsi", ".epi", ".ept",
@@ -817,7 +817,8 @@ internal static class WriterOracleTool {
     ConformanceOracle.LifFile => ["-I", "-c", LifFileRenderer, input, output],
     ConformanceOracle.Gimp => ["-i", "-d", "-f", "-s", "--batch-interpreter=python-fu-eval", "-b", _GimpCommand(input, output), "--quit"],
     ConformanceOracle.Deark => ["-q", "-m", "macrsrc", "-od", Path.GetDirectoryName(output)!, "-o", "deark", input],
-    ConformanceOracle.AnsiLove => ["-q", "-o", output, input],
+    // Only for .tnd does ansilove need to be told to take the width from SAUCE, and for others it means more than that.
+    ConformanceOracle.AnsiLove => input.EndsWith(".tnd", StringComparison.OrdinalIgnoreCase) ? ["-q", "-S", "-o", output, input] : ["-q", "-o", output, input],
     ConformanceOracle.Ghostscript => [
       "-dQUIET", "-dBATCH", "-dNOPAUSE", "-dSAFER",
       "-sDEVICE=png16m",

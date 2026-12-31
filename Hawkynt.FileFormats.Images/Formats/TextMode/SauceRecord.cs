@@ -14,6 +14,15 @@ public sealed record SauceRecord {
   /// <summary>The data type of binary text, whose file type is half the number of columns.</summary>
   public const byte BinaryTextDataType = 5;
 
+  /// <summary>The data type of text with codes in it, whose first number is the columns.</summary>
+  public const byte CharacterDataType = 1;
+
+  /// <summary>The most columns a screen may have.</summary>
+  internal const int MaxColumns = 4096;
+
+  /// <summary>Columns of a screen nothing is said about.</summary>
+  internal const int DefaultColumns = 80;
+
   private const int _RecordSize = 128;
   private const int _CommentLength = 64;
   private const byte _EndOfFile = 0x1A;
@@ -62,6 +71,38 @@ public sealed record SauceRecord {
 
   /// <summary>Lines of comment, at most 255 of 64 characters.</summary>
   public IReadOnlyList<string> Comments { get; init; } = [];
+
+  /// <summary>Whether a cell has nine dots.</summary>
+  internal bool HasNineDots => (this.Flags & (SauceFlags.EightDots | SauceFlags.NineDots)) == SauceFlags.NineDots;
+
+  /// <summary>The columns a record states for text with codes in it, or 80.</summary>
+  internal static int ColumnsOfText(SauceRecord? sauce, string format) => sauce switch {
+    not { DataType: CharacterDataType, TInfo1: > 0 } => DefaultColumns,
+    { TInfo1: > MaxColumns } => throw new InvalidDataException($"{format}: {sauce.TInfo1} columns are more than {MaxColumns}."),
+    _ => sauce.TInfo1,
+  };
+
+  /// <summary>The font a record names. Old records may have anything in that field, so only names of its list count.</summary>
+  /// <param name="sauce">The record, or null.</param>
+  /// <param name="format">Name of the format, for messages.</param>
+  /// <param name="vga">The font of 8×16, which is taken where none is named.</param>
+  internal static BitmapFont FontOf(SauceRecord? sauce, string format, BitmapFont vga) {
+    var name = sauce?.FontName ?? "";
+    var family = name.EndsWith(" 437", StringComparison.Ordinal) ? name[..^4] : name;
+    return family switch {
+      "IBM VGA" => vga,
+      "IBM VGA50" or "IBM EGA43" => BitmapFontEmbedded.IbmCga8x8,
+      "IBM EGA" => BitmapFontEmbedded.IbmEga8x14,
+      _ when family.StartsWith("IBM ", StringComparison.Ordinal) || family.StartsWith("Amiga ", StringComparison.Ordinal)
+          || family.StartsWith("C64 ", StringComparison.Ordinal) || family.StartsWith("Atari ", StringComparison.Ordinal)
+        => throw new InvalidDataException($"{format}: the font \"{name}\" is not available."),
+      _ => vga,
+    };
+  }
+
+  /// <summary>The font for text with codes in it: a VGA has other shapes for cells of nine dots than for those of eight.</summary>
+  internal static BitmapFont FontOfText(SauceRecord? sauce, string format)
+    => FontOf(sauce, format, sauce?.HasNineDots == true ? VgaTextFont.Text8x16 : BitmapFontEmbedded.IbmVga8x16);
 
   /// <summary>Takes the record, its comments and nothing else off the end of a file.</summary>
   /// <param name="file">The whole file.</param>

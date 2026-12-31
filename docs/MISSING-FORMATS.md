@@ -42,7 +42,7 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 | [GPU textures & game assets](#gpu-textures--game-assets) | [#517](https://github.com/Hawkynt/PNGCrushCS/issues/517) | 0 | 0 | 0 | 0 | 0 |
 | [Retro computer & legacy platforms](#retro-computer--legacy-platforms) | [#518](https://github.com/Hawkynt/PNGCrushCS/issues/518) | 82 | 0 | 0 | 0 | 82 |
 | [Vector, document & print](#vector-document--print) | [#519](https://github.com/Hawkynt/PNGCrushCS/issues/519) | 83 | 0 | 0 | 0 | 83 |
-| [Fonts, text-mode & teletext](#fonts-text-mode--teletext) | [#520](https://github.com/Hawkynt/PNGCrushCS/issues/520) | 49 | 0 | 0 | 0 | 49 |
+| [Fonts, text-mode & teletext](#fonts-text-mode--teletext) | [#520](https://github.com/Hawkynt/PNGCrushCS/issues/520) | 47 | 0 | 0 | 0 | 47 |
 | [Editor & application native](#editor--application-native) | [#521](https://github.com/Hawkynt/PNGCrushCS/issues/521) | 43 | 0 | 0 | 0 | 43 |
 | [Embroidery & industrial](#embroidery--industrial) | [#522](https://github.com/Hawkynt/PNGCrushCS/issues/522) | 10 | 0 | 0 | 0 | 10 |
 | [Standard & broadcast video](#standard--broadcast-video) | [#523](https://github.com/Hawkynt/PNGCrushCS/issues/523) | 0 | 21 | 7 | 0 | 28 |
@@ -52,7 +52,7 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 2 | 0 | 0 | 2 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 4 | 5 | 0 | 9 |
 | [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 0 | 0 | 0 |
-| **All** | | **394** | **74** | **184** | **0** | **652** |
+| **All** | | **392** | **74** | **184** | **0** | **650** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -114,7 +114,7 @@ GIS rasters, elevation models, SAR and planetary imagery. Tracked in [#515](http
 | Format | Kind | Extensions / ids | Needs | Status | Priority | Issue |
 | --- | --- | --- | --- | --- | --- | --- |
 | ECW (ER Mapper/ERDAS Enhanced Compression Wavelet, real codec) | Image | `.ecw` | read + write | missing | medium | [#622](https://github.com/Hawkynt/PNGCrushCS/issues/622) |
-| MrSID (Multi-resolution Seamless Image Database) pixel decoding beyond single-band MG3; header, metadata and georeferencing are read, and single-band 8-bit MG3 is decoded (exact on all 24 lossless OSGeo files against their source rasters: reversible 5/3 with ties-to-even, JPEG 2000 contexts in one raster pass per plane, MQ top planes, raw low planes; Formats/MrSid/SPEC.md); MG2 coding recovered (matches GDAL's statistics, 99.99% of pixels of published decodes) but ±1 at about 1 sample in 10⁴–10⁵, always at a rounding tie (float32-sized noise per wavelet level that no tested evaluation order reproduces); 4-band CMYK not reproduced; multi-band MG3 and MG4 use the same coding with the bands interleaved per block (verified bit for bit on a 5-band MG4 tile against its source), but the 3-band colour transform (wavelet-domain, close to YIQ) and the SDK's lossy reconstruction are not recovered, and no lossless multi-band file with its source was found; lossy MG3 reconstructed at the midpoint, not provably as the SDK does | Image | `.sid` | read + write | blocked | medium | [#626](https://github.com/Hawkynt/PNGCrushCS/issues/626) |
+| MrSID (Multi-resolution Seamless Image Database). MG2 greyscale, RGB and CMYK; MG3 greyscale and RGB; checked MG4 8-bit and 16-bit band layouts. [Authoring profiles](../Hawkynt.FileFormats.Images/Formats/MrSid/SPEC.md#raster-authoring-and-metadata-rewrites) cover seven fresh raw-plane MG3/MG4 rasters, native MG3 plane cuts and metadata rewrites in all three generations. Native fresh-raster acceptance, MG2 coding and other layouts remain open. | Image | `.sid` | read + write | partial | medium | [#626](https://github.com/Hawkynt/PNGCrushCS/issues/626) |
 | ACE2 global DEM | Image | `.ace2` | read + write | missing | low | [#632](https://github.com/Hawkynt/PNGCrushCS/issues/632) |
 | ADRG (ARC Digitized Raster Graphics) | Image | `.gen`, `.thf`, `.img` | read + write | missing | low | [#633](https://github.com/Hawkynt/PNGCrushCS/issues/633) |
 | AIRSAR polarimetric | Image | `.dat`, `.stk` | read + write | missing | low | [#634](https://github.com/Hawkynt/PNGCrushCS/issues/634) |
@@ -436,7 +436,6 @@ Bitmap/outline fonts, ANSI/text-mode art, teletext. Tracked in [#520](https://gi
 | MegaZeux MZM | Image | `.mzm` | read + write | missing | low | [#1019](https://github.com/Hawkynt/PNGCrushCS/issues/1019) |
 | MRG Systems teletext page (TTI) | Image | `.tti` | read + write | missing | low | [#1020](https://github.com/Hawkynt/PNGCrushCS/issues/1020) |
 | Nitrogen Fingers Paint / Text (NFP, NFT) | Image | `.nfp`, `.nft` | read + write | missing | low | [#1021](https://github.com/Hawkynt/PNGCrushCS/issues/1021) |
-| PCBoard @-code text (.PCB) | Image | `.pcb` | read + write | missing | low | [#1022](https://github.com/Hawkynt/PNGCrushCS/issues/1022) |
 | PCR font (DOS) | Image | `.pcr` | read + write | missing | low | [#1023](https://github.com/Hawkynt/PNGCrushCS/issues/1023) |
 | PIX (PIcture in teXt) | Image | `.pix` | read + write | missing | low | [#1024](https://github.com/Hawkynt/PNGCrushCS/issues/1024) |
 | Portable Font Resource (TrueDoc PFR) | Image | `.pfr` | read + write | missing | low | [#1025](https://github.com/Hawkynt/PNGCrushCS/issues/1025) |
@@ -449,7 +448,6 @@ Bitmap/outline fonts, ANSI/text-mode art, teletext. Tracked in [#520](https://gi
 | TexFont texture-mapped font (TXF) | Image | `.txf` | read + write | missing | low | [#1032](https://github.com/Hawkynt/PNGCrushCS/issues/1032) |
 | TheDraw font (TDF) | Image | `.tdf` | read + write | missing | low | [#1033](https://github.com/Hawkynt/PNGCrushCS/issues/1033) |
 | TheDraw save file (.TD) and TheDraw COM | Image | `.td`, `.com` | read + write | missing | low | [#1034](https://github.com/Hawkynt/PNGCrushCS/issues/1034) |
-| TUNDRA Draw (TND) | Image | `.tnd` | read + write | missing | low | [#1035](https://github.com/Hawkynt/PNGCrushCS/issues/1035) |
 | Universal BitMap Format (UBF) font | Image | `.ubf` | read + write | missing | low | [#1036](https://github.com/Hawkynt/PNGCrushCS/issues/1036) |
 | X-Motif UIL pixmap table | Image | `.uil` | read + write | missing | low | [#1037](https://github.com/Hawkynt/PNGCrushCS/issues/1037) |
 | X11 Server Natural Format (SNF) | Image | `.snf` | read + write | missing | low | [#1038](https://github.com/Hawkynt/PNGCrushCS/issues/1038) |
@@ -514,7 +512,7 @@ Embroidery machine stitch files. Tracked in [#522](https://github.com/Hawkynt/PN
 | Bernina ART | Image | `.art` | read + write | missing | low | [#1094](https://github.com/Hawkynt/PNGCrushCS/issues/1094) |
 | Brother PHB, PHC and PMV | Image | `.phb`, `.phc`, `.pmv` | read + write | partial (PHB, PHC read only; PMV no picture writer) | low | [#1095](https://github.com/Hawkynt/PNGCrushCS/issues/1095) |
 | Husqvarna Viking / Pfaff VP4 | Image | `.vp4` | read + write | partial (read only; writer layout not understood) | low | [#1096](https://github.com/Hawkynt/PNGCrushCS/issues/1096) |
-| Husqvarna Viking SHV | Image | `.shv` | read + write | partial (read only; nothing writes SHV) | low | [#1098](https://github.com/Hawkynt/PNGCrushCS/issues/1098) |
+| Husqvarna Viking SHV. [Authoring profiles](../Hawkynt.FileFormats.Images/Formats/Shv/SPEC.md) cover original and compatible writer layouts. Designer I disk companion files and native machine acceptance remain open. | Image | `.shv` | read + write | partial | low | [#1098](https://github.com/Hawkynt/PNGCrushCS/issues/1098) |
 | Melco DesignShop OFM | Image | `.ofm` | read + write | partial (embedded preview only; stitch objects undocumented) | low | [#1100](https://github.com/Hawkynt/PNGCrushCS/issues/1100) |
 | Pfaff PCS, PCD, PCM, PCQ, KSM, MAX | Image | `.pcs`, `.pcd`, `.pcm`, `.pcq`, `.ksm`, `.max` | read + write | partial (PCS, PCD, PCQ, PCM done; KSM, MAX read only) | low | [#1102](https://github.com/Hawkynt/PNGCrushCS/issues/1102) |
 | Singer / Husqvarna CSD (POEM, Huskygram) | Image | `.csd` | read + write | partial (read only; second scramble variant refused) | low | [#1104](https://github.com/Hawkynt/PNGCrushCS/issues/1104) |

@@ -51,7 +51,7 @@ public readonly record struct BinaryTextFile :
   public static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header) {
     try {
       var file = BinaryTextReader.FromSpan(header);
-      return new(file.ColumnCount * (_HasNineDots(file.Sauce) ? 9 : 8), file.RowCount * _FontOf(file.Sauce).CellHeight, 4, "Indexed", "None");
+      return new(file.ColumnCount * (file.Sauce?.HasNineDots == true ? 9 : 8), file.RowCount * SauceRecord.FontOf(file.Sauce, "Binary Text", VgaTextFont.Text8x16).CellHeight, 4, "Indexed", "None");
     } catch (InvalidDataException) {
       return null;
     }
@@ -59,10 +59,10 @@ public readonly record struct BinaryTextFile :
 
   public static RawImage ToRawImage(BinaryTextFile file) {
     ArgumentNullException.ThrowIfNull(file.Cells);
-    var font = _FontOf(file.Sauce);
+    var font = SauceRecord.FontOf(file.Sauce, "Binary Text", VgaTextFont.Text8x16);
     return TextScreenPainter.Paint(
       file.Cells, file.ColumnCount, font.GlyphData, font.CellHeight, (byte[])TextPalette.DefaultEga.Clone(),
-      nonBlink: file.Sauce?.Flags.HasFlag(SauceFlags.NonBlink) == true, nineDots: _HasNineDots(file.Sauce), file.Sauce?.ToMetadata());
+      nonBlink: file.Sauce?.Flags.HasFlag(SauceFlags.NonBlink) == true, nineDots: file.Sauce?.HasNineDots == true, file.Sauce?.ToMetadata());
   }
 
   public static BinaryTextFile FromRawImage(RawImage image) {
@@ -78,24 +78,6 @@ public readonly record struct BinaryTextFile :
         Flags = SauceFlags.NonBlink | SauceFlags.EightDots,
         FontName = "IBM VGA",
       },
-    };
-  }
-
-  private static bool _HasNineDots(SauceRecord? sauce)
-    => sauce != null && (sauce.Flags & (SauceFlags.EightDots | SauceFlags.NineDots)) == SauceFlags.NineDots;
-
-  /// <summary>The font SAUCE names. Old records may have anything in that field, so only names of its list count.</summary>
-  private static BitmapFont _FontOf(SauceRecord? sauce) {
-    var name = sauce?.FontName ?? "";
-    var family = name.EndsWith(" 437", StringComparison.Ordinal) ? name[..^4] : name;
-    return family switch {
-      "IBM VGA" => VgaTextFont.Text8x16,
-      "IBM VGA50" or "IBM EGA43" => BitmapFontEmbedded.IbmCga8x8,
-      "IBM EGA" => BitmapFontEmbedded.IbmEga8x14,
-      _ when family.StartsWith("IBM ", StringComparison.Ordinal) || family.StartsWith("Amiga ", StringComparison.Ordinal)
-          || family.StartsWith("C64 ", StringComparison.Ordinal) || family.StartsWith("Atari ", StringComparison.Ordinal)
-        => throw new InvalidDataException($"Binary Text: the font \"{name}\" is not available."),
-      _ => VgaTextFont.Text8x16,
     };
   }
 }
