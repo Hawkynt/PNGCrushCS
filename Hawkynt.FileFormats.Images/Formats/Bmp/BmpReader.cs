@@ -57,6 +57,8 @@ public static class BmpReader {
       throw new InvalidDataException("Invalid BMP signature.");
 
     var pixelDataOffset = fileHeader.PixelDataOffset;
+    if (pixelDataOffset < 0 || pixelDataOffset > data.Length)
+      throw new InvalidDataException($"The bitmap states its pixels at {pixelDataOffset}, outside its {data.Length} bytes.");
 
     // The first field of the second header states its own length, and that is what says which of
     // the two shapes follows: 12 is the OS/2 one, anything from 40 up is the Windows one.
@@ -159,6 +161,10 @@ public static class BmpReader {
       var available = (pixelDataOffset > paletteStart ? pixelDataOffset - paletteStart : data.Length - paletteStart) / paletteEntrySize;
       if (available > 0 && paletteColorCount > available)
         paletteColorCount = available;
+
+      // Behind a header that runs past the end nothing is available, and the count was allocated as stated.
+      if (paletteStart < 0 || paletteColorCount < 0 || paletteStart + (long)paletteColorCount * paletteEntrySize - (paletteEntrySize - 3) > data.Length)
+        throw new InvalidDataException($"The bitmap states {paletteColorCount} colours at {paletteStart}, past its {data.Length} bytes.");
 
       palette = new byte[paletteColorCount * 3];
       var paletteOffset = paletteStart;

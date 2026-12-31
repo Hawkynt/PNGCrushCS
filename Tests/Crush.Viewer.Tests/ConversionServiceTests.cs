@@ -1185,6 +1185,7 @@ public sealed class ConversionServiceTests {
   [TestCase("codes.pcb", ImageFormat.PcBoard)]
   [TestCase("colours.tnd", ImageFormat.Tundra)]
   [TestCase("letters.tdf", ImageFormat.TheDrawFont)]
+  [TestCase("letters.tlf", ImageFormat.FigletFont)]
   public void ConvertBatch_TextScreenToAndFromPngTiffAndJpeg(string name, ImageFormat screen) {
     using var scratch = new ScratchFolder("batch-text-screen");
     var entry = FormatRegistry.GetEntry(screen)!;
