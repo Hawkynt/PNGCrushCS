@@ -506,7 +506,7 @@ Embroidery machine stitch files. Tracked in [#522](https://github.com/Hawkynt/PN
 
 | Format | Kind | Extensions / ids | Needs | Status | Priority | Issue |
 | --- | --- | --- | --- | --- | --- | --- |
-| Barudan U01 / FDR and Barudan/Sunstar DAT | Image | `.u01`, `.u00`, `.dat` | read + write | partial (U01 done; DAT read only, no real sample; FDR missing) | low | [#1093](https://github.com/Hawkynt/PNGCrushCS/issues/1093) |
+| Barudan U01 / FDR and Barudan/Sunstar DAT | Image | `.u01`, `.u00`, `.dat` | read + write | partial (U01 read + write, DAT read only with [three authoring profiles](../Hawkynt.FileFormats.Images/Formats/EmbroideryDat/SPEC.md), FDR missing) | low | [#1093](https://github.com/Hawkynt/PNGCrushCS/issues/1093) |
 | Bernina ART | Image | `.art` | read + write | missing | low | [#1094](https://github.com/Hawkynt/PNGCrushCS/issues/1094) |
 | Brother PHB, PHC and PMV | Image | `.phb`, `.phc`, `.pmv` | read + write | partial (PHB, PHC read only; PMV no picture writer) | low | [#1095](https://github.com/Hawkynt/PNGCrushCS/issues/1095) |
 | Husqvarna Viking / Pfaff VP4 | Image | `.vp4` | read + write | partial (read only; writer layout not understood) | low | [#1096](https://github.com/Hawkynt/PNGCrushCS/issues/1096) |
