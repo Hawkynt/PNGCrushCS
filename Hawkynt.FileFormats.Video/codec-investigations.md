@@ -3699,6 +3699,7 @@ pictures; its predicted and bidirectional slices are written but refused, for th
 `README.md`. AV1 is
 decoded by the decoder the AVIF reader uses, which gained inter prediction, reference frames and film
 grain; see [notes/av1.md](notes/av1.md). VVC is decoded in full and not encoded; see [notes/vvc.md](notes/vvc.md).
+AV2 likewise; see [notes/av2.md](notes/av2.md).
 
 **Windows Media before VC-1** — `wmv1`, `wmv2`, `msmpeg4v1`, `msmpeg4` (that is version 3), `msp2`,
 `mss1`, `mss2`, `msa1`, `mts2`. Version 2 is done. Versions 1 and 3 are argued in `README.md` to be
