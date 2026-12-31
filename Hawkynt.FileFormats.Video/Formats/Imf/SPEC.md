@@ -43,6 +43,7 @@ The packing list states the SHA-1 hash and size of each asset. All UUIDs derive 
 | Codestream kept | `Rsiz` names a broadcast contribution profile (0x01, 0x03) or an IMF profile (0x04 to 0x09) that has a picture coding label, the same in every picture |
 | Codestream recoded | reversible profile 0x07 (to 2048x1556), 0x08 (to 4096x3112) or 0x09 (to 8192x6224), the lowest mainlevel the sample rate fits, sublevel 0 |
 | Its structure | one tile, 5/3 wavelet, 32x32 code-blocks, precincts of 128 in the lowest resolution and 256 above, order CPRL, one tile-part for each component, `TLM`; 4 decomposition levels, 5 from 2048 columns, 6 from 4096 |
+| Opacity | a fourth component that is opaque everywhere is left out |
 | RGB | RGBA descriptor, full range, or limited where stated |
 | YCbCr | CDCI descriptor, limited range, 4:2:2 or 4:4:4 |
 
@@ -63,7 +64,7 @@ Little-endian PCM of 16 or 24 bits at 48 or 96 kHz with 1 to 16 channels. 16-bit
 
 ### Limits
 
-Refused by name: more or fewer than one video stream, subtitle and data streams, 4:2:0, grey and pictures with opacity, field-coded pictures, full-range YCbCr, fewer than 8 bits, colour outside the table, more than 8192x6224, other sound rates and codecs. ProRes and the other codecs the MXF writer wraps make a package that plays, but not one of Application ProRes (RDD 45) or Application 4.
+Refused by name: more or fewer than one video stream, subtitle and data streams, 4:2:0, grey, transparent and field-coded pictures, full-range YCbCr, fewer than 8 bits, colour outside the table, more than 8192x6224, other sound rates and codecs. ProRes and the other codecs the MXF writer wraps make a package that plays, but not one of Application ProRes (RDD 45) or Application 4.
 
 The transfer label for sRGB pictures is that of BT.709: Application 2E has none for sRGB.
 

@@ -18,7 +18,8 @@ namespace FileFormat.Imf;
 /// <summary>Writes the image track file of ST 2067-21: progressive JPEG 2000 pictures in an IMF profile, frame-wrapped (ST 422).</summary>
 /// <remarks>
 /// Pictures whose codestreams all name an IMF or a broadcast contribution profile are stored as they are. Others are
-/// decoded and coded again without loss in the reversible IMF profile of their size (T.800 Table A.52).
+/// decoded and coded again without loss in the reversible IMF profile of their size (T.800 Table A.52). Opacity has no
+/// place in the application: a fourth component that is opaque everywhere is left out, any other is refused.
 /// </remarks>
 internal static class ImfPicture {
 
@@ -36,7 +37,7 @@ internal static class ImfPicture {
   private static readonly byte[] _LevelLabels = [0x01, 0x02, 0x04, 0x06, 0x08, 0x0B, 0x0F, 0x14, 0x1A, 0x21, 0x29, 0x32];
 
   /// <summary>What every codestream of the track agrees on.</summary>
-  private sealed record Format(int Width, int Height, int Depth, bool IsLumaChroma, bool IsHalfChroma, bool IsFullRange, ImfColour Colour) {
+  private sealed record Format(int Width, int Height, int Depth, bool IsLumaChroma, bool IsHalfChroma, bool IsFullRange, bool HasOpacity, ImfColour Colour) {
     internal int SamplesPerPixel => this.IsHalfChroma ? 2 : 3;
   }
 
@@ -48,7 +49,7 @@ internal static class ImfPicture {
     var codestreams = new byte[samples.Length][];
     // One descriptor states one profile, so pictures of several are coded again.
     var stated = _Rsiz(samples[0].Codestreams[0].Span);
-    var isKept = _IsContributionProfile(stated) && samples.All(s => _Rsiz(s.Codestreams[0].Span) == stated);
+    var isKept = !format.HasOpacity && _IsContributionProfile(stated) && samples.All(s => _Rsiz(s.Codestreams[0].Span) == stated);
     var headerOfFirst = samples[0].Codestreams[0][..(42 + 3 * 3)];
     try {
       Parallel.For(0, samples.Length, i => {
@@ -77,6 +78,13 @@ internal static class ImfPicture {
   private static byte[] _Recode(ReadOnlySpan<byte> codestream, Format format, ushort profile) {
     var length = Jpeg2000VideoDecoder.CheckedLength(codestream, Math.Max((long)format.Width * format.Height, Jpeg2000VideoDecoder.MAXIMUM_UNSTATED_PIXELS));
     var planes = Jpeg2000Planes.FromCodestream(codestream[..length]);
+    if (format.HasOpacity) {
+      var opacity = planes.Planes[3];
+      if (opacity.Samples.AsSpan().IndexOfAnyExcept((1 << opacity.Precision) - 1) >= 0)
+        throw new NotSupportedException("IMF Application 2E pictures cannot be transparent, and one of these is; flatten it on a background first.");
+      planes = planes with { Planes = planes.Planes[..3] };
+    }
+
     // Table A.52 grants a fifth decomposition level from 2048 columns on, and a sixth from 4096; four do below.
     var levels = format.Width >= 4096 ? 6 : format.Width >= 2048 ? 5 : 4;
     return planes.ToCodestream(levels, colourTransform: !format.IsLumaChroma, profile);
@@ -92,21 +100,22 @@ internal static class ImfPicture {
       throw new NotSupportedException("IMF pictures are written progressive; field-coded JPEG 2000 is refused.");
 
     var siz = Mj2Writer.Siz.Read(samples[0].Codestreams[0].Span);
-    if (siz.Depths.Length != 3)
+    var box = samples[0].Header ?? Mj2Container.SampleEntryBox(stream.CodecPrivateData.Span, "jp2h");
+    var header = box == null ? null : Jpeg2000PictureHeader.Parse(box);
+    var hasOpacity = siz.Depths.Length == 4 && (header?.AlphaChannel ?? 3) == 3;
+    if (siz.Depths.Length != 3 && !hasOpacity)
       throw new NotSupportedException($"IMF Application 2E pictures have three components, RGB or YCbCr; {siz.Depths.Length} were supplied.");
 
     var data = samples[0].Codestreams[0].Span;
     int Vertical(int c, ReadOnlySpan<byte> bytes) => bytes[44 + 3 * c];
-    var isHalfChroma = siz.HorizontalSubsampling is [1, 2, 2];
-    if (!isHalfChroma && siz.HorizontalSubsampling is not [1, 1, 1] || Vertical(0, data) != 1 || Vertical(1, data) != 1 || Vertical(2, data) != 1)
+    var isHalfChroma = siz.HorizontalSubsampling is [1, 2, 2, ..];
+    if (!isHalfChroma && siz.HorizontalSubsampling is not [1, 1, 1, ..] || Vertical(0, data) != 1 || Vertical(1, data) != 1 || Vertical(2, data) != 1)
       throw new NotSupportedException("IMF Application 2E pictures are sampled 4:4:4 or 4:2:2; convert the chroma first.");
     if (siz.Depths[0] is < 7 or > 15 || siz.Depths[1] != siz.Depths[0] || siz.Depths[2] != siz.Depths[0])
       throw new NotSupportedException("IMF pictures have 8 to 16 unsigned bits, the same in every component.");
     if (siz.Width < (isHalfChroma ? 4 : 2) || siz.Height < 2)
       throw new NotSupportedException($"A picture of {siz.Width}x{siz.Height} is too small for the one wavelet decomposition an IMF profile asks for.");
 
-    var box = samples[0].Header ?? Mj2Container.SampleEntryBox(stream.CodecPrivateData.Span, "jp2h");
-    var header = box == null ? null : Jpeg2000PictureHeader.Parse(box);
     var isLumaChroma = isHalfChroma || header?.IsLumaChroma == true;
     var stated = header?.ColorInfo;
     if (isLumaChroma && stated?.Range == RawColorRange.Full)
@@ -114,7 +123,7 @@ internal static class ImfPicture {
 
     var colour = ImfColour.Of(stated, isLumaChroma, siz.Width, siz.Height)
       ?? throw new NotSupportedException($"IMF Application 2E has no colorimetry for {stated!.Primaries} primaries, {stated.Transfer} transfer and {stated.Matrix} matrix.");
-    return new(siz.Width, siz.Height, siz.Depths[0] + 1, isLumaChroma, isHalfChroma, !isLumaChroma && stated?.Range != RawColorRange.Limited, colour);
+    return new(siz.Width, siz.Height, siz.Depths[0] + 1, isLumaChroma, isHalfChroma, !isLumaChroma && stated?.Range != RawColorRange.Limited, hasOpacity, colour);
   }
 
   /// <summary>The Rsiz value of the reversible profile for a size and rate: 2k, 4k or 8k, the mainlevel, and sublevel 0 as Application 2E wants.</summary>

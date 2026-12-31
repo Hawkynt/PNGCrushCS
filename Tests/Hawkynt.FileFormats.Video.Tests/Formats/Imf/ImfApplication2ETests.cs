@@ -257,6 +257,21 @@ public sealed class ImfApplication2ETests {
 
   [Test]
   [Category("Unit")]
+  public void OpaqueOpacityIsLeftOut() {
+    var picture = _Picture(PixelFormat.Rgba32, 1);
+    for (var i = 3; i < picture.PixelData.Length; i += 4)
+      picture.PixelData[i] = 0xFF;
+    var (video, packets) = _Encode([picture], _Film);
+    _Stored([(video, packets)], (cpl, _) => {
+      var container = ImfContainer.FromFile(new(cpl));
+      Assert.That(Jpeg2000VideoDecoder.Create(ImfContainer.Streams(container)[0]).TryDecode(ImfContainer.ReadPackets(container).Single(), out var back), Is.True);
+      Assert.That(back.Format, Is.EqualTo(PixelFormat.Rgb24));
+      Assert.That(back.PixelData, Is.EqualTo(picture.PixelData.Chunk(4).SelectMany(static p => p[..3])));
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
   public void SoundIsWidenedFilledUpAndCutToThePicture() {
     var (video, packets) = _Encode([_Picture(PixelFormat.Rgb24, 1), _Picture(PixelFormat.Rgb24, 2)], _Film);
     var brief = _Sound(1, 1, 1000, bits: 16);
@@ -304,7 +319,7 @@ public sealed class ImfApplication2ETests {
     Assert.Multiple(() => {
       Refuses("4:4:4 or 4:2:2", () => _Encode([_Picture(PixelFormat.Yuv420P10, 1)], _Film));
       Refuses("three components", () => _Encode([_Picture(PixelFormat.Gray8, 1)], _Film));
-      Refuses("three components", () => _Encode([_Picture(PixelFormat.Rgba32, 1)], _Film));
+      Refuses("transparent", () => _Encode([_Picture(PixelFormat.Rgba32, 1)], _Film));
       Refuses("field-coded", () => _Encode([_Picture(PixelFormat.Rgb24, 1)], _Film, fields: true));
       Refuses("limited range", () => _Encode([_Picture(PixelFormat.Yuv444P10, 1, RawImageColorInfo.Bt709Limited with { Range = RawColorRange.Full })], _Film));
       Refuses("another size", () => {
