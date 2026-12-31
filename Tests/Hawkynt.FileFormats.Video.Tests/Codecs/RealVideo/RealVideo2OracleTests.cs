@@ -49,11 +49,33 @@ public sealed class RealVideo2OracleTests {
     }
   }
 
+  /// <summary>Has FFmpeg decode a film whose pictures change their size through the stream's size table.</summary>
+  [Test]
+  [Category("Conformance")]
+  [Category("ExternalTool")]
+  public void PicturesThatChangeTheirSizeDecodeAsFFmpegDecodesThem() {
+    FFmpegOracle.RequireComponent("decoder", "rv20");
+    var (stream, packets, expected) = RealVideo2DecoderTests.SizeSwitchingFilm();
+    var directory = Directory.CreateTempSubdirectory("rv20-oracle");
+    try {
+      var path = Path.Combine(directory.FullName, "film.rm");
+      File.WriteAllBytes(path, VideoIO.Mux<FileFormat.RealMedia.RealMediaWriter>([stream], packets));
+      var (decoded, detail, samples) = FFmpegOracle.TryDecodeUnscaled(path, "yuv420p");
+      Assert.That(decoded, Is.True, detail);
+      Assert.That(samples, Is.EqualTo(expected.SelectMany(static p => p.PixelData).ToArray()));
+    } finally {
+      directory.Delete(recursive: true);
+    }
+  }
+
   /// <summary>Compares every picture of a folder of real RealVideo 2 films with FFmpeg's decoding.</summary>
   /// <remarks>
   /// FFmpeg never hands out the last reference picture of a stream with B pictures — its RealVideo
   /// decoder has nothing to say to the empty packet at the end — while this decoder hands it out on
-  /// <see cref="RealVideo2Decoder.Flush"/>, so that picture is left out here.
+  /// <see cref="RealVideo2Decoder.Flush"/>, so that picture is left out here. A film is reported as
+  /// different where FFmpeg is wrong: it drops a picture whose slice was cut or that carries parity, takes
+  /// direct vectors it has overwritten, and clips the blocks of four-vector and direct macroblocks to a
+  /// height that is no whole number of macroblocks. <c>RV20-SPEC.md</c> has the counts for each film.
   /// </remarks>
   [Test]
   [Category("Conformance")]

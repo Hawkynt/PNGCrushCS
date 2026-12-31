@@ -26,11 +26,12 @@ pictures; such a decoder holds each reference picture back until the next one ar
 
 ## Picture (slice) header
 
-A RealMedia packet holds one picture, cut into slices; the container states where each slice begins
-(`CodedPacket.FragmentOffsets`). Each slice opens with:
+A picture is cut into slices. The container states where each piece it carried begins
+(`CodedPacket.FragmentOffsets`); a piece is a slice, the rest of a slice, or a parity slice (see
+"Slice walk"). Each slice opens with:
 
 1. picture type, 2 bits: 0 or 1 intra, 2 predicted, 3 bidirectional;
-2. one reserved bit, which must be 0;
+2. one reserved bit: 0 in a slice, 1 in a parity slice;
 3. quantiser, 5 bits, 1..31;
 4. minor >= 2 only: one loop-filter bit (ignored; the filter is always on);
 5. sequence number: minor <= 1: 8 bits (scaled `<< 7`); otherwise 13 bits (scaled `<< 2`);
@@ -47,10 +48,29 @@ skipped, as is one before two references exist.
 
 ## Slice walk
 
-A slice ends when its macroblocks run out, or when the bits that remain in it (at most 16) are all
-zero. A slice that over-runs into the next one's bytes is allowed and the next slice is then skipped,
-as in FFmpeg. A picture whose slices do not cover all its macroblocks is refused here (FFmpeg
-conceals it).
+```mermaid
+flowchart TD
+  P[piece] --> H{header repeats type, sequence and size,<br/>reserved bit 0, address further on?}
+  H -- yes --> S[a slice of its own]
+  H -- no --> C[joined to the slice before it]
+  C --> E{bytes left when the slice ends?}
+  E -- no --> D[decoded]
+  E -- "yes, picture whole, reserved bit 1" --> X[parity, ignored]
+  E -- "yes, otherwise" --> R[refused]
+```
+
+* **A cut slice.** RealNetworks' packetiser cuts a slice of up to 11 bytes more than a packet holds
+  (pictures of 599, 600, 1000 or 1400 bytes) and marks it like any other piece.
+* **Parity slices** follow the last slice of a picture, against packet loss. Byte 0 is the first
+  slice's with the reserved bit set. The bytes after it are those of a group's slices combined by
+  exclusive or, the shorter ones filled up with zeroes. The last byte holds the parity slice's number
+  (high four bits, from 0) and their count (low four). With `c` of them, `n` slices form groups of
+  `n / c`; other than `c` = 1 only ten slices with two parity slices were seen. The decoder does not
+  rebuild lost slices from them.
+* **The end of a slice** is where its macroblocks run out, or where the bits that remain in it (at most
+  16) are all zero. A slice that over-runs into the next one's bytes is allowed and the next slice is
+  then skipped, as in FFmpeg. A picture whose slices do not cover all its macroblocks is refused here
+  (FFmpeg conceals it).
 
 ## Macroblock layer
 
@@ -83,19 +103,19 @@ Compared with FFmpeg n9.1 (`-flags +bitexact`; plain C routines give the same ou
 
 * films written by FFmpeg's own RV20 encoder at quantisers 1 to 31, at 176x144, 100x76, 320x240
   and 352x288, with and without `-mbd rd -trellis 1`: every picture identical;
-* real films: `python_tribute.rm` (version 2.0.1, I/P) 992 of 992, `peindre.rm` (2.2, B pictures)
-  622 of 622, `Dolby7.5fps1.rm` 314 of 314, the `RVTR` interview film 1186 of 1186 pictures
-  identical up to the damaged packet at the end of each;
-* `circuitnomusume.rm` (160x120) and `ffrv20.rm` (240x180): identical for every compared picture
-  when the container states the macroblock-aligned height (128, 192). At the stated height FFmpeg
-  itself decodes the same bytes differently: the last two visible rows above the internal block
-  edge of a bottom-row macroblock change by 1 to 6 after a four-vector macroblock predicts from
-  below the visible picture. Its decode of those rows depends on the container's height field and
-  not on the bitstream; this decoder follows the bitstream and matches FFmpeg's decode at the
-  aligned height;
-* `G2_with_SVT_320_240.rm` differs from picture 113 on (a few macroblocks, up to 21), and
-  `tv_watching_t1.rm` at its aligned height from picture 27 on: B pictures whose cause was not
-  found. These two films are the open part of this decoder.
+* a film that changes between four picture sizes through the size table: every picture identical;
+* 32 real films from samples.ffmpeg.org, 65 864 pictures, versions 2.1 and 2.2, `RV20` and `RVTR`, one
+  of them (`rv20errors.rm`) at a size of its table. Two pictures are refused, by FFmpeg as well: one
+  that the end of its file cuts off, and one in "hime-chan's ribbon - 14" whose cause was not found.
+  The pictures are FFmpeg's except where the three defects below reach. A copy of this
+  decoder with those defects put in gives FFmpeg's bytes for every picture, up to the refresh that
+  follows a picture FFmpeg drops.
+
+| What FFmpeg n9.1 does | Where it shows | Why it is not followed |
+| --- | --- | --- |
+| Drops a picture whose cut slice has a macroblock ending exactly at the cut, or that carries parity | 26 pictures of 9 films, and the predicted ones after them | the pieces hold a whole picture, used up to its last byte |
+| Overwrites a vector: predicting the third block of the first macroblock of a slice sets the lower right vector of the macroblock to its left to nought, and direct mode reads it later | up to 20 B pictures in each of 13 films, one 8x8 block at a time | the block fits its surroundings better with the coded vector: less difference across its edges in all 11 films compared, 59 pictures to 23 |
+| Keeps the blocks of four-vector and direct macroblocks within the stated size, those of one-vector macroblocks within the coded one | films whose height is no multiple of 16: the last rows, by up to 57, until the next refresh | the rows are coded; the coded size leaves less difference between neighbouring samples in all 5 films compared, 1136 pictures to 763 |
 
 FFmpeg's encoder is not asked to vary the quantiser within a picture: with `-lumi_mask`,
 `-p_mask` or `qp_rd` it writes DQUANT its own decoder cannot read back.
@@ -107,8 +127,7 @@ FFmpeg's encoder is not asked to vary the quantiser within a picture: with `-lum
 * A predicted picture without a reference, a picture with missing or damaged slices, and a B picture
   in a low-delay stream are refused. FFmpeg decodes the first against a grey picture and conceals
   the second.
-* Size changes through the size table follow FFmpeg's logic but are unverified: no sample using them
-  was available.
+* The three defects in the table above.
 
 ## Encoder
 
@@ -132,8 +151,8 @@ decoder holds.
 
 Given a film written by FFmpeg's RV20 encoder, when decoded, every picture equals FFmpeg's
 `-flags +bitexact` decode byte for byte. Given the real films listed above, the pictures equal
-FFmpeg's within the limits stated there. Given a
-film written here and muxed into RealMedia, FFmpeg decodes every picture identically. Given private
+FFmpeg's but for the defects named there. Given a slice that the container cut at any byte, or a
+picture with parity slices, the picture is the one the uncut slices give. Given a film written here and muxed into RealMedia, FFmpeg decodes every picture identically. Given private
 data shorter than eight bytes, a major version other than 2, or a size beyond 16384 macroblocks,
 the decoder refuses before allocating any picture. Given a truncated or damaged picture, the decoder
-refuses it.
+refuses it. Given a B picture of another size than its references, the decoder refuses it.
