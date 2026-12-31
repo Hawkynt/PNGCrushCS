@@ -6,25 +6,95 @@ namespace FileFormat.Codecs.Dirac;
 /// The constants of Dirac and SMPTE VC-2 that are agreed rather than computed.
 /// </summary>
 /// <remarks>
-/// The default quantisation matrices are SMPTE ST 2042-1:2022 Tables D.1 to D.7 for a symmetric
-/// transform (<c>dwt_depth_ho == 0</c>), and are the same rows FFmpeg's <c>libavcodec/diractab.c</c>
-/// carries as <c>ff_dirac_default_qmat</c>. The arithmetic decoder's probability adaptation table and
+/// The default quantisation matrices are SMPTE ST 2042-1:2022 Tables D.1 to D.8. The arithmetic decoder's probability adaptation table and
 /// context successor table are FFmpeg's <c>libavcodec/dirac_arith.c</c> (LGPL-2.1-or-later, see
 /// THIRD-PARTY-NOTICE.FFmpeg-Dirac.txt), which in turn are the Dirac Specification 2.2.3, Annex B.
 /// The base video formats are ST 2042-1:2022 Annex B (Tables B.1 to B.3).
 /// </remarks>
 internal static class DiracTables {
 
-  /// <summary>Default quantisation offsets [wavelet][level][orientation] for a symmetric transform of depth 1 to 4.</summary>
-  internal static readonly byte[,,] DefaultQuantMatrix = {
-    { { 5, 3, 3, 0 }, { 0, 4, 4, 1 }, { 0, 5, 5, 2 }, { 0, 6, 6, 3 } },
-    { { 4, 2, 2, 0 }, { 0, 4, 4, 2 }, { 0, 5, 5, 3 }, { 0, 7, 7, 5 } },
-    { { 5, 3, 3, 0 }, { 0, 4, 4, 1 }, { 0, 5, 5, 2 }, { 0, 6, 6, 3 } },
-    { { 8, 4, 4, 0 }, { 0, 4, 4, 0 }, { 0, 4, 4, 0 }, { 0, 4, 4, 0 } },
-    { { 8, 4, 4, 0 }, { 0, 4, 4, 0 }, { 0, 4, 4, 0 }, { 0, 4, 4, 0 } },
-    { { 0, 4, 4, 8 }, { 0, 8, 8, 12 }, { 0, 13, 13, 17 }, { 0, 17, 17, 21 } },
-    { { 3, 1, 1, 0 }, { 0, 4, 4, 2 }, { 0, 6, 6, 5 }, { 0, 9, 9, 7 } },
-  };
+  /// <summary>
+  /// ST 2042-1:2022 Tables D.1 to D.8, the default quantisation matrices: [filter][levels across only][levels both
+  /// ways], each in coding order. Entry 7 is the one pair of different filters with a default, Haar without
+  /// shift down the columns and LeGall along the rows. Depths past the end of a row have no default.
+  /// </summary>
+  private static readonly byte[][][][] _DefaultQuantMatrices = [
+    [ // Deslauriers-Dubuc (9,7)
+      [[0], [5, 3, 3, 0], [5, 3, 3, 0, 4, 4, 1], [5, 3, 3, 0, 4, 4, 1, 5, 5, 2], [5, 3, 3, 0, 4, 4, 1, 5, 5, 2, 6, 6, 3]],
+      [[3, 0], [3, 0, 3, 3, 0], [3, 0, 3, 3, 0, 4, 4, 1], [3, 0, 3, 3, 0, 4, 4, 1, 5, 5, 2], [3, 0, 3, 3, 0, 4, 4, 1, 5, 5, 2, 6, 6, 3]],
+      [[3, 0, 3], [3, 0, 3, 5, 5, 3], [3, 0, 3, 5, 5, 3, 6, 6, 4], [3, 0, 3, 5, 5, 3, 6, 6, 4, 7, 7, 5]],
+      [[3, 0, 3, 5], [3, 0, 3, 5, 8, 8, 5], [3, 0, 3, 5, 8, 8, 5, 9, 9, 6]],
+      [[3, 0, 3, 5, 8], [3, 0, 3, 5, 8, 10, 10, 8]],
+    ],
+    [ // LeGall (5,3)
+      [[0], [4, 2, 2, 0], [4, 2, 2, 0, 4, 4, 2], [4, 2, 2, 0, 4, 4, 2, 5, 5, 3], [4, 2, 2, 0, 4, 4, 2, 5, 5, 3, 7, 7, 5]],
+      [[2, 0], [2, 0, 3, 3, 1], [2, 0, 3, 3, 1, 4, 4, 2], [2, 0, 3, 3, 1, 4, 4, 2, 6, 6, 4], [2, 0, 3, 3, 1, 4, 4, 2, 6, 6, 4, 8, 8, 6]],
+      [[2, 0, 3], [2, 0, 3, 6, 6, 4], [2, 0, 3, 6, 6, 4, 7, 7, 5], [2, 0, 3, 6, 6, 4, 7, 7, 5, 9, 9, 7]],
+      [[2, 0, 3, 6], [2, 0, 3, 6, 8, 8, 6], [2, 0, 3, 6, 8, 8, 6, 10, 10, 8]],
+      [[2, 0, 3, 6, 8], [2, 0, 3, 6, 8, 11, 11, 9]],
+    ],
+    [ // Deslauriers-Dubuc (13,7)
+      [[0], [5, 3, 3, 0], [5, 3, 3, 0, 4, 4, 1], [5, 3, 3, 0, 4, 4, 1, 5, 5, 2], [5, 3, 3, 0, 4, 4, 1, 5, 5, 2, 6, 6, 3]],
+      [[3, 0], [3, 0, 3, 3, 0], [3, 0, 3, 3, 0, 4, 4, 1], [3, 0, 3, 3, 0, 4, 4, 1, 5, 5, 2], [3, 0, 3, 3, 0, 4, 4, 1, 5, 5, 2, 6, 6, 3]],
+      [[3, 0, 3], [3, 0, 3, 5, 5, 2], [3, 0, 3, 5, 5, 2, 6, 6, 4], [3, 0, 3, 5, 5, 2, 6, 6, 4, 7, 7, 5]],
+      [[3, 0, 3, 5], [3, 0, 3, 5, 8, 8, 5], [3, 0, 3, 5, 8, 8, 5, 9, 9, 6]],
+      [[3, 0, 3, 5, 8], [3, 0, 3, 5, 8, 10, 10, 8]],
+    ],
+    [ // Haar without shift
+      [[0], [8, 4, 4, 0], [12, 8, 8, 4, 4, 4, 0], [16, 12, 12, 8, 8, 8, 4, 4, 4, 0], [20, 16, 16, 12, 12, 12, 8, 8, 8, 4, 4, 4, 0]],
+      [[4, 0], [10, 6, 4, 4, 0], [14, 10, 8, 8, 4, 4, 4, 0], [18, 14, 12, 12, 8, 8, 8, 4, 4, 4, 0], [22, 18, 16, 16, 12, 12, 12, 8, 8, 8, 4, 4, 4, 0]],
+      [[6, 2, 0], [12, 8, 6, 4, 4, 0], [16, 12, 10, 8, 8, 4, 4, 4, 0], [20, 16, 14, 12, 12, 8, 8, 8, 4, 4, 4, 0]],
+      [[8, 4, 2, 0], [14, 10, 8, 6, 4, 4, 0], [18, 14, 12, 10, 8, 8, 4, 4, 4, 0]],
+      [[10, 6, 4, 2, 0], [16, 12, 10, 8, 6, 4, 4, 0]],
+    ],
+    [ // Haar with one shift
+      [[0], [8, 4, 4, 0], [8, 4, 4, 0, 4, 4, 0], [8, 4, 4, 0, 4, 4, 0, 4, 4, 0], [8, 4, 4, 0, 4, 4, 0, 4, 4, 0, 4, 4, 0]],
+      [[4, 0], [6, 2, 4, 4, 0], [6, 2, 4, 4, 0, 4, 4, 0], [6, 2, 4, 4, 0, 4, 4, 0, 4, 4, 0], [6, 2, 4, 4, 0, 4, 4, 0, 4, 4, 0, 4, 4, 0]],
+      [[4, 0, 2], [4, 0, 2, 4, 4, 0], [4, 0, 2, 4, 4, 0, 4, 4, 0], [4, 0, 2, 4, 4, 0, 4, 4, 0, 4, 4, 0]],
+      [[4, 0, 2, 4], [4, 0, 2, 4, 6, 6, 2], [4, 0, 2, 4, 6, 6, 2, 6, 6, 2]],
+      [[4, 0, 2, 4, 6], [4, 0, 2, 4, 6, 8, 8, 4]],
+    ],
+    [ // Fidelity
+      [[0], [0, 4, 4, 8], [0, 4, 4, 8, 8, 8, 12], [0, 4, 4, 8, 8, 8, 12, 13, 13, 17], [0, 4, 4, 8, 8, 8, 12, 13, 13, 17, 17, 17, 21]],
+      [[0, 4], [0, 4, 6, 6, 10], [0, 4, 6, 6, 10, 11, 11, 15], [0, 4, 6, 6, 10, 11, 11, 15, 15, 15, 19], [0, 4, 6, 6, 10, 11, 11, 15, 15, 15, 19, 19, 19, 23]],
+      [[0, 4, 6], [0, 4, 6, 8, 8, 12], [0, 4, 6, 8, 8, 12, 13, 13, 17], [0, 4, 6, 8, 8, 12, 13, 13, 17, 17, 17, 21]],
+      [[0, 4, 6, 8], [0, 4, 6, 8, 11, 11, 15], [0, 4, 6, 8, 11, 11, 15, 15, 15, 19]],
+      [[0, 4, 6, 8, 11], [0, 4, 6, 8, 11, 13, 13, 17]],
+    ],
+    [ // Daubechies (9,7)
+      [[0], [3, 1, 1, 0], [3, 1, 1, 0, 4, 4, 2], [3, 1, 1, 0, 4, 4, 2, 6, 6, 5], [3, 1, 1, 0, 4, 4, 2, 6, 6, 5, 9, 9, 7]],
+      [[1, 0], [1, 0, 3, 3, 2], [1, 0, 3, 3, 2, 6, 6, 4], [1, 0, 3, 3, 2, 6, 6, 4, 8, 8, 7], [1, 0, 3, 3, 2, 6, 6, 4, 8, 8, 7, 11, 11, 9]],
+      [[1, 0, 3], [1, 0, 3, 6, 6, 5], [1, 0, 3, 6, 6, 5, 9, 9, 8], [1, 0, 3, 6, 6, 5, 9, 9, 8, 11, 11, 10]],
+      [[1, 0, 3, 6], [1, 0, 3, 6, 10, 10, 8], [1, 0, 3, 6, 10, 10, 8, 12, 12, 11]],
+      [[1, 0, 3, 6, 10], [1, 0, 3, 6, 10, 13, 13, 12]],
+    ],
+    [ // Haar without shift, LeGall (5,3) along the rows
+      [[0], [6, 4, 2, 0], [6, 4, 2, 0, 5, 3, 1], [6, 4, 2, 0, 5, 3, 1, 6, 4, 2], [6, 4, 2, 0, 5, 3, 1, 6, 4, 2, 6, 5, 2]],
+      [[2, 0], [3, 1, 4, 2, 0], [3, 1, 4, 2, 0, 5, 3, 1], [3, 1, 4, 2, 0, 5, 3, 1, 6, 4, 2], [3, 1, 4, 2, 0, 5, 3, 1, 6, 4, 2, 6, 5, 2]],
+      [[2, 0, 3], [2, 0, 3, 6, 4, 2], [2, 0, 3, 6, 4, 2, 6, 5, 2], [2, 0, 3, 6, 4, 2, 6, 5, 2, 7, 5, 3]],
+      [[2, 0, 3, 6], [2, 0, 3, 6, 8, 7, 4], [2, 0, 3, 6, 8, 7, 4, 9, 7, 5]],
+      [[2, 0, 3, 6, 8], [2, 0, 3, 6, 8, 11, 9, 7]],
+    ],
+  ];
+
+  /// <summary>
+  /// The default quantisation matrix of a transform by [level, orientation], or <see langword="null"/> where Annex D
+  /// has none and the picture must bring its own (12.4.5.3).
+  /// </summary>
+  internal static int[,]? DefaultQuantMatrix(int wavelet, int horizontalWavelet, int depth, int horizontalDepth) {
+    var filter = wavelet == horizontalWavelet ? wavelet
+      : (wavelet, horizontalWavelet) == (DiracInverseWavelet.HaarNoShift, DiracInverseWavelet.LeGall53) ? 7
+      : -1;
+    if (filter < 0 || horizontalDepth >= _DefaultQuantMatrices[filter].Length || depth >= _DefaultQuantMatrices[filter][horizontalDepth].Length)
+      return null;
+
+    var values = _DefaultQuantMatrices[filter][horizontalDepth][depth];
+    var matrix = new int[Math.Max(depth + horizontalDepth, 1), 4];
+    var at = 0;
+    foreach (var (level, orientation) in DiracCoefficientPlane.CodingOrder(depth, horizontalDepth))
+      matrix[level, orientation] = values[at++];
+    return matrix;
+  }
 
   /// <summary>The arithmetic decoder's probability-of-zero update, indexed by the top eight bits of a context.</summary>
   internal static readonly ushort[] ArithmeticProbability = [

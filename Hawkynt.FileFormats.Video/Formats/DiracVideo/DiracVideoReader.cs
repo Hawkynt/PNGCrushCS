@@ -93,6 +93,30 @@ internal static class DiracVideoReader {
   internal static bool IsIntraPictureParseCode(byte code)
     => (code & 0x08) != 0 && (code & 0x03) == 0;
 
+  /// <summary>ST 2042-1 10.5.2 <c>is_fragment</c>; before version 3 the same codes marked a picture kept as reference.</summary>
+  private static bool _IsFragment(byte code, int majorVersion)
+    => majorVersion >= 3 && (code & 0x8C) == 0x8C;
+
+  /// <summary>
+  /// Whether the next picture unit from <paramref name="position"/> on is a fragment that brings slices, and so
+  /// goes on with the picture before it (ST 2042-1 14.1).
+  /// </summary>
+  private static bool _MoreSlicesFollow(ReadOnlySpan<byte> data, int position, int majorVersion) {
+    const int sliceCountAt = ParseInfoSize + 6;
+    while (data.Length - position >= sliceCountAt + 2 && BinaryPrimitives.ReadUInt32BigEndian(data[position..]) == MagicBbcd) {
+      var code = data[position + 4];
+      if (IsPictureParseCode(code))
+        return _IsFragment(code, majorVersion) && BinaryPrimitives.ReadUInt16BigEndian(data[(position + sliceCountAt)..]) != 0;
+
+      var length = BinaryPrimitives.ReadUInt32BigEndian(data[(position + 5)..]);
+      if (code == ParseCodeEndOfSequence || length < ParseInfoSize || length > (uint)(data.Length - position))
+        return false;
+      position += (int)length;
+    }
+
+    return false;
+  }
+
   internal static DiracVideoContainer FromSpan(ReadOnlySpan<byte> data)
     => _Open(data.ToArray());
 
@@ -106,6 +130,7 @@ internal static class DiracVideoReader {
     var packetStart = 0;
     var expectedPrev = 0u;
     var prevWasEos = false;
+    var majorVersion = 0;
     long ordinal = 0;
 
     while (pos < data.Length) {
@@ -142,12 +167,18 @@ internal static class DiracVideoReader {
       // A packet is every unit up to and including the next picture, as FFmpeg's dirac_parser.c
       // gathers them: sequence headers, auxiliary and padding data travel with the picture after
       // them, and whatever follows the last picture (normally the end-of-sequence unit) is a packet
-      // of its own.
+      // of its own. The fragments of a VC-2 version 3 picture stay together, for only the last makes a picture.
+      if (code == ParseCodeSequenceHeader) {
+        var bits = new ExpGolombCursor(data.Span.Slice(pos + ParseInfoSize, unitLength - ParseInfoSize));
+        if (bits.TryReadUint(out var version))
+          majorVersion = version;
+      }
+
       pos += unitLength;
       expectedPrev = (uint)unitLength;
       prevWasEos = code == ParseCodeEndOfSequence;
 
-      if (IsPictureParseCode(code)) {
+      if (IsPictureParseCode(code) && !(_IsFragment(code, majorVersion) && _MoreSlicesFollow(data.Span, pos, majorVersion))) {
         yield return new(
           StreamIndex: 0,
           Data: data.Slice(packetStart, pos - packetStart),
