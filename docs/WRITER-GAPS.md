@@ -90,23 +90,23 @@ which export revision the authoring application actually emits.
 | `GunoldStc` | Design name field, relative steps, needle selection and file bounds. |
 | `InbroInb` | Design header and padded section, moves during color changes, command ordering and signed magnitudes. |
 | `JanomeJpx` | Thread indices, record offsets, thumbnail/metadata records and color-change moves. |
-| `Ksm` | Header/bounds, Pfaff needle and movement records including stop and trim cases. |
+| `Ksm` | [KSM authoring](../Hawkynt.FileFormats.Images/Formats/Ksm/SPEC.md) covers both observed headers, needle and travel controls, native template replay, and a checked reader vector. Physical motion limits and machine acceptance remain open. |
 | `MitsubishiMit` | Quantization at 0.2 mm, interleaved command bits, color-change sequences and termination. |
 | `Ofm` | [Compound, OFM8 and OFM9 authoring](../Hawkynt.FileFormats.Images/Formats/Ofm/SPEC.md) covers preview and project-title rewrites, hybrid offset updates, expanded stitch records and thread metadata. Native shell checks cover OFM8 and the compound BMP. Full editor, machine and newer object schema verification remains open. |
 | `PfaffMax` | [MAX authoring](../Hawkynt.FileFormats.Images/Formats/PfaffMax/SPEC.md) covers the counted absolute path, thread text, and a checked signed-coordinate rewrite. Native acceptance and other header fields remain open. |
-| `Phb` | Brother PHB wrapper revision, embedded PEC offsets, thread and preview fields. |
-| `Phc` | Brother PHC wrapper revision, embedded PEC placement, thread and preview fields. |
+| `Phb` | [PHB0003 template authoring](../Hawkynt.FileFormats.Images/Formats/Phb/SPEC.md) covers the label, enclosing lengths and equivalent PEC encodings. Native acceptance and other revisions remain open. |
+| `Phc` | [PHC0012 authoring](../Hawkynt.FileFormats.Images/Formats/Phc/SPEC.md) covers three native section headers, previews and nested length changes. Machine placement and other revisions remain open. |
 | `Sew` | [Janome SEW compact and preview profiles](../Hawkynt.FileFormats.Images/Formats/Sew/SPEC.md) cover native block counts, palettes, bitmap slots, and stitch records. Native machine and complete hoop settings remain open. |
-| `Shv` | Husqvarna header presets, thread count/colors, coordinates and thumbnail data. Check current Pyembroidery and a native export. |
+| `Shv` | [SHV authoring](../Hawkynt.FileFormats.Images/Formats/Shv/SPEC.md) covers both framing variants, four producer profiles and indexed previews. Designer I companions and native acceptance remain open. |
 | `SpxEmbroidery` | [SPX authoring](../Hawkynt.FileFormats.Images/Formats/SpxEmbroidery/SPEC.md) covers nested sizes, the fixed UTF-16BE name profile, geometry caches and byte-exact stitch replay. Other header and record options remain open. |
 | `Toyota100` | 100/101 sign coding, zero and limit displacements, stitch/color controls and unknown byte. |
 | `Toyota10o` | 10o command/control words and optional 00o design sidecar. Verify content retention independently. |
-| `Vp4` | Multi-design/blocks, thread and palette metadata, lengths, control records and graphics fields. |
+| `Vp4` | [VP4 structural authoring](../Hawkynt.FileFormats.Images/Formats/Vp4/SPEC.md) covers native presence flags, nested transforms, thread and notes edits, and a checked synthetic two-design file. Rotation, native acceptance and other artwork metadata remain open. |
 | `WilcomEmb` | Design document creation through a supported Wilcom exporter, OLE stream hierarchy, properties and preview payloads. Preserve opaque design streams on container-only repacks. |
 | `ZengHsingZhs` | HSING11 offsets, packed coordinates, checksum controls, and thread catalog/description fields. |
 | `ZskDsb` | [DSB authoring](../Hawkynt.FileFormats.Images/Formats/Embroidery/SPEC.md#zsk-dsz-gold-thread-gt-and-barudan-dsb-authoring) covers Wilcom and sign-clear control dialects. Native sign-clear writing limits and machine acceptance remain open. |
 | `ZskDsz` | [DSZ and GT authoring](../Hawkynt.FileFormats.Images/Formats/Embroidery/SPEC.md#zsk-dsz-gold-thread-gt-and-barudan-dsb-authoring) covers needle controls, observed header variants, and terminal framing. Native GT exports and machine acceptance remain open. |
-| `ZskZxy` | Leading design and thread blocks, RGB and needle IDs, and both single-block and multi-block layouts. |
+| `ZskZxy` | [ZSK TC authoring](../Hawkynt.FileFormats.Images/Formats/ZskZxy/SPEC.md) covers legacy and current multiblock exports, design metadata, thread slots, and verified geometry and palette edits. Device settings and native acceptance remain open. |
 
 ## Demuxers without muxers (38)
 
