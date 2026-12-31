@@ -24,6 +24,11 @@ public sealed partial class Mp4Writer : IVideoContainerWriter<Mp4Writer> {
     /// fragmented film sets it, shifting a track that starts before zero up into range.
     /// </summary>
     internal long MediaStart { get; set; }
+
+    /// <summary>
+    /// The first sample as it is stored, which an APV track without a sample entry is described from.
+    /// </summary>
+    internal ReadOnlyMemory<byte> FirstSample { get; set; }
   }
 
   private readonly record struct PacketState(CodedPacket Packet, int StorageOrdinal);
@@ -90,7 +95,11 @@ public sealed partial class Mp4Writer : IVideoContainerWriter<Mp4Writer> {
 
     var state = new PacketState(packet, this._storage.Count);
     this._storage.Add(state);
-    this._tracks[packet.StreamIndex].Packets.Add(state);
+    var track = this._tracks[packet.StreamIndex];
+    if (track.Packets.Count == 0)
+      track.FirstSample = packet.Data;
+
+    track.Packets.Add(state);
   }
 
   public byte[] Finish() {
@@ -412,7 +421,7 @@ public sealed partial class Mp4Writer : IVideoContainerWriter<Mp4Writer> {
     if (!_HasWholeSampleEntry(info.CodecPrivateData.Span)) {
       if (_IsApv(info))
         return FileFormat.ApvVideo.ApvConfigurationRecord.SampleEntryFor(
-          info, track.Packets.Count == 0 ? [] : FileFormat.ApvVideo.ApvConfigurationRecord.FromSample(track.Packets[0].Packet.Data).Span);
+          info, track.FirstSample.IsEmpty ? [] : FileFormat.ApvVideo.ApvConfigurationRecord.FromSample(track.FirstSample).Span);
       if (info.Kind == MediaStreamKind.Video && info.Codec.EqualsIgnoringCase(CodecTag.FromCharacters("MJPG")))
         return _VisualSampleEntry(info, "jpeg");
       if (_IsConfigurationFree(info))

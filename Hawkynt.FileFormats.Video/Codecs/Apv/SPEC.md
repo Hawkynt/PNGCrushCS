@@ -85,13 +85,31 @@ Forward transform, quantiser and dead zones are OpenAPV's; no rate control, no R
 from format; level_idc the lowest covering the luma sample rate (Table 4, frame rate from the stream
 or 60); band_idc 3; the coded data rate is not controlled. Input in the stream's planar format is
 coded sample for sample; other input is converted through BT.709 limited range (4:4:4:4 from
-`Rgba64`, alpha taken from it) and the colour description is written. The MP4 sample entry (`apv1` +
-`apvC`) is produced by `DescribeStream()`; the MP4 writer also builds one from the first access unit
-when a stream (e.g. remuxed from `.apv`) brings none. The fragmented MP4 writer refuses APV.
+`Rgba64`, alpha taken from it).
+
+**Colour description.** A picture coded sample for sample keeps what its `ColorInfo` states, as H.273
+code points; one that states nothing gets no description. A converted picture is described as what the
+conversion made of it: matrix BT.709 in the limited range (4:0:0: full range), with the primaries and
+the transfer of the source where it states them, else BT.709, because the conversion changes neither.
+
+**Metadata.** `ApvEncoderSettings.Metadata` is a list of payloads written with every access unit, in
+the order given, in one metadata PBU behind the primary frame and with its `group_id` (1), as OpenAPV
+places it. `ApvMetadataPayload` builds mastering display (0.16 chromaticities, 24.8 maximum and 18.14
+minimum luminance, rounded to the nearest step), content light level, T.35 and user-defined payloads;
+any other type is written as its bytes. `ApvMetadata.Read` lists the payloads of an access unit's
+primary frame. Copying packets to another container keeps every PBU.
+
+**MP4.** The sample entry (`apv1` + `apvC`) is produced by `DescribeStream()`, with the colour
+description once a picture has been coded; the MP4 writer builds one from the first access unit when a
+stream (e.g. remuxed from `.apv`) brings none. Fragmented MP4 (DASH, HLS) frames its samples the same
+way; DASH states `codecs="apv1.apvf<profile>.apvl<level>.apvb<band>"`, as the binding defines it.
 
 Refused by name: chroma format / depth pairs with no profile (4:0:0 at 12 bits, any 14/16-bit),
-odd 4:2:2 widths, QPs out of range, sizes beyond 24 bits, more than 65535 tiles, invalid matrices.
-Not written: metadata, non-primary / preview / depth / alpha PBUs, access unit information.
+odd 4:2:2 widths, QPs out of range, sizes beyond 24 bits, more than 65535 tiles, invalid matrices, more
+than 128 metadata payloads (neither FFmpeg nor OpenAPV reads more), a payload whose size its type does
+not allow (mastering display 24, light level 4, user-defined at least 16, T.35 at least 1, or 2 behind
+country code 0xFF) and filler that is not 0xFF.
+Not written: non-primary / preview / depth / alpha PBUs, access unit information.
 
 ## Verification
 
@@ -107,6 +125,11 @@ Not written: metadata, non-primary / preview / depth / alpha PBUs, access unit i
   decoder reconstructs (`EncoderOracleTests.ApvWriterIsDecodedByFFmpegToTheSamePlanes`), and so does
   OpenAPV's `oapv_app_dec` (`ApvConformanceOracleTests`, with `OAPV_APP_DEC` set). At QP 0 the encoder
   shows the same worst reconstruction error as OpenAPV's own encoder on the same test pictures.
+* Metadata and colour: FFmpeg's bitstream reader (`trace_headers`) parses every metadata field to the
+  value written, and its decoder reports the colour description, from `.apv`, MP4, DASH and HLS
+  (`ApvMetadataTests`); `oapv_app_dec` reads the streams with metadata too. FFmpeg n9.1 attaches no
+  metadata to the decoded picture when it stands behind the frame, as in OpenAPV's own files; in front
+  of it, its `.apv` demuxer refuses the file.
 
 ## Unverified
 
