@@ -70,6 +70,11 @@
     <Compile Include="$(CwSiblingPath)\Dictionary\Lzx\LzxStreamFormat.cs" LinkBase="External\Cw\Dictionary\Lzx" />
   </ItemGroup>
 
+  <!-- unscii-16 (public domain), the characters FIGlet fonts are drawn with. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Formats\FigletFont\Unscii16.dfl" LogicalName="FileFormat.FigletFont.Unscii16.dfl" />
+  </ItemGroup>
+
   <!-- Names and units of the parameters of GRIB, from the tables of GDAL (MIT) and degrib (public domain). -->
   <ItemGroup>
     <EmbeddedResource Include="Formats\Grib\Parameters.tsv" LogicalName="FileFormat.Grib.Parameters.tsv" />

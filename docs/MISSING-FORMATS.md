@@ -42,7 +42,7 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 | [GPU textures & game assets](#gpu-textures--game-assets) | [#517](https://github.com/Hawkynt/PNGCrushCS/issues/517) | 0 | 0 | 0 | 0 | 0 |
 | [Retro computer & legacy platforms](#retro-computer--legacy-platforms) | [#518](https://github.com/Hawkynt/PNGCrushCS/issues/518) | 82 | 0 | 0 | 0 | 82 |
 | [Vector, document & print](#vector-document--print) | [#519](https://github.com/Hawkynt/PNGCrushCS/issues/519) | 83 | 0 | 0 | 0 | 83 |
-| [Fonts, text-mode & teletext](#fonts-text-mode--teletext) | [#520](https://github.com/Hawkynt/PNGCrushCS/issues/520) | 46 | 0 | 0 | 0 | 46 |
+| [Fonts, text-mode & teletext](#fonts-text-mode--teletext) | [#520](https://github.com/Hawkynt/PNGCrushCS/issues/520) | 45 | 0 | 0 | 0 | 45 |
 | [Editor & application native](#editor--application-native) | [#521](https://github.com/Hawkynt/PNGCrushCS/issues/521) | 43 | 0 | 0 | 0 | 43 |
 | [Embroidery & industrial](#embroidery--industrial) | [#522](https://github.com/Hawkynt/PNGCrushCS/issues/522) | 10 | 0 | 0 | 0 | 10 |
 | [Standard & broadcast video](#standard--broadcast-video) | [#523](https://github.com/Hawkynt/PNGCrushCS/issues/523) | 0 | 20 | 7 | 0 | 27 |
@@ -52,7 +52,7 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 2 | 0 | 0 | 2 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 4 | 5 | 0 | 9 |
 | [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 0 | 0 | 0 |
-| **All** | | **391** | **73** | **184** | **0** | **648** |
+| **All** | | **390** | **73** | **184** | **0** | **647** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -421,7 +421,6 @@ Bitmap/outline fonts, ANSI/text-mode art, teletext. Tracked in [#520](https://gi
 | DOS Code Page Information font (CPI) | Image | `.cpi`, `.cp`, `.cpx` | read + write | missing | low | [#1003](https://github.com/Hawkynt/PNGCrushCS/issues/1003) |
 | DOS self-installing font executables (EVAfont, Font Mania, FONTEDIT) | Image | `.com` | read + write | missing | low | [#1004](https://github.com/Hawkynt/PNGCrushCS/issues/1004) |
 | Embedded OpenType | Image | `.eot`, `.fntdata` | read + write | missing | low | [#1005](https://github.com/Hawkynt/PNGCrushCS/issues/1005) |
-| FIGlet font | Image | `.flf`, `.tlf` | read + write | missing | low | [#1006](https://github.com/Hawkynt/PNGCrushCS/issues/1006) |
 | FontForge Spline Font Database (SFD) | Image | `.sfd` | read + write | missing | low | [#1007](https://github.com/Hawkynt/PNGCrushCS/issues/1007) |
 | GEM bitmap font / Atari GDOS font | Image | `.gft`, `.fnt` | read + write | missing | low | [#1008](https://github.com/Hawkynt/PNGCrushCS/issues/1008) |
 | GEOS font (Commodore 64/128 CVT) | Image | `.cvt` | read + write | missing | low | [#1009](https://github.com/Hawkynt/PNGCrushCS/issues/1009) |

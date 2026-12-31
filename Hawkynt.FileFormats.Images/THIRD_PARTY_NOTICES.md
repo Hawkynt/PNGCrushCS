@@ -278,3 +278,7 @@ Source: https://github.com/LJMUAstroecology/flirpy
 ## TheDraw fonts (tdfiglet, retrofont)
 
 `Formats/TheDrawFont` takes the layout of the files and the parts of an outline from tdfiglet (BSD-3-Clause, Copyright (c) 2018 Trollforge) and retrofont (MIT or Apache-2.0). Both notices are in `Formats/TheDrawFont/THIRD-PARTY-NOTICE.Tdfiglet-Retrofont.txt`.
+
+## FIGlet and TOIlet fonts (FIGlet, libcaca, unscii)
+
+`Formats/FigletFont` converts the reading of fonts from FIGlet 2.2.5 (BSD-3-Clause, Copyright (c) 1991-2012 Glenn Chappell, Ian Chai, John Cowan, Christiaan Keet and Claudio Matsuoka), and the colours and the widths of characters from libcaca (WTFPL-2, Copyright (c) 2002-2018 Sam Hocevar). `Formats/FigletFont/Unscii16.dfl` is unscii-16 2.1 by Viznut (public domain, http://viznut.fi/unscii/) without the characters for private use. The notices are in `Formats/FigletFont/THIRD-PARTY-NOTICE.Figlet-Libcaca-Unscii.txt`. The font `standard.flf` of the tests comes with FIGlet under the same licence.

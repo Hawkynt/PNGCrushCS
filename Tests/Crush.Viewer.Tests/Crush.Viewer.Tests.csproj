@@ -207,6 +207,9 @@
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\TextScreens\Fixtures\letters.tdf" Link="Fixtures\letters.tdf">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\TextScreens\Fixtures\letters.tlf" Link="Fixtures\letters.tlf">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
 
   <!-- A painting of Procreate, shared from the format tests. -->
