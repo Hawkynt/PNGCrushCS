@@ -1,67 +1,128 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
+using FileFormat.TextMode;
 
 namespace FileFormat.AnsiArt;
 
+/// <summary>Writes ANSI art, with a code only where the colours change.</summary>
 public static class AnsiArtWriter {
 
-  /// <summary>Serialise the cell grid as ANSI: emit minimal SGR transitions between adjacent cells.</summary>
+  private const byte _Bright = 8;
+
+  /// <summary>Bytes that do something else than to show a character.</summary>
+  internal static ReadOnlySpan<byte> NotCharacters => [AnsiArtReader.Tab, AnsiArtReader.LineFeed, AnsiArtReader.CarriageReturn, AnsiArtReader.EndOfFile];
+
   public static byte[] ToBytes(AnsiArtFile file) {
     ArgumentNullException.ThrowIfNull(file.Cells);
-    if (file.ColumnCount == 0 || file.RowCount == 0) return [];
+    ArgumentOutOfRangeException.ThrowIfLessThan(file.ColumnCount, 1);
+    ArgumentOutOfRangeException.ThrowIfGreaterThan(file.ColumnCount, SauceRecord.MaxColumns);
+    if (file.RowCount < 1 || file.Cells.Length != (long)file.ColumnCount * file.RowCount || file.TrueColors is { } colors && colors.Length != file.Cells.Length)
+      throw new ArgumentException($"ANSI art has whole rows of cells, not {file.Cells.Length} for {file.ColumnCount}×{file.RowCount}.", nameof(file));
 
-    // CGA → ANSI param map (inverse of reader's ansiToCga).
-    var cgaToAnsi = new int[] { 0, 4, 2, 6, 1, 5, 3, 7 };
-    byte curFg = 7, curBg = 0;
-    var curBright = false; var curBlink = false;
+    var hasBrightGround = file.Cells.Any(static c => c.Background >= _Bright);
+    if (hasBrightGround && file.Cells.Any(static c => c.Blink))
+      throw new ArgumentException("ANSI art has either blinking letters or bright grounds.", nameof(file));
 
-    using var ms = new MemoryStream();
-    using var w = new BinaryWriter(ms, Encoding.ASCII, leaveOpen: true);
-    // Reset to defaults first.
-    w.Write("\x1B[0m"u8.ToArray());
-
+    using MemoryStream target = new();
+    target.Write("\e[0m"u8);
+    Look current = new(7, 0, false, default);
+    byte last = 0;
     for (var row = 0; row < file.RowCount; ++row) {
-      for (var col = 0; col < file.ColumnCount; ++col) {
-        var cell = file.Cells[row * file.ColumnCount + col];
-        var fgBase = (byte)(cell.Foreground & 0x07);
-        var bright = (cell.Foreground & 0x08) != 0;
-        var bg = (byte)(cell.Background & 0x07);
-        var blink = cell.Blink;
+      var first = row * file.ColumnCount;
+      var isLastRow = row == file.RowCount - 1;
+      var used = file.ColumnCount;
+      while (used > (isLastRow ? 1 : 0) && _IsBlack(file, first + used - 1))
+        --used;
 
-        var sgr = new StringBuilder();
-        if (bright != curBright || blink != curBlink || (curFg & 0x08) != (cell.Foreground & 0x08)) {
-          sgr.Append('0').Append(';');
-          if (bright) sgr.Append("1;");
-          if (blink) sgr.Append("5;");
-          // Reset baseline forces re-emit of colours below.
-          curBright = bright; curBlink = blink; curFg = 7; curBg = 0;
-        }
-        if (fgBase != (curFg & 0x07) || (curFg & 0x08) != (cell.Foreground & 0x08)) {
-          sgr.Append(30 + cgaToAnsi[fgBase]).Append(';');
-          curFg = cell.Foreground;
-        }
-        if (bg != curBg) {
-          sgr.Append(40 + cgaToAnsi[bg]).Append(';');
-          curBg = bg;
-        }
-        if (sgr.Length > 0) {
-          if (sgr[^1] == ';') sgr.Length--;
-          w.Write((byte)0x1B);
-          w.Write((byte)'[');
-          w.Write(Encoding.ASCII.GetBytes(sgr.ToString()));
-          w.Write((byte)'m');
-        }
-        w.Write(cell.CodePoint);
+      for (var i = first; i < first + used; ++i) {
+        var cell = file.Cells[i];
+        if (NotCharacters.Contains(cell.CodePoint))
+          throw new ArgumentException($"ANSI art cannot show character {cell.CodePoint:X2}.", nameof(file));
+
+        Look wanted = new((byte)(cell.Foreground & 0x0F), (byte)(cell.Background & 0x07), cell.Blink || cell.Background >= _Bright, file.TrueColors?[i] ?? default);
+
+        // Nobody sees the colour of a blank.
+        if (cell.CodePoint == ' ')
+          wanted = wanted with { Letter = current.Letter, Colors = wanted.Colors with { Letter = current.Colors.Letter } };
+
+        // A code between an arrow and a bracket keeps the two from being the start of one.
+        _Change(target, current, wanted, isForced: last == AnsiArtReader.Escape && cell.CodePoint == AnsiArtReader.Bracket);
+        current = wanted;
+        target.WriteByte(last = cell.CodePoint);
       }
-      // CRLF between rows, except after the last row (lets the renderer place exactly RowCount lines).
-      if (row + 1 < file.RowCount) { w.Write((byte)'\r'); w.Write((byte)'\n'); }
+
+      // The cursor is on the next row already where the last column was written.
+      if (isLastRow || used == file.ColumnCount)
+        continue;
+
+      target.WriteByte(AnsiArtReader.CarriageReturn);
+      target.WriteByte(last = AnsiArtReader.LineFeed);
     }
 
-    if (file.SauceRecord is { Length: 128 }) {
-      w.Write((byte)0x1A); // SAUCE preamble
-      w.Write(file.SauceRecord);
-    }
-    return ms.ToArray();
+    _SauceOf(file, hasBrightGround)?.Append(target, target.Length);
+    return target.ToArray();
   }
+
+  /// <summary>The record of the file, with what has to be known to read the text as it was meant.</summary>
+  private static SauceRecord? _SauceOf(AnsiArtFile file, bool hasBrightGround) {
+    var sauce = file.Sauce;
+    if (SauceRecord.ColumnsOfText(sauce, AnsiArtFile.Name) != file.ColumnCount)
+      sauce = (sauce ?? new()) with { DataType = SauceRecord.CharacterDataType, FileType = AnsiArtFile.SauceFileType, TInfo1 = (ushort)file.ColumnCount };
+    if (hasBrightGround && sauce?.Flags.HasFlag(SauceFlags.NonBlink) != true)
+      sauce = (sauce ?? new() { DataType = SauceRecord.CharacterDataType, FileType = AnsiArtFile.SauceFileType, TInfo1 = (ushort)file.ColumnCount }) with {
+        Flags = (sauce?.Flags ?? 0) | SauceFlags.NonBlink,
+      };
+    else if (sauce?.Flags.HasFlag(SauceFlags.NonBlink) == true && file.Cells.Any(static c => c.Blink))
+      sauce = sauce with { Flags = sauce.Flags & ~SauceFlags.NonBlink };
+
+    return sauce;
+  }
+
+  private static bool _IsBlack(AnsiArtFile file, int index)
+    => file.Cells[index] is { CodePoint: (byte)' ' or 0, Background: 0, Blink: false } && file.TrueColors?[index].Ground == null;
+
+  /// <summary>Writes the codes that lead from one look to another.</summary>
+  private static void _Change(MemoryStream target, Look state, Look to, bool isForced) {
+    List<int> numbers = [];
+
+    // Only a reset switches bright letters and blinking off in every program.
+    if ((state.Letter & ~to.Letter & _Bright) != 0 || state.Blinks && !to.Blinks) {
+      numbers.Add(0);
+      state = new(7, 0, false, default);
+    }
+
+    // Each number takes the colour of 24 bits away from what it sets.
+    if ((to.Letter & ~state.Letter & _Bright) != 0) {
+      numbers.Add(1);
+      state = state with { Colors = state.Colors with { Letter = null } };
+    }
+
+    if (to.Blinks && !state.Blinks) {
+      numbers.Add(5);
+      state = state with { Colors = state.Colors with { Ground = null } };
+    }
+
+    if (isForced || ((state.Letter ^ to.Letter) & 7) != 0 || state.Colors.Letter != null && to.Colors.Letter == null) {
+      numbers.Add(30 + AnsiArtReader.ColorOrder[to.Letter & 7]);
+      state = state with { Colors = state.Colors with { Letter = null } };
+    }
+
+    if (state.Ground != to.Ground || state.Colors.Ground != null && to.Colors.Ground == null) {
+      numbers.Add(40 + AnsiArtReader.ColorOrder[to.Ground]);
+      state = state with { Colors = state.Colors with { Ground = null } };
+    }
+
+    if (numbers.Count > 0)
+      target.Write(Encoding.ASCII.GetBytes($"\e[{string.Join(';', numbers)}m"));
+    if (to.Colors.Ground is { } ground && ground != state.Colors.Ground)
+      target.Write(Encoding.ASCII.GetBytes($"\e[0;{ground.Red};{ground.Green};{ground.Blue}t"));
+    if (to.Colors.Letter is { } letter && letter != state.Colors.Letter)
+      target.Write(Encoding.ASCII.GetBytes($"\e[1;{letter.Red};{letter.Green};{letter.Blue}t"));
+  }
+
+  /// <summary>What the codes set: a letter of 16 colours, a ground of 8, blinking and colours of 24 bits.</summary>
+  private readonly record struct Look(byte Letter, byte Ground, bool Blinks, AnsiArtColors Colors);
 }

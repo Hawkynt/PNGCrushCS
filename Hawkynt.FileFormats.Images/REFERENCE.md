@@ -1326,7 +1326,17 @@ Implements `IEquatable<Anime4EverFile>`, `IImageFormatMetadata<Anime4EverFile>`,
 
 ### Namespace `FileFormat.AnsiArt`
 
-[`AnsiArtFile`](#ansiartfile) · [`AnsiArtReader`](#ansiartreader) · [`AnsiArtWriter`](#ansiartwriter)
+[`AnsiArtColors`](#ansiartcolors) · [`AnsiArtFile`](#ansiartfile) · [`AnsiArtReader`](#ansiartreader) · [`AnsiArtWriter`](#ansiartwriter)
+
+#### `AnsiArtColors`
+
+Implements `IEquatable<AnsiArtColors>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `AnsiArtColors` | `AnsiArtColors(CellColor? Letter, CellColor? Ground)` |  |
+| `Ground` | `CellColor? Ground { get; init; }` |  |
+| `Letter` | `CellColor? Letter { get; init; }` |  |
 
 #### `AnsiArtFile`
 
@@ -1337,7 +1347,8 @@ Implements `IEquatable<AnsiArtFile>`, `IImageFormatMetadata<AnsiArtFile>`, `IIma
 | `Cells` | `TextCell[] Cells { get; init; }` |  |
 | `ColumnCount` | `int ColumnCount { get; init; }` |  |
 | `RowCount` | `int RowCount { get; init; }` |  |
-| `SauceRecord` | `byte[] SauceRecord { get; init; }` |  |
+| `Sauce` | `SauceRecord Sauce { get; init; }` |  |
+| `TrueColors` | `AnsiArtColors[] TrueColors { get; init; }` |  |
 | `FromRawImage` | `static AnsiArtFile FromRawImage(RawImage image)` |  |
 | `ToRawImage` | `static RawImage ToRawImage(AnsiArtFile file)` |  |
 
@@ -46861,7 +46872,7 @@ Quantizes an RGB24 pixel grid into a `TextScreen` by picking the best CP437 glyp
 
 | Member | Signature | Summary |
 | --- | --- | --- |
-| `FromRgb24` | `static TextScreen FromRgb24(byte[] rgb, int width, int height, int columns, int rows, BitmapFont font = null, byte[] palette = null, int groundColors = 16)` | Fits a picture with the glyphs of a font and 16 colours. |
+| `FromRgb24` | `static TextScreen FromRgb24(byte[] rgb, int width, int height, int columns, int rows, BitmapFont font = null, byte[] palette = null, int groundColors = 16, ReadOnlySpan<byte> missing = null, ReadOnlySpan<byte> reluctant = null)` | Fits a picture with the glyphs of a font and 16 colours. |
 
 #### `TextScreenRenderer`
 

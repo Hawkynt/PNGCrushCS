@@ -22,7 +22,9 @@ public static class TextScreenQuantizer {
   /// <param name="font">The font, or null for the default one.</param>
   /// <param name="palette">16 colours, or null for those of the EGA.</param>
   /// <param name="groundColors">How many colours, from the first, a ground can have: 16, 8 where the format has no bright grounds.</param>
-  public static TextScreen FromRgb24(byte[] rgb, int width, int height, int columns, int rows, BitmapFont? font = null, byte[]? palette = null, int groundColors = _Colors) {
+  /// <param name="missing">Characters that cannot be used.</param>
+  /// <param name="reluctant">Characters to use only for cells they fit exactly.</param>
+  public static TextScreen FromRgb24(byte[] rgb, int width, int height, int columns, int rows, BitmapFont? font = null, byte[]? palette = null, int groundColors = _Colors, ReadOnlySpan<byte> missing = default, ReadOnlySpan<byte> reluctant = default) {
     if (rgb is null) throw new ArgumentNullException(nameof(rgb));
     font ??= BitmapFont.DefaultVga8x16;
     palette ??= TextPalette.DefaultEga;
@@ -37,7 +39,7 @@ public static class TextScreenQuantizer {
     if (rgb.Length < width * height * 3)
       throw new ArgumentException($"RGB buffer too small ({rgb.Length} bytes) for {width}×{height}.", nameof(rgb));
 
-    var fitter = new Fitter(font, palette, groundColors);
+    var fitter = new Fitter(font, palette, groundColors, missing, reluctant);
     var cells = new TextCell[columns * rows];
     for (var row = 0; row < rows; ++row)
       for (var col = 0; col < columns; ++col)
@@ -58,6 +60,7 @@ public static class TextScreenQuantizer {
     private readonly int _cellWidth;
     private readonly int _cellHeight;
     private readonly int _groundColors;
+    private readonly byte[] _reluctant;
     private readonly byte[] _palette;
     private readonly byte[] _snapped;
     private readonly (ulong Upper, ulong Lower)[] _glyphs = new (ulong, ulong)[256];
@@ -71,16 +74,21 @@ public static class TextScreenQuantizer {
     /// </summary>
     private readonly Dictionary<(ulong, ulong, bool), (byte Glyph, bool Inverted)> _known = new();
 
-    public Fitter(BitmapFont font, byte[] palette, int groundColors) {
+    public Fitter(BitmapFont font, byte[] palette, int groundColors, ReadOnlySpan<byte> missing, ReadOnlySpan<byte> reluctant) {
       this._cellWidth = font.CellWidth;
       this._cellHeight = font.CellHeight;
       this._groundColors = groundColors;
+      this._reluctant = reluctant.ToArray();
       this._palette = palette;
       this._snapped = new byte[font.CellWidth * font.CellHeight];
 
       var visible = (byte)(0xFF << (8 - font.CellWidth));
       for (var i = 0; i < 256 * font.CellHeight; ++i)
         _Put(ref this._glyphs[i / font.CellHeight], i % font.CellHeight, (byte)(font.GlyphData[i] & visible));
+
+      // A second blank is never the nearest glyph, the first is asked before it.
+      foreach (var character in missing)
+        this._glyphs[character] = this._glyphs[_Blank];
 
       for (var i = 0; i < this._distances.Length; ++i)
         this._distances[i] = this._Distance(i / _Colors, palette[i % _Colors * 3], palette[i % _Colors * 3 + 1], palette[i % _Colors * 3 + 2]);
@@ -171,7 +179,7 @@ public static class TextScreenQuantizer {
         var distance = _DistanceBetween(pattern, this._glyphs[i]);
         var inverted = canSwap && distance > this._snapped.Length / 2;
         var cost = inverted ? (this._snapped.Length - distance) * 2 + 1 : distance * 2;
-        if (cost < least)
+        if (cost < least && (cost <= 1 || Array.IndexOf(this._reluctant, (byte)i) < 0))
           (least, best) = (cost, ((byte)i, inverted));
       }
 

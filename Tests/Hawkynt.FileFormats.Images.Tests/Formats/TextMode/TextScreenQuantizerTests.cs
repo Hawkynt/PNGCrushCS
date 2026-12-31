@@ -17,8 +17,8 @@ public sealed class TextScreenQuantizerTests {
     return TextScreenQuantizer.FromRgb24(pixels, 8, 16, 1, 1, groundColors: groundColors).Cells[0];
   }
 
-  private static byte[] _Draw(TextCell[] cells)
-    => TextScreenRenderer.Render(new() { ColumnCount = cells.Length, RowCount = 1, Cells = cells }).PixelData;
+  private static byte[] _Draw(TextCell[] cells, BitmapFont? font = null)
+    => TextScreenRenderer.Render(new() { ColumnCount = cells.Length, RowCount = 1, Cells = cells }, font).PixelData;
 
   [Test]
   [Category("Unit")]
@@ -79,7 +79,7 @@ public sealed class TextScreenQuantizerTests {
   [Category("Integration")]
   public void GivenABrightGround_WhenStoredAsAnsi_ThenNoPixelChanges() {
     var cells = Enumerable.Range(0, 80).Select(static i => new TextCell(0xDF, (byte)(i % 8), (byte)(8 + i % 8))).ToArray();
-    var image = new RawImage { Width = 640, Height = 16, Format = PixelFormat.Rgb24, PixelData = _Draw(cells) };
+    var image = new RawImage { Width = 640, Height = 16, Format = PixelFormat.Rgb24, PixelData = _Draw(cells, BitmapFontEmbedded.IbmVga8x16) };
 
     var file = AnsiArtReader.FromBytes(AnsiArtWriter.ToBytes(AnsiArtFile.FromRawImage(image)));
 

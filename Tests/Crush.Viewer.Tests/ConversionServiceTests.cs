@@ -1177,6 +1177,7 @@ public sealed class ConversionServiceTests {
     }
   }
 
+  [TestCase("colours.ans", ImageFormat.AnsiArt)]
   [TestCase("colours.adf", ImageFormat.Artworx)]
   [TestCase("runs.idf", ImageFormat.IceDraw)]
   [TestCase("plain.bin", ImageFormat.BinaryText)]

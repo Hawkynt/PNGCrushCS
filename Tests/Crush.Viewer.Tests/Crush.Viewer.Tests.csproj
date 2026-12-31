@@ -183,6 +183,9 @@
 
   <!-- Text screens, shared from the format tests. -->
   <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\TextScreens\Fixtures\colours.ans" Link="Fixtures\colours.ans">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\TextScreens\Fixtures\colours.adf" Link="Fixtures\colours.adf">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>

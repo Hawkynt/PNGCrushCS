@@ -86,13 +86,15 @@ public sealed record SauceRecord {
   /// <param name="sauce">The record, or null.</param>
   /// <param name="format">Name of the format, for messages.</param>
   /// <param name="vga">The font of 8×16, which is taken where none is named.</param>
-  internal static BitmapFont FontOf(SauceRecord? sauce, string format, BitmapFont vga) {
+  /// <param name="canSubstitute">Whether <paramref name="vga"/> stands in for a font that is not available, which is otherwise an error.</param>
+  internal static BitmapFont FontOf(SauceRecord? sauce, string format, BitmapFont vga, bool canSubstitute = false) {
     var name = sauce?.FontName ?? "";
     var family = name.EndsWith(" 437", StringComparison.Ordinal) ? name[..^4] : name;
     return family switch {
       "IBM VGA" => vga,
       "IBM VGA50" or "IBM EGA43" => BitmapFontEmbedded.IbmCga8x8,
       "IBM EGA" => BitmapFontEmbedded.IbmEga8x14,
+      _ when canSubstitute => vga,
       _ when family.StartsWith("IBM ", StringComparison.Ordinal) || family.StartsWith("Amiga ", StringComparison.Ordinal)
           || family.StartsWith("C64 ", StringComparison.Ordinal) || family.StartsWith("Atari ", StringComparison.Ordinal)
         => throw new InvalidDataException($"{format}: the font \"{name}\" is not available."),
@@ -101,8 +103,8 @@ public sealed record SauceRecord {
   }
 
   /// <summary>The font for text with codes in it: a VGA has other shapes for cells of nine dots than for those of eight.</summary>
-  internal static BitmapFont FontOfText(SauceRecord? sauce, string format)
-    => FontOf(sauce, format, sauce?.HasNineDots == true ? VgaTextFont.Text8x16 : BitmapFontEmbedded.IbmVga8x16);
+  internal static BitmapFont FontOfText(SauceRecord? sauce, string format, bool canSubstitute = false)
+    => FontOf(sauce, format, sauce?.HasNineDots == true ? VgaTextFont.Text8x16 : BitmapFontEmbedded.IbmVga8x16, canSubstitute);
 
   /// <summary>Takes the record, its comments and nothing else off the end of a file.</summary>
   /// <param name="file">The whole file.</param>
