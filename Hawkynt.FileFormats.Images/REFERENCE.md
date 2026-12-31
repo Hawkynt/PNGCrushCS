@@ -33846,9 +33846,9 @@ Implements `IEquatable<NfoFile>`, `IImageFormatMetadata<NfoFile>`, `IImageFormat
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `DefaultColumnCount` | `const int DefaultColumnCount` |  |
-| `CellBytes` | `byte[] CellBytes { get; init; }` |  |
-| `ColumnCount` | `int ColumnCount { get; init; }` |  |
-| `RowCount` | `int RowCount { get; init; }` |  |
+| `ColumnCount` | `int ColumnCount { get; }` |  |
+| `RowCount` | `int RowCount { get; }` |  |
+| `Screen` | `AnsiArtFile Screen { get; init; }` |  |
 | `FromRawImage` | `static NfoFile FromRawImage(RawImage image)` |  |
 | `ToRawImage` | `static RawImage ToRawImage(NfoFile file)` |  |
 
