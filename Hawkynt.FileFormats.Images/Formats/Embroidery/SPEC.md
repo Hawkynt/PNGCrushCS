@@ -222,6 +222,93 @@ and the reader keeps processing after it. Use [Roidery](https://github.com/lork-
 Native machine operation, the complete DST field dialects, and native
 GT and sign-clear DSB authoring limits remain open.
 
+## Eltac EXY and Fortron FXY authoring
+
+EXY and FXY share a 256-byte header in both paired sample sets.
+The record encoding is selected by the format. The
+[Embird format list](https://www.embird.net/machine-embroidery-formats/index.htm)
+also identifies the numbered E01–E36 and F01–F36 families. The
+checked native files use the EXY and FXY extensions.
+
+### Header
+
+All multibyte header values below are little-endian. The represented
+positions use the coordinate system of the stitch readers, with X
+increasing to the right, Y increasing downward, and a unit of
+0.1 mm. Negative X bounds in the header use the following order.
+
+| Offset | Type | Field |
+| ---: | --- | --- |
+| `00` | 128 bytes | ASCII digit zero, `30` repeated. |
+| `80` | i16 | Negative of maximum decoded X. |
+| `82` | i16 | Minimum decoded Y. |
+| `84` | i16 | Negative of minimum decoded X. |
+| `86` | i16 | Maximum decoded Y. |
+| `88` | u32 | Zero in the checked pairs. Preserve it. |
+| `8C` | u32 | Fortron record count including the terminal triplet in both members of each checked pair. |
+| `90` | 112 bytes | Zero in the checked pairs. Preserve any supplied bytes. |
+
+The two members of each pair have identical headers. The
+Embroidermodder pair has a stored count of 3,495, with 3,495
+FXY records and 3,523 EXY records. The Shamrockin pair has a
+stored count of 1,492, with 1,492 FXY records and 1,493 EXY
+records. An EXY template with unchanged motion can retain this
+field exactly. For paired authoring, derive it from the FXY
+representation, including any added motion. An independent native
+EXY export is needed to establish its standalone count rule.
+These headers carry no detected thread colors or text fields.
+
+### Stitch and control records
+
+Both streams start at offset `100` at the origin and use
+three-byte records. EXY uses the standard Tajima DST payload
+encoding, including its movement bits and the terminal
+`00 00 F3`. Preserve the source's sequence of jumps and trims.
+The standard DST movement range is −121 through 121 per axis
+per record.
+
+FXY uses Y magnitude, X magnitude, control. Set `80` in
+the control. Bit `40` negates X and `20` makes displayed Y
+positive. Without those bits X is positive and displayed Y is
+negative. Low five bits zero sew and low five bits one move
+without sewing. One magnitude byte can hold up to 255. Both
+original FXY files use `00 00 9B` for trim and terminate
+with `00 00 91`. The latter occurs exactly once in each
+file. The [libembroidery FXY reader](https://github.com/Embroidermodder/libembroidery/blob/main/format-fxy.c)
+stops at `91`. The generic Z reader used by pyembroidery and
+the managed repository reader treats `91` as needle 7 before
+it ends at EOF. Use the FXY-specific terminator rule.
+
+The generic Z readers also recognize stops and needle changes
+listed under DSZ. Native FXY files that exercise those controls
+are needed to distinguish the producer variants. Preserve
+movement and trim ordering from the authored pattern.
+
+### Authoring vectors
+
+- The four originals in the
+  [Embroidermodder sample corpus](https://github.com/Embroidermodder/website/tree/main/manual/samples)
+  reserialize byte for byte. The two formats have identical sew
+  positions within each pair. The companion DST has all 3,407
+  Embroidermodder sew positions exactly, and all 1,473
+  Shamrockin positions after adding (-1,39) to the DST positions.
+  Both paired profiles return to the origin at their terminal.
+- Prepend two relative FXY moves of (150,-60), written
+  `3C 96 81` twice, or four relative EXY jumps of
+  (75,-30). Preserve all original records. Both payloads move the
+  entire pattern and terminal by (+300,-120). Recompute the four
+  bounds and set both headers' count to 3,497 for Embroidermodder
+  or 1,494 for Shamrockin. Pay attention to the signed X bound
+  order when the entire design has positive X.
+- The rewritten files recover all sew positions in both
+  pyembroidery and the managed reader when dispatched through the
+  corresponding format reader, with identical data under EXY,
+  E00–E02, FXY and F00–F02 names. The current FXY readers also
+  emit the extra terminal needle-7 event described above.
+
+Native numbered-file naming, split jobs, external metadata and safe
+machine motion ranges still need producer evidence.
+
 ## Janome JPX authoring
 
 This profile covers the stitch-only and JPEG-preview variants published by Janome and Sew4Home. All multibyte fields are little-endian. The sample header has a 60-byte fixed part followed by two tables using the same thread-change count N. Offset zero is the stitch-stream position, with no leading magic.
