@@ -476,6 +476,10 @@
 
   <!-- AVIF image sequences libheif 1.23.7 (aom) wrote from four synthetic frames, and those frames. -->
   <ItemGroup>
+    <None Include="Formats\Avif\Fixtures\av1\*" Exclude="Formats\Avif\Fixtures\av1\*.sh">
+      <Link>Fixtures\Avif\av1\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
     <None Include="Formats\Avif\Fixtures\*">
       <Link>Fixtures\Avif\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>

@@ -52,6 +52,9 @@
 
   <!-- A DTED cell from GDAL's tests, shared from the format tests. -->
   <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Avif\Fixtures\av1\inter.mp4" Link="Fixtures\inter.mp4">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Dted\Fixtures\n43.dt0" Link="Fixtures\n43.dt0">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>

@@ -145,4 +145,12 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>
+  <!-- AV1 streams with the MD5 of what aomdec and dav1d decode them to. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Avif\Fixtures\av1\*" Exclude="..\Hawkynt.FileFormats.Images.Tests\Formats\Avif\Fixtures\av1\*.sh">
+      <Link>Fixtures\Av1\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
 </Project>
