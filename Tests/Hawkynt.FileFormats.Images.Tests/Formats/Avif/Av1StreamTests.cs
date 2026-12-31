@@ -87,6 +87,15 @@ public sealed class Av1StreamTests {
     }
   }
 
+  /// <summary>As a signed number the size of the second OBU would lead back to the first, for ever.</summary>
+  [Test]
+  [Category("Unit")]
+  [CancelAfter(10000)]
+  public void AnObuSizeBeyond31Bits_IsRefused() {
+    byte[] stream = [0x12, 0x00, 0x7A, 0xF8, 0xFF, 0xFF, 0xFF, 0x0F, 0x00, 0x00];
+    Assert.That(() => new Av1Decoder().Decode(stream, 0, stream.Length), Throws.InstanceOf<InvalidDataException>());
+  }
+
   [Test]
   [Category("Unit")]
   public void WithoutFilmGrain_TheStoredPictureComesOut() {

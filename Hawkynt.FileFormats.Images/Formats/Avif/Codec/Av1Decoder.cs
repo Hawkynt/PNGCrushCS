@@ -49,9 +49,6 @@ internal sealed class Av1Decoder {
       var end = offset + length;
       while (offset < end) {
         var obu = Av1ObuParser.ParseSingleObu(data, offset, end - offset);
-        if (obu.TotalSize > end - offset)
-          throw new InvalidDataException("AV1: an OBU runs past the end of the data.");
-
         if (obu.Type == Av1ObuType.TemporalDelimiter)
           _Flush(output, layers);
         this._DecodeObu(data, obu, output, layers);
@@ -171,7 +168,7 @@ internal sealed class Av1Decoder {
     if ((long)fh.UpscaledWidth * fh.FrameHeight > _MAX_SAMPLES)
       throw new InvalidDataException($"AV1: a picture of {fh.UpscaledWidth} by {fh.FrameHeight} samples is too large.");
 
-    // AV1 7.20: a reference that never arrived is replaced by a picture of the announced order hint.
+    // A slot that does not hold the announced order hint (ref_order_hint, 5.9.2) lost its frame; as in libaom it gets a grey one.
     foreach (var (slot, orderHint) in fh.LostReferences) {
       var lost = Av1FrameHeader.ForLostFrame(seq, orderHint);
       if ((long)lost.UpscaledWidth * lost.FrameHeight > _MAX_SAMPLES)

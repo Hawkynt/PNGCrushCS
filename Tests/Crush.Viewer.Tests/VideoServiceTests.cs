@@ -4328,7 +4328,7 @@ public sealed class VideoServiceTests {
     Assert.That(opened!.FrameCount, Is.EqualTo(10));
 
     var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.mkv"));
-    var converted = VideoService.Convert(source, VideoFormat.Matroska, CodecTag.FromCharacters("FFV1"), target, overwrite: false);
+    var converted = VideoService.Convert(source, VideoFormat.Matroska, CodecTag.FromCharacters("mp4v"), target, overwrite: false);
     Assert.That(converted.Succeeded, Is.True, converted.Message);
     Assert.That(_Frames(target), Has.Count.EqualTo(10));
   }
