@@ -3686,6 +3686,38 @@ public sealed class VideoServiceTests {
     Assert.That(_Frames(back), Is.EqualTo(expected));
   }
 
+  /// <summary>A JPEG XS film opens, steps, is copied into another container and converts to another codec; there is no way back, for nothing here codes JPEG XS.</summary>
+  [Test]
+  public void JpegXsOpensStepsAndIsCopiedAndConverted() {
+    using var scratch = new ScratchFolder("video-jpegxs");
+    var film = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", "svt-444-8.jxs"));
+    var picture = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", "iso-main422-10.jxsc"));
+    var temporal = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", "tdc-lossless-8.jxs"));
+    var copy = new FileInfo(Path.Combine(scratch.Directory.FullName, "film.ts"));
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "film.avi"));
+
+    var video = VideoService.Open(film);
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video!.FrameCount, Is.EqualTo(5));
+    var expected = _Frames(film);
+    Assert.That(video.Frame(4)!.ToRgb24(), Is.EqualTo(expected[4]));
+    Assert.That(video.Frame(0)!.ToRgb24(), Is.EqualTo(expected[0]));
+    Assert.That(VideoService.Open(picture), Is.Null, "one codestream is a picture");
+
+    // The window asks the image formats first, and they leave a film to the video formats.
+    var shown = PictureLoader.Decode(film);
+    Assert.That((shown.PageCount, shown.Video != null, shown.Entry == null), Is.EqualTo((5, true, true)));
+    Assert.That(PictureLoader.Decode(picture).PageCount, Is.EqualTo(1));
+
+    // Its codestreams go into a transport stream as they are, and one with RGB pictures and temporal coding becomes ZMBV.
+    var saved = VideoService.Convert(film, VideoFormat.TransportStream, null, copy, overwrite: false);
+    Assert.That(saved.Succeeded, Is.True, saved.Message);
+    Assert.That(_Frames(copy), Is.EqualTo(expected));
+    var converted = VideoService.Convert(temporal, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), target, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+    Assert.That(_Frames(target), Is.EqualTo(_Frames(temporal)));
+  }
+
   [Test]
   public void MotionJpeg2000SavesOpensStepsAndConvertsBack() {
     using var scratch = new ScratchFolder("video-mj2");

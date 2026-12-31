@@ -3,7 +3,9 @@ using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using FileFormat.Codecs.JpegXs;
 using FileFormat.Core;
+using FileFormat.JpegXs;
 
 namespace FileFormat.Mxf;
 
@@ -286,6 +288,24 @@ public sealed class MxfContainer : IVideoContainerReader<MxfContainer> {
     }
   }
 
+  /// <summary>Where the pictures of concatenated JPEG XS codestreams start and how long they are.</summary>
+  private static List<(int Start, int Length)> _JpegXsUnits(ReadOnlyMemory<byte> clip, bool isFieldCoded, bool isTruncated) {
+    var units = new List<(int, int)>();
+    try {
+      for (var at = 0; JpegXsPicture.Starts(clip.Span[at..]);) {
+        var length = JpegXsCodestreamInfo.Read(clip.Span[at..]).Length;
+        if (isFieldCoded)
+          length += JpegXsCodestreamInfo.Read(clip.Span[(at + length)..]).Length;
+        units.Add((at, length));
+        at += length;
+      }
+    } catch (InvalidDataException) when (isTruncated && units.Count > 0) {
+      // The picture a growing file is cut off in.
+    }
+
+    return units;
+  }
+
   /// <summary>Where each edit unit of a clip-wrapped element starts and how long it is.</summary>
   private List<(int Start, int Length)> _ClipUnits(int stream, MxfTrack track, MxfElement element) {
     var units = new List<(int, int)>();
@@ -306,6 +326,10 @@ public sealed class MxfContainer : IVideoContainerReader<MxfContainer> {
         units.Add((position, Math.Min(size, element.Length - position)));
       return units;
     }
+
+    // JPEG XS codestreams state their lengths, which holds with and without an index (ST 2124 section 6.3.4).
+    if (track.Info.Codec == JpegXsVideoInfo.Codec)
+      return _JpegXsUnits(this.Data.Slice(element.ValueOffset, element.Length), track.IsFieldCoded, element.Truncated);
 
     // Variable edit-unit byte counts: every entry states where its edit unit starts in the container.
     var offsets = segments.Where(static s => s.EntryCount > 0)
@@ -486,6 +510,8 @@ public sealed class MxfContainer : IVideoContainerReader<MxfContainer> {
       return _Mpeg2PictureType(data) is 0 or 1;
     if (codec == CodecTag.FromCharacters("H264"))
       return _HasAvcIdr(data);
+    if (codec == JpegXsVideoInfo.Codec)
+      return !JpegXsPicture.IsTemporal(data);
 
     return true;
   }
@@ -964,7 +990,7 @@ public sealed class MxfContainer : IVideoContainerReader<MxfContainer> {
       var duration = sequence.Int(0x0202) ?? clip.Int(0x0202) ?? 0;
       var track = _DescribeTrack(
         tracks.Count, trackSet, sourceTrack, descriptor, header, dataDefinition, editRate, duration,
-        (uint)(ecd?.Int(0x3F07) ?? 0), (uint)(ecd?.Int(0x3F06) ?? 0), isAtom, cryptographic, _ArrirawCfaLayout(descriptor, Get), _SpokenLanguage(descriptor, Get));
+        (uint)(ecd?.Int(0x3F07) ?? 0), (uint)(ecd?.Int(0x3F06) ?? 0), isAtom, cryptographic, _ArrirawCfaLayout(descriptor, Get), _JpegXsSubDescriptor(descriptor, Get), _SpokenLanguage(descriptor, Get));
       if (track != null)
         tracks.Add(track);
     }
@@ -994,6 +1020,17 @@ public sealed class MxfContainer : IVideoContainerReader<MxfContainer> {
     return null;
   }
 
+  /// <summary>The set that repeats the header of JPEG XS codestreams (ST 2124 section 9.2), or null.</summary>
+  private static MxfSet? _JpegXsSubDescriptor(MxfSet? descriptor, Func<UInt128?, MxfSet?> get) {
+    if (descriptor?.TagOf(MxfLabels.SubDescriptorsItem) is not (>= 0 and var references))
+      return null;
+
+    foreach (var reference in descriptor.References(references))
+      if (get(reference) is { Type: MxfLabels.SetJpegXsSubDescriptor } codestream)
+        return codestream;
+    return null;
+  }
+
   /// <summary>The language of the first soundfield group of a sound descriptor (ST 377-4 RFC 5646 Spoken Language), or null.</summary>
   private static string? _SpokenLanguage(MxfSet? descriptor, Func<UInt128?, MxfSet?> get) {
     if (descriptor?.TagOf(MxfLabels.SubDescriptorsItem) is not (>= 0 and var references))
@@ -1009,6 +1046,44 @@ public sealed class MxfContainer : IVideoContainerReader<MxfContainer> {
     return null;
   }
 
+  /// <summary>SMPTE RP 224: colour primaries, transfer characteristic and coding equations by byte 14 of their labels, as H.273 code points.</summary>
+  private static (int Primaries, int Transfer, int Matrix) _ColourCodes(MxfSet descriptor) {
+    int Code(int tag, ReadOnlySpan<byte> codes) {
+      var label = descriptor.Label(tag);
+      return !label.IsEmpty && MxfLabels.Matches(label, [0x06, 0x0E, 0x2B, 0x34, 0x04, 0x01, 0x01, 0x00, 0x04, 0x01, 0x01, 0x01], 12) && label[13] < codes.Length ? codes[label[13]] : 2;
+    }
+
+    return (Code(0x3219, MxfLabels.PrimariesCodes), Code(0x3210, MxfLabels.TransferCodes),
+      descriptor.Type == MxfLabels.SetRgbaDescriptor ? 0 : Code(0x321A, MxfLabels.EquationsCodes));
+  }
+
+  /// <summary>What the descriptor of JPEG XS pictures says, in the form a transport stream describes them.</summary>
+  private static byte[] _JpegXsDescriptor(MxfSet? descriptor, MxfSet? codestream, int width, int height, bool isFieldCoded, Rational editRate) {
+    if (width is <= 0 or > ushort.MaxValue || height is <= 0 or > ushort.MaxValue || descriptor?.Type is not (MxfLabels.SetCdciDescriptor or MxfLabels.SetRgbaDescriptor))
+      return [];
+
+    int Stated(int item) => (int)(codestream?.Int(codestream.TagOf(MxfWriter.LabelOf(item))) ?? 0);
+
+    var isLumaChroma = descriptor.Type == MxfLabels.SetCdciDescriptor;
+    var depth = (int)(isLumaChroma ? descriptor.Int(0x3301) ?? 0 : descriptor.Raw(0x3401) is { Length: >= 2 } layout ? layout[1] : 0);
+    var hasAlpha = Stated(MxfWriter.JXS_COMPONENTS) == 4;
+    var sampling = !isLumaChroma ? hasAlpha ? JpegXsVideoInfo.RgbAlpha : JpegXsVideoInfo.Rgb
+      : (descriptor.Int(0x3302), descriptor.Int(0x3308) ?? 1) switch {
+        (2, 1) => hasAlpha ? JpegXsVideoInfo.YuvAlpha422 : JpegXsVideoInfo.Yuv422,
+        (1, 1) => hasAlpha ? JpegXsVideoInfo.YuvAlpha444 : JpegXsVideoInfo.Yuv444,
+        (2, 2) => JpegXsVideoInfo.Yuv420,
+        _ => (int?)null,
+      };
+    var (primaries, transfer, matrix) = _ColourCodes(descriptor);
+    return new JpegXsVideoInfo {
+      Width = width, CodedHeight = isFieldCoded ? height / 2 : height, Depth = depth is >= 8 and <= 16 ? depth : 0, Sampling = sampling,
+      Fields = !isFieldCoded ? JpegXsFields.Progressive : descriptor.Int(0x3212) == 2 ? JpegXsFields.BottomFirst : JpegXsFields.TopFirst,
+      FrameRate = JpegXsVideoInfo.CanState(editRate) ? editRate : isFieldCoded ? new(25, 1) : Rational.Unknown,
+      Profile = Stated(MxfWriter.JXS_PROFILE), Level = Stated(MxfWriter.JXS_LEVEL),
+      Colours = ((byte)primaries, (byte)transfer, (byte)matrix, isLumaChroma ? descriptor.Int(0x3304) == 0 : descriptor.Int(0x3407) is null or 0),
+    }.ToDescriptor();
+  }
+
   /// <summary>
   /// An <c>mjp2</c> sample entry that tells what a bare codestream cannot: that a CDCI descriptor's components are
   /// luma and chroma, their range and matrix, and for either kind of descriptor the colour of a wide or HDR picture.
@@ -1017,23 +1092,14 @@ public sealed class MxfContainer : IVideoContainerReader<MxfContainer> {
     if (width is <= 0 or > ushort.MaxValue || height is <= 0 or > ushort.MaxValue)
       return [];
 
-    int Code(int tag, ReadOnlySpan<byte> codes) {
-      var label = descriptor!.Label(tag);
-      return !label.IsEmpty && MxfLabels.Matches(label, [0x06, 0x0E, 0x2B, 0x34, 0x04, 0x01, 0x01, 0x00, 0x04, 0x01, 0x01, 0x01], 12) && label[13] < codes.Length ? codes[label[13]] : 2;
-    }
-
     if (descriptor?.Type is not (MxfLabels.SetCdciDescriptor or MxfLabels.SetRgbaDescriptor))
       return [];
 
     var isLumaChroma = descriptor.Type == MxfLabels.SetCdciDescriptor;
     var depth = isLumaChroma ? descriptor.Int(0x3301) ?? 8 : descriptor.Raw(0x3401) is { Length: >= 2 } layout ? layout[1] : 8;
     var fullRange = isLumaChroma ? descriptor.Int(0x3304) == 0 : descriptor.Int(0x3407) is null or 0;
-    // SMPTE RP 224: colour primaries, transfer characteristic and coding equations by byte 14 of their labels, as H.273 code points.
-    var colour = RawImageColorInfo.FromCodePoints(
-      Code(0x3219, [2, 6, 5, 1, 9, 10, 12, 2, 2, 2, 11]),
-      Code(0x3210, [2, 4, 1, 7, 1, 12, 8, 17, 11, 14, 16, 18, 2, 13]),
-      isLumaChroma ? Code(0x321A, [2, 6, 1, 7, 8, 0, 9]) : 0,
-      fullRange);
+    var (primaries, transfer, matrix) = _ColourCodes(descriptor);
+    var colour = RawImageColorInfo.FromCodePoints(primaries, transfer, matrix, fullRange);
     var codePoints = Codecs.Jpeg2000.Jpeg2000PictureWriter.NeedsCodePoints(colour);
     if (!isLumaChroma && codePoints == null || depth is < 1 or > 16)
       return [];
@@ -1048,7 +1114,7 @@ public sealed class MxfContainer : IVideoContainerReader<MxfContainer> {
   private static MxfTrack? _DescribeTrack(
     int index, MxfSet materialTrack, MxfSet sourceTrack, MxfSet? descriptor, MxfPartition header,
     ReadOnlySpan<byte> dataDefinition, Rational editRate, long duration, uint bodySid, uint indexSid,
-    bool isAtom, bool cryptographic, byte[]? cfaLayout = null, string? language = null) {
+    bool isAtom, bool cryptographic, byte[]? cfaLayout = null, MxfSet? codestream = null, string? language = null) {
     var trackNumber = (uint)(sourceTrack.Int(0x4804) ?? 0);
     var containerLabel = descriptor != null ? descriptor.Label(0x3004) : [];
     if (containerLabel.IsEmpty && header.EssenceContainers.Length > 0)
@@ -1147,6 +1213,9 @@ public sealed class MxfContainer : IVideoContainerReader<MxfContainer> {
     if (layout == 1 || (layout == 4 && !isProRes))
       height *= 2;
 
+    // ST 2124 gives interlaced frames a label of their own; in a clip only the layout tells.
+    var isFieldCoded = codec == JpegXsVideoInfo.Codec && (containerLabel.Length > 14 && containerLabel[14] == 0x02 || layout is 1 or 4 && wrapping == MxfWrapping.Clip);
+
     // D-10 and AVC-Intra present in storage order though their codecs could reorder (FFmpeg's mxf_is_intra_only).
     var isIntraOnly = MxfLabels.Matches(containerLabel, MxfLabels.IntraOnlyD10Container, 14)
                       || MxfLabels.Matches(codingLabel, MxfLabels.IntraOnlyAvcCoding, 14)
@@ -1168,6 +1237,7 @@ public sealed class MxfContainer : IVideoContainerReader<MxfContainer> {
         Height = Math.Max(0, height),
         BitsPerPixel = isArriraw ? arrirawPrecision : codec == CodecTag.FromCharacters("UYVY") ? 16 : codec == CodecTag.FromCharacters("v210") ? 20 : 0,
         CodecPrivateData = isArriraw && cfaLayout != null ? cfaLayout
+          : codec == JpegXsVideoInfo.Codec ? _JpegXsDescriptor(descriptor, codestream, width, height, isFieldCoded, editRate)
           : codec == CodecTag.FromCharacters("mjp2") && layout == 0 ? _Jpeg2000SampleEntry(descriptor, width, height) : ReadOnlyMemory<byte>.Empty,
         Name = name,
       },
@@ -1181,6 +1251,7 @@ public sealed class MxfContainer : IVideoContainerReader<MxfContainer> {
       IsEncrypted = encrypted,
       IsLongGop = isLongGop,
       IsArriraw = isArriraw,
+      IsFieldCoded = isFieldCoded,
       ImageStartOffset = isArriraw ? descriptor?.Int(0x3213) ?? 0 : 0,
       ClaimsArriLegacyPicture = isArriraw && descriptor?.Type == MxfLabels.SetArriLegacyPictureDescriptor,
     };

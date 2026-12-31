@@ -16,8 +16,8 @@ internal sealed class JpegXsLayout {
   public int PrecinctsAcross { get; }
   public int PrecinctsDown { get; }
 
-  /// <summary>Bytes of a precinct header.</summary>
-  public int PrecinctHeaderBytes => 5 + (this.Bands.Length * 2 + 7) / 8;
+  /// <summary>Bytes of a precinct header: with temporal coding two more for the kept picture, and two more bits for every band.</summary>
+  public int PrecinctHeaderBytes { get; }
 
   public JpegXsLayout(JpegXsHeader header) {
     int levelsX = header.LevelsX, levelsY = header.LevelsY;
@@ -35,19 +35,23 @@ internal sealed class JpegXsLayout {
 
     List<JpegXsBand> bands = [];
     var weights = header.Weights;
+    var refresh = header.RefreshWeights ?? weights;
+    if (refresh.Length != weights.Length)
+      throw new InvalidDataException($"A JPEG XS weight table for refresh has {refresh.Length} bytes, the one it stands in for {weights.Length}.");
     var single = this.PrecinctsAcross == 1;
     JpegXsBand Band(int component, int levelX, int levelY, bool highX, bool highY) {
       if (2 * bands.Count + 2 > weights.Length)
         throw new InvalidDataException($"A JPEG XS weight table of {weights.Length} bytes is too short for its bands.");
       int gain = weights[2 * bands.Count], priority = weights[2 * bands.Count + 1];
-      if (gain > 15)
-        throw new InvalidDataException($"A JPEG XS band gain of {gain} is above 15.");
+      int refreshGain = refresh[2 * bands.Count], refreshPriority = refresh[2 * bands.Count + 1];
+      if (gain > 15 || refreshGain > 15)
+        throw new InvalidDataException($"A JPEG XS band gain of {Math.Max(gain, refreshGain)} is above 15.");
 
       var bandWidth = _Count(header.ComponentWidth(component), levelX, highX);
       return new(
         component, levelX, levelY, highX, highY, bandWidth, _Count(header.ComponentHeight(component), levelY, highY),
         single ? bandWidth : precinctWidth / components[component].SubsamplingX >> levelX,
-        1 << (levelsY - components[component].SubsamplingY + 1 - levelY), gain, priority);
+        1 << (levelsY - components[component].SubsamplingY + 1 - levelY), gain, priority, refreshGain, refreshPriority);
     }
 
     // Every step takes one band from each component. A component with fewer vertical levels has no
@@ -81,6 +85,8 @@ internal sealed class JpegXsLayout {
 
     if (weights.Length != 2 * bands.Count)
       throw new InvalidDataException($"A JPEG XS weight table of {weights.Length} bytes does not go with {bands.Count} bands.");
+    if (header.Temporal.RefreshCycles.Length is var cycles && cycles != 0 && cycles != bands.Count)
+      throw new InvalidDataException($"The JPEG XS temporal parameters describe {cycles} bands where there are {bands.Count}.");
 
     List<JpegXsPacket> packets = [];
     void Packet(int first, int count, int line) {
@@ -111,6 +117,7 @@ internal sealed class JpegXsLayout {
 
     this.Bands = [.. bands];
     this.Packets = [.. packets];
+    this.PrecinctHeaderBytes = header.IsTemporal ? 7 + (bands.Count * 4 + 7) / 8 : 5 + (bands.Count * 2 + 7) / 8;
   }
 
   /// <summary>How many of <paramref name="length"/> samples a level's low or high half takes.</summary>

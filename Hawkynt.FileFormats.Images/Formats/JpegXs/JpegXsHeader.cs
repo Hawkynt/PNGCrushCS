@@ -9,7 +9,7 @@ namespace FileFormat.JpegXs;
 internal sealed record JpegXsHeader {
 
   internal const ushort Soc = 0xFF10, Eoc = 0xFF11, Pih = 0xFF12, Cdt = 0xFF13, Wgt = 0xFF14, Com = 0xFF15, Nlt = 0xFF16,
-    Cwd = 0xFF17, Cts = 0xFF18, Crg = 0xFF19, Slh = 0xFF20, Sli = 0xFF21, Cap = 0xFF50;
+    Cwd = 0xFF17, Cts = 0xFF18, Crg = 0xFF19, Tpc = 0xFF1A, Wgr = 0xFF1B, Slh = 0xFF20, Sli = 0xFF21, Cap = 0xFF50;
 
   /// <summary>The capability bit of temporal prediction, which refers to the previous picture.</summary>
   private const int _CapFrameBuffer = 0x0040;
@@ -79,6 +79,15 @@ internal sealed record JpegXsHeader {
   /// <summary>Comment segments: the kind and the bytes.</summary>
   public IReadOnlyList<(int Kind, byte[] Data)> Comments { get; init; } = [];
 
+  /// <summary>Whether the coefficients are differences to those of the picture before (TDC profiles).</summary>
+  public bool IsTemporal { get; init; }
+
+  /// <summary>Gain and priority of the bands a precinct codes for refresh, or null without a table for them.</summary>
+  public byte[]? RefreshWeights { get; init; }
+
+  /// <summary>How the differences are scaled and which groups are refreshed in turn.</summary>
+  public JpegXsTemporal Temporal { get; init; } = JpegXsTemporal.None;
+
   /// <summary>Where the first slice header stands.</summary>
   public int SlicesAt { get; init; }
 
@@ -88,8 +97,11 @@ internal sealed record JpegXsHeader {
   public bool UsesLongPacketHeaders => this.LongHeaders || this.Width * this.Components.Length >= 32752;
 
   /// <summary>Reads the markers up to the first slice header.</summary>
-  /// <exception cref="InvalidDataException">The stream is damaged or asks for something no still picture has.</exception>
-  public static JpegXsHeader Parse(ReadOnlySpan<byte> data) {
+  /// <param name="data">The codestream from its SOC marker on.</param>
+  /// <param name="inSequence">Whether the pictures before it are at hand, which temporal coding needs.</param>
+  /// <exception cref="InvalidDataException">The stream is damaged or uses a reserved value.</exception>
+  /// <exception cref="NotSupportedException">The picture depends on another one that is not at hand.</exception>
+  public static JpegXsHeader Parse(ReadOnlySpan<byte> data, bool inSequence = false) {
     if (data.Length < 4 || BinaryPrimitives.ReadUInt16BigEndian(data) != Soc)
       throw new InvalidDataException("Not a JPEG XS codestream: it does not start with an SOC marker.");
     if (BinaryPrimitives.ReadUInt16BigEndian(data[2..]) != Cap)
@@ -102,6 +114,9 @@ internal sealed record JpegXsHeader {
     var curve = default(JpegXsCurve);
     int untransformed = 0, reach = 0, exponent1 = 0, exponent2 = 0;
     var hasTetrix = false;
+    var isTemporal = false;
+    byte[]? refreshWeights = null;
+    var temporal = JpegXsTemporal.None;
     List<(int, byte[])> comments = [];
     var at = 2;
     while (true) {
@@ -109,10 +124,12 @@ internal sealed record JpegXsHeader {
         throw new InvalidDataException("A JPEG XS codestream ends before its first slice.");
 
       var marker = BinaryPrimitives.ReadUInt16BigEndian(data[at..]);
-      if (marker == Slh)
+      if (marker is Slh or Sli) {
+        if (marker == Sli != isTemporal)
+          throw new InvalidDataException("The JPEG XS slices do not go with the capabilities: only one of them states temporal coding.");
         break;
-      if (marker == Sli)
-        throw new NotSupportedException("JPEG XS slices with temporal prediction (TDC profiles) need the previous picture of a video.");
+      }
+
       if (marker < 0xFF00 || marker is Soc or Eoc)
         throw new InvalidDataException($"A JPEG XS codestream has {marker:X4} where a header marker belongs.");
       if (data.Length - at < 4)
@@ -128,7 +145,10 @@ internal sealed record JpegXsHeader {
 
       switch (marker) {
         case Cap when body.Length > 0 && (body.Length > 1 ? BinaryPrimitives.ReadUInt16BigEndian(body) : body[0] << 8) is var bits && (bits & _CapFrameBuffer) != 0:
-          throw new NotSupportedException("JPEG XS temporal differential coding (TDC profiles) needs the previous picture of a video.");
+          if (!inSequence)
+            throw new NotSupportedException("JPEG XS temporal differential coding (TDC profiles) needs the previous picture of a video.");
+          isTemporal = true;
+          break;
         case Pih when header != null:
           throw new InvalidDataException("A JPEG XS codestream has two picture headers.");
         case Pih:
@@ -139,6 +159,12 @@ internal sealed record JpegXsHeader {
           break;
         case Wgt:
           weights = body.ToArray();
+          break;
+        case Wgr:
+          refreshWeights = body.ToArray();
+          break;
+        case Tpc:
+          temporal = JpegXsTemporal.Parse(body);
           break;
         case Nlt:
           curve = _Curve(body, header!.WaveletBits);
@@ -177,6 +203,7 @@ internal sealed record JpegXsHeader {
       throw new InvalidDataException($"JPEG XS Star-Tetrix parameters {reach}, {exponent1}, {exponent2} are reserved.");
 
     return header with {
+      IsTemporal = isTemporal, RefreshWeights = refreshWeights, Temporal = temporal,
       Components = components, Weights = weights, Curve = curve, UntransformedComponents = untransformed,
       TetrixReach = reach, TetrixExponent1 = exponent1, TetrixExponent2 = exponent2, Registration = registration,
       Comments = comments, SlicesAt = at,

@@ -5,13 +5,14 @@ using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
+using FileFormat.Codecs.JpegXs;
 using FileFormat.Core;
 
 namespace FileFormat.Mxf;
 
 /// <summary>
 /// Writes an OP1a, frame-wrapped Material eXchange Format file (SMPTE ST 377-1, ST 378): one video
-/// stream (MPEG-2, DV, VC-3/DNxHD, ProRes or uncompressed 4:2:2) and any number of PCM sound streams.
+/// stream (MPEG-2, DV, VC-3/DNxHD, ProRes, uncompressed 4:2:2 or JPEG XS) and any number of PCM sound streams.
 /// </summary>
 /// <remarks>
 /// The layout follows FFmpeg's LGPL-2.1-or-later <c>libavformat/mxfenc.c</c>: a closed, complete
@@ -20,7 +21,7 @@ namespace FileFormat.Mxf;
 /// the essence descriptors and the essence container data), one body partition holding the content
 /// packages, and a footer partition holding a variable-edit-unit index table segment with temporal and
 /// key-frame offsets for long-GOP MPEG-2, followed by the random index pack. Labels, keys and local tags
-/// are FFmpeg's; the KLV alignment grid is one byte, so no fill is written.
+/// are FFmpeg's, those of JPEG XS from SMPTE ST 2124; the KLV alignment grid is one byte, so no fill is written.
 /// <para/>
 /// Each edit unit is one content package: the picture element and then each sound element, the sound
 /// cut into the samples that fall within that video frame (1920 at 48 kHz and 25 fps; the 1602/1601
@@ -36,7 +37,7 @@ namespace FileFormat.Mxf;
 [VerifiedBy(ConformanceOracle.FFmpeg)]
 public sealed class MxfWriter : IVideoContainerWriter<MxfWriter> {
 
-  private enum Picture { Mpeg2, Dv, Vc3, ProRes, Uyvy, V210, DnxUncompressed }
+  private enum Picture { Mpeg2, Dv, Vc3, ProRes, Uyvy, V210, DnxUncompressed, JpegXs }
 
   private const uint _BODY_SID = 1;
   private const uint _INDEX_SID = 2;
@@ -70,6 +71,14 @@ public sealed class MxfWriter : IVideoContainerWriter<MxfWriter> {
   internal const int MCA_CONTENT_KIND = 0xFFE7;
   internal const int MCA_ELEMENT_KIND = 0xFFE6;
   internal const int REFERENCE_IMAGE_EDIT_RATE = 0xFFE5;
+  internal const int JXS_PROFILE = 0xFFE4;
+  internal const int JXS_LEVEL = 0xFFE3;
+  internal const int JXS_WIDTH = 0xFFE2;
+  internal const int JXS_HEIGHT = 0xFFE1;
+  internal const int JXS_COMPONENTS = 0xFFE0;
+  internal const int JXS_COMPONENT_TABLE = 0xFFDF;
+  internal const int JXS_PRECINCT_WIDTH = 0xFFDE;
+  internal const int JXS_SLICE_HEIGHT = 0xFFDD;
 
   /// <summary>Local tag to its SMPTE RP 210 label, for the primer pack (FFmpeg <c>mxf_local_tag_batch</c>).</summary>
   private static readonly Dictionary<int, byte[]> _LocalTags = new() {
@@ -204,10 +213,21 @@ public sealed class MxfWriter : IVideoContainerWriter<MxfWriter> {
     [MCA_CONTENT_KIND] = [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 0x01, 0x0E, 0x03, 0x02, 0x01, 0x02, 0x20, 0x00, 0x00, 0x00], // MCA Audio Content Kind
     [MCA_ELEMENT_KIND] = [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 0x01, 0x0E, 0x03, 0x02, 0x01, 0x02, 0x21, 0x00, 0x00, 0x00], // MCA Audio Element Kind
     [REFERENCE_IMAGE_EDIT_RATE] = [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 0x01, 0x0E, 0x04, 0x02, 0x01, 0x01, 0x06, 0x00, 0x00, 0x00], // Reference Image Edit Rate
+    [JXS_PROFILE] = [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 0x01, 0x0E, 0x04, 0x01, 0x06, 0x0B, 0x01, 0x00, 0x00, 0x00], // JPEG XS Ppih
+    [JXS_LEVEL] = [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 0x01, 0x0E, 0x04, 0x01, 0x06, 0x0B, 0x02, 0x00, 0x00, 0x00], // JPEG XS Plev
+    [JXS_WIDTH] = [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 0x01, 0x0E, 0x04, 0x01, 0x06, 0x0B, 0x03, 0x00, 0x00, 0x00], // JPEG XS Wf
+    [JXS_HEIGHT] = [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 0x01, 0x0E, 0x04, 0x01, 0x06, 0x0B, 0x04, 0x00, 0x00, 0x00], // JPEG XS Hf
+    [JXS_COMPONENTS] = [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 0x01, 0x0E, 0x04, 0x01, 0x06, 0x0B, 0x05, 0x00, 0x00, 0x00], // JPEG XS Nc
+    [JXS_COMPONENT_TABLE] = [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 0x01, 0x0E, 0x04, 0x01, 0x06, 0x0B, 0x06, 0x00, 0x00, 0x00], // JPEG XS Component Table
+    [JXS_PRECINCT_WIDTH] = [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 0x01, 0x0E, 0x04, 0x01, 0x06, 0x0B, 0x07, 0x00, 0x00, 0x00], // JPEG XS Cw
+    [JXS_SLICE_HEIGHT] = [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 0x01, 0x0E, 0x04, 0x01, 0x06, 0x0B, 0x08, 0x00, 0x00, 0x00], // JPEG XS Hsl
     [0xDFD9] = [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 0x01, 0x0E, 0x04, 0x01, 0x06, 0x0C, 0x06, 0x00, 0x00, 0x00], // FFV1 Micro-version
     [0xDFDA] = [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 0x01, 0x0E, 0x04, 0x01, 0x06, 0x0C, 0x05, 0x00, 0x00, 0x00], // FFV1 Version
     [0xDFDB] = [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 0x01, 0x0E, 0x04, 0x01, 0x06, 0x0C, 0x01, 0x00, 0x00, 0x00], // FFV1 Initialization Metadata
   };
+
+  /// <summary>The label of an item by the local tag it has here.</summary>
+  internal static byte[] LabelOf(int tag) => _LocalTags[tag];
 
   private static readonly byte[] _GenericMultipleEssence = [0x06, 0x0E, 0x2B, 0x34, 0x04, 0x01, 0x01, 0x03, 0x0D, 0x01, 0x03, 0x01, 0x02, 0x7F, 0x01, 0x00];
   private static readonly byte[] _WaveContainer = [0x06, 0x0E, 0x2B, 0x34, 0x04, 0x01, 0x01, 0x01, 0x0D, 0x01, 0x03, 0x01, 0x02, 0x06, 0x01, 0x00];
@@ -301,11 +321,12 @@ public sealed class MxfWriter : IVideoContainerWriter<MxfWriter> {
       "apco" or "apcs" or "apcn" or "apch" or "ap4h" or "ap4x" => Picture.ProRes,
       "UYVY" or "2vuy" => Picture.Uyvy,
       "v210" => Picture.V210,
+      "jxsm" => Picture.JpegXs,
       _ when Codecs.DnxucVideoDecoder.IsDnxuc(stream) => Picture.DnxUncompressed,
       _ when string.Equals(stream.CodecId, "V_MPEG2", StringComparison.OrdinalIgnoreCase) => Picture.Mpeg2,
       _ => throw new NotSupportedException(
         $"MXF has no essence mapping here for '{stream.Codec}'{(stream.CodecId is { } id ? $" ({id})" : string.Empty)}: this writer "
-        + "frame-wraps MPEG-2, DV, VC-3/DNxHD, ProRes, uncompressed UYVY/v210 and DNxUncompressed; AVC, JPEG 2000 and the rest are refused."),
+        + "frame-wraps MPEG-2, DV, VC-3/DNxHD, ProRes, uncompressed UYVY/v210, DNxUncompressed and JPEG XS; AVC, JPEG 2000 and the rest are refused."),
     };
   }
 
@@ -582,6 +603,15 @@ public sealed class MxfWriter : IVideoContainerWriter<MxfWriter> {
           // item/element pair is the one every other picture essence this writer frames carries.
           return (_Label(0x04, 0x01, 0x01, 0x0D, 0x0D, 0x01, 0x03, 0x01, 0x02, 0x1E, 0x01, 0x00),
                   _Label(0x04, 0x01, 0x01, 0x0D, 0x04, 0x01, 0x02, 0x02, 0x03, 0x07, 0x01, 0x00), 0x15, 0x02);
+        case Picture.JpegXs: {
+          // SMPTE ST 2124 Tables 2 and 3.
+          var info = this._JpegXs(first);
+          byte profile = info.Profile switch {
+            0x3540 => 0x02, 0x3A40 => 0x03, 0x3E40 => 0x04, 0x1500 => 0x05, 0x1A00 => 0x06, 0x2500 => 0x07, 0x4A40 => 0x08, 0x4E40 => 0x09, _ => 0x01,
+          };
+          return (_Label(0x04, 0x01, 0x01, 0x0D, 0x0D, 0x01, 0x03, 0x01, 0x02, 0x21, (byte)(info.Fields == JpegXsFields.Progressive ? 0x01 : 0x02), 0x00),
+                  _Label(0x04, 0x01, 0x01, 0x0D, 0x04, 0x01, 0x02, 0x02, 0x03, 0x08, profile, 0x00), 0x15, 0x1A);
+        }
         case Picture.Uyvy:
           return (_Label(0x04, 0x01, 0x01, 0x01, 0x0D, 0x01, 0x03, 0x01, 0x02, 0x05, 0x7F, 0x01),
                   _Label(0x04, 0x01, 0x01, 0x0A, 0x04, 0x01, 0x02, 0x01, 0x01, 0x02, 0x01, 0x01), 0x15, 0x02);
@@ -589,6 +619,73 @@ public sealed class MxfWriter : IVideoContainerWriter<MxfWriter> {
           return (_Label(0x04, 0x01, 0x01, 0x01, 0x0D, 0x01, 0x03, 0x01, 0x02, 0x05, 0x7F, 0x01),
                   _Label(0x04, 0x01, 0x01, 0x0A, 0x04, 0x01, 0x02, 0x01, 0x01, 0x02, 0x02, 0x01), 0x15, 0x02);
       }
+    }
+
+    private JpegXsVideoInfo? _jpegXs;
+
+    /// <summary>What describes the JPEG XS pictures, once every one of them is known to go with it.</summary>
+    private JpegXsVideoInfo _JpegXs(byte[] first) {
+      if (this._jpegXs is { } known)
+        return known;
+
+      var info = JpegXsVideoInfo.Complete(this._w._streams[this._w._video], first);
+      if (info.Sampling == null)
+        throw new NotSupportedException("An MXF descriptor for JPEG XS states R, G, B or Y, Cb, Cr with or without alpha; grey pictures and sensor mosaics have none.");
+
+      foreach (var frame in this._w._frames) {
+        var codestreams = JpegXsPicture.Split(frame);
+        if (codestreams[0].Info.IsTemporal)
+          throw new NotSupportedException("SMPTE ST 2124 has no label for JPEG XS with temporal coding (TDC profiles).");
+        if ((codestreams[0].Info.Width, codestreams[0].Info.Height, codestreams.Length == 1) != (info.Width, info.CodedHeight, info.Fields == JpegXsFields.Progressive))
+          throw new NotSupportedException("An MXF descriptor holds for all JPEG XS pictures, and these differ in size or in having fields.");
+      }
+
+      return this._jpegXs = info;
+    }
+
+    /// <summary>The items of a picture descriptor that only JPEG XS needs, and the set that repeats its codestream header (ST 2124 section 9.2).</summary>
+    private void _JpegXsDescriptor(SetWriter set, SetWriter codestream, byte[] first) {
+      var info = this._JpegXs(first);
+      var header = JpegXsPicture.Split(first)[0].Info;
+      var isRgb = info.Sampling is JpegXsVideoInfo.Rgb or JpegXsVideoInfo.RgbAlpha;
+      var isFullRange = info.Colours is { IsFullRange: true };
+      var unit = 1u << info.Depth - 8;
+      uint black = isFullRange ? 0 : 16 * unit, white = isFullRange ? (1u << info.Depth) - 1 : 235 * unit;
+      if (info.Fields != JpegXsFields.Progressive)
+        set.UInt8(0x3212, (byte)(info.Fields == JpegXsFields.BottomFirst ? 2 : 1));
+
+      var labels = MxfLabels.ColourLabels(info.Colours?.Primaries ?? 2, info.Colours?.Transfer ?? 2, info.Colours?.Matrix ?? 2);
+      if (labels.Primaries != null)
+        set.Bytes(0x3219, labels.Primaries);
+      if (labels.Transfer != null)
+        set.Bytes(0x3210, labels.Transfer);
+      if (isRgb) {
+        set.UInt32(0x3406, white);
+        set.UInt32(0x3407, black);
+        set.UInt8(0x3405, 0); // left to right, top to bottom
+        var layout = new byte[16];
+        for (var c = 0; c < header.Components.Length; ++c)
+          (layout[2 * c], layout[2 * c + 1]) = ((byte)"RGBA"[c], (byte)header.Components[c].BitDepth);
+        set.Bytes(0x3401, layout);
+      } else {
+        if (labels.Equations != null)
+          set.Bytes(0x321A, labels.Equations);
+        set.UInt32(0x3304, black);
+        set.UInt32(0x3305, white);
+        set.UInt32(0x3306, isFullRange ? 1u << info.Depth : 224 * unit + 1);
+      }
+
+      var uid = this._Uid(MxfLabels.SetJpegXsSubDescriptor);
+      set.Batch(SUB_DESCRIPTORS, [uid]);
+      codestream.Bytes(0x3C0A, uid);
+      codestream.UInt16(JXS_PROFILE, (ushort)header.Profile);
+      codestream.UInt16(JXS_LEVEL, (ushort)header.Level);
+      codestream.UInt16(JXS_WIDTH, (ushort)header.Width);
+      codestream.UInt16(JXS_HEIGHT, (ushort)header.Height);
+      codestream.UInt8(JXS_COMPONENTS, (byte)header.Components.Length);
+      codestream.Bytes(JXS_COMPONENT_TABLE, header.ComponentTable);
+      codestream.UInt16(JXS_PRECINCT_WIDTH, (ushort)header.PrecinctWidthUnits);
+      codestream.UInt16(JXS_SLICE_HEIGHT, (ushort)header.SliceHeight);
     }
 
     /// <summary>Profile, level, chroma format and aspect ratio code from the first sequence header and extension.</summary>
@@ -765,6 +862,8 @@ public sealed class MxfWriter : IVideoContainerWriter<MxfWriter> {
         MxfLabels.MetadataSetPrefix.CopyTo(key);
         key[13] = (byte)(type >> 8);
         key[14] = (byte)type;
+        if (type == MxfLabels.SetJpegXsSubDescriptor)
+          key[15] = 0x02;
         var set = new SetWriter(used);
         sets.Add((key, set));
         return set;
@@ -881,9 +980,13 @@ public sealed class MxfWriter : IVideoContainerWriter<MxfWriter> {
           foreach (var s in order) {
             var uid = order.Count > 1 ? this._Uid(0x0128) : descriptorUid;
             subUids.Add(uid);
-            if (s == w._video)
-              this._PictureDescriptor(New(w._picture == Picture.Mpeg2 ? MxfLabels.SetMpeg2VideoDescriptor : MxfLabels.SetCdciDescriptor),
-                uid, trackIds[s], containerLabel, codingLabel, picture, first, duration);
+            if (s == w._video) {
+              var isRgb = w._picture == Picture.JpegXs && this._JpegXs(first).Sampling is JpegXsVideoInfo.Rgb or JpegXsVideoInfo.RgbAlpha;
+              var descriptor = New(w._picture == Picture.Mpeg2 ? MxfLabels.SetMpeg2VideoDescriptor : isRgb ? MxfLabels.SetRgbaDescriptor : MxfLabels.SetCdciDescriptor);
+              this._PictureDescriptor(descriptor, uid, trackIds[s], containerLabel, codingLabel, picture, first, duration);
+              if (w._picture == Picture.JpegXs)
+                this._JpegXsDescriptor(descriptor, New(MxfLabels.SetJpegXsSubDescriptor), first);
+            }
             else
               this._SoundDescriptor(New(MxfLabels.SetWaveDescriptor), uid, trackIds[s], w._streams[s], duration);
           }
@@ -943,6 +1046,8 @@ public sealed class MxfWriter : IVideoContainerWriter<MxfWriter> {
       if (width <= 0 || height <= 0)
         throw new NotSupportedException($"MXF picture descriptor needs the video stream's size, and stream {stream.Index} states {width}x{height}.");
 
+      var isRgb = false;
+      var isFieldCoded = false;
       var (depth, horizontal, vertical) = (8, 2, 1);
       var aspect = new Rational(width, height);
       switch (this._w._picture) {
@@ -970,6 +1075,22 @@ public sealed class MxfWriter : IVideoContainerWriter<MxfWriter> {
         case Picture.DnxUncompressed:
           _DnxucSampling(first, out depth, out horizontal, out vertical);
           break;
+        case Picture.JpegXs: {
+          var info = this._JpegXs(first);
+          (width, height) = (info.Width, info.Height);
+          aspect = new(width, height);
+          depth = info.Depth;
+          isRgb = info.Sampling is JpegXsVideoInfo.Rgb or JpegXsVideoInfo.RgbAlpha;
+          isFieldCoded = info.Fields != JpegXsFields.Progressive;
+          (horizontal, vertical) = info.Sampling switch {
+            JpegXsVideoInfo.Yuv444 or JpegXsVideoInfo.YuvAlpha444 => (1, 1),
+            JpegXsVideoInfo.Yuv420 => (2, 2),
+            _ => (2, 1),
+          };
+          if (isFieldCoded)
+            height = info.CodedHeight;
+          break;
+        }
       }
 
       var g = (long)System.Numerics.BigInteger.GreatestCommonDivisor(aspect.Numerator, aspect.Denominator);
@@ -984,13 +1105,15 @@ public sealed class MxfWriter : IVideoContainerWriter<MxfWriter> {
       set.UInt32(0x3202, (uint)height);
       set.UInt32(0x3209, (uint)width);
       set.UInt32(0x3208, (uint)height);
-      set.UInt8(0x320C, 0); // full frame
+      set.UInt8(0x320C, (byte)(isFieldCoded ? 1 : 0)); // separate fields or full frame
       var lineMap = new byte[16];
       BinaryPrimitives.WriteUInt32BigEndian(lineMap, 2);
       BinaryPrimitives.WriteUInt32BigEndian(lineMap.AsSpan(4), 4);
       set.Bytes(0x320D, lineMap);
       set.Rational(0x320E, aspect);
       set.Bytes(0x3201, coding);
+      if (isRgb)
+        return;
       set.UInt32(0x3301, (uint)depth);
       set.UInt32(0x3302, (uint)horizontal);
       set.UInt32(0x3308, (uint)vertical);
