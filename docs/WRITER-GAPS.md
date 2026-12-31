@@ -78,7 +78,7 @@ which export revision the authoring application actually emits.
 
 | Registry key | Fields and cases to settle for writing |
 | --- | --- |
-| `AmecoNew` | Record count, signed-magnitude deltas, jumps, color changes and terminator convention. |
+| `AmecoNew` | [NEW authoring](../Hawkynt.FileFormats.Images/Formats/Embroidery/SPEC.md#ameco-new-gunold-stc-and-inbro-inb-authoring) covers the pre-terminal count, repeated end and movement records. Native trim and color semantics remain open. |
 | `BitsVoltsBro` | Native header name and dimensions, short steps and extended jump/needle controls. |
 | `BrotherPmv` | Brother sewing-pattern point spacing, bounds and control sections. Start with Pyembroidery's PMV writer. |
 | `Csd` | Distinct CSD header/record dialects, stitch encoding and color/needle tables. Use supported vendor import/export for any protected variant. |
@@ -87,8 +87,8 @@ which export revision the authoring application actually emits.
 | `EltacExy` | EXY/E00–E02 header and Tajima-style commands, split jobs, coordinates and length limits. |
 | `EmbroideryDat` | Sunstar versus Barudan DAT identity and each variant's distinct command/header layout. |
 | `FortronFxy` | FXY/F00–F02 headers, DSZ-like control bytes and naming/split-job rules. |
-| `GunoldStc` | Design name field, relative steps, needle selection and file bounds. |
-| `InbroInb` | Design header and padded section, moves during color changes, command ordering and signed magnitudes. |
+| `GunoldStc` | [STC authoring](../Hawkynt.FileFormats.Images/Formats/Embroidery/SPEC.md#ameco-new-gunold-stc-and-inbro-inb-authoring) covers name and count fields, signed moves and terminal repetition. Native needle selection remains open. |
+| `InbroInb` | [INB authoring](../Hawkynt.FileFormats.Images/Formats/Embroidery/SPEC.md#ameco-new-gunold-stc-and-inbro-inb-authoring) covers both headers, complementary sign bits, terminators and moving color changes. Native acceptance remains open. |
 | `JanomeJpx` | Thread indices, record offsets, thumbnail/metadata records and color-change moves. |
 | `Ksm` | Header/bounds, Pfaff needle and movement records including stop and trim cases. |
 | `MitsubishiMit` | Quantization at 0.2 mm, interleaved command bits, color-change sequences and termination. |

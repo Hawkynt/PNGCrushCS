@@ -259,6 +259,121 @@ Given a fresh 200-byte fixture with timestamp `20261229140000`, two thread rows 
 
 The stroke grammar comes from the MIT pyembroidery reader and paired JEF exports. The remaining fields are derived from published native files. Janome's documentation also describes Cutwork JPX. Cutter commands, enhanced object metadata and import on a physical machine require separate evidence. [Pyembroidery](https://github.com/EmbroidePy/pyembroidery) [Janome embroidery format overview](https://www.janome.com/create-learn/janome-embroidery-formats/) [Groovy designs](https://sew4home.com/feelin-groovy-machine-embroidery-set/) [Peace designs](https://sew4home.com/wp-content/uploads/sew4home_files/s4h-peace-pillow-set_download.htm).
 
+## Ameco NEW, Gunold STC and Inbro INB authoring
+
+The checked profiles use relative positions in 0.1 mm, with displayed
+Y increasing downward. The two multiformat sample sets use equivalent
+move sequences in all three formats and their FXY counterparts.
+[Format names in Embird](https://www.embird.net/machine-embroidery-formats/index.htm).
+
+### Ameco NEW
+
+The header is one little-endian u16, counting complete three-byte
+records before the terminal pair. It is 3,494 and 1,491 in the two
+originals. The payload is X magnitude, Y magnitude and control.
+Use bit `40` for negative X and bit `20` for positive displayed
+Y. Set bit `80` in the checked profile. The low five bits encode
+the operation. Zero sews and one moves without sewing.
+Both exports write exactly two consecutive `00 00 91` records at
+the end. Keep both records and exclude both from the count.
+
+Both examples carry zero-motion `00 00 9B` at the same positions
+as the corresponding FXY trims, 14 and two times respectively.
+The generic NEW readers map `9B` to color change. Keep the physical
+record on replay. The native distinction between trim, color and
+stop controls needs independent producer evidence.
+The two-byte header exposes no other metadata fields.
+
+### Gunold STC
+
+The 40-byte header uses these widths. Preserve the separators and
+padding bytes.
+
+| Offset | Size | Field |
+| ---: | ---: | --- |
+| 0 | 7 | ASCII `DESIGN:`. |
+| 7 | 11 | Space-padded ASCII design name. |
+| 18 | 10 | Tab and ASCII `STITCHES:`. |
+| 28 | 7 | Right-justified, space-padded ASCII decimal count. |
+| 35 | 5 | `0A 0D 00 20 20`. |
+
+Each record has signed two's-complement X, signed two's-complement
+negative displayed Y, and a control byte. `01` sews, `00` moves,
+and `19` ends. The checked originals write two `00 00 19`
+records and count the first one. Their counts are 3,495 and 1,492.
+For each FXY trim these exports place a stationary sew, which
+adds 14 and two sew events respectively compared with the
+companion FXY paths. The current readers interpret other controls
+as needle ID equal to control minus two. Neither original
+exercises that path. The observed headers have no color table.
+
+### Inbro INB
+
+The first 8,192 bytes precede the record stream. Two originals
+have a named header with nonzero geometry and count fields.
+`Star.inb` has 8,192 zero bytes. Keep the empty header as its own
+profile. All fields below are little-endian.
+
+| Offset | Type | Field |
+| ---: | --- | --- |
+| 0 | 8 bytes | Fixed-width ASCII name. |
+| 8 | 3 bytes | `00 01 00` in both named files. |
+| 11 | u32 | Record count before the terminal. |
+| 15, 17 | u16 | Width and height in 0.1 mm. |
+| 19 | u16 | Value 1 in both named files. |
+| 21 | u32 | Jump count plus one in both named files. |
+| 25, 27 | u16 | Both 100 in the checked named files. |
+| 331 | 4 × u16 | Negative X extent as magnitude, positive X extent, negative Y extent as magnitude, positive Y extent. |
+
+Bytes outside the indicated fields are zero in these named
+examples. Preserve any supplied bytes. The two named originals
+have respective dimensions 2,225 × 514 and 499 × 493. Their
+pre-terminal counts are 3,494 and 1,491. When editing bounds,
+retain the file's origin convention. The named profiles' path
+extends to both sides of each axis.
+
+Records contain X magnitude, Y magnitude and control. In the
+checked files, exactly one of bits `40` and `80` is set:
+`40` is negative X and `80` is nonnegative X. For Y, exactly
+one of `20` and `10` is set: `20` gives positive displayed
+Y and `10` gives nonpositive displayed Y. A zero magnitude
+remains stationary with either sign. All 7,539 pre-terminal records
+across the three originals follow this complement rule.
+
+The low nibble selects the operation: zero sews, one changes
+color with its supplied move, and two jumps. The named files
+terminate with `00 00 04`. The zero-header export uses
+`00 00 94`, with the complementary flags set, and has a
+stationary `00 00 91` color change. FXY trim positions in the
+two named files use a stationary sew like the STC profiles.
+
+### Authoring vectors
+
+- The [Embroidermodder sample corpus](https://github.com/Embroidermodder/website/tree/main/manual/samples)
+  gives two exact exports of each of NEW and STC and three
+  INB exports. The paired FXY streams verify the signed
+  movement path and the trim positions in both sets. The NEW
+  streams agree record for record with the FXY controls after
+  swapping axes in the record bytes and repeating the terminal.
+- For each named design, prepend a relative jump of (23,-17)
+  and keep the original records. Write NEW count 3,495 or
+  1,492, STC count 3,496 or 1,493, and INB count 3,495 or
+  1,492. Replace each named STC and INB design field with
+  `Probe` padded to its own width. Keep INB width and height,
+  increment its travel word and shift all four directional
+  extent magnitudes to the new origin-relative values.
+  Both readers return the added jump followed by the shifted
+  original events, with the terminal displacement preserved.
+- For the zero-header version insert `07 09 61` before the
+  terminal of `Star.inb`. This changes color and moves
+  (-7,9), without modifying the blank header. Both readers
+  return the moving color-change event and the new final
+  position.
+
+Native machine tests are still needed for the rewrites and the
+reader-only control variants, including STC needle selection
+and NEW trim and color separation.
+
 ## Wilcom EMB (`WilcomEmb`)
 
 An OLE compound file. The design (`DesignDocument`) is encrypted and no open description or
