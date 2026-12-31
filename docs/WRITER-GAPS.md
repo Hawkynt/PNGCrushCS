@@ -82,7 +82,7 @@ which export revision the authoring application actually emits.
 | `BitsVoltsBro` | Native header name and dimensions, short steps and extended jump/needle controls. |
 | `BrotherPmv` | Brother sewing-pattern point spacing, bounds and control sections. Start with Pyembroidery's PMV writer. |
 | `Csd` | Distinct CSD header/record dialects, stitch encoding and color/needle tables. Use supported vendor import/export for any protected variant. |
-| `DataStitchStx` | STX1 header offsets and style fields around EXP commands, including trim and color transitions. |
+| `DataStitchStx` | [STX authoring](../Hawkynt.FileFormats.Images/Formats/DataStitchStx/SPEC.md) covers 1.00 and 1.10 offsets, palette edits, GIF relocation and EXP controls. Further producer metadata and native acceptance remain open. |
 | `ElnaEmd` | [JEMD0 template and stitch-stream profile](../Hawkynt.FileFormats.Images/Formats/Embroidery/SPEC.md#elna-emd-authoring). Native producer count, machine limits and additional header variants remain open. |
 | `EltacExy` | [EXY authoring](../Hawkynt.FileFormats.Images/Formats/Embroidery/SPEC.md#eltac-exy-and-fortron-fxy-authoring) covers the common header and Tajima stream, verified by pairs and translated files. Standalone count and native split jobs remain open. |
 | `EmbroideryDat` | Sunstar versus Barudan DAT identity and each variant's distinct command/header layout. |
