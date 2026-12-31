@@ -274,3 +274,7 @@ Source: https://github.com/LJMUAstroecology/flirpy
 ## Text screens (libansilove, FFmpeg)
 
 `Formats/Artworx`, `Formats/IceDraw` and `Formats/BinaryText` convert the layout of the three files, the registers of the 16 colours and the ninth dot of a cell from libansilove 1.4.7 (BSD-2-Clause, Copyright (c) 2011-2026 Stefan Vogt, Brian Cassidy, and Frederic Cambus), and the runs, the width of a screen and the shapes of 19 characters from FFmpeg 8.0 (`libavformat/bintext.c`, `libavformat/sauce.c`, `libavcodec/bintext.c`, `libavutil/xga_font_data.c`, LGPL-2.1-or-later, Copyright (c) 2010 Peter Ross). `Formats/PcBoard` converts the control characters, the wrapping and the codes `@X` and `@CLS@`, `Formats/AnsiArt` the control characters, the wrapping, the clearing and the 24-bit colours, and `Formats/Tundra` the layout of the file, from the same libansilove; the bits of its commands and the characters behind them are as in PabloDraw (MIT, Copyright (c) 2022 Curtis Wensley). The licence texts are in `Formats/TextMode/THIRD-PARTY-NOTICE.Libansilove.txt` and `Formats/Tundra/THIRD-PARTY-NOTICE.PabloDraw.txt`.
+
+## TheDraw fonts (tdfiglet, retrofont)
+
+`Formats/TheDrawFont` takes the layout of the files and the parts of an outline from tdfiglet (BSD-3-Clause, Copyright (c) 2018 Trollforge) and retrofont (MIT or Apache-2.0). Both notices are in `Formats/TheDrawFont/THIRD-PARTY-NOTICE.Tdfiglet-Retrofont.txt`.
