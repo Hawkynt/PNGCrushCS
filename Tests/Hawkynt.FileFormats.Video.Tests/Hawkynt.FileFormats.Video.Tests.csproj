@@ -105,6 +105,16 @@
     </None>
   </ItemGroup>
 
+  <!-- JPEG XS films of synthetic pictures: raw codestreams of the encoder of SVT-JPEG-XS (BSD-2-Clause-Patent), the 4:2:2
+       film also as GStreamer's mpegtsmux and BBC's bmx wrapped it, and the temporally coded ones of the image tests. The
+       .tsv files hold the hashes of what the reference decoder of ISO/IEC 21122-5 makes of each picture. -->
+  <ItemGroup>
+    <None Include="Codecs\JpegXs\Fixtures\*;..\Hawkynt.FileFormats.Images.Tests\Formats\JpegXs\Fixtures\tdc-*.jxs;..\Hawkynt.FileFormats.Images.Tests\Formats\JpegXs\Fixtures\temporal.tsv">
+      <Link>Fixtures\JpegXs\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- Two single DV frames ffmpeg's own encoder wrote, so the decoder can be checked against a
        reference bitstream rather than only against streams built here. A DV frame is a fixed
        120000 or 240000 bytes whatever it contains, so these are one picture each and not a clip. -->
