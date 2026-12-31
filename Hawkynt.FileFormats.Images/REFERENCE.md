@@ -28098,7 +28098,27 @@ Implements `IEquatable<JpegXrFile>`, `IImageFormatMetadata<JpegXrFile>`, `IImage
 
 ### Namespace `FileFormat.JpegXs`
 
-[`JpegXsColorModel`](#jpegxscolormodel) · [`JpegXsComponent`](#jpegxscomponent) · [`JpegXsFile`](#jpegxsfile) · [`JpegXsReader`](#jpegxsreader)
+[`JpegXsCodestreamInfo`](#jpegxscodestreaminfo) · [`JpegXsColorModel`](#jpegxscolormodel) · [`JpegXsComponent`](#jpegxscomponent) · [`JpegXsFile`](#jpegxsfile) · [`JpegXsReader`](#jpegxsreader) · [`JpegXsSequence`](#jpegxssequence)
+
+#### `JpegXsCodestreamInfo`
+
+Implements `IEquatable<JpegXsCodestreamInfo>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `JpegXsCodestreamInfo` | `JpegXsCodestreamInfo()` |  |
+| `ColorModel` | `JpegXsColorModel? ColorModel { get; }` |  |
+| `ComponentTable` | `byte[] ComponentTable { get; }` |  |
+| `Components` | `JpegXsComponent[] Components { get; }` |  |
+| `Height` | `int Height { get; }` |  |
+| `IsTemporal` | `bool IsTemporal { get; }` |  |
+| `Length` | `int Length { get; }` |  |
+| `Level` | `int Level { get; }` |  |
+| `PrecinctWidthUnits` | `int PrecinctWidthUnits { get; }` |  |
+| `Profile` | `int Profile { get; }` |  |
+| `SliceHeight` | `int SliceHeight { get; }` |  |
+| `Width` | `int Width { get; }` |  |
+| `Read` | `static JpegXsCodestreamInfo Read(ReadOnlySpan<byte> data)` |  |
 
 #### `JpegXsColorModel`
 
@@ -28151,6 +28171,14 @@ Implements `IEquatable<JpegXsFile>`, `IImageFormatMetadata<JpegXsFile>`, `IImage
 | `FromStream` | `static JpegXsFile FromStream(Stream stream)` |  |
 | `MatchesHeader` | `static bool? MatchesHeader(ReadOnlySpan<byte> header)` |  |
 | `ReadImageInfo` | `static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> data)` |  |
+
+#### `JpegXsSequence`
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `JpegXsSequence` | `JpegXsSequence(RawImageColorInfo description = null, bool namesRgb = false)` |  |
+| `Decode` | `JpegXsFile Decode(ReadOnlyMemory<byte> codestream)` |  |
+| `Reset` | `void Reset()` |  |
 
 ### Namespace `FileFormat.JpegXt`
 

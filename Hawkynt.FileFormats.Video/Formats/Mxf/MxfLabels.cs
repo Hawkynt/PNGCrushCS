@@ -47,6 +47,8 @@ internal enum MxfWrappingRule {
   D10,
   /// <summary>SMPTE ST 422 JPEG 2000: anything but 02 (clip) is frame or interlaced-frame wrapping.</summary>
   Jpeg2000,
+  /// <summary>SMPTE ST 2124 JPEG XS: 01 and 02 (interlaced) are frame wrapping, 03 is clip wrapping.</summary>
+  JpegXs,
   /// <summary>SMPTE RDD 54: both packed and HDE ARRIRAW containers are frame-wrapped.</summary>
   ArrirawFrame,
 }
@@ -139,6 +141,7 @@ internal static class MxfLabels {
   internal const ushort SetMpegAudioDescriptor = 0x015E;
   internal const ushort SetTimedTextDescriptor = 0x0164;
   internal const ushort SetJpeg2000SubDescriptor = 0x015A;
+  internal const ushort SetJpegXsSubDescriptor = 0x0181;
   internal const ushort SetAudioChannelLabelSubDescriptor = 0x016B;
   internal const ushort SetSoundfieldGroupLabelSubDescriptor = 0x016C;
 
@@ -159,6 +162,28 @@ internal static class MxfLabels {
   internal static readonly byte[] IntraOnlyAvcCoding = [0x06, 0x0E, 0x2B, 0x34, 0x04, 0x01, 0x01, 0x0A, 0x04, 0x01, 0x02, 0x02, 0x01, 0x32, 0x00, 0x00];
   internal static readonly byte[] IntraOnlyJpeg2000Coding = [0x06, 0x0E, 0x2B, 0x34, 0x04, 0x01, 0x01, 0x07, 0x04, 0x01, 0x02, 0x02, 0x03, 0x01, 0x01, 0x00];
 
+  // H.273 code points by byte 14 of the labels of colour primaries, transfer characteristics and coding equations (SMPTE RP 224).
+  internal static ReadOnlySpan<byte> PrimariesCodes => [2, 6, 5, 1, 9, 10, 12, 2, 2, 2, 11];
+  internal static ReadOnlySpan<byte> TransferCodes => [2, 4, 1, 7, 1, 12, 8, 17, 11, 14, 16, 18, 2, 13];
+  internal static ReadOnlySpan<byte> EquationsCodes => [2, 6, 1, 7, 8, 0, 9];
+
+  // Byte 8 of the same labels: the version of the register that brought them.
+  private static ReadOnlySpan<byte> _PrimariesVersions => [0, 6, 6, 6, 13, 13, 13, 0, 0, 0, 13];
+  private static ReadOnlySpan<byte> _TransferVersions => [0, 1, 1, 1, 1, 6, 6, 8, 13, 14, 13, 13];
+  private static ReadOnlySpan<byte> _EquationsVersions => [0, 1, 1, 6, 13, 13, 13];
+
+  /// <summary>The labels of colour primaries, transfer characteristic and coding equations for H.273 code points, null where there is none.</summary>
+  internal static (byte[]? Primaries, byte[]? Transfer, byte[]? Equations) ColourLabels(int primaries, int transfer, int matrix) {
+    static byte[]? Label(int code, byte item, ReadOnlySpan<byte> codes, ReadOnlySpan<byte> versions) {
+      var at = code == 2 ? -1 : codes[..versions.Length].IndexOf((byte)code);
+      return at < 0 ? null : [.. KeyPrefix, 0x04, 0x01, 0x01, versions[at], 0x04, 0x01, 0x01, 0x01, item, (byte)at, 0x00, 0x00];
+    }
+
+    // Codes with the same curve or weights share a label: 14 and 15 with 9, 5 with 6.
+    return (Label(primaries, 3, PrimariesCodes, _PrimariesVersions), Label(transfer switch { 6 => 1, 15 => 14, _ => transfer }, 1, TransferCodes, _TransferVersions),
+      Label(matrix == 5 ? 6 : matrix, 2, EquationsCodes, _EquationsVersions));
+  }
+
   internal static readonly byte[] OperationalPattern1A = [0x06, 0x0E, 0x2B, 0x34, 0x04, 0x01, 0x01, 0x01, 0x0D, 0x01, 0x02, 0x01, 0x01, 0x01, 0x09, 0x00];
   internal static readonly byte[] OperationalPatternAtom = [0x06, 0x0E, 0x2B, 0x34, 0x04, 0x01, 0x01, 0x02, 0x0D, 0x01, 0x02, 0x01, 0x10, 0x03, 0x00, 0x00];
 
@@ -177,6 +202,7 @@ internal static class MxfLabels {
     new([0x06, 0x0E, 0x2B, 0x34, 0x04, 0x01, 0x01, 0x0D, 0x0F, 0x01, 0x02, 0x01, 0x01, 0x01, 0x02, 0x00], 16, MediaStreamKind.Video, CodecTag.None, 14, MxfWrappingRule.ArrirawFrame),
     // Pictures (FFmpeg mxf_picture_essence_container_uls).
     new([0x06, 0x0E, 0x2B, 0x34, 0x04, 0x01, 0x01, 0x07, 0x0D, 0x01, 0x03, 0x01, 0x02, 0x0C, 0x01, 0x00], 14, MediaStreamKind.Video, CodecTag.FromCharacters("mjp2"), 14, MxfWrappingRule.Jpeg2000),
+    new([0x06, 0x0E, 0x2B, 0x34, 0x04, 0x01, 0x01, 0x0D, 0x0D, 0x01, 0x03, 0x01, 0x02, 0x21, 0x01, 0x00], 14, MediaStreamKind.Video, CodecTag.FromCharacters("jxsm"), 14, MxfWrappingRule.JpegXs),
     new([0x06, 0x0E, 0x2B, 0x34, 0x04, 0x01, 0x01, 0x02, 0x0D, 0x01, 0x03, 0x01, 0x02, 0x10, 0x60, 0x01], 14, MediaStreamKind.Video, CodecTag.FromCharacters("H264"), 15),
     new([0x06, 0x0E, 0x2B, 0x34, 0x04, 0x01, 0x01, 0x02, 0x0D, 0x01, 0x03, 0x01, 0x02, 0x11, 0x01, 0x00], 14, MediaStreamKind.Video, CodecTag.FromCharacters("AVdn"), 14),
     new([0x06, 0x0E, 0x2B, 0x34, 0x04, 0x01, 0x01, 0x0D, 0x0D, 0x01, 0x03, 0x01, 0x02, 0x1E, 0x01, 0x00], 14, MediaStreamKind.Video, CodecTag.None, 14),
@@ -210,6 +236,8 @@ internal static class MxfLabels {
 
   /// <summary>Picture essence coding and sound compression labels (FFmpeg <c>ff_mxf_codec_uls</c>).</summary>
   internal static readonly MxfCodingLabel[] Codings = [
+    // SMPTE ST 2124 Table 3: one label for every profile.
+    new([0x06, 0x0E, 0x2B, 0x34, 0x04, 0x01, 0x01, 0x0D, 0x04, 0x01, 0x02, 0x02, 0x03, 0x08, 0x00, 0x00], 14, CodecTag.FromCharacters("jxsm"), "JPEG XS"),
     // SMPTE RDD 54:2022 Table 3. Each label names a different bitstream layout.
     new([0x06, 0x0E, 0x2B, 0x34, 0x04, 0x01, 0x01, 0x0D, 0x04, 0x01, 0x02, 0x01, 0x02, 0x01, 0x01, 0x01], 16, CodecTag.FromCharacters("AR12"), "ARRIRAW 12-bit packed"),
     new([0x06, 0x0E, 0x2B, 0x34, 0x04, 0x01, 0x01, 0x0D, 0x04, 0x01, 0x02, 0x01, 0x02, 0x01, 0x01, 0x02], 16, CodecTag.FromCharacters("AR1R"), "ARRIRAW 12-bit reverse packed"),
@@ -377,6 +405,9 @@ internal static class MxfLabels {
       case MxfWrappingRule.D10:
         if (value == 0x02)
           value = 0x01;
+        break;
+      case MxfWrappingRule.JpegXs:
+        value = value == 0x03 ? 0x02 : 0x01;
         break;
       case MxfWrappingRule.Jpeg2000:
         if (value != 0x02)

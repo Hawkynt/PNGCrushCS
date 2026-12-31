@@ -238,8 +238,8 @@ public static class VideoFormatRegistry {
       if (entry.MatchesSignature != null) {
         // The container's own opinion outranks the attribute: RIFF alone does not tell an AVI from a
         // WAVE or a WebP, and only the container knows which further bytes decide it.
-        // Creative CMV decides on bytes behind its WAVE, which may lie beyond the probe window.
-        var verdict = entry.MatchesSignature(entry.Format is VideoFormat.Braw or VideoFormat.Xanth or VideoFormat.Interspective or VideoFormat.CreativeCmv ? data : header);
+        // Creative CMV decides on bytes behind its WAVE and JPEG XS on those behind its first picture, which may lie beyond the probe window.
+        var verdict = entry.MatchesSignature(entry.Format is VideoFormat.Braw or VideoFormat.Xanth or VideoFormat.Interspective or VideoFormat.CreativeCmv or VideoFormat.JpegXsVideo ? data : header);
         if (verdict == true)
           return entry.Format;
         if (verdict == false)
@@ -309,6 +309,9 @@ public static class VideoFormatRegistry {
 
     if (FileFormat.Smv.SmvContainer.MatchesFile(stream))
       return VideoFormat.Smv;
+
+    if (FileFormat.JpegXsVideo.JpegXsVideoContainer.MatchesFile(stream))
+      return VideoFormat.JpegXsVideo;
 
     // PIC has no magic; its first DCL header can follow a long index and palette.
     if (stream.Length > _HEADER_READ_SIZE && FileFormat.Xanth.XanthContainer.MatchesFile(stream))

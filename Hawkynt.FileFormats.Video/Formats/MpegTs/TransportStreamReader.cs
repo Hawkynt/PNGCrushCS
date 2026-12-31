@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using FileFormat.Codecs.JpegXs;
 using FileFormat.Core;
 
 namespace FileFormat.MpegTs;
@@ -41,6 +42,9 @@ public static class TransportStreamReader {
   /// is why ffprobe reports <c>1/90000</c> for the sound and the pictures alike.
   /// </remarks>
   private static readonly Rational _TIME_BASE = new(1, 90000);
+
+  /// <summary>The stream type of JPEG XS video (Rec. ITU-T H.222.0).</summary>
+  internal const byte JPEG_XS = 0x32;
 
   public static TransportStreamContainer FromFile(FileInfo file) {
     ArgumentNullException.ThrowIfNull(file);
@@ -204,6 +208,8 @@ public static class TransportStreamReader {
 
   private static MediaStreamInfo _Stream(ElementaryStream elementary, int index) {
     var registration = ProgramTables.Registration(elementary.Descriptors);
+    // JPEG XS is the one coding whose descriptor states the picture, so there it is read.
+    var jpegXs = elementary.StreamType == JPEG_XS ? JpegXsVideoInfo.OfDescriptors(elementary.Descriptors) : null;
 
     return new() {
       Index = index,
@@ -218,6 +224,9 @@ public static class TransportStreamReader {
       // picture size, the frame rate, the sample rate — is in the coded bytes, which is why none of
       // it is reported here: this is a demuxer, and reading it would mean decoding.
       CodecPrivateData = elementary.Descriptors,
+      Width = jpegXs?.Width ?? 0,
+      Height = jpegXs?.Height ?? 0,
+      FrameRate = jpegXs?.FrameRate ?? Rational.Unknown,
       Language = ProgramTables.Language(elementary.Descriptors),
     };
   }
@@ -252,6 +261,9 @@ public static class TransportStreamReader {
     /// <summary>Which of the container's streams this PID is.</summary>
     public int Stream;
 
+    /// <summary>Whether its units are JPEG XS pictures, which have a header of their own.</summary>
+    public bool IsJpegXs;
+
     /// <summary>Each piece of the unit, in the order they arrived, as windows onto the file.</summary>
     public readonly List<ReadOnlyMemory<byte>> Pieces = [];
 
@@ -278,8 +290,9 @@ public static class TransportStreamReader {
   /// <summary>Walks the coded units of a container, optionally of one stream only.</summary>
   internal static IEnumerable<CodedPacket> Walk(TransportStreamContainer container, int? onlyStream) {
     var assemblies = new Dictionary<int, _Assembly>();
+    var streams = TransportStreamContainer.Streams(container);
     foreach (var (pid, stream) in container.StreamByPid)
-      assemblies[pid] = new() { Stream = stream };
+      assemblies[pid] = new() { Stream = stream, IsJpegXs = streams[stream].Handler.Value == JPEG_XS };
 
     foreach (var packet in TransportPacketScanner.Walk(container.File, container.PacketStride, container.FirstPacketOffset)) {
       if (!assemblies.TryGetValue(packet.Pid, out var assembly))
@@ -464,12 +477,19 @@ public static class TransportStreamReader {
       throw new InvalidDataException(
         $"A unit of stream {assembly.Stream} was assembled out of {written} bytes where its header states {length}.");
 
+    var payload = data.AsMemory();
+    if (assembly.IsJpegXs) {
+      payload = payload[JpegXsVideoInfo.AccessUnitHeaderSize(data)..];
+      if (payload.IsEmpty)
+        return false;
+    }
+
     packet = new(
       assembly.Stream,
-      data,
+      payload,
       assembly.Header.PresentationTimestamp,
       assembly.Header.DecodeTimestamp,
-      IsKeyFrame: assembly.RandomAccess);
+      IsKeyFrame: assembly.RandomAccess || assembly.IsJpegXs && !JpegXsPicture.IsTemporal(payload.Span));
 
     return true;
   }
@@ -494,6 +514,7 @@ public static class TransportStreamReader {
       case 0x20: // H.264 stereoscopic sub-stream
       case 0x21: // JPEG 2000
       case 0x24: // H.265
+      case JPEG_XS:
       case 0x33: // H.266
       case 0x42: // Chinese AVS1-P2 / AVS+ (GB/T 20090.2, GY/T 257.1)
       case 0x51: // AV1
@@ -553,6 +574,8 @@ public static class TransportStreamReader {
     // stream type 0x42, which names AVS1-P2 alone, the number is the more specific statement.
     if (streamType == 0x42)
       return CodecTag.FromCharacters("cavs");
+    if (streamType == JPEG_XS)
+      return JpegXsVideoInfo.Codec;
     if (registration != 0)
       return new(registration);
 

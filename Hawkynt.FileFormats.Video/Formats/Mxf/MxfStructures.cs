@@ -249,6 +249,9 @@ internal sealed class MxfTrack {
   public bool IsEncrypted { get; init; }
   public bool IsLongGop { get; init; }
   public bool IsArriraw { get; init; }
+
+  /// <summary>Whether an edit unit is two JPEG XS codestreams, one for each field.</summary>
+  public bool IsFieldCoded { get; init; }
   public long ImageStartOffset { get; init; }
 
   /// <summary>Claims the ARRI-private picture elements of pre-RDD 54 recordings.</summary>
