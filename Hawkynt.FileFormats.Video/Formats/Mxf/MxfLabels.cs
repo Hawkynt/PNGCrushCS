@@ -138,6 +138,9 @@ internal static class MxfLabels {
   internal const ushort SetAncDescriptor = 0x015C;
   internal const ushort SetMpegAudioDescriptor = 0x015E;
   internal const ushort SetTimedTextDescriptor = 0x0164;
+  internal const ushort SetJpeg2000SubDescriptor = 0x015A;
+  internal const ushort SetAudioChannelLabelSubDescriptor = 0x016B;
+  internal const ushort SetSoundfieldGroupLabelSubDescriptor = 0x016C;
 
   /// <summary>Cryptographic context set (ST 429-6), keyed <c>0D 01 04 01 02 02</c> rather than as a structural set.</summary>
   internal static readonly byte[] CryptographicContextKey = [0x06, 0x0E, 0x2B, 0x34, 0x02, 0x53, 0x01, 0x01, 0x0D, 0x01, 0x04, 0x01, 0x02, 0x02, 0x00, 0x00];
@@ -295,6 +298,9 @@ internal static class MxfLabels {
 
   /// <summary>ST 377-1 SubDescriptors, a dynamically tagged strong reference array.</summary>
   internal static ReadOnlySpan<byte> SubDescriptorsItem => [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 0x01, 0x09, 0x06, 0x01, 0x01, 0x04, 0x06, 0x10, 0x00, 0x00];
+
+  /// <summary>ST 377-4 RFC 5646 Spoken Language, a dynamically tagged ASCII string.</summary>
+  internal static ReadOnlySpan<byte> SpokenLanguageItem => [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 0x01, 0x0D, 0x03, 0x01, 0x01, 0x02, 0x03, 0x15, 0x00, 0x00];
 
   /// <summary>RDD 54 Table 5 CFALayout item, holding one of the Table 4 layout ULs.</summary>
   internal static ReadOnlySpan<byte> ArrirawCfaLayoutItem => [0x06, 0x0E, 0x2B, 0x34, 0x01, 0x01, 0x01, 0x0E, 0x0E, 0x17, 0x01, 0x01, 0x01, 0x01, 0x00, 0x00];

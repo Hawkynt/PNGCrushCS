@@ -41,7 +41,8 @@ internal sealed record Jpeg2000Planes(int Width, int Height, Jpeg2000Plane[] Pla
   }
 
   /// <summary>Codes the picture lossless; <paramref name="colourTransform"/> decorrelates the first three components (T.800 G.2).</summary>
-  internal byte[] ToCodestream(int decompositionLevels, bool colourTransform) {
+  /// <param name="imfProfile">The Rsiz value of a reversible IMF profile to keep to (T.800 Table A.52), or null for the writer's own layout.</param>
+  internal byte[] ToCodestream(int decompositionLevels, bool colourTransform, ushort? imfProfile = null) {
     if (this.Planes.Length == 0)
       throw new InvalidDataException("A JPEG 2000 picture needs a component.");
 
@@ -50,6 +51,6 @@ internal sealed record Jpeg2000Planes(int Width, int Height, Jpeg2000Plane[] Pla
           || plane.Width != Jp2Math.CeilDiv(this.Width, plane.Dx) || plane.Height != Jp2Math.CeilDiv(this.Height, plane.Dy))
         throw new InvalidDataException("JPEG 2000 components need one precision and the size their sub-sampling gives.");
 
-    return Jpeg2000Writer.ToCodestreamBytes(this, decompositionLevels, colourTransform, highThroughput: false);
+    return Jpeg2000Writer.ToCodestreamBytes(this, decompositionLevels, colourTransform, highThroughput: false, imfProfile);
   }
 }

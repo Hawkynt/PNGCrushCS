@@ -31,11 +31,11 @@ namespace FileFormat.Imf;
 /// entering part-way into a track file starts its packets at the entry sample, not at the edit unit holding
 /// it, as FFmpeg's MXF demuxer does after seeking.
 /// <para/>
-/// Bytes alone carry no folder, so <see cref="ReadSelfContained"/> (and <see cref="FromFile"/>) embed the
+/// Bytes alone carry no folder, so <see cref="ReadSelfContained(FileInfo)"/> (and <see cref="FromFile(FileInfo)"/>) embed the
 /// asset map in the CPL with every path made absolute; a CPL with no asset map embedded can still be opened
 /// if it carries one whose paths are <c>data:</c> URIs, which is what <see cref="ImfWriter.Finish"/> makes.
-/// Supplemental packages that take track files from another package's folder work when the asset map given
-/// lists those files.
+/// A supplemental package plays track files of the package it adds to; those are found through that package's asset
+/// map, given by the caller or in a folder next to this one.
 /// </remarks>
 [FormatDetectionPriority(60)]
 [FormatMimeType("application/x-imf-cpl+xml")]
@@ -192,47 +192,109 @@ public sealed class ImfContainer : IVideoContainerReader<ImfContainer> {
 
   public static ImfContainer FromSpan(ReadOnlySpan<byte> data) => FromBytes(data.ToArray());
 
-  /// <summary>Opens a CPL from its bytes; the asset map must be embedded in it (see <see cref="ReadSelfContained"/>).</summary>
+  /// <summary>Opens a CPL from its bytes; the asset map must be embedded in it (see <see cref="ReadSelfContained(FileInfo)"/>).</summary>
   public static ImfContainer FromBytes(byte[] data) {
     ArgumentNullException.ThrowIfNull(data);
     var cpl = _Parse(data);
-    return new(cpl, _Locations(cpl.Root!.Elements().Where(static e => e.Name == XName.Get("AssetMap", ASSETMAP_NAMESPACE)), null));
+    return new(cpl, _Locations(cpl.Root!.Elements().Where(static e => e.Name == _AssetMapName), null));
   }
 
-  /// <summary>Opens a CPL file, finding its track files through the <c>ASSETMAP.xml</c> beside it.</summary>
-  public static ImfContainer FromFile(FileInfo file) {
+  /// <summary>Opens a CPL file, finding its track files through the asset maps <see cref="ReadSelfContained(FileInfo)"/> names.</summary>
+  public static ImfContainer FromFile(FileInfo file) => FromFile(file, []);
+
+  /// <summary>Opens a CPL file whose track files may also be listed in <paramref name="assetMaps"/>, those of the packages it supplements.</summary>
+  public static ImfContainer FromFile(FileInfo file, IReadOnlyList<FileInfo> assetMaps) {
     ArgumentNullException.ThrowIfNull(file);
     if (!file.Exists)
       throw new FileNotFoundException("IMF CPL not found.", file.FullName);
 
-    return FromBytes(ReadSelfContained(file));
+    return FromBytes(ReadSelfContained(file, assetMaps));
   }
 
   /// <summary>
   /// The CPL with the package's asset map embedded and its paths made absolute, so the bytes still lead to
-  /// the track files wherever they are held.
+  /// the track files wherever they are held. Track files the package does not hold itself, as in a supplemental
+  /// package, are looked for in the asset maps of the folders next to the package's.
   /// </summary>
-  public static byte[] ReadSelfContained(FileInfo file) {
+  public static byte[] ReadSelfContained(FileInfo file) => ReadSelfContained(file, []);
+
+  /// <summary>As <see cref="ReadSelfContained(FileInfo)"/>, with the asset maps of other packages, which are asked before the folders next to this one.</summary>
+  public static byte[] ReadSelfContained(FileInfo file, IReadOnlyList<FileInfo> assetMaps) {
     ArgumentNullException.ThrowIfNull(file);
+    ArgumentNullException.ThrowIfNull(assetMaps);
     var cpl = _Parse(File.ReadAllBytes(file.FullName));
-    if (cpl.Root!.Element(XName.Get("AssetMap", ASSETMAP_NAMESPACE)) != null)
+    if (cpl.Root!.Element(_AssetMapName) != null)
       return Encoding.UTF8.GetBytes(cpl.ToString(SaveOptions.DisableFormatting));
 
     var folder = file.Directory ?? throw new InvalidDataException("The CPL has no folder to find ASSETMAP.xml in.");
-    var assetMapFile = folder.GetFiles().FirstOrDefault(static f => string.Equals(f.Name, "ASSETMAP.xml", StringComparison.OrdinalIgnoreCase))
-                       ?? folder.GetFiles().FirstOrDefault(static f => string.Equals(f.Name, "ASSETMAP", StringComparison.OrdinalIgnoreCase))
-                       ?? throw new FileNotFoundException("No ASSETMAP.xml beside the CPL.", Path.Combine(folder.FullName, "ASSETMAP.xml"));
+    var own = _AssetMapIn(folder);
+    if (own == null && assetMaps.Count == 0)
+      throw new FileNotFoundException("No ASSETMAP.xml beside the CPL.", Path.Combine(folder.FullName, "ASSETMAP.xml"));
 
-    var assetMap = _Parse(File.ReadAllBytes(assetMapFile.FullName)).Root!;
-    if (assetMap.Name != XName.Get("AssetMap", ASSETMAP_NAMESPACE))
-      throw new InvalidDataException("ASSETMAP.xml is not an SMPTE ST 429-9 asset map.");
+    var missing = cpl.Descendants().Where(static e => e.Name.LocalName == "TrackFileId").Select(static e => _Uuid(e.Value)).OfType<string>().ToHashSet(StringComparer.Ordinal);
+    void Embed(XElement assetMap) {
+      missing.ExceptWith(_Locations([assetMap], null).Keys);
+      cpl.Root!.Add(assetMap);
+    }
 
-    var baseUri = ManifestResources.BaseOf(assetMapFile);
+    foreach (var given in own == null ? assetMaps : [own, .. assetMaps])
+      Embed(_AbsoluteAssetMap(given));
+
+    if (missing.Count > 0)
+      foreach (var neighbour in _Neighbours(folder)) {
+        XElement assetMap;
+        try {
+          assetMap = _AbsoluteAssetMap(neighbour);
+          if (!_Locations([assetMap], null).Keys.Any(missing.Contains))
+            continue;
+        } catch (Exception e) when (e is InvalidDataException or NotSupportedException or IOException or UnauthorizedAccessException) {
+          continue; // a folder that has nothing to do with this package
+        }
+
+        Embed(assetMap);
+        if (missing.Count == 0)
+          break;
+      }
+
+    return Encoding.UTF8.GetBytes(cpl.ToString(SaveOptions.DisableFormatting));
+  }
+
+  private static readonly XName _AssetMapName = XName.Get("AssetMap", ASSETMAP_NAMESPACE);
+
+  /// <summary>Folders next to a package that are asked for the track files it lacks.</summary>
+  private const int _MAXIMUM_NEIGHBOURS = 256;
+
+  private static FileInfo? _AssetMapIn(DirectoryInfo folder) {
+    FileInfo? withoutExtension = null;
+    foreach (var file in folder.EnumerateFiles("*", new EnumerationOptions { IgnoreInaccessible = true }))
+      if (string.Equals(file.Name, "ASSETMAP.xml", StringComparison.OrdinalIgnoreCase))
+        return file;
+      else if (string.Equals(file.Name, "ASSETMAP", StringComparison.OrdinalIgnoreCase))
+        withoutExtension = file;
+
+    return withoutExtension;
+  }
+
+  private static IEnumerable<FileInfo> _Neighbours(DirectoryInfo folder)
+    => folder.Parent == null
+      ? []
+      : folder.Parent.EnumerateDirectories("*", new EnumerationOptions { IgnoreInaccessible = true })
+        .Where(d => d.FullName != folder.FullName)
+        .Take(_MAXIMUM_NEIGHBOURS)
+        .OrderBy(static d => d.Name, StringComparer.Ordinal)
+        .Select(_AssetMapIn)
+        .OfType<FileInfo>();
+
+  private static XElement _AbsoluteAssetMap(FileInfo file) {
+    var assetMap = _Parse(File.ReadAllBytes(file.FullName)).Root!;
+    if (assetMap.Name != _AssetMapName)
+      throw new InvalidDataException($"{file.Name} is not an SMPTE ST 429-9 asset map.");
+
+    var baseUri = ManifestResources.BaseOf(file);
     foreach (var path in assetMap.Descendants(XName.Get("Path", ASSETMAP_NAMESPACE)))
       path.Value = ManifestResources.Resolve(path.Value.Trim(), baseUri);
 
-    cpl.Root.Add(assetMap);
-    return Encoding.UTF8.GetBytes(cpl.ToString(SaveOptions.DisableFormatting));
+    return assetMap;
   }
 
   public static IReadOnlyList<MediaStreamInfo> Streams(ImfContainer container) {
@@ -245,7 +307,7 @@ public sealed class ImfContainer : IVideoContainerReader<ImfContainer> {
     var end = container.Tracks.Max(static t => t.Resources[^1].End);
     return new() {
       Title = container.ContentTitle,
-      Duration = TimeSpan.FromSeconds((double)end.Numerator / end.Denominator),
+      Duration = (double)end.Numerator / end.Denominator is var seconds && seconds < TimeSpan.MaxValue.TotalSeconds ? TimeSpan.FromSeconds(seconds) : null,
       Streams = [.. container._streams.Select(static s => new MediaStreamMetadata(s.Index, s.Kind, s.Codec))],
     };
   }

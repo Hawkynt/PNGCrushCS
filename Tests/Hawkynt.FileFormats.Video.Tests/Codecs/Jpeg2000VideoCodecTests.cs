@@ -324,4 +324,38 @@ public sealed class Jpeg2000VideoCodecTests {
       worst = Math.Max(worst, Math.Abs(At(a, i) - At(b, i)));
     return worst;
   }
+
+  [TestCase(RawColorPrimaries.Bt2020, RawTransferCharacteristic.Smpte2084)]
+  [TestCase(RawColorPrimaries.Bt2020, RawTransferCharacteristic.HybridLogGamma)]
+  [TestCase(RawColorPrimaries.DisplayP3, RawTransferCharacteristic.Smpte2084)]
+  [Category("Unit")]
+  public void WideAndHighRangeColourIsStatedAsCodePoints(RawColorPrimaries primaries, RawTransferCharacteristic transfer) {
+    var rgb = new RawImageColorInfo { Range = RawColorRange.Full, Primaries = primaries, Transfer = transfer, Matrix = RawMatrixCoefficients.Identity };
+    var picture = _Picture(PixelFormat.Rgb48, colour: rgb);
+    var film = _Film([picture]);
+    var back = _Decode(film).Single();
+    Assert.Multiple(() => {
+      Assert.That(back.PixelData, Is.EqualTo(picture.PixelData));
+      Assert.That(back.ColorInfo?.Primaries, Is.EqualTo(primaries));
+      Assert.That(back.ColorInfo?.Transfer, Is.EqualTo(transfer));
+      Assert.That(film.AsSpan().IndexOf((ReadOnlySpan<byte>)[(byte)'c', (byte)'o', (byte)'l', (byte)'r', 5]), Is.GreaterThan(0), "a colour specification of method 5");
+    });
+  }
+
+  [TestCase(PixelFormat.Rgb48)]
+  [TestCase(PixelFormat.Yuv444P10)]
+  [Category("Unit")]
+  public void CodePointsWithoutAMatrixLeaveTheEnumeratedSpaceInCharge(PixelFormat format) {
+    var colour = new RawImageColorInfo {
+      Range = format == PixelFormat.Rgb48 ? RawColorRange.Full : RawColorRange.Limited, Primaries = RawColorPrimaries.Bt2020, Transfer = RawTransferCharacteristic.Smpte2084,
+      Matrix = format == PixelFormat.Rgb48 ? RawMatrixCoefficients.Identity : RawMatrixCoefficients.Bt2020NonConstantLuminance,
+    };
+    var picture = _Picture(format, colour: colour);
+    var film = _Film([picture]);
+    for (int at, from = 0; (at = film.AsSpan(from).IndexOf((ReadOnlySpan<byte>)[(byte)'c', (byte)'o', (byte)'l', (byte)'r', 5])) >= 0; from += at + 5)
+      BinaryPrimitives.WriteUInt16BigEndian(film.AsSpan(from + at + 11), 2);
+    var back = _Decode(film).Single();
+    Assert.That(back.Format, Is.EqualTo(format));
+    Assert.That(back.PixelData, Is.EqualTo(picture.PixelData));
+  }
 }
