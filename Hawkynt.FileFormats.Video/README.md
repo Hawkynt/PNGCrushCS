@@ -782,6 +782,8 @@ VC-1 / WMV9 decoding is adapted from FFmpeg's LGPL-2.1-or-later `vc1.c`, `vc1dec
 
 Advanced Professional Video (APV) is adapted from FFmpeg's LGPL-2.1-or-later `apv_decode.c` and `apv_dsp.c` and OpenAPV's BSD-3-Clause `oapv_vlc.c` and `oapv_tq.c`; see [the attribution notice](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Apv/THIRD-PARTY-NOTICE.Apv.txt).
 
+JPEG XS in transport streams follows FFmpeg's LGPL-2.1-or-later `mpegts.c` and GStreamer's LGPL-2.0-or-later `mpegtsmux` and `tsdemux`; see [the attribution notice](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/JpegXs/THIRD-PARTY-NOTICE.JpegXs.txt). The pictures are decoded by the JPEG XS reader of `Hawkynt.FileFormats.Images`, which names its own sources.
+
 BBC Dirac / VC-2 decoding is adapted from FFmpeg's LGPL-2.1-or-later Dirac decoder (`diracdec.c`, `dirac_arith`, `dirac_dwt`, `diracdsp`, `dirac_vlc`, `qpeldsp`; Niedermayer, Gerards, Conrad, Ortiz, Pehlivanov); the encoder is written from ST 2042-1. See [the attribution notice](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Dirac/THIRD-PARTY-NOTICE.FFmpeg-Dirac.txt).
 
 Chinese AVS1-P2 / AVS+ decoding is a conversion of FFmpeg's LGPL-2.1-or-later `cavsdec.c`, `cavs.c`, `cavsdsp.c`, `cavsdata.c` (Stefan Gehrer) and `cavs_aec.c` (Rainbaby); see [attribution](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Codecs/Cavs/THIRD-PARTY-NOTICE.FFmpeg.txt).
