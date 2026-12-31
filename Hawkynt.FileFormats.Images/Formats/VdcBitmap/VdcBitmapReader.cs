@@ -77,6 +77,10 @@ public static class VdcBitmapReader {
   /// Any byte that is not one of the five stands for itself.
   /// </remarks>
   private static byte[] _Unpack(ReadOnlySpan<byte> data, int offset, int stride, int height) {
+    // Two bytes of the stream stand for at most 255 of the picture, so a size no stream of this length can fill is not allocated.
+    if ((long)stride * height > (data.Length - offset) * 255L / 2 + 1)
+      throw new InvalidDataException($"A version 3 bitmap's packed stream of {data.Length - offset} bytes is too short for {stride * height} bytes of picture.");
+
     var bitmap = new byte[stride * height];
     var at = offset;
 

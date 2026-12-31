@@ -34,7 +34,10 @@ internal static class Jbig2SegmentParser {
   }
 
   /// <summary>Decoding context across all segments.</summary>
-  internal sealed class DecodingContext {
+  internal sealed class DecodingContext(int dataLength) {
+    /// <summary>Bytes of the whole file, which bound the size of a page.</summary>
+    internal int DataLength => dataLength;
+
     /// <summary>Currently active page state.</summary>
     internal PageState? CurrentPage;
 
@@ -136,9 +139,10 @@ internal static class Jbig2SegmentParser {
       height = 0;
 
     // Two gigapixels is past any page a scanner makes; a page stating more is a broken header, and
-    // allocating for it took gigabytes for a file of a few hundred bytes.
+    // allocating for it took gigabytes for a file of a few hundred bytes. Below that the rule is that
+    // of JBIG, whose coder this is: sixteen megabytes for a blank page, more only where there is data.
     var bytesPerRow = (width + 7) / 8;
-    if (width <= 0 || (long)bytesPerRow * height > 1L << 28)
+    if (width <= 0 || (long)bytesPerRow * height > Math.Min(Math.Max(context.DataLength * 4096L, 1L << 24), 1L << 28))
       throw new InvalidDataException($"A JBIG2 page of {width} x {height} pixels is not one this reads.");
 
     var bitmap = new byte[bytesPerRow * height];
