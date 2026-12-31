@@ -2,6 +2,7 @@ using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
+using FileFormat.Codecs.Jpeg2000;
 using FileFormat.Core;
 using FileFormat.Mp4;
 using Hawkynt.FileFormats.Video;
@@ -16,8 +17,9 @@ namespace FileFormat.Mj2;
 /// gets an <c>mjp2</c> visual sample entry holding a JP2 header box. Where the stream does not bring its own
 /// sample entry, the header is built from the first codestream's SIZ marker: width, height, component count,
 /// bit depth (a <c>bpcc</c> box when the components differ) and an enumerated colour space — greyscale for one
-/// or two components, sYCC when the chroma components are subsampled, sRGB otherwise — and a <c>fiel</c> box for
-/// progressive pictures, one codestream per sample.
+/// or two components, sYCC when the chroma components are subsampled, sRGB otherwise. A packet that is a whole JP2
+/// file gives its own JP2 header instead, and only its codestreams are stored. The <c>fiel</c> box states one
+/// codestream per sample, or two fields, the one with the top row first, where the first sample holds two.
 /// </remarks>
 [VerifiedBy(ConformanceOracle.FFmpeg)]
 public sealed class Mj2Writer : IVideoContainerWriter<Mj2Writer> {
@@ -27,6 +29,7 @@ public sealed class Mj2Writer : IVideoContainerWriter<Mj2Writer> {
   private readonly MediaStreamInfo[] _streams;
   private readonly VideoMetadata _metadata;
   private readonly List<CodedPacket> _packets = [];
+  private readonly byte[]?[] _headers;
   private bool _finished;
 
   private Mj2Writer(IReadOnlyList<MediaStreamInfo> streams, VideoMetadata metadata) {
@@ -36,6 +39,7 @@ public sealed class Mj2Writer : IVideoContainerWriter<Mj2Writer> {
       throw new NotSupportedException("A Motion JPEG 2000 file needs at least one track.");
 
     this._streams = [.. streams];
+    this._headers = new byte[]?[this._streams.Length];
     this._metadata = metadata;
     var video = false;
     foreach (var stream in streams)
@@ -65,8 +69,11 @@ public sealed class Mj2Writer : IVideoContainerWriter<Mj2Writer> {
       throw new InvalidOperationException("The Motion JPEG 2000 writer has already been finished.");
     if ((uint)packet.StreamIndex >= (uint)this._streams.Length)
       throw new InvalidDataException($"The file has no stream {packet.StreamIndex}.");
-    if (this._streams[packet.StreamIndex].Kind == MediaStreamKind.Video)
-      packet = packet with { Data = _Sample(packet.Data) };
+    if (this._streams[packet.StreamIndex].Kind == MediaStreamKind.Video) {
+      var sample = Jpeg2000Sample.Parse(packet.Data);
+      this._headers[packet.StreamIndex] ??= sample.Header;
+      packet = packet with { Data = _Sample(packet.Data, sample) };
+    }
 
     this._packets.Add(packet with { IsKeyFrame = true });
   }
@@ -88,7 +95,10 @@ public sealed class Mj2Writer : IVideoContainerWriter<Mj2Writer> {
       if (first.Data.IsEmpty)
         throw new InvalidDataException($"Motion JPEG 2000 track {i} has no codestream to take its JP2 header from.");
 
-      var siz = Siz.Read(_Codestream(first.Data.Span));
+      var sample = Jpeg2000Sample.Parse(first.Data);
+      var siz = Siz.Read(sample.Codestreams[0].Span);
+      var fields = sample.Codestreams.Count;
+      var height = fields == 1 ? siz.Height : siz.Height + Siz.Read(sample.Codestreams[1].Span).Height;
       streams[i] = new() {
         Index = stream.Index,
         Kind = stream.Kind,
@@ -97,9 +107,9 @@ public sealed class Mj2Writer : IVideoContainerWriter<Mj2Writer> {
         TimeBase = stream.TimeBase,
         FrameRate = stream.FrameRate,
         Width = siz.Width,
-        Height = siz.Height,
+        Height = height,
         BitsPerPixel = 24,
-        CodecPrivateData = SampleEntry(siz),
+        CodecPrivateData = SampleEntry(siz, height, fields, this._headers[i]),
         Language = stream.Language,
         Name = stream.Name,
       };
@@ -122,35 +132,16 @@ public sealed class Mj2Writer : IVideoContainerWriter<Mj2Writer> {
 
   /// <summary>
   /// A video sample as ISO/IEC 15444-3 stores it: contiguous codestream (<c>jp2c</c>) boxes. A sample that
-  /// already is one is kept byte for byte; a bare codestream is put in a box of its own.
+  /// opens with one is kept byte for byte; a bare codestream, or each one of a JP2 file, is put in a box of its own.
   /// </summary>
-  private static ReadOnlyMemory<byte> _Sample(ReadOnlyMemory<byte> data) {
-    var span = data.Span;
-    if (span.StartsWith((ReadOnlySpan<byte>)[0xFF, 0x4F, 0xFF, 0x51])) {
-      var boxed = new byte[data.Length + 8];
-      BinaryPrimitives.WriteUInt32BigEndian(boxed, checked((uint)boxed.Length));
-      "jp2c"u8.CopyTo(boxed.AsSpan(4));
-      span.CopyTo(boxed.AsSpan(8));
-      return boxed;
-    }
+  private static ReadOnlyMemory<byte> _Sample(ReadOnlyMemory<byte> data, Jpeg2000Sample sample) {
+    if (data.Span.Slice(4, 4).SequenceEqual("jp2c"u8))
+      return data;
 
-    if (_Codestream(span).IsEmpty)
-      throw new InvalidDataException("A Motion JPEG 2000 sample is a JPEG 2000 codestream, bare or in a contiguous codestream (jp2c) box.");
-
-    return data;
-  }
-
-  /// <summary>The codestream of a sample that opens with a <c>jp2c</c> box holding SOC and SIZ, or empty.</summary>
-  private static ReadOnlySpan<byte> _Codestream(ReadOnlySpan<byte> sample) {
-    if (sample.Length < 12 || !sample.Slice(4, 4).SequenceEqual("jp2c"u8))
-      return default;
-
-    var size = BinaryPrimitives.ReadUInt32BigEndian(sample);
-    if (size < 12 || size > sample.Length)
-      return default;
-
-    var body = sample[8..(int)size];
-    return body.StartsWith((ReadOnlySpan<byte>)[0xFF, 0x4F, 0xFF, 0x51]) ? body : default;
+    return ContainerWriterTools.Build(output => {
+      foreach (var codestream in sample.Codestreams)
+        ContainerWriterTools.WriteBox(output, "jp2c", body => body.Write(codestream.Span));
+    });
   }
 
   private static bool _IsWholeMjp2Entry(ReadOnlySpan<byte> entry)
@@ -184,11 +175,16 @@ public sealed class Mj2Writer : IVideoContainerWriter<Mj2Writer> {
     }
   }
 
-  /// <summary>The <c>mjp2</c> visual sample entry for a codestream: JP2 header box and a progressive <c>fiel</c>.</summary>
-  internal static byte[] SampleEntry(Siz siz) {
+  /// <summary>The <c>mjp2</c> visual sample entry: JP2 header box, given or built from the first codestream, and <c>fiel</c>.</summary>
+  internal static byte[] SampleEntry(Siz siz, int height, int fields, byte[]? jp2h) {
     var uniform = Array.TrueForAll(siz.Depths, d => d == siz.Depths[0]);
     var children = ContainerWriterTools.Build(body => {
       ContainerWriterTools.WriteBox(body, "jp2h", header => {
+        if (jp2h != null) {
+          header.Write(jp2h);
+          return;
+        }
+
         ContainerWriterTools.WriteBox(header, "ihdr", ihdr => {
           ContainerWriterTools.WriteUInt32BigEndian(ihdr, (uint)siz.Height);
           ContainerWriterTools.WriteUInt32BigEndian(ihdr, (uint)siz.Width);
@@ -211,8 +207,8 @@ public sealed class Mj2Writer : IVideoContainerWriter<Mj2Writer> {
         });
       });
       ContainerWriterTools.WriteBox(body, "fiel", fiel => {
-        fiel.WriteByte(1);
-        fiel.WriteByte(0);
+        fiel.WriteByte((byte)fields);
+        fiel.WriteByte((byte)(fields == 2 ? 1 : 0));
       });
     });
 
@@ -223,7 +219,7 @@ public sealed class Mj2Writer : IVideoContainerWriter<Mj2Writer> {
       ContainerWriterTools.WriteUInt16BigEndian(entry, 1);
       entry.Write(new byte[16]);
       ContainerWriterTools.WriteUInt16BigEndian(entry, checked((ushort)siz.Width));
-      ContainerWriterTools.WriteUInt16BigEndian(entry, checked((ushort)siz.Height));
+      ContainerWriterTools.WriteUInt16BigEndian(entry, checked((ushort)height));
       ContainerWriterTools.WriteUInt32BigEndian(entry, 0x00480000);
       ContainerWriterTools.WriteUInt32BigEndian(entry, 0x00480000);
       ContainerWriterTools.WriteUInt32BigEndian(entry, 0);

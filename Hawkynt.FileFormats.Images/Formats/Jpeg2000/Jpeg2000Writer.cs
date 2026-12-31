@@ -47,34 +47,65 @@ public static class Jpeg2000Writer {
     return _ToCodestreamBytes(new() { Width = width, Height = height, ComponentCount = 1, BitsPerComponent = bits, DecompositionLevels = 5, PixelData = [] }, samples);
   }
 
+  /// <summary>Builds a bare codestream of any number of components, each on its own sample grid.</summary>
+  internal static byte[] ToCodestreamBytes(Jpeg2000Planes picture, int decompositionLevels, bool colourTransform, bool highThroughput) {
+    var planes = picture.Planes;
+    var components = new Jp2Component[planes.Length];
+    var smallest = int.MaxValue;
+    for (var c = 0; c < planes.Length; ++c) {
+      components[c] = new() { Precision = planes[c].Precision, Signed = false, Dx = planes[c].Dx, Dy = planes[c].Dy };
+      smallest = Math.Min(smallest, Math.Min(planes[c].Width, planes[c].Height));
+    }
+
+    return _ToCodestreamBytes(
+      _BuildImage(picture.Width, picture.Height, components),
+      _ChooseDecompositionLevels(decompositionLevels, smallest),
+      colourTransform,
+      highThroughput,
+      tile => {
+        for (var c = 0; c < planes.Length; ++c)
+          _LoadSamples(planes[c].Samples, planes[c].Precision, tile.Components[c]);
+      });
+  }
+
   private static byte[] _ToCodestreamBytes(Jpeg2000File file, int[]? wide) {
-    var levels = _ChooseDecompositionLevels(file);
-    var image = _BuildImage(file, out var componentCount);
-    var styles = new Jp2CodingStyle[componentCount];
-    for (var c = 0; c < componentCount; ++c) {
+    var components = new Jp2Component[file.ComponentCount];
+    for (var c = 0; c < components.Length; ++c)
+      components[c] = new() { Precision = file.BitsPerComponent, Signed = false, Dx = 1, Dy = 1 };
+
+    return _ToCodestreamBytes(
+      _BuildImage(file.Width, file.Height, components),
+      _ChooseDecompositionLevels(file.DecompositionLevels, Math.Min(file.Width, file.Height)),
+      components.Length == 3,
+      file.HighThroughput,
+      tile => {
+        if (wide != null)
+          _LoadSamples(wide, file.BitsPerComponent, tile.Components[0]);
+        else
+          _LoadSamples(file, tile, components.Length);
+      });
+  }
+
+  private static byte[] _ToCodestreamBytes(Jp2Image image, int levels, bool useMct, bool highThroughput, Action<Jp2Tile> load) {
+    var precision = image.Components[0].Precision;
+    var styles = new Jp2CodingStyle[image.Components.Length];
+    for (var c = 0; c < styles.Length; ++c) {
       styles[c] = new() {
         DecompositionLevels = levels,
         CodeBlockWidthExp = _CODE_BLOCK_EXPONENT,
         CodeBlockHeightExp = _CODE_BLOCK_EXPONENT,
-        CodeBlockStyle = file.HighThroughput ? Tier2Decoder.HT_CODE_BLOCK_STYLE : 0,
+        CodeBlockStyle = highThroughput ? Tier2Decoder.HT_CODE_BLOCK_STYLE : 0,
         Transform = 1,
         QuantizationStyle = 0,
         GuardBits = _GUARD_BITS,
-        QuantExponents = _BuildExponents(levels, file.BitsPerComponent),
+        QuantExponents = _BuildExponents(levels, precision),
         QuantMantissas = new int[3 * levels + 1],
       };
       styles[c].UseDefaultPrecincts();
     }
 
-    var useMct = componentCount == 3;
     var tile = Jp2StructureBuilder.Build(image, 0, styles, 1, 0, useMct, false, false, allocateCoefficients: true);
-
-    if (wide != null) {
-      var shift = 1 << file.BitsPerComponent - 1;
-      for (var i = 0; i < wide.Length; ++i)
-        tile.Components[0].Samples[i] = wide[i] - shift;
-    } else
-      _LoadSamples(file, tile, componentCount);
+    load(tile);
 
     if (useMct)
       _ForwardComponentTransform(tile);
@@ -82,7 +113,7 @@ public static class Jpeg2000Writer {
     foreach (var component in tile.Components)
       Jp2Wavelet.ForwardTransform(component);
 
-    var guardBits = _EncodeCodeBlocks(tile, file.HighThroughput);
+    var guardBits = _EncodeCodeBlocks(tile, highThroughput);
     if (guardBits != _GUARD_BITS)
       foreach (var style in styles)
         style.GuardBits = guardBits;
@@ -91,10 +122,10 @@ public static class Jpeg2000Writer {
 
     using var output = new MemoryStream();
     _WriteMarker(output, _SOC);
-    _WriteSiz(output, image, file.BitsPerComponent, file.HighThroughput);
-    if (file.HighThroughput)
+    _WriteSiz(output, image, highThroughput);
+    if (highThroughput)
       _WriteCap(output, _MaxMagnitudeBits(tile));
-    _WriteCod(output, levels, useMct, file.HighThroughput);
+    _WriteCod(output, levels, useMct, highThroughput);
     _WriteQcd(output, styles[0]);
     _WriteSot(output, tileData.Length);
     _WriteMarker(output, _SOD);
@@ -121,33 +152,25 @@ public static class Jpeg2000Writer {
   /// Caps the requested depth so no resolution level collapses; a decomposition finer than the
   /// picture is not something other encoders emit and not something every decoder accepts.
   /// </summary>
-  private static int _ChooseDecompositionLevels(Jpeg2000File file) {
-    var levels = Math.Clamp(file.DecompositionLevels, 0, 32);
-    var smallest = Math.Min(file.Width, file.Height);
+  private static int _ChooseDecompositionLevels(int requested, int smallest) {
+    var levels = Math.Clamp(requested, 0, 32);
     while (levels > 0 && smallest >> levels == 0)
       --levels;
 
     return levels;
   }
 
-  private static Jp2Image _BuildImage(Jpeg2000File file, out int componentCount) {
-    componentCount = file.ComponentCount;
-    var components = new Jp2Component[componentCount];
-    for (var c = 0; c < componentCount; ++c)
-      components[c] = new() { Precision = file.BitsPerComponent, Signed = false, Dx = 1, Dy = 1 };
-
-    return new() {
-      X0 = 0,
-      Y0 = 0,
-      X1 = file.Width,
-      Y1 = file.Height,
-      TileX0 = 0,
-      TileY0 = 0,
-      TileWidth = file.Width,
-      TileHeight = file.Height,
-      Components = components,
-    };
-  }
+  private static Jp2Image _BuildImage(int width, int height, Jp2Component[] components) => new() {
+    X0 = 0,
+    Y0 = 0,
+    X1 = width,
+    Y1 = height,
+    TileX0 = 0,
+    TileY0 = 0,
+    TileWidth = width,
+    TileHeight = height,
+    Components = components,
+  };
 
   /// <summary>E.1.1: the reversible exponent for a subband is the source precision plus its gain.</summary>
   private static int[] _BuildExponents(int levels, int precision) {
@@ -171,6 +194,12 @@ public static class Jpeg2000Writer {
       for (var i = 0; i < count; ++i)
         samples[i] = file.PixelData[i * componentCount + c] - shift;
     }
+  }
+
+  private static void _LoadSamples(int[] source, int precision, Jp2TileComponent target) {
+    var shift = 1 << (precision - 1);
+    for (var i = 0; i < source.Length; ++i)
+      target.Samples[i] = source[i] - shift;
   }
 
   /// <summary>The reversible colour transform, exact in integers and the partner of the 5/3 filter.</summary>
@@ -336,7 +365,7 @@ public static class Jpeg2000Writer {
     output.Write(data);
   }
 
-  private static void _WriteSiz(Stream output, Jp2Image image, int precision, bool highThroughput) {
+  private static void _WriteSiz(Stream output, Jp2Image image, bool highThroughput) {
     _WriteMarker(output, _SIZ);
 
     var count = image.Components.Length;
@@ -355,9 +384,9 @@ public static class Jpeg2000Writer {
     BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(36), (ushort)count);
 
     for (var c = 0; c < count; ++c) {
-      data[38 + 3 * c] = (byte)(precision - 1);
-      data[39 + 3 * c] = 1;
-      data[40 + 3 * c] = 1;
+      data[38 + 3 * c] = (byte)(image.Components[c].Precision - 1);
+      data[39 + 3 * c] = (byte)image.Components[c].Dx;
+      data[40 + 3 * c] = (byte)image.Components[c].Dy;
     }
 
     output.Write(data);

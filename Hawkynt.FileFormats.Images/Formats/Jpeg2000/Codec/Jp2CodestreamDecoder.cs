@@ -2,6 +2,8 @@ using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.ExceptionServices;
+using System.Threading.Tasks;
 
 namespace FileFormat.Jpeg2000.Codec;
 
@@ -565,43 +567,55 @@ internal static class Jp2CodestreamDecoder {
   }
 
   private static void _DecodeTile(Jp2Image image, Jp2Tile tile) {
-    foreach (var component in tile.Components) {
+    var blocks = new List<(Jp2CodeBlock Block, Jp2Band Band, Jp2CodingStyle Style)>();
+    foreach (var component in tile.Components)
       foreach (var resolution in component.Resolutions)
         foreach (var band in resolution.Bands) {
           if (band.Width <= 0 || band.Height <= 0)
             continue;
 
           foreach (var precinct in band.Precincts)
-            foreach (var block in precinct.CodeBlocks) {
-              if (!block.Included || block.TotalPasses <= 0 || block.Width <= 0 || block.Height <= 0)
-                continue;
-
-              var coefficients = (component.Style.CodeBlockStyle & Tier2Decoder.HT_CODE_BLOCK_STYLE) != 0
-                ? _DecodeHtBlock(block, band, component.Style)
-                : Tier1Coder.Decode(
-                block.Data.ToArray(),
-                block.Width,
-                block.Height,
-                block.TotalPasses,
-                band.MagnitudeBits - block.ZeroBitPlanes,
-                band.Orientation,
-                component.Style.CodeBlockStyle,
-                component.Style.Transform == 1);
-
-              for (var y = 0; y < block.Height; ++y) {
-                var target = (block.Y0 - band.Y0 + y) * band.Width + block.X0 - band.X0;
-                Array.Copy(coefficients, y * block.Width, band.Coefficients, target, block.Width);
-              }
-            }
+            foreach (var block in precinct.CodeBlocks)
+              if (block.Included && block.TotalPasses > 0 && block.Width > 0 && block.Height > 0)
+                blocks.Add((block, band, component.Style));
         }
 
-      Jp2Wavelet.InverseTransform(component);
-    }
+    // Code-blocks are coded independently and cover disjoint coefficients; components meet only in the colour transform.
+    _InParallel(blocks, static item => _DecodeBlock(item.Block, item.Band, item.Style));
+    _InParallel(tile.Components, Jp2Wavelet.InverseTransform);
 
     if (tile.UseMct && tile.Components.Length >= 3)
       _InverseComponentTransform(tile);
 
     _ = image;
+  }
+
+  /// <summary>Runs the action for every item side by side; a refusal comes out as itself, not wrapped.</summary>
+  private static void _InParallel<T>(IEnumerable<T> items, Action<T> action) {
+    try {
+      Parallel.ForEach(items, action);
+    } catch (AggregateException e) {
+      ExceptionDispatchInfo.Throw(e.InnerExceptions[0]);
+    }
+  }
+
+  private static void _DecodeBlock(Jp2CodeBlock block, Jp2Band band, Jp2CodingStyle style) {
+    var coefficients = (style.CodeBlockStyle & Tier2Decoder.HT_CODE_BLOCK_STYLE) != 0
+      ? _DecodeHtBlock(block, band, style)
+      : Tier1Coder.Decode(
+        block.Data.ToArray(),
+        block.Width,
+        block.Height,
+        block.TotalPasses,
+        band.MagnitudeBits - block.ZeroBitPlanes,
+        band.Orientation,
+        style.CodeBlockStyle,
+        style.Transform == 1);
+
+    for (var y = 0; y < block.Height; ++y) {
+      var target = (block.Y0 - band.Y0 + y) * band.Width + block.X0 - band.X0;
+      Array.Copy(coefficients, y * block.Width, band.Coefficients, target, block.Width);
+    }
   }
 
   /// <summary>Decodes one HT code-block into the doubled magnitudes the Part 1 coder returns, halved for 5/3.</summary>
