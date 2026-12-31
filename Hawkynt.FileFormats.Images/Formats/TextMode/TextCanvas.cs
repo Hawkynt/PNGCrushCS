@@ -20,7 +20,12 @@ internal sealed class TextCanvas<TCell>(int columns, int maxCells, string format
   private const int _MaxLayers = 4;
 
   private readonly List<(int Place, TCell Cell)> _drawn = [];
-  private int _row;
+
+  /// <summary>Row of the cursor.</summary>
+  public int Row { get; private set; }
+
+  /// <summary>Whether nothing was drawn.</summary>
+  public bool IsEmpty => this._drawn.Count == 0;
 
   /// <summary>Column of the cursor, always within the row.</summary>
   public int Column { get; private set; }
@@ -41,7 +46,7 @@ internal sealed class TextCanvas<TCell>(int columns, int maxCells, string format
     if (this._drawn.Count >= maxCells * _MaxLayers)
       throw new InvalidDataException($"{format}: more than {_MaxLayers} times the {maxCells} cells of the largest screen are drawn.");
 
-    this._drawn.Add((this._row * columns + column, cell));
+    this._drawn.Add((this.Row * columns + column, cell));
   }
 
   /// <summary>Moves the cursor to the right, at most to the start of the next row.</summary>
@@ -52,7 +57,7 @@ internal sealed class TextCanvas<TCell>(int columns, int maxCells, string format
   }
 
   /// <summary>Moves the cursor to the start of the next row.</summary>
-  public void NextRow() => this.MoveTo((uint)this._row + 1, 0);
+  public void NextRow() => this.MoveTo((uint)this.Row + 1, 0);
 
   /// <summary>Moves the cursor.</summary>
   public void MoveTo(uint row, uint column) {
@@ -63,7 +68,7 @@ internal sealed class TextCanvas<TCell>(int columns, int maxCells, string format
     if (row > maxCells / columns)
       throw new InvalidDataException($"{format}: row {row} is beyond the {maxCells} cells that are drawn.");
 
-    this._row = (int)row;
+    this.Row = (int)row;
     this.Column = (int)column;
   }
 
