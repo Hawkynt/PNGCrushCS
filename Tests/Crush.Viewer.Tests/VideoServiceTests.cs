@@ -3717,7 +3717,7 @@ public sealed class VideoServiceTests {
     var back = new FileInfo(Path.Combine(scratch.Directory.FullName, "back.avi"));
     var saved = VideoService.Convert(source, format, CodecTag.FromCharacters("MDEC"), film, overwrite: false);
     Assert.That(saved.Succeeded, Is.True, saved.Message);
-    var converted = VideoService.Convert(film, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), back, overwrite: false);
+    var converted = VideoService.Convert(film, VideoFormat.Avi, CodecTag.FromCharacters("HFYU"), back, overwrite: false);
     Assert.That(converted.Succeeded, Is.True, converted.Message);
 
     var video = VideoService.Open(film);

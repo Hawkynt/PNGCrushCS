@@ -246,7 +246,7 @@ public sealed class MdecVideoCodecTests {
   public void AnEaChunkOfFourGigabytesEndsTheFilm() {
     var film = VideoIO.Mux<EaWriter>([_Stream(16, 16)], [new CodedPacket(0, _Picture(1, 2, _Flat(0)), IsKeyFrame: true)]);
     BinaryPrimitives.WriteUInt32LittleEndian(film.AsSpan(film.Length - 4), 0xFFFFFFF0);
-    var stream = VideoFormatRegistry.ReadStreams(film).Single();
+    var stream = VideoFormatRegistry.ReadStreams(film).Single(static s => s.Kind == MediaStreamKind.Video);
     Assert.That(VideoFormatRegistry.ReadPackets(film, stream.Index).Count(), Is.EqualTo(1));
   }
 
