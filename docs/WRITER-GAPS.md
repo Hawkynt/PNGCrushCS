@@ -90,7 +90,7 @@ which export revision the authoring application actually emits.
 | `GunoldStc` | Design name field, relative steps, needle selection and file bounds. |
 | `InbroInb` | Design header and padded section, moves during color changes, command ordering and signed magnitudes. |
 | `JanomeJpx` | Thread indices, record offsets, thumbnail/metadata records and color-change moves. |
-| `Ksm` | Header/bounds, Pfaff needle and movement records including stop and trim cases. |
+| `Ksm` | [KSM authoring](../Hawkynt.FileFormats.Images/Formats/Ksm/SPEC.md) covers both observed headers, needle and travel controls, native template replay, and a checked reader vector. Physical motion limits and machine acceptance remain open. |
 | `MitsubishiMit` | Quantization at 0.2 mm, interleaved command bits, color-change sequences and termination. |
 | `Ofm` | [Compound, OFM8 and OFM9 authoring](../Hawkynt.FileFormats.Images/Formats/Ofm/SPEC.md) covers preview and project-title rewrites, hybrid offset updates, expanded stitch records and thread metadata. Native shell checks cover OFM8 and the compound BMP. Full editor, machine and newer object schema verification remains open. |
 | `PfaffMax` | Header/geometry, fixed-width coordinate records and stitch-command metadata. |
