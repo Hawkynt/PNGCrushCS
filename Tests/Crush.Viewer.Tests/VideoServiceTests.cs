@@ -3686,6 +3686,32 @@ public sealed class VideoServiceTests {
     Assert.That(_Frames(back), Is.EqualTo(expected));
   }
 
+  /// <summary>A PlayStation film saved, opened, stepped through and converted back, on disc sectors and in EA's chunks.</summary>
+  [TestCase(VideoFormat.Str, ".str", 10)]
+  [TestCase(VideoFormat.Ea, ".dct", 15)]
+  public void PlayStationFilmsSaveOpenStepAndConvertBack(VideoFormat format, string extension, int framesPerSecond) {
+    using var scratch = new ScratchFolder("video-mdec");
+    var (source, pictures) = _Film(scratch.Directory, "source.avi");
+    var film = new FileInfo(Path.Combine(scratch.Directory.FullName, "film" + extension));
+    var back = new FileInfo(Path.Combine(scratch.Directory.FullName, "back.avi"));
+    var saved = VideoService.Convert(source, format, CodecTag.FromCharacters("MDEC"), film, overwrite: false);
+    Assert.That(saved.Succeeded, Is.True, saved.Message);
+    var converted = VideoService.Convert(film, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), back, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+
+    var video = VideoService.Open(film);
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video!.FrameCount, Is.EqualTo(_FRAMES));
+    Assert.That(video.EffectiveFrameRate, Is.EqualTo(new Rational(framesPerSecond, 1)));
+    var shown = _Frames(film);
+    Assert.That(video.Frame(_FRAMES - 1)!.ToRgb24(), Is.EqualTo(shown[^1]));
+    Assert.That(_Frames(back), Is.EqualTo(shown));
+    for (var i = 0; i < _FRAMES; ++i) {
+      var expected = pictures[i].ToRgb24();
+      Assert.That(shown[i].Zip(expected, static (a, b) => Math.Abs(a - b)).Max(), Is.LessThanOrEqualTo(4), $"picture {i}");
+    }
+  }
+
   /// <summary>A VC-2 version 3 film, whose pictures come in fragments, has as many frames as pictures.</summary>
   [Test]
   public void FragmentedVc2OpensStepsAndConverts() {
