@@ -28,6 +28,9 @@ public sealed class Mj2Container : IVideoContainerReader<Mj2Container> {
   /// <summary>The JPEG 2000 signature box: length 12, type <c>jP&#160;&#160;</c>, content <c>0D 0A 87 0A</c>.</summary>
   internal static ReadOnlySpan<byte> SignatureBox => [0x00, 0x00, 0x00, 0x0C, 0x6A, 0x50, 0x20, 0x20, 0x0D, 0x0A, 0x87, 0x0A];
 
+  /// <summary>The bytes of a visual sample entry (ISO/IEC 14496-12) before its boxes.</summary>
+  private const int _VISUAL_SAMPLE_ENTRY_SIZE = 86;
+
   public required Mp4Container Movie { get; init; }
   public required string MajorBrand { get; init; }
   public required IReadOnlyList<string> CompatibleBrands { get; init; }
@@ -114,13 +117,12 @@ public sealed class Mj2Container : IVideoContainerReader<Mj2Container> {
 
   /// <summary>Reads the JP2 header box and <c>fiel</c> box of a whole <c>mjp2</c> visual sample entry, or null.</summary>
   public static Jp2Header? ReadJp2Header(ReadOnlySpan<byte> sampleEntry) {
-    const int VISUAL_SAMPLE_ENTRY_SIZE = 86;
-    if (sampleEntry.Length < VISUAL_SAMPLE_ENTRY_SIZE)
+    if (sampleEntry.Length < _VISUAL_SAMPLE_ENTRY_SIZE)
       return null;
 
     Jp2Header? result = null;
     var fields = 1;
-    foreach (var (type, body) in _Boxes(sampleEntry[VISUAL_SAMPLE_ENTRY_SIZE..]))
+    foreach (var (type, body) in _Boxes(sampleEntry[_VISUAL_SAMPLE_ENTRY_SIZE..]))
       switch (type) {
         case "jp2h":
           foreach (var (inner, content) in _Boxes(body))
@@ -141,6 +143,18 @@ public sealed class Mj2Container : IVideoContainerReader<Mj2Container> {
       }
 
     return result is { } found ? found with { FieldCount = fields } : null;
+  }
+
+  /// <summary>The body of the first box of a type inside a whole <c>mjp2</c> visual sample entry, or null.</summary>
+  internal static byte[]? SampleEntryBox(ReadOnlySpan<byte> sampleEntry, string type) {
+    if (sampleEntry.Length < _VISUAL_SAMPLE_ENTRY_SIZE || !sampleEntry.Slice(4, 4).SequenceEqual("mjp2"u8))
+      return null;
+
+    foreach (var (found, body) in _Boxes(sampleEntry[_VISUAL_SAMPLE_ENTRY_SIZE..]))
+      if (found == type)
+        return body;
+
+    return null;
   }
 
   private static List<(string Type, byte[] Body)> _Boxes(ReadOnlySpan<byte> data) {
