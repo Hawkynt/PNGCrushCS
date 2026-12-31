@@ -106,7 +106,7 @@ which export revision the authoring application actually emits.
 | `ZengHsingZhs` | HSING11 offsets, packed coordinates, checksum controls, and thread catalog/description fields. |
 | `ZskDsb` | [DSB authoring](../Hawkynt.FileFormats.Images/Formats/Embroidery/SPEC.md#zsk-dsz-gold-thread-gt-and-barudan-dsb-authoring) covers Wilcom and sign-clear control dialects. Native sign-clear writing limits and machine acceptance remain open. |
 | `ZskDsz` | [DSZ and GT authoring](../Hawkynt.FileFormats.Images/Formats/Embroidery/SPEC.md#zsk-dsz-gold-thread-gt-and-barudan-dsb-authoring) covers needle controls, observed header variants, and terminal framing. Native GT exports and machine acceptance remain open. |
-| `ZskZxy` | Leading design and thread blocks, RGB and needle IDs, and both single-block and multi-block layouts. |
+| `ZskZxy` | [ZSK TC authoring](../Hawkynt.FileFormats.Images/Formats/ZskZxy/SPEC.md) covers legacy and current multiblock exports, design metadata, thread slots, and verified geometry and palette edits. Device settings and native acceptance remain open. |
 
 ## Demuxers without muxers (38)
 
