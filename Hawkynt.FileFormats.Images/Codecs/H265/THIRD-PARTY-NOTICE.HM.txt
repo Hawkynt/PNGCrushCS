@@ -25,6 +25,11 @@ normative text leaves to be read:
 
 The constants of the screen content CABAC contexts are those of ITU-T H.265 Tables 9-38 to 9-42.
 
+The decoding of several layers (H265LayerDecoder, H265InterLayerPicture, H265ColourMapping) was written
+from ITU-T H.265 Annexes F to H. Where the text leaves something to be read, it behaves as the scalable
+reference software (SHM), release SHM-12.4, https://vcgit.hhi.fraunhofer.de/jvet/SHM , does. SHM carries the
+same licence. The interpolation filters are those of ITU-T H.265 Tables H.1 and H.2.
+
 HM is distributed under the following licence:
 
 The copyright in this software is being made available under the BSD

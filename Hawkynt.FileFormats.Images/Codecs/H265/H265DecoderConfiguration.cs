@@ -25,6 +25,8 @@ internal sealed class H265DecoderConfiguration {
   /// <summary>The fixed part, before the arrays of parameter sets.</summary>
   private const int _HEADER_LENGTH = 23;
 
+  private const int _LAYERED_HEADER_LENGTH = 6;
+
   private H265DecoderConfiguration(int lengthSize, List<byte[]> parameterSets) {
     this.LengthSize = lengthSize;
     this.ParameterSets = parameterSets;
@@ -51,10 +53,22 @@ internal sealed class H265DecoderConfiguration {
         "An HEVCDecoderConfigurationRecord states a NAL unit length of three bytes (lengthSizeMinusOne of 2), which "
         + "ISO/IEC 14496-15 does not define. The record is not one.");
 
-    var arrays = span[22];
-    var parameterSets = new List<byte[]>();
-    var at = _HEADER_LENGTH;
+    return new(lengthSize, _ReadArrays(span, _HEADER_LENGTH));
+  }
 
+  /// <summary>
+  /// Reads the record of the layers above the base one, <c>LHEVCDecoderConfigurationRecord</c> — ISO/IEC 14496-15,
+  /// clause 9.5.3 — which leaves out everything the video parameter set already says of them.
+  /// </summary>
+  internal static IReadOnlyList<byte[]> ParseHigherLayers(ReadOnlySpan<byte> record)
+    => record.Length < _LAYERED_HEADER_LENGTH || record[0] != 1
+      ? throw new InvalidDataException("An LHEVCDecoderConfigurationRecord is too short or not of version 1.")
+      : _ReadArrays(record, _LAYERED_HEADER_LENGTH);
+
+  /// <summary>Reads the arrays that end a record; their count is the last byte of its header.</summary>
+  private static List<byte[]> _ReadArrays(ReadOnlySpan<byte> span, int at) {
+    var arrays = span[at - 1];
+    var parameterSets = new List<byte[]>();
     for (var i = 0; i < arrays; ++i) {
       if (at + 3 > span.Length)
         throw new InvalidDataException(
@@ -83,6 +97,6 @@ internal sealed class H265DecoderConfiguration {
       }
     }
 
-    return new(lengthSize, parameterSets);
+    return parameterSets;
   }
 }

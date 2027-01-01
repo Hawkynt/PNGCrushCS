@@ -41,7 +41,16 @@ internal sealed class H265Picture {
   /// than empty ones — everything that walks a chrominance plane walks it by its own width and
   /// height, so those being zero is what stops each of them without a flag of its own.
   /// </param>
-  internal H265Picture(int width, int height, int minBlockLog2Size, int chromaArrayType = 1) {
+  internal H265Picture(int width, int height, int minBlockLog2Size, int chromaArrayType = 1)
+    : this(width, height, minBlockLog2Size, chromaArrayType, true) { }
+
+  /// <summary>A picture to predict samples from, without a motion field to borrow from.</summary>
+  internal static H265Picture SamplesOnly(int width, int height, int chromaArrayType, int layerId = 0)
+    => new(width, height, _MOTION_GRANULARITY_LOG2, chromaArrayType, false) { LayerId = layerId };
+
+  private const int _MOTION_GRANULARITY_LOG2 = 2;
+
+  private H265Picture(int width, int height, int minBlockLog2Size, int chromaArrayType, bool hasMotion) {
     this.Width = width;
     this.Height = height;
     this.ChromaShiftX = chromaArrayType is 1 or 2 ? 1 : 0;
@@ -57,7 +66,7 @@ internal sealed class H265Picture {
     this.BlocksAcross = (width + (1 << minBlockLog2Size) - 1) >> minBlockLog2Size;
     this.BlocksDown = (height + (1 << minBlockLog2Size) - 1) >> minBlockLog2Size;
 
-    var blocks = this.BlocksAcross * this.BlocksDown;
+    var blocks = hasMotion ? this.BlocksAcross * this.BlocksDown : 0;
     this.Motion = new H265MotionField(blocks);
     this.IsIntraBlock = new bool[blocks];
   }
@@ -102,8 +111,16 @@ internal sealed class H265Picture {
   /// <summary>The motion each smallest prediction block was coded with.</summary>
   internal H265MotionField Motion { get; }
 
+  internal bool HasMotion => this.IsIntraBlock.Length > 0;
+
   /// <summary>Whether each smallest block was intra coded, which has no motion to predict from.</summary>
   internal bool[] IsIntraBlock { get; }
+
+  /// <summary><c>nuh_layer_id</c> of the layer the picture belongs to.</summary>
+  internal int LayerId { get; init; }
+
+  /// <summary>The sequence parameter set the picture was decoded with, which says how deep and how cropped it is.</summary>
+  internal H265SequenceParameterSet Sequence { get; init; } = null!;
 
   /// <summary>The picture order count: what puts pictures back into the order they are shown in.</summary>
   internal int PictureOrderCount { get; set; }

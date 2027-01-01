@@ -169,6 +169,13 @@
     </None>
   </ItemGroup>
 
+  <!-- H.265 streams of several layers with the MD5 of what SHM and FFmpeg decode them to. -->
+  <ItemGroup>
+    <None Include="Fixtures\Shvc\*" Exclude="Fixtures\Shvc\*.sh">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- H.266 streams with the MD5 of what VTM and VVdeC decode them to. -->
   <ItemGroup>
     <None Include="Fixtures\Vvc\*" Exclude="Fixtures\Vvc\*.sh">

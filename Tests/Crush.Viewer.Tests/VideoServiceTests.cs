@@ -4348,6 +4348,29 @@ public sealed class VideoServiceTests {
     Assert.That(_Frames(target), Has.Count.EqualTo(4));
   }
 
+  [TestCase("h265-views.mp4", 5)]
+  [TestCase("h265-scalable.hevc", 4)]
+  public void PlaysAnH265FilmOfSeveralLayers(string name, int frames) {
+    var opened = VideoService.Open(new FileInfo(Path.Combine(TestContext.CurrentContext.TestDirectory, "Fixtures", name)));
+
+    Assert.That(opened, Is.Not.Null);
+    Assert.That(opened!.FrameCount, Is.EqualTo(frames));
+    for (var i = 0; i < frames; ++i)
+      Assert.That(opened.Frame(i)!.Width, Is.EqualTo(128), $"frame {i}");
+  }
+
+  [Test]
+  public void ConvertsAnH265FilmOfTwoViews() {
+    using var scratch = new ScratchFolder("video-h265-views");
+    var source = new FileInfo(Path.Combine(TestContext.CurrentContext.TestDirectory, "Fixtures", "h265-views.mp4"));
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.mkv"));
+
+    var converted = VideoService.Convert(source, VideoFormat.Matroska, CodecTag.FromCharacters("mp4v"), target, overwrite: false);
+
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+    Assert.That(_Frames(target), Has.Count.EqualTo(5));
+  }
+
   [Test]
   public void OpensAnH266FilmAndConvertsIt() {
     using var scratch = new ScratchFolder("video-vvc");
