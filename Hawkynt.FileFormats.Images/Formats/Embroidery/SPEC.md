@@ -369,6 +369,51 @@ Given a fresh 200-byte fixture with timestamp `20261229140000`, two thread rows 
 
 The stroke grammar comes from the MIT pyembroidery reader and paired JEF exports. The remaining fields are derived from published native files. Janome's documentation also describes Cutwork JPX. Cutter commands, enhanced object metadata and import on a physical machine require separate evidence. [Pyembroidery](https://github.com/EmbroidePy/pyembroidery) [Janome embroidery format overview](https://www.janome.com/create-learn/janome-embroidery-formats/) [Groovy designs](https://sew4home.com/feelin-groovy-machine-embroidery-set/) [Peace designs](https://sew4home.com/wp-content/uploads/sew4home_files/s4h-peace-pillow-set_download.htm).
 
+### Tarz Studio compact JPX
+
+[Tarz Studio 2.2.1](https://tarz.online/formats) exports a compact,
+stitch-only carrier. Use a zero-filled 60-byte fixed header with
+the following little-endian u32 values populated. Follow it immediately
+with the palette index table and stitch stream.
+
+| Offset | Field |
+| ---: | --- |
+| `00` | Stitch start, `60 + 4*N`. |
+| `20` | Number of thread blocks N, including the initial thread. |
+| `3C` | N Janome JEF palette indices in sewing order, one u32 each. |
+
+Leave the timestamp, geometry, hoop, preview offset and stitch word
+count zero. The compact header has no second color table, detailed
+thread records or `JANOME` label. Store color metadata as the palette
+indices. Keep any detailed color records or preview in the larger
+publisher profile when the input contains them.
+
+Use the same stitch, jump and stationary color-change encodings as
+the publisher files. Represent a trim with the three zero-net jumps
+`80 02 02 FE 80 02 FC 04 80 02 02 FE`. Finish with `80 10 00 00`,
+the end marker and two zero bytes. This profile relies on the end
+marker for termination. Both readers expose the trim triplet as
+jumps and preserve the original position after it.
+
+One- and fifteen-thread Tarz files are 108 and 840 bytes. Their stitch
+streams begin at 64 and 120 respectively. Both samples replay byte
+for byte. Pyembroidery 1.5.1 and the managed reader recover all 14
+and 210 events respectively, including the final event, and all
+palette indices. The files have four and sixty stitches, nine
+and 135 jumps, and zero and fourteen color changes. Their sew points
+match the same designs' FXY exports. Replacing the first palette
+index with 77 changed the decoded thread in both files while
+preserving every stitch event.
+
+The one-thread file uses palette index 58 and the following payload at
+offset 64.
+
+```text
+80 02 2D 21  0D F7  F0 18  80 02 02 FE  80 02 FC 04
+80 02 02 FE  80 02 CE CE  80 02 CE CF  23 1C  3C 4A
+80 02 02 FE  80 02 FC 04  80 02 02 FE  80 10 00 00
+```
+
 ## Ameco NEW, Gunold STC and Inbro INB authoring
 
 The checked profiles use relative positions in 0.1 mm, with displayed
