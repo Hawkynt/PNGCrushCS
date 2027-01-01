@@ -129,6 +129,29 @@ also recovers two jumps, two trims and one color change, in order.
 80 2A  80 80 D8 15  0F 0C  80 90  80 FD
 ```
 
+### Tarz Studio zero-filled EMD header
+
+[Tarz Studio 2.2.1](https://tarz.online/formats) writes 48 zero bytes
+followed by the same signed stitch, travel and control grammar. There
+is no initial setup command. It uses `80 AD` for trims, `80 2A` at
+color changes and `80 FD` as the final two bytes. Bounds, count and
+palette fields are absent. The stitch coordinates use the supplied
+export origin and do not require a separate return-to-origin record.
+
+Two Tarz exports, for one thread and fifteen thread blocks, match an
+independent re-encoding byte for byte. The files are 74 and 438 bytes.
+Pyembroidery 1.5.1 recovers respectively four and sixty stitches,
+three and forty-five jumps, two and thirty trims, and zero and
+fourteen color changes. These sew coordinates match both FXY
+companions. The endpoints are (37,−51) and (−19,−58).
+
+The managed EMD reader requires `JEMD0` and rejects the two literal
+zero-filled headers. Giving the same payloads the required magic for
+a reader-only compatibility check yields identical events through
+both readers. Leave the header entirely zero when authoring this
+Tarz dialect. Preserve the populated header when authoring from a
+`JEMD0` template.
+
 ## ZSK DSZ, Gold Thread GT and Barudan DSB authoring
 
 DSZ and DSB use the 512-byte textual header also found in Tajima DST.
