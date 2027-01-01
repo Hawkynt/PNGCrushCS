@@ -1253,6 +1253,36 @@ public sealed class ConversionServiceTests {
     }
   }
 
+  [Test]
+  public void ConvertBatch_AnsiAnimationToAndFromPng() {
+    using var scratch = new ScratchFolder("batch-ansimation");
+    var entry = FormatRegistry.GetEntry(ImageFormat.AnsiArt)!;
+
+    // Given an animation of three pictures.
+    var source = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", "scenes.ans"));
+    Assert.That(PageService.PageCount(source, entry), Is.EqualTo(3));
+
+    // When its pictures are stored one by one, then each is a file of its own.
+    var target = scratch.Sub("pages");
+    var results = PageService.ExtractPages(source, entry, FormatRegistry.GetEntry(ImageFormat.Png)!, target, overwrite: true);
+    Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
+    var pages = target.GetFiles().OrderBy(f => f.Name, StringComparer.Ordinal).ToArray();
+    Assert.That(pages, Has.Length.EqualTo(3));
+
+    for (var i = 0; i < pages.Length; ++i) {
+      var page = FormatRegistry.Read(pages[i])!.ToRgb24();
+      Assert.That(page, Is.EqualTo(PageService.LoadPage(source, entry, i)!.ToRgb24()), $"picture {i}");
+
+      // And when one is converted back, then it is a still picture that looks the same.
+      var back = ConversionService.ConvertBatch([pages[i]], entry, scratch.Sub("back-" + i), overwrite: true).Single();
+      Assert.That(back.Succeeded, Is.True, back.Message);
+      var written = scratch.Sub("back-" + i).GetFiles("*.ans").Single();
+      Assert.That((PageService.PageCount(written, entry), FormatRegistry.Read(written)!.Width), Is.EqualTo((1, 640)));
+      if (i == 0)
+        Assert.That(FormatRegistry.Read(written)!.ToRgb24(), Is.EqualTo(page));
+    }
+  }
+
   [TestCase("colours.ans", ImageFormat.AnsiArt)]
   [TestCase("lines.nfo", ImageFormat.Nfo)]
   [TestCase("colours.adf", ImageFormat.Artworx)]

@@ -229,6 +229,9 @@
 
   <!-- Text screens, shared from the format tests. -->
   <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\TextScreens\Fixtures\scenes.ans" Link="Fixtures\scenes.ans">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\TextScreens\Fixtures\colours.ans" Link="Fixtures\colours.ans">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
