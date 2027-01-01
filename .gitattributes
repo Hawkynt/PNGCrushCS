@@ -226,6 +226,7 @@ Tests/Hawkynt.FileFormats.Images.Tests/Formats/TextScreens/Fixtures/*.toilet.txt
 
 # X-Faces; the tests compare them byte for byte.
 *.xface -text
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/XFace/Fixtures/*.hex -text
 
 # ECW pictures.
 *.ecw binary
