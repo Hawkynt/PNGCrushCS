@@ -70,6 +70,26 @@ internal static class H265ColorConversion {
     int bitDepthLuma,
     int bitDepthChroma,
     RawImageColorInfo? colour = null
+  ) => ToRgb24(
+    picture.Luma, picture.Width, picture.Cb, picture.Cr, picture.ChromaWidth, picture.ChromaShiftX, picture.ChromaShiftY,
+    left, top, width, height, bitDepthLuma, bitDepthChroma, colour);
+
+  /// <summary>The same for planes of any other decoder; empty chrominance planes mean a monochrome picture.</summary>
+  internal static byte[] ToRgb24(
+    ushort[] lumaPlane,
+    int lumaWidth,
+    ushort[] cbPlane,
+    ushort[] crPlane,
+    int chromaWidth,
+    int shiftX,
+    int shiftY,
+    int left,
+    int top,
+    int width,
+    int height,
+    int bitDepthLuma,
+    int bitDepthChroma,
+    RawImageColorInfo? colour
   ) {
     var rgb = new byte[width * height * 3];
     var conversion = Conversion.For(colour, bitDepthLuma, bitDepthChroma);
@@ -85,13 +105,13 @@ internal static class H265ColorConversion {
     // the same way, so its own studio-swing greyscale files carry full-range samples. H.273 says the
     // flag describes the luminance, so the flag is what this follows; a file where the two disagree
     // is a file whose label is wrong, which is the case libheif's own --auto-correct exists for.
-    if (picture.IsMonochrome) {
+    if (cbPlane.Length == 0) {
       for (var y = 0; y < height; ++y) {
-        var lumaRow = (top + y) * picture.Width + left;
+        var lumaRow = (top + y) * lumaWidth + left;
         var target = y * width * 3;
 
         for (var x = 0; x < width; ++x) {
-          var grey = conversion.ToGrey(picture.Luma[lumaRow + x], rounding);
+          var grey = conversion.ToGrey(lumaPlane[lumaRow + x], rounding);
           rgb[target] = grey;
           rgb[target + 1] = grey;
           rgb[target + 2] = grey;
@@ -107,22 +127,20 @@ internal static class H265ColorConversion {
     // real reconstructed samples that a later picture may predict from — but they are not part of
     // this picture, so the interpolation replicates the last displayed sample rather than reaching
     // into them.
-    var shiftX = picture.ChromaShiftX;
-    var shiftY = picture.ChromaShiftY;
     var chromaLeft = left >> shiftX;
     var chromaTop = top >> shiftY;
     var chromaRight = chromaLeft + ((width + (1 << shiftX) - 1) >> shiftX) - 1;
     var chromaBottom = chromaTop + ((height + (1 << shiftY) - 1) >> shiftY) - 1;
 
     for (var y = 0; y < height; ++y) {
-      var lumaRow = (top + y) * picture.Width + left;
+      var lumaRow = (top + y) * lumaWidth + left;
       var target = y * width * 3;
 
       for (var x = 0; x < width; ++x) {
-        var luma = picture.Luma[lumaRow + x];
-        var cb = _Chroma(picture.Cb, picture.ChromaWidth, left + x, top + y, shiftX, shiftY,
+        var luma = lumaPlane[lumaRow + x];
+        var cb = _Chroma(cbPlane, chromaWidth, left + x, top + y, shiftX, shiftY,
           chromaLeft, chromaRight, chromaTop, chromaBottom);
-        var cr = _Chroma(picture.Cr, picture.ChromaWidth, left + x, top + y, shiftX, shiftY,
+        var cr = _Chroma(crPlane, chromaWidth, left + x, top + y, shiftX, shiftY,
           chromaLeft, chromaRight, chromaTop, chromaBottom);
 
         conversion.ToRgb(luma, cb, cr, rounding, out var r, out var g, out var b);

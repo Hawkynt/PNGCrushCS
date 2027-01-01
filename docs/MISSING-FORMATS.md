@@ -35,7 +35,7 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 
 | Category | Tracking issue | Images | Codecs | Containers | Encoders | Total |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| [Modern & standard still-image codecs](#modern--standard-still-image-codecs) | [#513](https://github.com/Hawkynt/PNGCrushCS/issues/513) | 30 | 0 | 0 | 0 | 30 |
+| [Modern & standard still-image codecs](#modern--standard-still-image-codecs) | [#513](https://github.com/Hawkynt/PNGCrushCS/issues/513) | 29 | 0 | 0 | 0 | 29 |
 | [Camera RAW & sensor data](#camera-raw--sensor-data) | [#514](https://github.com/Hawkynt/PNGCrushCS/issues/514) | 4 | 0 | 0 | 0 | 4 |
 | [Geospatial & remote sensing](#geospatial--remote-sensing) | [#515](https://github.com/Hawkynt/PNGCrushCS/issues/515) | 71 | 0 | 0 | 0 | 71 |
 | [Medical & scientific imaging](#medical--scientific-imaging) | [#516](https://github.com/Hawkynt/PNGCrushCS/issues/516) | 20 | 0 | 0 | 0 | 20 |
@@ -52,7 +52,7 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 2 | 0 | 0 | 2 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 4 | 5 | 0 | 9 |
 | [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 0 | 0 | 0 |
-| **All** | | **388** | **65** | **182** | **0** | **635** |
+| **All** | | **387** | **65** | **182** | **0** | **634** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -62,6 +62,7 @@ JPEG/JPEG 2000/HEIF variants, wavelet, HDR and research still-image codecs. Trac
 
 JPEG XS ([#536](https://github.com/Hawkynt/PNGCrushCS/issues/536), films [#1120](https://github.com/Hawkynt/PNGCrushCS/issues/1120)) is read only and stays so: no writer or encoder, because its coding is covered by patents of a licensing pool.
 AV1 films ([#1110](https://github.com/Hawkynt/PNGCrushCS/issues/1110)), AV2 films ([#1109](https://github.com/Hawkynt/PNGCrushCS/issues/1109)) and H.266 films ([#1111](https://github.com/Hawkynt/PNGCrushCS/issues/1111)) are decoded and not encoded for the same reason; AVIF pictures are written.
+H.266 pictures in HEIF ([#588](https://github.com/Hawkynt/PNGCrushCS/issues/588)) are read and not written for that reason too.
 The layers of SHVC and MV-HEVC films ([#1128](https://github.com/Hawkynt/PNGCrushCS/issues/1128)) are decoded and not encoded for that reason too.
 
 | Format | Kind | Extensions / ids | Needs | Status | Priority | Issue |
@@ -94,7 +95,6 @@ The layers of SHVC and MV-HEVC films ([#1128](https://github.com/Hawkynt/PNGCrus
 | Tencent TAP | Image | `.tap` | read + write | missing | low | [#582](https://github.com/Hawkynt/PNGCrushCS/issues/582) |
 | UHIC | Image | `.uhi` | read + write | missing | low | [#585](https://github.com/Hawkynt/PNGCrushCS/issues/585) |
 | V-Ray image (.vrimg) | Image | `.vrimg` | read + write | missing | low | [#587](https://github.com/Hawkynt/PNGCrushCS/issues/587) |
-| VVC (H.266) in HEIF | Image | `.heif`, `.vvic` | read + write | missing | low | [#588](https://github.com/Hawkynt/PNGCrushCS/issues/588) |
 | WebP 2 (experimental) | Image | `.wp2` | read + write | missing | low | [#590](https://github.com/Hawkynt/PNGCrushCS/issues/590) |
 
 ## Camera RAW & sensor data

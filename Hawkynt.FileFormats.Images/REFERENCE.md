@@ -23988,6 +23988,7 @@ Implements `IEquatable<HdrFile>`, `IImageFormatMetadata<HdrFile>`, `IImageFormat
 | `Avc` | `1` |  |
 | `Uncompressed` | `2` |  |
 | `Jpeg2000` | `3` |  |
+| `Vvc` | `4` |  |
 
 #### `HeifFile`
 
