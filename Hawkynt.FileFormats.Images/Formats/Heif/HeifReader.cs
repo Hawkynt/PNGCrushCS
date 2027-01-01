@@ -24,6 +24,8 @@ public static partial class HeifReader {
     "avci", "avcs",
     // ISO/IEC 15444-16: JPEG 2000 image items.
     "j2ki",
+    // H.266 pictures and sequences.
+    "vvic", "vvis",
   };
 
   private static readonly HashSet<string> _HEVC_ITEM_TYPES = new(StringComparer.Ordinal) {
@@ -34,6 +36,9 @@ public static partial class HeifReader {
   private static readonly HashSet<string> _AVC_ITEM_TYPES = new(StringComparer.Ordinal) {
     "avc1", "avc2", "avc3", "avc4",
   };
+
+  /// <summary>The item type whose picture is an H.266 access unit.</summary>
+  private const string _VVC_ITEM_TYPE = "vvc1";
 
   private static readonly HashSet<string> _DERIVED_ITEM_TYPES = new(StringComparer.Ordinal) {
     "grid", "iden",
@@ -74,7 +79,7 @@ public static partial class HeifReader {
       sequenceRefusal = error.Message;
     }
     if (container.Items.Count == 0 && frames.Count > 0)
-      return _FromSequenceOnly(container, frames);
+      return _FromSequenceOnly(container, frames, _CodecOfTrack(_SequenceTrack(bytes)!));
     if (container.Items.Count == 0 && !hasMeta)
       throw new InvalidDataException("HEIF: the file has neither image items nor an image-sequence track.");
 
@@ -86,7 +91,7 @@ public static partial class HeifReader {
       var primaryType = container.ItemInfos.TryGetValue(container.PrimaryItemId, out var type) ? type : "unknown";
       throw new NotSupportedException(
         $"HEIF: the primary item {container.PrimaryItemId} has type '{primaryType}', "
-        + "but this reader currently decodes directly coded HEVC/AVC items and grid/identity derived images.");
+        + "but this reader currently decodes directly coded HEVC/AVC/VVC items and grid/identity derived images.");
     }
 
     var images = new HeifImage[visible.Count];
@@ -101,6 +106,7 @@ public static partial class HeifReader {
       Brand = container.Brand,
       Compression = _CompressionForItem(container, primary.ItemId, [], 0) switch {
         "AVC" => HeifCompression.Avc,
+        "VVC" => HeifCompression.Vvc,
         "JPEG2000" => HeifCompression.Jpeg2000,
         "HEVC" => HeifCompression.Hevc,
         _ when _DescribeItem(container, primary.ItemId).ItemType == HeifUncompressedCodec.ItemType => HeifCompression.Uncompressed,
@@ -113,14 +119,14 @@ public static partial class HeifReader {
     };
   }
 
-  private static HeifFile _FromSequenceOnly(HeifContainer container, IReadOnlyList<HeifFrame> frames) {
+  private static HeifFile _FromSequenceOnly(HeifContainer container, IReadOnlyList<HeifFrame> frames, string? codec) {
     var first = frames[0];
     return new() {
       Width = first.Width,
       Height = first.Height,
       PixelData = first.PixelData[..],
       Brand = container.Brand,
-      Compression = HeifCompression.Hevc,
+      Compression = codec switch { "AVC" => HeifCompression.Avc, "VVC" => HeifCompression.Vvc, _ => HeifCompression.Hevc },
       RawImageData = [],
       Images = [],
       Frames = frames,
@@ -133,8 +139,8 @@ public static partial class HeifReader {
       var bytes = data.ToArray();
       var container = _Parse(bytes);
 
-      if (container.Items.Count == 0 && IsoBmffTracks.Read(bytes).FirstOrDefault(t => t.Handler is "pict" or "vide" && t.AuxiliaryFor.Count == 0) is { Width: > 0, Height: > 0 } track)
-        return new(track.Width, track.Height, 24, "Rgb24", track.SampleEntry is "avc1" or "avc3" ? "AVC" : "HEVC", track.Samples.Count);
+      if (container.Items.Count == 0 && _SequenceTrack(bytes) is { Width: > 0, Height: > 0 } track)
+        return new(track.Width, track.Height, 24, "Rgb24", _CodecOfTrack(track) ?? "HEVC", track.Samples.Count);
 
       if (container.Items.Count == 0) {
         var legacy = _LegacyDescriptor(container);
@@ -170,7 +176,9 @@ public static partial class HeifReader {
         24,
         "Rgb24",
         _CompressionForItem(container, itemId, [], 0),
-        Math.Max(1, visible.Count));
+        _SequenceTrack(bytes) is { Samples.Count: > 0 } sequence && _CodecOfTrack(sequence) != null
+          ? sequence.Samples.Count
+          : Math.Max(1, visible.Count));
     } catch {
       return null;
     }
@@ -262,22 +270,24 @@ public static partial class HeifReader {
     if (descriptor.ItemType is HeifUncompressedCodec.ItemType or HeifJpeg2000Codec.ItemType)
       return _DecodeStillCodecItem(container, bytes, itemId, descriptor);
 
-    if (descriptor.HevcConfiguration == null && descriptor.AvcConfiguration == null)
+    if (descriptor.HevcConfiguration == null && descriptor.AvcConfiguration == null && descriptor.VvcConfiguration == null)
       throw new NotSupportedException(
-        $"HEIF: image item {itemId} ('{descriptor.ItemType}') has neither an hvcC nor an avcC property. "
-        + "Only directly coded HEVC and AVC items are implemented.");
+        $"HEIF: image item {itemId} ('{descriptor.ItemType}') has no hvcC, avcC or vvcC property. "
+        + "Only directly coded HEVC, AVC and VVC items are implemented.");
 
     if (!container.Locations.TryGetValue(itemId, out var location))
       throw new InvalidDataException($"HEIF: image item {itemId} has no iloc entry.");
 
     var sample = _ReadItemData(container, bytes, location);
     RawImage decoded;
-    var codec = descriptor.HevcConfiguration != null ? "HEVC" : "AVC";
+    var codec = descriptor.HevcConfiguration != null ? "HEVC" : descriptor.AvcConfiguration != null ? "AVC" : "VVC";
     try {
       // The property says which codec the item is coded in; the item type agrees with it.
       decoded = descriptor.HevcConfiguration != null
         ? HeifHevcDecoder.Decode(sample, descriptor.HevcConfiguration, descriptor.Colour)
-        : HeifAvcDecoder.Decode(sample, descriptor.AvcConfiguration!);
+        : descriptor.AvcConfiguration != null
+          ? HeifAvcDecoder.Decode(sample, descriptor.AvcConfiguration)
+          : _DecodeVvcItem(sample, descriptor);
     } catch (NotSupportedException e) {
       throw new NotSupportedException($"HEIF/{codec} item {itemId}: {e.Message}", e);
     }
@@ -314,6 +324,13 @@ public static partial class HeifReader {
       PixelData = pixels,
       RawImageData = sample.ToArray(),
     };
+  }
+
+  /// <summary>Decodes an H.266 item; where ispe states the coded size, as Nokia's writer does, the conformance window is not applied.</summary>
+  private static RawImage _DecodeVvcItem(byte[] sample, ItemDescriptor descriptor) {
+    var picture = HeifVvcDecoder.DecodeItem(sample, descriptor.VvcConfiguration);
+    var isCodedSize = (descriptor.CodedWidth, descriptor.CodedHeight) == (picture.Widths[0], picture.Heights[0]);
+    return HeifVvcDecoder.ToRgb24(picture, descriptor.Colour, isCodedSize);
   }
 
   /// <summary>Decodes an item whose payload is uncompressed samples or a JPEG 2000 codestream.</summary>
@@ -501,16 +518,22 @@ public static partial class HeifReader {
       throw new InvalidDataException($"HEIF: grid item {itemId}'s descriptor ends inside its output extent.");
 
     var width = largeFields
-      ? checked((int)BinaryPrimitives.ReadUInt32BigEndian(data[4..]))
+      ? _ReadExtent(data[4..])
       : BinaryPrimitives.ReadUInt16BigEndian(data[4..]);
     var height = largeFields
-      ? checked((int)BinaryPrimitives.ReadUInt32BigEndian(data[8..]))
+      ? _ReadExtent(data[8..])
       : BinaryPrimitives.ReadUInt16BigEndian(data[6..]);
 
     if (width <= 0 || height <= 0)
       throw new InvalidDataException($"HEIF: grid item {itemId} states an empty output extent {width}x{height}.");
 
     return new(rows, columns, width, height);
+  }
+
+  /// <summary>Reads a width or height of 32 bits.</summary>
+  private static int _ReadExtent(ReadOnlySpan<byte> data) {
+    var extent = BinaryPrimitives.ReadUInt32BigEndian(data);
+    return extent <= int.MaxValue ? (int)extent : throw new InvalidDataException($"HEIF: a picture of {extent} samples in one direction cannot exist.");
   }
 
   private static (byte[] Pixels, int Width, int Height) _ApplyItemTransforms(
@@ -549,7 +572,7 @@ public static partial class HeifReader {
     bool IsDecodable(uint id) {
       var type = container.ItemInfos.TryGetValue(id, out var itemType) ? itemType : string.Empty;
       return _HEVC_ITEM_TYPES.Contains(type) || _AVC_ITEM_TYPES.Contains(type) || _DERIVED_ITEM_TYPES.Contains(type)
-             || _STILL_CODEC_ITEM_TYPES.Contains(type)
+             || _STILL_CODEC_ITEM_TYPES.Contains(type) || type == _VVC_ITEM_TYPE
              || _HasProperty(container, id, IsoBmffBox.HvcC) || _HasProperty(container, id, IsoBmffBox.AvcC);
     }
 
@@ -588,6 +611,7 @@ public static partial class HeifReader {
     var height = 0;
     byte[]? hvcc = null;
     byte[]? avcc = null;
+    byte[]? vvcc = null;
     byte[]? uncC = null;
     byte[]? cmpd = null;
     byte[]? cmpC = null;
@@ -609,8 +633,8 @@ public static partial class HeifReader {
         switch (property.Type) {
           case IsoBmffBox.Ispe:
             if (property.Data.Length >= 12) {
-              width = checked((int)BinaryPrimitives.ReadUInt32BigEndian(property.Data.AsSpan(4)));
-              height = checked((int)BinaryPrimitives.ReadUInt32BigEndian(property.Data.AsSpan(8)));
+              width = _ReadExtent(property.Data.AsSpan(4));
+              height = _ReadExtent(property.Data.AsSpan(8));
             }
             break;
 
@@ -647,6 +671,10 @@ public static partial class HeifReader {
             avcc = property.Data;
             break;
 
+          case IsoBmffBox.VvcC:
+            vvcc = property.Data;
+            break;
+
           case HeifUncompressedCodec.UncC:
             uncC = property.Data;
             break;
@@ -671,6 +699,7 @@ public static partial class HeifReader {
     }
 
     return new(itemType, width, height, aperture, colour, rotation, mirrorAxis, hvcc, avcc) {
+      VvcConfiguration = vvcc,
       UncompressedLayout = uncC,
       ComponentDefinition = cmpd,
       GenericCompression = cmpC,
@@ -758,6 +787,8 @@ public static partial class HeifReader {
         return "HEVC";
       if (descriptor.AvcConfiguration != null || _AVC_ITEM_TYPES.Contains(descriptor.ItemType))
         return "AVC";
+      if (descriptor.VvcConfiguration != null || descriptor.ItemType == _VVC_ITEM_TYPE)
+        return "VVC";
       if (descriptor.ItemType == HeifUncompressedCodec.ItemType)
         return descriptor.GenericCompression is { Length: >= 8 } cmpC ? Encoding.ASCII.GetString(cmpC, 4, 4) : "None";
       if (descriptor.ItemType == HeifJpeg2000Codec.ItemType)
@@ -825,8 +856,8 @@ public static partial class HeifReader {
     for (var i = 1; i < container.Properties.Count; ++i) {
       var property = container.Properties[i];
       if (property.Type == IsoBmffBox.Ispe && property.Data.Length >= 12) {
-        width = checked((int)BinaryPrimitives.ReadUInt32BigEndian(property.Data.AsSpan(4)));
-        height = checked((int)BinaryPrimitives.ReadUInt32BigEndian(property.Data.AsSpan(8)));
+        width = _ReadExtent(property.Data.AsSpan(4));
+        height = _ReadExtent(property.Data.AsSpan(8));
       } else if (property.Type == IsoBmffBox.Clap && property.Data.Length >= _CLAP_PAYLOAD_SIZE) {
         aperture = CleanAperture.Read(property.Data);
       }
@@ -1304,6 +1335,7 @@ public static partial class HeifReader {
     byte[]? HevcConfiguration,
     byte[]? AvcConfiguration
   ) {
+    internal byte[]? VvcConfiguration { get; init; }
     internal byte[]? UncompressedLayout { get; init; }
     internal byte[]? ComponentDefinition { get; init; }
     internal byte[]? GenericCompression { get; init; }

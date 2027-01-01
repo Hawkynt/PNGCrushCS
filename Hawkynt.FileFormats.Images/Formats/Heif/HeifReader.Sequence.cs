@@ -19,22 +19,20 @@ public static partial class HeifReader {
 
   /// <summary>
   /// Decodes the image-sequence track of a HEIF file (ISO/IEC 23008-12 clause 7): the first
-  /// non-auxiliary <c>pict</c> or <c>vide</c> track coded with HEVC or AVC. Empty when the file has
+  /// non-auxiliary <c>pict</c> or <c>vide</c> track coded with HEVC, AVC or VVC. Empty when the file has
   /// no track. Alpha tracks (<c>auxl</c> references) are not applied; frames are RGB.
   /// </summary>
   private static IReadOnlyList<HeifFrame> _DecodeSequence(byte[] bytes, bool hasStillImages) {
-    var tracks = IsoBmffTracks.Read(bytes);
-    var track = tracks.FirstOrDefault(t => t.Handler is "pict" or "vide" && t.AuxiliaryFor.Count == 0);
+    var track = _SequenceTrack(bytes);
     if (track == null || track.Samples.Count == 0)
       return [];
 
-    var isHevc = track.SampleEntry is "hvc1" or "hev1";
-    var isAvc = track.SampleEntry is "avc1" or "avc3";
-    if (!isHevc && !isAvc) {
+    var codec = _CodecOfTrack(track);
+    if (codec == null) {
       if (hasStillImages)
         return [];
       throw new NotSupportedException(
-        $"HEIF: the image sequence is coded as '{track.SampleEntry}'; only HEVC (hvc1/hev1) and AVC (avc1/avc3) sequences are decoded.");
+        $"HEIF: the image sequence is coded as '{track.SampleEntry}'; only HEVC (hvc1/hev1), AVC (avc1/avc3) and VVC (vvc1/vvi1) sequences are decoded.");
     }
 
     if (track.Width <= 0 || track.Height <= 0)
@@ -44,7 +42,7 @@ public static partial class HeifReader {
         $"HEIF: the image sequence holds {track.Samples.Count} pictures of {track.Width}x{track.Height}, more than "
         + $"the {_MAX_SEQUENCE_BYTES >> 20} MiB of decoded frames this reader keeps in memory.");
 
-    var configurationName = isHevc ? "hvcC" : "avcC";
+    var configurationName = codec switch { "HEVC" => IsoBmffBox.HvcC, "AVC" => IsoBmffBox.AvcC, _ => IsoBmffBox.VvcC };
     if (!track.SampleEntryChildren.TryGetValue(configurationName, out var configuration))
       throw new InvalidDataException($"HEIF: the '{track.SampleEntry}' sample entry has no {configurationName} box.");
 
@@ -52,9 +50,11 @@ public static partial class HeifReader {
     // the entry has none the coded sequence's video usability information says it, as it does for
     // ffmpeg and libheif. A still item's colr property describes only that item.
     var entryColour = track.SampleEntryChildren.TryGetValue("colr", out var colr) ? _ReadNclxColour(colr) : null;
-    var pictures = isHevc
-      ? _DecodeHevcSamples(bytes, track, configuration, entryColour)
-      : _DecodeAvcSamples(bytes, track, configuration, entryColour);
+    var pictures = codec switch {
+      "HEVC" => _DecodeHevcSamples(bytes, track, configuration, entryColour),
+      "AVC" => _DecodeAvcSamples(bytes, track, configuration, entryColour),
+      _ => _DecodeVvcSamples(bytes, track, configuration, entryColour),
+    };
     if (pictures.Count != track.Samples.Count)
       throw new InvalidDataException(
         $"HEIF: the image sequence has {track.Samples.Count} samples but decoded to {pictures.Count} pictures.");
@@ -88,6 +88,36 @@ public static partial class HeifReader {
     }
 
     return frames;
+  }
+
+  /// <summary>The track that holds a file's image sequence; auxiliary ones carry alpha or depth.</summary>
+  private static IsoBmffTrack? _SequenceTrack(byte[] bytes)
+    => IsoBmffTracks.Read(bytes).FirstOrDefault(t => t.Handler is "pict" or "vide" && t.AuxiliaryFor.Count == 0);
+
+  private static string? _CodecOfTrack(IsoBmffTrack track) => track.SampleEntry switch {
+    "hvc1" or "hev1" => "HEVC",
+    "avc1" or "avc3" => "AVC",
+    "vvc1" or "vvi1" => "VVC",
+    _ => null,
+  };
+
+  private static List<RawImage> _DecodeVvcSamples(byte[] bytes, IsoBmffTrack track, byte[] property, RawImageColorInfo? entryColour) {
+    var decoder = new HeifVvcDecoder(property);
+    var result = new List<RawImage>();
+    var produced = 0L;
+    foreach (var sample in track.Samples) {
+      decoder.Decode(bytes.AsSpan(sample.Offset, sample.Size));
+      Collect();
+    }
+
+    decoder.Flush();
+    Collect();
+    return result;
+
+    void Collect() {
+      while (decoder.TryTakePicture(out var picture))
+        _Keep(result, HeifVvcDecoder.ToRgb24(picture, entryColour), ref produced);
+    }
   }
 
   private static List<RawImage> _DecodeHevcSamples(byte[] bytes, IsoBmffTrack track, byte[] configurationRecord, RawImageColorInfo? entryColour) {

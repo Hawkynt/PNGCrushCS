@@ -63,6 +63,23 @@ public sealed class ConversionServiceTests {
   }
 
   [Test]
+  public void Convert_H266PictureToPng_KeepsEveryPixel() {
+    using var scratch = new ScratchFolder("vvic");
+    var source = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", "vvc.vvic"));
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "out.png"));
+
+    var result = ConversionService.Convert(source, FormatRegistry.GetEntry(ImageFormat.Png)!, target, overwrite: false);
+
+    target.Refresh();
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    var picture = FormatRegistry.Read(target)!;
+    Assert.That((picture.Width, picture.Height), Is.EqualTo((32, 24)));
+    Assert.That(
+      picture.EnsureFormat(PixelFormat.Rgb24).PixelData,
+      Is.EqualTo(FormatRegistry.Read(source)!.EnsureFormat(PixelFormat.Rgb24).PixelData));
+  }
+
+  [Test]
   public void ConvertBatch_ThreeSourcesSharingAStem_FallsBackToANumberedName() {
     using var scratch = new ScratchFolder("batch-three");
     var source = scratch.Sub("in");
