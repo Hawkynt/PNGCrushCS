@@ -82,6 +82,13 @@ public sealed class IcoFile : IImageFormatReader<IcoFile>, IImageToRawImage<IcoF
     return palette;
   }
 
+  /// <summary>Refuses a bitmap whose rows end past its bytes, before room is made for the picture.</summary>
+  private static void _RequireRows(byte[] dib, long dataOffset, int width, int height, int bitsPerPixel, long tolerated = 0) {
+    var stride = ((long)width * bitsPerPixel + 31) / 32 * 4;
+    if (width < 0 || height < 0 || dataOffset < 0 || dataOffset + (Int128)stride * height > dib.Length + tolerated)
+      throw new InvalidDataException($"The bitmap states {width} x {height} pixels of {bitsPerPixel} bits, more than its {dib.Length} bytes hold.");
+  }
+
   /// <summary>Turns one bitmap entry into the picture it draws.</summary>
   /// <remarks>
   /// Every row an icon stores starts on a four-byte boundary, whatever the depth. Above a byte a
@@ -118,6 +125,7 @@ public sealed class IcoFile : IImageFormatReader<IcoFile>, IImageToRawImage<IcoF
       case 32: {
         var dataOffset = biSize;
         var stride = width * 4;
+        _RequireRows(dib, dataOffset, width, height, biBitCount);
         var pixels = new byte[width * height * 4];
         for (var y = 0; y < height; ++y)
           dib.AsSpan(dataOffset + (height - 1 - y) * stride, stride).CopyTo(pixels.AsSpan(y * stride));
@@ -131,6 +139,7 @@ public sealed class IcoFile : IImageFormatReader<IcoFile>, IImageToRawImage<IcoF
       }
       case 24: {
         var dataOffset = biSize;
+        _RequireRows(dib, dataOffset, width, height, biBitCount);
         var srcStride = ((width * 3 + 3) / 4) * 4;
         var dstStride = width * 3;
         var pixels = new byte[dstStride * height];
@@ -146,6 +155,7 @@ public sealed class IcoFile : IImageFormatReader<IcoFile>, IImageToRawImage<IcoF
       }
       case 8: {
         var paletteCount = 256;
+        _RequireRows(dib, biSize + (long)paletteCount * paletteEntrySize, width, height, biBitCount);
         var paletteOffset = biSize;
         var palette = _ReadPalette(dib, paletteOffset, paletteCount, paletteEntrySize);
 
@@ -166,6 +176,7 @@ public sealed class IcoFile : IImageFormatReader<IcoFile>, IImageToRawImage<IcoF
       }
       case 4: {
         var paletteCount = biClrUsed > 0 ? biClrUsed : 16;
+        _RequireRows(dib, biSize + (long)paletteCount * paletteEntrySize, width, height, biBitCount);
         var paletteOffset = biSize;
         var palette = _ReadPalette(dib, paletteOffset, paletteCount, paletteEntrySize);
 
@@ -188,7 +199,9 @@ public sealed class IcoFile : IImageFormatReader<IcoFile>, IImageToRawImage<IcoF
       case 1: {
         // The oldest icons and nearly every classic cursor are two colours, which was refused here
         // outright — so a plain black-and-white arrow could not be opened at all.
+        // Rows cut off at the end stay blank, so only a size far beyond the entry is refused.
         var paletteCount = biClrUsed > 0 ? biClrUsed : 2;
+        _RequireRows(dib, biSize + (long)paletteCount * paletteEntrySize, width, height, biBitCount, dib.Length + 65536L);
         var palette = _ReadPalette(dib, biSize, paletteCount, paletteEntrySize);
 
         var dataOffset = biSize + paletteCount * paletteEntrySize;
