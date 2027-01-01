@@ -495,6 +495,72 @@ public sealed class ConversionServiceTests {
     }
   }
 
+  [Test]
+  public void ConvertBatch_PixelEnumerationToAndFromPngTiffAndJpeg() {
+    using var scratch = new ScratchFolder("batch-magick-text");
+    var entry = FormatRegistry.GetEntry(ImageFormat.MagickText)!;
+    Assert.That(FormatRegistry.SupportedWriteFormats, Does.Contain(entry));
+
+    // Given a file of ImageMagick, which is listed, and a text of the same kind of name, which is not.
+    var file = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", "modes.txt"));
+    Assert.That(FolderModel.IsReadable(file), Is.True);
+    var letter = new FileInfo(Path.Combine(scratch.Directory.FullName, "letter.txt"));
+    File.WriteAllText(letter.FullName, "# ImageMagick is mentioned here, but this is a letter.");
+    Assert.That(FolderModel.IsReadable(letter), Is.False);
+    Assert.That(FormatRegistry.GetEntry(ImageFormat.MagickText)!.LoadAllRawImages!(file), Has.Count.EqualTo(9));
+    var picture = FormatRegistry.Read(file)!;
+    Assert.That((picture.Width, picture.Height), Is.EqualTo((3, 2)));
+
+    foreach (var format in new[] { ImageFormat.Png, ImageFormat.Tiff, ImageFormat.Jpeg }) {
+      // When it is converted to a picture and back, then no pixel has changed beyond what the picture format does.
+      var target = scratch.Sub("to-" + format);
+      var results = ConversionService.ConvertBatch([file], FormatRegistry.GetEntry(format)!, target, overwrite: true);
+      Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var middle = target.GetFiles().OrderBy(f => f.Name, StringComparer.Ordinal).First();
+      var back = scratch.Sub("from-" + format);
+      results = ConversionService.ConvertBatch([middle], entry, back, overwrite: true);
+      Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+
+      var written = back.GetFiles("*.txt").Single();
+      Assert.That(FormatRegistry.DetectFromFile(written), Is.EqualTo(ImageFormat.MagickText));
+      Assert.That(FormatRegistry.Read(written)!.ToRgb24(), Is.EqualTo(FormatRegistry.Read(middle)!.ToRgb24()), format.ToString());
+      if (format != ImageFormat.Jpeg)
+        Assert.That(FormatRegistry.Read(written)!.ToRgb24(), Is.EqualTo(picture.ToRgb24()), format.ToString());
+    }
+  }
+
+  [Test]
+  public void ConvertBatch_SngToAndFromPngTiffAndJpeg() {
+    using var scratch = new ScratchFolder("batch-sng");
+    var entry = FormatRegistry.GetEntry(ImageFormat.Sng)!;
+    Assert.That(FormatRegistry.SupportedWriteFormats, Does.Contain(entry));
+
+    // Given a picture with a palette and transparency, decompiled by sng.
+    var file = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", "basn3p08-trns.sng"));
+    Assert.That(FolderModel.IsReadable(file), Is.True);
+    var expected = FormatRegistry.Read(file)!;
+    Assert.That((expected.Width, expected.Height), Is.EqualTo((32, 32)));
+
+    foreach (var format in new[] { ImageFormat.Png, ImageFormat.Tiff, ImageFormat.Jpeg }) {
+      // When it is converted to another format, then the picture is the same.
+      var target = scratch.Sub("to-" + format);
+      var results = ConversionService.ConvertBatch([file], FormatRegistry.GetEntry(format)!, target, overwrite: true);
+      Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var picture = target.GetFiles().Single();
+      var converted = FormatRegistry.Read(picture)!;
+      if (format == ImageFormat.Png)
+        Assert.That(converted.ToRgba32(), Is.EqualTo(expected.ToRgba32()));
+
+      // And when that is converted to SNG, then it is still that picture.
+      var texts = scratch.Sub("from-" + format);
+      var back = ConversionService.ConvertBatch([picture], entry, texts, overwrite: true);
+      Assert.That(back.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var written = texts.GetFiles("*.sng").Single();
+      Assert.That(FormatRegistry.DetectFromFile(written), Is.EqualTo(ImageFormat.Sng));
+      Assert.That(FormatRegistry.Read(written)!.ToRgba32(), Is.EqualTo(converted.ToRgba32()), format.ToString());
+    }
+  }
+
   [TestCase(ImageFormat.TexPackedFont, "cmr10.600pk")]
   [TestCase(ImageFormat.TexGenericFont, "cmr10.600gf")]
   public void ConvertBatch_TexFontToAndFromPngTiffAndJpeg(ImageFormat kind, string name) {
