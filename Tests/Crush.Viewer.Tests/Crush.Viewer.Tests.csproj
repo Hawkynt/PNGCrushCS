@@ -363,6 +363,13 @@
     </None>
   </ItemGroup>
 
+  <!-- Surfer grids from GDAL's tests, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\SurferGrid\Fixtures\gsg_*.grd" Link="Fixtures\%(Filename)%(Extension)">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- A real Arc/Info ASCII grid from GDAL's tests, shared from the format tests. -->
   <ItemGroup>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\ArcInfoAsciiGrid\Fixtures\byte.tif.grd" Link="Fixtures\byte.tif.grd">

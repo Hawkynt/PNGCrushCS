@@ -37,7 +37,7 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | [Modern & standard still-image codecs](#modern--standard-still-image-codecs) | [#513](https://github.com/Hawkynt/PNGCrushCS/issues/513) | 29 | 0 | 0 | 0 | 29 |
 | [Camera RAW & sensor data](#camera-raw--sensor-data) | [#514](https://github.com/Hawkynt/PNGCrushCS/issues/514) | 4 | 0 | 0 | 0 | 4 |
-| [Geospatial & remote sensing](#geospatial--remote-sensing) | [#515](https://github.com/Hawkynt/PNGCrushCS/issues/515) | 71 | 0 | 0 | 0 | 71 |
+| [Geospatial & remote sensing](#geospatial--remote-sensing) | [#515](https://github.com/Hawkynt/PNGCrushCS/issues/515) | 68 | 0 | 0 | 0 | 68 |
 | [Medical & scientific imaging](#medical--scientific-imaging) | [#516](https://github.com/Hawkynt/PNGCrushCS/issues/516) | 20 | 0 | 0 | 0 | 20 |
 | [GPU textures & game assets](#gpu-textures--game-assets) | [#517](https://github.com/Hawkynt/PNGCrushCS/issues/517) | 0 | 0 | 0 | 0 | 0 |
 | [Retro computer & legacy platforms](#retro-computer--legacy-platforms) | [#518](https://github.com/Hawkynt/PNGCrushCS/issues/518) | 82 | 0 | 0 | 0 | 82 |
@@ -52,7 +52,7 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 2 | 0 | 0 | 2 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 4 | 5 | 0 | 9 |
 | [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 0 | 0 | 0 |
-| **All** | | **378** | **64** | **182** | **0** | **624** |
+| **All** | | **375** | **64** | **182** | **0** | **621** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -135,9 +135,6 @@ GIS rasters, elevation models, SAR and planetary imagery. Tracked in [#515](http
 | FARSITE v4 landscape (LCP) | Image | `.lcp` | read + write | missing | low | [#648](https://github.com/Hawkynt/PNGCrushCS/issues/648) |
 | Generic Binary (.hdr labelled) | Image | `.hdr` | read + write | missing | low | [#649](https://github.com/Hawkynt/PNGCrushCS/issues/649) |
 | Generic Tagged Arrays (GTA) | Image | `.gta` | read + write | missing | low | [#650](https://github.com/Hawkynt/PNGCrushCS/issues/650) |
-| Golden Software Surfer 6 binary grid (GSBG) | Image | `.grd` | read + write | missing | low | [#651](https://github.com/Hawkynt/PNGCrushCS/issues/651) |
-| Golden Software Surfer 7 binary grid (GS7BG) | Image | `.grd` | read + write | missing | low | [#652](https://github.com/Hawkynt/PNGCrushCS/issues/652) |
-| Golden Software Surfer ASCII grid (GSAG) | Image | `.grd` | read + write | missing | low | [#653](https://github.com/Hawkynt/PNGCrushCS/issues/653) |
 | GRASS ASCII Grid | Image | `.asc`, `.txt` | read + write | missing | low | [#654](https://github.com/Hawkynt/PNGCrushCS/issues/654) |
 | GSC Geogrid | Image | `.gsc` | read + write | missing | low | [#655](https://github.com/Hawkynt/PNGCrushCS/issues/655) |
 | GXF (Grid eXchange File) | Image | `.gxf` | read + write | missing | low | [#656](https://github.com/Hawkynt/PNGCrushCS/issues/656) |

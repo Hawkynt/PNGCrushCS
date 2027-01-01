@@ -46578,6 +46578,117 @@ Implements `IEquatable<SuperHiresStudioFile>`, `IImageFormatMetadata<SuperHiresS
 | --- | --- | --- |
 | `ToBytes` | `static byte[] ToBytes(SuperHiresStudioFile file)` |  |
 
+### Namespace `FileFormat.SurferGrid`
+
+[`Surfer6GridFile`](#surfer6gridfile) · [`Surfer7Fault`](#surfer7fault) · [`Surfer7GridFile`](#surfer7gridfile) · [`Surfer7Section`](#surfer7section) · [`SurferAsciiGridFile`](#surferasciigridfile) · [`SurferGrid`](#surfergrid) · [`SurferGridBounds`](#surfergridbounds)
+
+#### `Surfer6GridFile`
+
+Inherits `SurferGrid`. Implements `IImageFormatMetadata<Surfer6GridFile>`, `IImageFormatReader<Surfer6GridFile>`, `IImageFormatWriter<Surfer6GridFile>`, `IImageFromRawImage<Surfer6GridFile>`, `IImageInfoReader<Surfer6GridFile>`, `IImageToRawImage<Surfer6GridFile>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Surfer6GridFile` | `Surfer6GridFile()` |  |
+| `Bounds` | `override SurferGridBounds Bounds { get; }` |  |
+| `MaximumX` | `double MaximumX { get; init; }` |  |
+| `MaximumY` | `double MaximumY { get; init; }` |  |
+| `FromBytes` | `static Surfer6GridFile FromBytes(byte[] data)` |  |
+| `FromRawImage` | `static Surfer6GridFile FromRawImage(RawImage image)` |  |
+| `FromSpan` | `static Surfer6GridFile FromSpan(ReadOnlySpan<byte> data)` |  |
+| `ReadImageInfo` | `static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header)` |  |
+| `ToBytes` | `static byte[] ToBytes(Surfer6GridFile file)` |  |
+| `ToRawImage` | `static RawImage ToRawImage(Surfer6GridFile file)` |  |
+
+#### `Surfer7Fault`
+
+Implements `IEquatable<Surfer7Fault>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Surfer7Fault` | `Surfer7Fault(IReadOnlyList<ValueTuple<double, double>> Points)` |  |
+| `Points` | `IReadOnlyList<ValueTuple<double, double>> Points { get; init; }` |  |
+| `ReadFrom` | `static IReadOnlyList<Surfer7Fault> ReadFrom(IReadOnlyList<Surfer7Section> sections)` |  |
+| `ToSections` | `static IReadOnlyList<Surfer7Section> ToSections(IReadOnlyList<Surfer7Fault> faults)` |  |
+
+#### `Surfer7GridFile`
+
+Inherits `SurferGrid`. Implements `IImageFormatMetadata<Surfer7GridFile>`, `IImageFormatReader<Surfer7GridFile>`, `IImageFormatWriter<Surfer7GridFile>`, `IImageFromRawImage<Surfer7GridFile>`, `IImageInfoReader<Surfer7GridFile>`, `IImageToRawImage<Surfer7GridFile>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Surfer7GridFile` | `Surfer7GridFile()` |  |
+| `BlankValue` | `double BlankValue { get; init; }` |  |
+| `Bounds` | `override SurferGridBounds Bounds { get; }` |  |
+| `ColumnSpacing` | `double ColumnSpacing { get; init; }` |  |
+| `LeadingSections` | `IReadOnlyList<Surfer7Section> LeadingSections { get; init; }` |  |
+| `Rotation` | `double Rotation { get; init; }` |  |
+| `RowSpacing` | `double RowSpacing { get; init; }` |  |
+| `TrailingSections` | `IReadOnlyList<Surfer7Section> TrailingSections { get; init; }` |  |
+| `Version` | `int Version { get; init; }` |  |
+| `FromBytes` | `static Surfer7GridFile FromBytes(byte[] data)` |  |
+| `FromRawImage` | `static Surfer7GridFile FromRawImage(RawImage image)` |  |
+| `FromSpan` | `static Surfer7GridFile FromSpan(ReadOnlySpan<byte> data)` |  |
+| `IsNoData` | `override bool IsNoData(double value)` |  |
+| `ReadImageInfo` | `static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header)` |  |
+| `ToBytes` | `static byte[] ToBytes(Surfer7GridFile file)` |  |
+| `ToRawImage` | `static RawImage ToRawImage(Surfer7GridFile file)` |  |
+
+#### `Surfer7Section`
+
+Implements `IEquatable<Surfer7Section>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `Surfer7Section` | `Surfer7Section(uint Tag, byte[] Data)` |  |
+| `Data` | `byte[] Data { get; init; }` |  |
+| `Tag` | `uint Tag { get; init; }` |  |
+
+#### `SurferAsciiGridFile`
+
+Inherits `SurferGrid`. Implements `IImageFormatMetadata<SurferAsciiGridFile>`, `IImageFormatReader<SurferAsciiGridFile>`, `IImageFormatWriter<SurferAsciiGridFile>`, `IImageFromRawImage<SurferAsciiGridFile>`, `IImageInfoReader<SurferAsciiGridFile>`, `IImageToRawImage<SurferAsciiGridFile>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `SurferAsciiGridFile` | `SurferAsciiGridFile()` |  |
+| `Bounds` | `override SurferGridBounds Bounds { get; }` |  |
+| `MaximumX` | `double MaximumX { get; init; }` |  |
+| `MaximumY` | `double MaximumY { get; init; }` |  |
+| `FromBytes` | `static SurferAsciiGridFile FromBytes(byte[] data)` |  |
+| `FromRawImage` | `static SurferAsciiGridFile FromRawImage(RawImage image)` |  |
+| `FromSpan` | `static SurferAsciiGridFile FromSpan(ReadOnlySpan<byte> data)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
+| `ReadImageInfo` | `static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header)` |  |
+| `ToBytes` | `static byte[] ToBytes(SurferAsciiGridFile file)` |  |
+| `ToRawImage` | `static RawImage ToRawImage(SurferAsciiGridFile file)` |  |
+
+#### `SurferGrid`
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `SurferGrid` | `protected SurferGrid()` |  |
+| `DefaultBlankValue` | `const double DefaultBlankValue` |  |
+| `Bounds` | `abstract SurferGridBounds Bounds { get; }` |  |
+| `Height` | `int Height { get; init; }` |  |
+| `MaximumZ` | `double? MaximumZ { get; init; }` |  |
+| `MinimumX` | `double MinimumX { get; init; }` |  |
+| `MinimumY` | `double MinimumY { get; init; }` |  |
+| `MinimumZ` | `double? MinimumZ { get; init; }` |  |
+| `Values` | `double[] Values { get; init; }` |  |
+| `Width` | `int Width { get; init; }` |  |
+| `IsNoData` | `virtual bool IsNoData(double value)` |  |
+
+#### `SurferGridBounds`
+
+Implements `IEquatable<SurferGridBounds>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `SurferGridBounds` | `SurferGridBounds(double MinimumX, double MaximumX, double MinimumY, double MaximumY)` |  |
+| `MaximumX` | `double MaximumX { get; init; }` |  |
+| `MaximumY` | `double MaximumY { get; init; }` |  |
+| `MinimumX` | `double MinimumX { get; init; }` |  |
+| `MinimumY` | `double MinimumY { get; init; }` |  |
+
 ### Namespace `FileFormat.Svg`
 
 [`SvgColour`](#svgcolour) · [`SvgDataUri`](#svgdatauri) · [`SvgFile`](#svgfile) · [`SvgGradient`](#svggradient) · [`SvgLength`](#svglength) · [`SvgPathData`](#svgpathdata) · [`SvgPresentation`](#svgpresentation) · [`SvgReader`](#svgreader) · [`SvgRenderer`](#svgrenderer) · [`SvgStyleSheet`](#svgstylesheet) · [`SvgTransform`](#svgtransform) · [`SvgWriter`](#svgwriter)
