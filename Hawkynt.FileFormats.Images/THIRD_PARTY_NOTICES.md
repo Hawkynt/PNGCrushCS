@@ -305,7 +305,7 @@ Source: https://github.com/LJMUAstroecology/flirpy
 
 ## Datum shift grids (GDAL)
 
-`Formats/DatumShiftGrid` follows GDAL's NTv2 and GTX drivers (`frmts/raw`; MIT, Copyright (c) 2010 Frank Warmerdam, 2010-2013 Even Rouault). The notice is in `Formats/DatumShiftGrid/THIRD-PARTY-NOTICE.GDAL.txt`. Grids of the tests come from the test suites of GDAL and PROJ (MIT) and from NOAA (public domain).
+`Formats/DatumShiftGrid` follows GDAL's NTv2, GTX, LOSLAS and NOAA_B drivers (`frmts/raw`; MIT, Copyright (c) 2010 Frank Warmerdam, 2010-2013 and 2022 Even Rouault). The notice is in `Formats/DatumShiftGrid/THIRD-PARTY-NOTICE.GDAL.txt`. Grids of the tests come from the test suites of GDAL and PROJ (MIT) and from NOAA (public domain).
 
 ## Golden Software Surfer grids (GDAL)
 

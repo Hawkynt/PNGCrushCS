@@ -43,7 +43,7 @@
     </None>
   </ItemGroup>
 
-  <!-- NTv2 and VDatum shift grids, and what GDAL reads from them. -->
+  <!-- NTv2, VDatum and NADCON shift grids, and what GDAL reads from them. -->
   <ItemGroup>
     <None Include="Formats\DatumShiftGrid\Fixtures\*.*" Exclude="Formats\DatumShiftGrid\Fixtures\*.py">
       <Link>DatumShiftGridFixtures\%(Filename)%(Extension)</Link>

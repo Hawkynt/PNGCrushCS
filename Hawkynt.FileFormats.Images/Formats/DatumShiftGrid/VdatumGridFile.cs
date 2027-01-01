@@ -62,15 +62,8 @@ public sealed class VdatumGridFile :
       return null;
 
     var grid = _Header(header);
-    return _IsAngle(grid.South, 90) && _IsAngle(grid.West, 360)
-           && grid.LatitudeStep is >= 1e-6 and <= 90 && grid.LongitudeStep is >= 1e-6 and <= 90
-           && grid.Width >= 1 && grid.Height >= 1
-           && grid.South + (grid.Height - 1) * grid.LatitudeStep <= 90.01
-           && (grid.Width - 1) * grid.LongitudeStep <= 360.01;
+    return DatumShiftPicture.LiesOnGlobe(grid.Width, grid.Height, grid.South, grid.West, grid.LatitudeStep, grid.LongitudeStep);
   }
-
-  /// <summary>Whether a number is an angle somebody would state, which the tiniest ones next to zero are not.</summary>
-  private static bool _IsAngle(double value, double limit) => value == 0 || Math.Abs(value) is var size && size >= 1e-9 && size <= limit;
 
   /// <summary>Reads a grid from bytes.</summary>
   public static VdatumGridFile FromBytes(byte[] data) {

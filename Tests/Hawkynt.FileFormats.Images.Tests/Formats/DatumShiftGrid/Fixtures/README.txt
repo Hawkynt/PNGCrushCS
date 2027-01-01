@@ -9,10 +9,23 @@ unchanged from PROJ's (https://github.com/OSGeo/PROJ, data/tests), MIT licence, 
 pvhpgn.gsb comes unchanged from https://github.com/OSGeo/proj-datumgrid (north-america). It is
 NOAA's shift from NAD83 to NAD83 (HARN) for Puerto Rico and the Virgin Islands, public domain.
 
+wyhpgn.los, test.b and test_little_endian.b come unchanged from GDAL's test suite, too
+(loslas and noaa_b). The last two leave the lengths around their records 0.
+
+pvhpgn.los and pvhpgn.las are the same shift in the files of NADCON 2.1
+(https://geodesy.noaa.gov/PC_PROD/NADCON/), nadcon5.*.b comes from the final builds of
+NADCON 5.0 (https://geodesy.noaa.gov/pub/nadcon5/20160901release/Builds/) and guvd63.*.b
+from those of VERTCON 3.0 (https://geodesy.noaa.gov/pub/vertcon3/20190601release/Builds/),
+all unchanged. vertcone-excerpt.94 and haw93-excerpt.geo are 30 columns and 20 rows cut out of
+VERTCON 2's vertcone.94 (https://geodesy.noaa.gov/PC_PROD/VERTCON/) and GEOID93's HAW93.GEO
+(https://geodesy.noaa.gov/pub/GEOID/GEOID93/PC/), with the place moved to fit. All are works of
+NOAA's National Geodetic Survey and in the public domain.
+
 written-* are what this package's writers make of the grids in the tests.
 
-expected.tsv is what GDAL 3.12.2 decodes from every one of them, captured with
-capture_oracle.py.
+expected.tsv is what GDAL 3.12.2 decodes from every .gsb and .gtx file, captured with
+capture_oracle.py, and expected-noaa.tsv what it decodes from the .los, .las, .geo, .94 and .b
+files, captured with capture_noaa_oracle.py.
 
 PROJ:
 
