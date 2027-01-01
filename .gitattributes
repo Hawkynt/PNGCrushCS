@@ -239,6 +239,10 @@ Tests/Hawkynt.FileFormats.Images.Tests/Formats/XFace/Fixtures/*.hex -text
 *.hex -text
 *.pf2 binary
 
+# Fonts of DOS code pages; the tests compare them byte for byte.
+*.cp binary
+*.cpi binary
+
 # Pixel enumerations of ImageMagick; the tests compare them byte for byte.
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/MagickText/Fixtures/*.txt -text
 

@@ -43,9 +43,9 @@
     </None>
   </ItemGroup>
 
-  <!-- Fonts of GNU Unifont and GRUB. -->
+  <!-- Fonts of GNU Unifont, GRUB and DOS. -->
   <ItemGroup>
-    <None Include="Formats\UnifontHex\Fixtures\*.*;Formats\GrubFont\Fixtures\*.*">
+    <None Include="Formats\UnifontHex\Fixtures\*.*;Formats\GrubFont\Fixtures\*.*;Formats\DosCodePageFont\Fixtures\*.*">
       <Link>BootFontFixtures\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>

@@ -5,12 +5,16 @@ using Hawkynt.FileFormats.Images;
 
 namespace FileFormat.GrubFont.Tests;
 
-/// <summary>How fonts of GNU Unifont and GRUB are told from other files of their names.</summary>
+/// <summary>How fonts of GNU Unifont, GRUB and DOS are told from other files of their names.</summary>
 [TestFixture]
 public sealed class BootFontDetectionTests {
 
   [TestCase(ImageFormat.UnifontHex, "excerpt.hex")]
   [TestCase(ImageFormat.GrubFont, "terminus-12.pf2")]
+  [TestCase(ImageFormat.DosCodePageFont, "8x16-font.cpi")]
+  [TestCase(ImageFormat.DosCodePageFont, "8x16-fontnt.cpi")]
+  [TestCase(ImageFormat.DosCodePageFont, "8x16-drfont.cpi")]
+  [TestCase(ImageFormat.DosCodePageFont, "8x16.cp")]
   [Category("Unit")]
   public void RealFont_IsDetectedAndRead(ImageFormat format, string name) {
     var file = new FileInfo(Path.Combine(AppContext.BaseDirectory, "BootFontFixtures", name));
@@ -35,13 +39,14 @@ public sealed class BootFontDetectionTests {
 
   [Test]
   [Category("Unit")]
-  public void OtherPicturesUnderTheseNames_AreNoFonts([Values(".hex", ".pf2")] string extension, [Values("FFD8FFE0", "89504E470D0A1A0A", "424D")] string start) {
+  public void OtherPicturesUnderTheseNames_AreNoFonts([Values(".hex", ".pf2", ".cpi", ".cpx", ".cp")] string extension, [Values("FFD8FFE0", "89504E470D0A1A0A", "424D")] string start) {
     var data = new byte[256];
     Convert.FromHexString(start).CopyTo(data, 0);
     _With(extension, data, file => {
-      Assert.That(new[] { ImageFormat.UnifontHex, ImageFormat.GrubFont }, Has.None.EqualTo(FormatRegistry.DetectFromFile(file)));
+      Assert.That(new[] { ImageFormat.UnifontHex, ImageFormat.GrubFont, ImageFormat.DosCodePageFont }, Has.None.EqualTo(FormatRegistry.DetectFromFile(file)));
       Assert.Catch<InvalidDataException>(() => UnifontHex.UnifontHexReader.FromBytes(data));
       Assert.Catch<InvalidDataException>(() => GrubFontReader.FromBytes(data));
+      Assert.Catch<InvalidDataException>(() => DosCodePageFont.DosCodePageFontReader.FromBytes(data));
     });
   }
 
