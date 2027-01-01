@@ -251,6 +251,10 @@ Source: https://github.com/LJMUAstroecology/flirpy
 
 `Formats/Emf` converts what the EMF and EMF+ records mean from LibreOffice (commit `1302b679`, `emfio/source/reader` and `drawinglayer/source/tools/emfp*`, Mozilla Public License 2.0), and the widening of lines, the hatch patterns and the gradient ramps from the GDI+ of Wine 11.0 (`dlls/gdiplus`, LGPL-2.1-or-later). Which file went where, the copyright notices and the licence text are in `Formats/Emf/THIRD-PARTY-NOTICE.LibreOffice.txt` and `Formats/Emf/THIRD-PARTY-NOTICE.Wine.txt`.
 
+## X-Face (FFmpeg, compface)
+
+`Formats/XFace` converts FFmpeg's X-Face codec (`libavcodec/xface*.c`, LGPL-2.1-or-later, Copyright (c) 1990 James Ashton, 2012 Stefano Sabatini), which is based on James Ashton's compface. The notice is in `Formats/XFace/THIRD-PARTY-NOTICE.FFmpeg.txt`.
+
 ## CLIP STUDIO PAINT documents (csp-format, clip_to_psd)
 
 `Formats/ClipStudio` converts the container, the tables, stored pixels, blend modes, corrections, gradients, borders and texts from csp-format (MIT, Copyright (c) 2026 nanikasheila, commit `bc45d0db`), and takes what a gradient does beyond its ends from clip_to_psd (MIT, Copyright (c) 2024, commit `e8db68c7`). The licence texts are in `Formats/ClipStudio/THIRD-PARTY-NOTICE.CspFormat.txt` and `Formats/ClipStudio/THIRD-PARTY-NOTICE.ClipToPsd.txt`.
@@ -287,6 +291,10 @@ Source: https://github.com/LJMUAstroecology/flirpy
 
 `Formats/FigletFont` converts the reading of fonts from FIGlet 2.2.5 (BSD-3-Clause, Copyright (c) 1991-2012 Glenn Chappell, Ian Chai, John Cowan, Christiaan Keet and Claudio Matsuoka), and the colours and the widths of characters from libcaca (WTFPL-2, Copyright (c) 2002-2018 Sam Hocevar). `Formats/FigletFont/Unscii16.dfl` is unscii-16 2.1 by Viznut (public domain, http://viznut.fi/unscii/) without the characters for private use. The notices are in `Formats/FigletFont/THIRD-PARTY-NOTICE.Figlet-Libcaca-Unscii.txt`. The font `standard.flf` of the tests comes with FIGlet under the same licence.
 
+## Pixel enumeration (ImageMagick)
+
+`Formats/MagickText` is converted from ImageMagick 7.1.2-39 (ImageMagick License, Copyright @ 1999 ImageMagick Studio LLC): the lines, the notation and names of colours, and the conversion of its colour spaces to sRGB. The notice is in `Formats/MagickText/THIRD-PARTY-NOTICE.ImageMagick.txt`.
+
 ## TeX fonts (gftype, pktype)
 
 `Formats/TexFont` takes the layout of GF and PK fonts and the unpacking of PK fonts from `gftype.web` by David Fuchs and `pktype.web` by Tomas Rokicki, which are free of copyright. The notice is in `Formats/TexFont/THIRD-PARTY-NOTICE.TeX.txt`. The font `cmr10` of the tests is Computer Modern by Donald E. Knuth.
@@ -294,6 +302,10 @@ Source: https://github.com/LJMUAstroecology/flirpy
 ## GNU Unifont HEX and GRUB fonts (Deark, monobit)
 
 `Formats/UnifontHex` and `Formats/GrubFont` follow the readers of [Deark](https://github.com/jsummers/deark) (`modules/unifont.c`, `modules/pff2.c`; MIT, Copyright (C) 2016-2026 Jason Summers) and [monobit](https://github.com/robhagemans/monobit) (`text/hex.py`, `unix/pff2.py`; MIT, Copyright (c) 2019-2023 Rob Hagemans). The notices are in `THIRD-PARTY-NOTICE.Deark-monobit.txt` beside the code. The fonts of the tests are excerpts of GNU Unifont and Terminus, both under the SIL Open Font License 1.1.
+
+## SNG (sng)
+
+`Formats/Sng` converts the syntax, the chunks and the forms of pixel data from `sng` 1.1.2 (licence of libpng and zlib, Copyright (C) 1999 by Eric S. Raymond). The notice is in `Formats/Sng/THIRD-PARTY-NOTICE.Sng.txt`.
 
 ## AV2 (AV2 specification)
 

@@ -19,14 +19,10 @@ internal enum WalkMode {
 /// <summary>The readable pictures in one folder, in the order a person expects to see them.</summary>
 internal sealed class FolderModel {
 
-  private static readonly Lazy<HashSet<string>> _claimedExtensions = new(() =>
+  private static readonly Lazy<HashSet<string>> _readableExtensions = new(() =>
     FormatRegistry.SupportedReadFormats.SelectMany(e => e.AllExtensions)
       .Concat(VideoService.Extensions)
       .ToHashSet(StringComparer.OrdinalIgnoreCase));
-
-  /// <summary>The extensions that are enough to list a file. <c>.hex</c> is mostly the contents of a memory chip, so its bytes decide.</summary>
-  private static readonly Lazy<HashSet<string>> _readableExtensions = new(() =>
-    _claimedExtensions.Value.Where(static extension => !extension.Equals(".hex", StringComparison.OrdinalIgnoreCase)).ToHashSet(StringComparer.OrdinalIgnoreCase));
 
   private FileInfo[] _files = [];
 
@@ -46,7 +42,7 @@ internal sealed class FolderModel {
   internal FileInfo? Current => (uint)this.Index < (uint)this._files.Length ? this._files[this.Index] : null;
 
   /// <summary>Every extension any registered picture reader or video container claims.</summary>
-  internal static IReadOnlySet<string> ReadableExtensions => _claimedExtensions.Value;
+  internal static IReadOnlySet<string> ReadableExtensions => _readableExtensions.Value;
 
   /// <summary>Whether a registered reader could open this file.</summary>
   /// <remarks>
@@ -57,8 +53,13 @@ internal sealed class FolderModel {
   /// no disk access at all — and a header read only for the ones it does not.
   /// </remarks>
   internal static bool IsReadable(FileInfo file)
-    => (!file.Extension.Equals(".dat", StringComparison.OrdinalIgnoreCase) && _readableExtensions.Value.Contains(file.Extension))
+    => (!_SaysNothing(file.Extension) && _readableExtensions.Value.Contains(file.Extension))
        || _HasReadableHeader(file);
+
+  /// <summary>Whether a name is one a reader claims but that nearly always means something else: <c>.hex</c>, say, the contents of a memory chip.</summary>
+  private static bool _SaysNothing(string extension)
+    => extension.Equals(".dat", StringComparison.OrdinalIgnoreCase) || extension.Equals(".txt", StringComparison.OrdinalIgnoreCase)
+       || extension.Equals(".hex", StringComparison.OrdinalIgnoreCase);
 
   /// <summary>Lists a folder and selects <paramref name="select"/> in it if it is there.</summary>
   internal void Open(DirectoryInfo folder, FileInfo? select = null) {

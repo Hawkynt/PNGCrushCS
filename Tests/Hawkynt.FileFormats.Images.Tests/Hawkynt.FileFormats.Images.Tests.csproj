@@ -51,10 +51,34 @@
     </None>
   </ItemGroup>
 
+  <!-- Pixel enumerations ImageMagick wrote, and what it makes of their colour spaces. -->
+  <ItemGroup>
+    <None Include="Formats\MagickText\Fixtures\*.*">
+      <Link>MagickTextFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- Texts of sng, and the pictures it makes of them. -->
+  <ItemGroup>
+    <None Include="Formats\Sng\Fixtures\*.*">
+      <Link>SngFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- TeX fonts Metafont drew and gftopk packed. -->
   <ItemGroup>
     <None Include="Formats\TexFont\Fixtures\*.*">
       <Link>TexFontFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- X-Faces compface and FFmpeg wrote. -->
+  <ItemGroup>
+    <None Include="Formats\XFace\Fixtures\*.*">
+      <Link>XFaceFixtures\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>

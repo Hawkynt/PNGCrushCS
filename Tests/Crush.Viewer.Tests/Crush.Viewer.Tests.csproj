@@ -36,6 +36,20 @@
     </None>
   </ItemGroup>
 
+  <!-- Pixel enumerations of ImageMagick, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\MagickText\Fixtures\modes.txt" Link="Fixtures\modes.txt">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- A text of sng, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Sng\Fixtures\basn3p08-trns.sng" Link="Fixtures\basn3p08-trns.sng">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- TeX fonts, shared from the format tests. -->
   <ItemGroup>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\TexFont\Fixtures\cmr10.600*" Link="Fixtures\%(Filename)%(Extension)">
@@ -46,6 +60,13 @@
   <!-- The same font compiled for X11, shared from the format tests. -->
   <ItemGroup>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\PcfFont\Fixtures\symb08.pcf" Link="Fixtures\symb08.pcf">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- X-Faces compface wrote, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\XFace\Fixtures\fields.xface" Link="Fixtures\fields.xface">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>
