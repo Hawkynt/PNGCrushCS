@@ -253,7 +253,7 @@ The record encoding is selected by the format. The
 also identifies the numbered E01–E36 and F01–F36 families. The
 checked native files use the EXY and FXY extensions.
 
-### Header
+### Counted header
 
 All multibyte header values below are little-endian. The represented
 positions use the coordinate system of the stitch readers, with X
@@ -299,13 +299,14 @@ original FXY files use `00 00 9B` for trim and terminate
 with `00 00 91`. The latter occurs exactly once in each
 file. The [libembroidery FXY reader](https://github.com/Embroidermodder/libembroidery/blob/main/format-fxy.c)
 stops at `91`. The generic Z reader used by pyembroidery and
-the managed repository reader treats `91` as needle 7 before
-it ends at EOF. Use the FXY-specific terminator rule.
+the managed repository reader interprets `91` as needle selection
+before it ends at EOF. Recognize `91` as the terminator in the
+counted profile.
 
 The generic Z readers also recognize stops and needle changes
-listed under DSZ. Native FXY files that exercise those controls
-are needed to distinguish the producer variants. Preserve
-movement and trim ordering from the authored pattern.
+listed under DSZ. Stop and needle bytes for the counted profile
+require additional producer samples. Preserve movement and trim
+ordering from the authored pattern.
 
 ### Authoring vectors
 
@@ -327,10 +328,78 @@ movement and trim ordering from the authored pattern.
   pyembroidery and the managed reader when dispatched through the
   corresponding format reader, with identical data under EXY,
   E00–E02, FXY and F00–F02 names. The current FXY readers also
-  emit the extra terminal needle-7 event described above.
+  emit an extra zero-based needle index 7 at the terminal.
 
-Native numbered-file naming, split jobs, external metadata and safe
-machine motion ranges still need producer evidence.
+### Tarz Studio zero-filled header
+
+[Tarz Studio 2.2.1](https://tarz.online/formats) exports a second profile
+with 256 literal `00` bytes before either stitch stream. Leave the entire
+header zero. Bounds, count, label, hoop information and thread palette
+have no assigned fields in this profile. The optional color worksheet
+is a separate HTML and PNG export. It does not enter the file's record
+stream.
+
+Both carriers can represent the same geometry. For EXY, write Tajima
+records in sewing order, with `00 00 C3` between thread blocks and
+`00 00 F3` at EOF. The trim sequence in both checked Tarz EXY outputs is
+`82 41 83 82 82 83 82 41 83`. This is a sequence of three movements whose
+net displacement is zero. Keep existing DST encodings on structural
+rewrites. The native EXY exporter leaves the header count at zero even
+when the record count is nonzero and differs from the companion FXY.
+
+For FXY, write the same Y magnitude, X magnitude and sign layout as the
+counted profile, with bit `80` clear for ordinary stitch and jump records.
+Use the following zero-motion controls.
+
+| Control byte | Tarz role |
+| --- | --- |
+| `83` through `99`, odd values | Select physical needle 1 through 12 as `83 + 2 * (needle - 1)`. The first selection precedes the first movement. |
+| `9B` | Trim at the current position. |
+| `10` | End of file. |
+
+Tarz's automatic needle assignment cycles through 1 to 12 and returns
+to 1 at the thirteenth thread block. Accept explicit needle selection
+within that range when the author supplies it. Do not stop on `91` in
+this profile, where it selects needle 8. The managed reader exposes
+that selection as zero-based index 7. Only the counted profile uses
+`00 00 91` as a confirmed terminator. Both current typed readers
+accept the zero-filled headers. Their respective signature probes
+reject them, so select the reader with the known format.
+
+### Verified Tarz vectors
+
+Two synthetic Tajima inputs produced paired native EXY and FXY
+exports of one and fifteen thread blocks in the offline Tarz Studio
+2.2.1 Linux application. A third, ten-thread source produced a separate
+native FXY export. All five exports replay byte for byte. Pyembroidery
+1.5.1 and the managed reader give the same paths and event types in
+each carrier, with trim inference at three jumps for EXY. The paired
+files give identical sew coordinates and identical endpoints.
+
+| Vector | EXY | FXY | Result |
+| --- | ---: | ---: | --- |
+| One thread | 14 records | 11 records | Four identical sew positions and two trims. End at (37,−51). |
+| Fifteen thread blocks | 210 records | 151 records | Sixty identical sew positions, thirty trims and end at (−19,−58). EXY has 14 color changes. FXY selects needles 1–12, then 1–3. |
+| Ten thread blocks | — | 271 records | Thirty-six stitches, 196 jumps, 28 trims, ten needle selections and end at (−31,−136). |
+
+After the 256 zero bytes, use these full one-thread payloads.
+
+```text
+EXY  286887 150103 066903 824183 828283 824183 81A59B
+     61659B 862403 548A27 824183 828283 824183 0000F3
+FXY  000083 212D01 090D20 181040 00009B 323261 313261
+     1C2300 4A3C00 00009B 000010
+```
+
+Given these payloads, the four sew positions are (58,−24), (42,−48),
+(−23,23) and (37,−51). Inserting an EXY jump `86 64 83` at the
+start of the payload, or an FXY jump `19 23 01` after the initial
+needle selection, shifts every sew point by (+35,−25) and leaves the
+headers zero. Both readers give the expected translated positions
+and terminal.
+
+Physical machine motion limits and all numbered or split-job
+variants remain to be verified.
 
 ## Janome JPX authoring
 
