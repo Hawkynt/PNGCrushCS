@@ -29,9 +29,9 @@
     </None>
   </ItemGroup>
 
-  <!-- Fonts of GNU Unifont and GRUB, shared from the format tests. -->
+  <!-- Fonts of GNU Unifont, GRUB and DOS, shared from the format tests. -->
   <ItemGroup>
-    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\UnifontHex\Fixtures\excerpt.hex;..\Hawkynt.FileFormats.Images.Tests\Formats\GrubFont\Fixtures\terminus-12.pf2" Link="Fixtures\%(Filename)%(Extension)">
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\UnifontHex\Fixtures\excerpt.hex;..\Hawkynt.FileFormats.Images.Tests\Formats\GrubFont\Fixtures\terminus-12.pf2;..\Hawkynt.FileFormats.Images.Tests\Formats\DosCodePageFont\Fixtures\8x16.cp;..\Hawkynt.FileFormats.Images.Tests\Formats\DosCodePageFont\Fixtures\8x16-drfont.cpi" Link="Fixtures\%(Filename)%(Extension)">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>
