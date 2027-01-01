@@ -101,6 +101,16 @@ internal static class Av1Structure {
     return Av1StructureTables.TxSizeSquare[(int)txSize] == (byte)Av1TxSize.Tx16x16 ? 2 : 3;
   }
 
+  /// <summary>libaom <c>av1_get_ext_tx_set_type</c> for an inter block.</summary>
+  public static int InterExtTxSetType(Av1TxSize txSize, bool reducedTxSet) {
+    var sqrUp = (Av1TxSize)Av1StructureTables.TxSizeSquareUp[(int)txSize];
+    if (sqrUp > Av1TxSize.Tx32x32)
+      return 0; // EXT_TX_SET_DCTONLY
+    if (reducedTxSet || sqrUp == Av1TxSize.Tx32x32)
+      return 1; // EXT_TX_SET_DCT_IDTX
+    return Av1StructureTables.TxSizeSquare[(int)txSize] == (byte)Av1TxSize.Tx16x16 ? 4 : 5;
+  }
+
   public static int ExtTxSetSize(int setType) => _EXT_TX_SET_SIZE[setType];
 
   public static int IntraExtTxSetIndex(int setType) => _INTRA_EXT_TX_SET_INDEX[setType];

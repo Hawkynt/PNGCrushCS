@@ -49,7 +49,8 @@ cross-checked against FFmpeg n9.1 (`ffmpeg` / `ffprobe`):
   another sequence follows (as FFmpeg's own `vc2` encoder writes between pictures) opens the next
   packet here, where FFmpeg's parser drops it because the next sequence header's `prev_parse_offset`
   is zero; those packets are 13 bytes longer than ffprobe's and a remux keeps every byte. Key frames
-  follow the parse code (a picture with no references), not FFmpeg's display-order guess.
+  follow the parse code (a picture with no references), not FFmpeg's display-order guess. The fragments
+  of a VC-2 version 3 picture are one packet together, as only the last of them completes a picture.
 - **`Av1AnnexB` (`.av1`, `.obu`):** Parses LEB128 `temporal_unit_size` / `frame_unit_size` /
   `obu_length` nesting with `obu_has_size_field == 0`, cleanly disambiguated from low-overhead
   `Av1Video` (`.obu`), converting OBUs to/from canonical low-overhead framing. Verified against

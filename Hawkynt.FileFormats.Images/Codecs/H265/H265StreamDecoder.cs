@@ -14,12 +14,20 @@ namespace FileFormat.Codecs.H265;
 /// filters. It is shared by the video decoder, which feeds it one access unit at a time, and by the
 /// still-image formats that carry HEVC — BPG and HEIF — which feed it whole streams.
 /// </remarks>
-internal sealed class H265StreamDecoder {
+/// <param name="select">
+/// Which layers of a stream that has several are shown. Without it only the base layer is decoded, which is what clause
+/// 4.4 asks of a decoder that knows nothing of layers.
+/// </param>
+internal sealed class H265StreamDecoder(Func<H265VideoParameterSet, H265OutputLayerSet>? select = null) {
+
+  /// <summary>The layer identifier whose NAL units clause 7.4.2.2 has every decoder ignore.</summary>
+  private const int _RESERVED_LAYER = 63;
 
   private readonly Dictionary<int, H265SequenceParameterSet> _sequenceSets = [];
   private readonly Dictionary<int, H265PictureParameterSet> _pictureSets = [];
   private readonly H265ReferencePictures _references = new();
-  private readonly Queue<(H265Picture Picture, H265SequenceParameterSet Sps)> _ready = [];
+  private readonly Queue<H265Picture> _ready = [];
+  private readonly H265LayerDecoder? _layers = select == null ? null : new(select);
 
   private H265FrameDecoder? _frame;
   private H265SliceHeader? _pictureHeader;
@@ -29,7 +37,16 @@ internal sealed class H265StreamDecoder {
   private IReadOnlyList<H265Picture>[] _pictureLists = [[], []];
 
   /// <summary>The sequence parameter set of the picture being decoded or last decoded.</summary>
-  internal H265SequenceParameterSet? Sequence => this._pictureSequence;
+  internal H265SequenceParameterSet? Sequence => this.HasLayers ? this._layers!.LastFinishedPicture?.Sequence : this._pictureSequence;
+
+  /// <summary>Whether the stream turned out to have layers that are shown beyond the base one.</summary>
+  internal bool HasLayers => this._layers is { IsEngaged: true };
+
+  /// <summary>The <c>ViewId</c> of the view a picture belongs to.</summary>
+  internal int ViewOf(H265Picture picture) => this.HasLayers ? this._layers!.ViewOf(picture.LayerId) : 0;
+
+  /// <summary>The <c>ViewId</c> of the left and the right eye, once an SEI message has named them.</summary>
+  internal (int Left, int Right)? Eyes { get; private set; }
 
   /// <summary>
   /// The picture most recently finished, in decoding order, with both in-loop filters applied.
@@ -39,16 +56,24 @@ internal sealed class H265StreamDecoder {
   /// one that leaves the buffer next, so whoever checks one needs the picture before bumping has
   /// reordered it.
   /// </remarks>
-  internal H265Picture? LastFinishedPicture { get; private set; }
+  internal H265Picture? LastFinishedPicture => this.HasLayers ? this._layers!.LastFinishedPicture : this._lastFinishedPicture;
+
+  private H265Picture? _lastFinishedPicture;
 
   /// <summary>Reads NAL units; a picture completes when the next one begins or at <see cref="EndOfAccessUnit"/>.</summary>
   internal void Decode(IEnumerable<H265NalUnit> nals) {
     foreach (var nal in nals) {
+      if (nal.LayerId == _RESERVED_LAYER)
+        continue;
+
+      if (this._layers != null && nal.Type == H265NalUnitType.PrefixSupplementalEnhancementInformation)
+        this.Eyes = H265EyeAssignment.Find(nal.Payload) ?? this.Eyes;
+
+      if (this._layers != null && this._DecodeLayered(nal))
+        continue;
+
       if (nal.LayerId != 0)
-        throw new NotSupportedException(
-          $"This H.265 stream carries a NAL unit for layer {nal.LayerId} (nuh_layer_id, clause 7.4.2.2). Only the "
-          + "base layer syntax is implemented, and a stream whose enhancement layers were dropped is not the stream "
-          + "that was encoded.");
+        continue;
 
       switch (nal.Type) {
         case H265NalUnitType.VideoParameterSet:
@@ -70,26 +95,70 @@ internal sealed class H265StreamDecoder {
     }
   }
 
-  /// <summary>Finishes the picture being decoded, if any.</summary>
-  internal void EndOfAccessUnit() => this._FinishPicture();
+  /// <summary>Hands a NAL unit to the decoder of several layers and says whether that is the one in charge.</summary>
+  private bool _DecodeLayered(H265NalUnit nal) {
+    var layers = this._layers!;
+    if (!layers.IsEngaged && nal.LayerId != 0)
+      return false;
+
+    if (nal.Type is H265NalUnitType.VideoParameterSet or H265NalUnitType.SequenceParameterSet or H265NalUnitType.PictureParameterSet) {
+      var wasEngaged = layers.IsEngaged;
+      layers.AcceptParameterSet(nal);
+      if (layers.IsEngaged && !wasEngaged)
+        this._FlushBaseLayer();
+      return layers.IsEngaged;
+    }
+
+    if (layers.IsEngaged)
+      layers.Decode(nal);
+    return layers.IsEngaged;
+  }
+
+  /// <summary>Finishes the picture being decoded, if any, and with it the access unit.</summary>
+  internal void EndOfAccessUnit() {
+    if (this.HasLayers)
+      this._layers!.EndOfAccessUnit();
+    else
+      this._FinishPicture();
+  }
 
   /// <summary>Finishes the current picture and releases every picture still held for output.</summary>
   internal void Flush() {
+    if (this.HasLayers)
+      this._layers!.Flush();
+    else
+      this._FlushBaseLayer();
+  }
+
+  private void _FlushBaseLayer() {
     this._FinishPicture();
     foreach (var picture in this._references.Flush())
-      this._ready.Enqueue((picture, this._pictureSequence!));
+      this._ready.Enqueue(picture);
+  }
+
+  /// <summary>
+  /// The next pictures in output order that belong to one instant, lowest layer first. One where the stream has no
+  /// layers.
+  /// </summary>
+  internal bool TryTakeUnit(out H265Picture[] pictures) {
+    if (this._ready.TryDequeue(out var picture)) {
+      pictures = [picture];
+      return true;
+    }
+
+    pictures = [];
+    return this.HasLayers && this._layers!.TryTakeUnit(out pictures);
   }
 
   /// <summary>The next picture in output order, with the sequence it belongs to.</summary>
   internal bool TryTakePicture(out H265Picture picture, out H265SequenceParameterSet sps) {
-    if (this._ready.Count == 0) {
-      picture = null!;
-      sps = null!;
-      return false;
-    }
+    if (this._ready.Count == 0 && this.TryTakeUnit(out var unit))
+      foreach (var part in unit)
+        this._ready.Enqueue(part);
 
-    (picture, sps) = this._ready.Dequeue();
-    return true;
+    var isTaken = this._ready.TryDequeue(out picture!);
+    sps = isTaken ? picture.Sequence : null!;
+    return isTaken;
   }
 
   private void _AcceptParameterSet(H265NalUnit nal) {
@@ -172,7 +241,7 @@ internal sealed class H265StreamDecoder {
       header.Sps.MaxNumReorderPictures, header.Sps.MaxDecodedPictureBuffering - twoVersions);
 
     while (this._references.TryTakeOutput(out var released))
-      this._ready.Enqueue((released, this._pictureSequence));
+      this._ready.Enqueue(released);
 
     this._frame = new(header.Sps, header.Pps);
     this._frame.Picture.PictureOrderCount = poc;
@@ -203,12 +272,12 @@ internal sealed class H265StreamDecoder {
     frame.RefuseIfIncomplete();
     H265Deblocking.Filter(frame);
     H265SampleAdaptiveOffset.Filter(frame);
-    this.LastFinishedPicture = frame.Picture;
+    this._lastFinishedPicture = frame.Picture;
 
     this._references.Add(frame.Picture, header, this._pictureLists);
 
     while (this._references.TryTakeOutput(out var picture))
-      this._ready.Enqueue((picture, this._pictureSequence!));
+      this._ready.Enqueue(picture);
   }
 
   /// <summary>

@@ -5,7 +5,8 @@ namespace FileFormat.Avif.Codec;
 
 /// <summary>
 /// Writes an AV1 still picture as a lossless 4:4:4 key frame with the identity colour matrix, so
-/// the coded planes are the input's own G, B and R samples.
+/// the coded planes are the input's own G, B and R samples. An alpha plane becomes a monochrome key
+/// frame, lossless too.
 /// </summary>
 /// <remarks>
 /// This is a conformant AV1 encoder rather than a competitive one. It makes no rate decisions: DC
@@ -16,6 +17,7 @@ namespace FileFormat.Avif.Codec;
 /// </remarks>
 internal static class Av1StillPictureEncoder {
 
+  private const int _SEQ_PROFILE_MAIN = 0;
   private const int _SEQ_PROFILE_444 = 1;
 
   /// <summary>Level index 31, "maximum parameters", which imposes no size or rate limit.</summary>
@@ -32,8 +34,7 @@ internal static class Av1StillPictureEncoder {
     if (rgb.Length < width * height * 3)
       throw new ArgumentException("AV1: the RGB raster is shorter than its stated size.", nameof(rgb));
 
-    var miCols = 2 * ((width + 7) >> 3);
-    var miRows = 2 * ((height + 7) >> 3);
+    var (miCols, miRows) = _ModeInfoGrid(width, height);
 
     // The identity matrix codes G, B and R in the Y, U and V planes, in that order.
     var source = new Av1EncodedPlanes(3, width, height, miCols, miRows, 0, 0);
@@ -41,7 +42,26 @@ internal static class Av1StillPictureEncoder {
     source.FillPlane(1, rgb, width * 3, 2, 3);
     source.FillPlane(2, rgb, width * 3, 0, 3);
 
-    var sequence = _BuildSequenceHeader(width, height);
+    return _Encode(source, width, height, miCols, miRows);
+  }
+
+  /// <summary>Encodes an 8-bit plane, such as alpha, as a monochrome full-range AV1 OBU stream.</summary>
+  public static byte[] EncodeMonochrome(ReadOnlySpan<byte> plane, int width, int height) {
+    if (width <= 0 || height <= 0)
+      throw new ArgumentOutOfRangeException(nameof(width), "AV1: the picture must have a positive size.");
+    if (plane.Length < width * height)
+      throw new ArgumentException("AV1: the plane is shorter than its stated size.", nameof(plane));
+
+    var (miCols, miRows) = _ModeInfoGrid(width, height);
+    var source = new Av1EncodedPlanes(1, width, height, miCols, miRows, 0, 0);
+    source.FillPlane(0, plane, width, 0, 1);
+    return _Encode(source, width, height, miCols, miRows);
+  }
+
+  private static (int Columns, int Rows) _ModeInfoGrid(int width, int height) => (2 * ((width + 7) >> 3), 2 * ((height + 7) >> 3));
+
+  private static byte[] _Encode(Av1EncodedPlanes source, int width, int height, int miCols, int miRows) {
+    var sequence = _BuildSequenceHeader(width, height, source.Planes.Length == 1);
     var frame = _BuildFrameObu(sequence, source, width, height, miCols, miRows);
 
     var stream = new byte[sequence.Obu.Length + frame.Length];
@@ -52,12 +72,12 @@ internal static class Av1StillPictureEncoder {
 
   private sealed record _SequenceHeader(byte[] Obu, Av1SequenceHeader Parsed);
 
-  private static _SequenceHeader _BuildSequenceHeader(int width, int height) {
+  private static _SequenceHeader _BuildSequenceHeader(int width, int height, bool monochrome) {
     var widthBits = _BitsRequired(width - 1);
     var heightBits = _BitsRequired(height - 1);
     var bits = new Av1BitWriter();
 
-    bits.Write(_SEQ_PROFILE_444, 3);
+    bits.Write((uint)(monochrome ? _SEQ_PROFILE_MAIN : _SEQ_PROFILE_444), 3);
     bits.WriteBit(1); // still_picture
     bits.WriteBit(1); // reduced_still_picture_header
     bits.Write(_SEQ_LEVEL_MAX, 5); // seq_level_idx[0]
@@ -78,11 +98,17 @@ internal static class Av1StillPictureEncoder {
     // primaries with the sRGB transfer and the identity matrix makes the specification derive full
     // range and 4:4:4 without further bits, which is exactly the lossless RGB case.
     bits.WriteBit(0); // high_bitdepth
-    bits.WriteBit(1); // color_description_present_flag
-    bits.Write((uint)Av1ColorPrimaries.Bt709, 8);
-    bits.Write((uint)Av1TransferCharacteristics.Srgb, 8);
-    bits.Write((uint)Av1MatrixCoefficients.Identity, 8);
-    bits.WriteBit(0); // separate_uv_delta_q
+    if (monochrome) {
+      bits.WriteBit(1); // mono_chrome
+      bits.WriteBit(0); // color_description_present_flag
+      bits.WriteBit(1); // color_range: AVIF wants auxiliary pictures in full range
+    } else {
+      bits.WriteBit(1); // color_description_present_flag
+      bits.Write((uint)Av1ColorPrimaries.Bt709, 8);
+      bits.Write((uint)Av1TransferCharacteristics.Srgb, 8);
+      bits.Write((uint)Av1MatrixCoefficients.Identity, 8);
+      bits.WriteBit(0); // separate_uv_delta_q
+    }
 
     bits.WriteBit(0); // film_grain_params_present
     bits.WriteTrailingBits();
@@ -141,8 +167,11 @@ internal static class Av1StillPictureEncoder {
     // which in turn removes the loop filter, CDEF, restoration and transform-mode syntax below.
     bits.Write(0, 8); // base_q_idx
     bits.WriteBit(0); // delta_q_y_dc coded
-    bits.WriteBit(0); // delta_q_u_dc coded
-    bits.WriteBit(0); // delta_q_u_ac coded
+    if (source.Planes.Length > 1) {
+      bits.WriteBit(0); // delta_q_u_dc coded
+      bits.WriteBit(0); // delta_q_u_ac coded
+    }
+
     bits.WriteBit(0); // using_qmatrix
 
     bits.WriteBit(0); // segmentation_enabled

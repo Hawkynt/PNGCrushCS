@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
 
 namespace FileFormat.Core;
 
@@ -95,6 +97,17 @@ public sealed class MediaStreamInfo {
   /// bytes and say which stream they belong to.
   /// </remarks>
   public ReadOnlyMemory<byte> CodecPrivateData { get; init; } = ReadOnlyMemory<byte>.Empty;
+
+  /// <summary>
+  /// Further descriptions of the codec that a container keeps beside <see cref="CodecPrivateData"/>, verbatim, by
+  /// the four-character name of their kind. Empty for most streams.
+  /// </summary>
+  /// <remarks>
+  /// Matroska keeps them as block addition mappings, such as <c>dvcC</c> of Dolby Vision. An ISO media file has them
+  /// inside the sample entry, which <see cref="CodecPrivateData"/> holds whole.
+  /// </remarks>
+  public IReadOnlyDictionary<string, ReadOnlyMemory<byte>> CodecPrivateAdditions { get; init; }
+    = ReadOnlyDictionary<string, ReadOnlyMemory<byte>>.Empty;
 
   /// <summary>
   /// Stream-level bytes owned by the container rather than by the codec, retained verbatim for

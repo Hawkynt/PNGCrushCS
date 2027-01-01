@@ -47,7 +47,7 @@ internal sealed partial class Av1TileDecoder {
   /// <summary>Reads one transform block's coefficients, dequantising them into
   /// <see cref="_coefficients"/> in row-major order, and returns the end-of-block position.</summary>
   private int _ReadCoefficients(
-    int plane, int startX, int startY, int subBlockMiRow, int subBlockMiCol,
+    int plane, int startX, int startY,
     Av1TxSize txSize, out Av1TxType txType
   ) {
     txType = Av1TxType.DctDct;
@@ -73,25 +73,27 @@ internal sealed partial class Av1TileDecoder {
       plane, planeBlockSize, txSize, aboveContext, aboveIndex, leftContext, leftIndex,
       txWidthUnit, txHeightUnit);
 
-    Array.Clear(this._coefficients, 0,
-      Av1StructureTables.TxWidth[(int)txSize] * Av1StructureTables.TxHeight[(int)txSize]);
-
-    var allZero = this._reader.ReadSymbol(this._cdf.TxbSkip, (txSizeContext * 13 + skipContext) * 3, 2);
-    if (allZero != 0) {
+    if (this._reader.ReadFlag(this._cdf.TxbSkip, (txSizeContext * 13 + skipContext) * 3)) {
+      if (plane == 0)
+        this._SetTxType(startX, startY, txSize, Av1TxType.DctDct);
       this._SetEntropyContexts(plane, planeBlockSize, txSize, 0, aboveContext, aboveIndex, leftContext, leftIndex,
         txWidthUnit, txHeightUnit, startX, startY);
       return 0;
     }
 
-    txType = plane == 0
-      ? this._ReadLumaTxType(txSize)
-      : this._ChromaTxType(txSize);
+    Array.Clear(this._coefficients, 0,
+      Av1StructureTables.TxWidth[(int)txSize] * Av1StructureTables.TxHeight[(int)txSize]);
+    if (plane == 0) {
+      txType = this._ReadLumaTxType(txSize);
+      this._SetTxType(startX, startY, txSize, txType);
+    } else
+      txType = this._ChromaTxType(startX, startY, txSize);
 
     var txClass = Av1Structure.TxClassOf(txType);
     var scan = Av1ScanTables.GetScan((int)txSize, (int)txType);
     var eob = this._ReadEndOfBlock(txSizeContext, planeType, txSize, txClass);
 
-    Array.Clear(this._levels);
+    Array.Clear(this._levels, 0, (width + 4) * (height + _TX_PAD_HOR) + 16);
 
     // The last coded coefficient uses its own CDF: its level is known to be non-zero.
     {
@@ -117,7 +119,8 @@ internal sealed partial class Av1TileDecoder {
         this._ReadCoefficientsReverse(0, eob - 2, scan, bhl, txSize, txClass, txSizeContext, planeType);
     }
 
-    var (dcQuant, acQuant) = this._GetDequantizers(plane);
+    var dcQuant = this._dequantizers[plane * 2];
+    var acQuant = this._dequantizers[plane * 2 + 1];
     var inverseQm = this._GetInverseQuantizerMatrix(plane, txSize, txType);
     var shift = Av1Structure.TxScale(txSize);
     var maxValue = (1 << (7 + this._bitDepth)) - 1;
@@ -173,36 +176,59 @@ internal sealed partial class Av1TileDecoder {
     return eob;
   }
 
+  private void _SetTxType(int startX, int startY, Av1TxSize txSize, Av1TxType txType) {
+    if (!this._isInter || !this._hasChroma)
+      return;
+
+    var start = ((startY >> _MI_SIZE_LOG2) - this._miRow) * _BLOCK_STRIDE + (startX >> _MI_SIZE_LOG2) - this._miCol;
+    for (var i = 0; i < Av1StructureTables.TxHeightUnit[(int)txSize]; ++i)
+      this._txTypes.AsSpan(start + i * _BLOCK_STRIDE, Av1StructureTables.TxWidthUnit[(int)txSize]).Fill((byte)txType);
+  }
+
+  private int _GetTxSetType(Av1TxSize txSize) => this._isInter
+    ? Av1Structure.InterExtTxSetType(txSize, this._fh.ReducedTxSet)
+    : Av1Structure.IntraExtTxSetType(txSize, this._fh.ReducedTxSet);
+
+  /// <summary>AV1 5.11.47 transform_type().</summary>
   private Av1TxType _ReadLumaTxType(Av1TxSize txSize) {
-    if (this._IsLossless() || Av1StructureTables.TxSizeSquareUp[(int)txSize] > (byte)Av1TxSize.Tx32x32)
-      return Av1TxType.DctDct;
-    if (this._currentQIndex == 0)
+    var setType = this._GetTxSetType(txSize);
+    if (setType == 0 || this._fh.SegmentQIndex(this._segmentId) == 0)
       return Av1TxType.DctDct;
 
-    var setType = Av1Structure.IntraExtTxSetType(txSize, this._fh.ReducedTxSet);
-    if (Av1Structure.ExtTxSetSize(setType) <= 1)
-      return Av1TxType.DctDct;
+    var symbols = Av1Structure.ExtTxSetSize(setType);
+    int squareTxSize = Av1StructureTables.TxSizeSquare[(int)txSize];
+    if (this._isInter) {
+      var (cdf, start) = setType switch {
+        5 => (this._cdf.InterTxSet1, squareTxSize * 17),
+        4 => (this._cdf.InterTxSet2, 0),
+        _ => (this._cdf.InterTxSet3, squareTxSize * 3),
+      };
+      return Av1Structure.ExtTxInverse(setType, this._reader.ReadSymbol(cdf, start, symbols));
+    }
 
     var mode = this._useFilterIntra
       ? Av1Structure.FilterIntraAsIntraMode(this._filterIntraMode)
       : this._yMode;
     var setIndex = Av1Structure.IntraExtTxSetIndex(setType);
-    var squareTxSize = Av1StructureTables.TxSizeSquare[(int)txSize];
     var offset = ((setIndex * 4 + squareTxSize) * Av1Constants.IntraModes + (int)mode) * Av1CdfContext.IntraExtTxStride;
-    var symbol = this._reader.ReadSymbol(this._cdf.IntraExtTx, offset, Av1Structure.ExtTxSetSize(setType));
-    return Av1Structure.ExtTxInverse(setType, symbol);
+    return Av1Structure.ExtTxInverse(setType, this._reader.ReadSymbol(this._cdf.IntraExtTx, offset, symbols));
   }
 
-  private Av1TxType _ChromaTxType(Av1TxSize txSize) {
-    if (this._IsLossless() || Av1StructureTables.TxSizeSquareUp[(int)txSize] > (byte)Av1TxSize.Tx32x32)
+  /// <summary>AV1 5.11.40 compute_tx_type() for chroma: an inter block takes the type of the luma at the
+  /// same place, an intra block the one its chroma mode stands for.</summary>
+  private Av1TxType _ChromaTxType(int startX, int startY, Av1TxSize txSize) {
+    if (this._lossless || Av1StructureTables.TxSizeSquareUp[(int)txSize] > (byte)Av1TxSize.Tx32x32)
       return Av1TxType.DctDct;
 
-    // Chroma has its own prediction mode, so it derives its own default transform type rather than
-    // borrowing the one coded for luma (libaom av1_get_tx_type, PLANE_TYPE_UV).
-    var mode = Av1Structure.UvModeAsIntraMode(this._uvMode);
-    var txType = (Av1TxType)Av1StructureTables.IntraModeToTxType[(int)mode];
-    var setType = Av1Structure.IntraExtTxSetType(txSize, this._fh.ReducedTxSet);
-    return Av1Structure.ExtTxUsed(setType, txType) ? txType : Av1TxType.DctDct;
+    Av1TxType txType;
+    if (this._isInter) {
+      var row = Math.Max(0, ((startY >> _MI_SIZE_LOG2) << this._subY) - this._miRow);
+      var col = Math.Max(0, ((startX >> _MI_SIZE_LOG2) << this._subX) - this._miCol);
+      txType = (Av1TxType)this._txTypes[row * _BLOCK_STRIDE + col];
+    } else
+      txType = (Av1TxType)Av1StructureTables.IntraModeToTxType[(int)Av1Structure.UvModeAsIntraMode(this._uvMode)];
+
+    return Av1Structure.ExtTxUsed(this._GetTxSetType(txSize), txType) ? txType : Av1TxType.DctDct;
   }
 
   private int _ReadEndOfBlock(int txSizeContext, int planeType, Av1TxSize txSize, int txClass) {
@@ -503,7 +529,7 @@ internal sealed partial class Av1TileDecoder {
   /// matrix — level 15, a lossless frame, or a transform that is not two-dimensional.
   /// </summary>
   private ReadOnlySpan<byte> _GetInverseQuantizerMatrix(int plane, Av1TxSize txSize, Av1TxType txType) {
-    if (!this._fh.UsingQMatrix || this._IsLossless() || txType >= Av1TxType.IdtxIdtx)
+    if (!this._fh.UsingQMatrix || this._lossless || txType >= Av1TxType.IdtxIdtx)
       return default;
 
     var level = plane switch { 0 => this._fh.QmY, 1 => this._fh.QmU, _ => this._fh.QmV };
@@ -513,14 +539,22 @@ internal sealed partial class Av1TileDecoder {
     return Av1QuantizerMatrixTables.GetInverse(level, plane, Av1Structure.AdjustedTxSize(txSize));
   }
 
-  private (int Dc, int Ac) _GetDequantizers(int plane) {
-    var qIndex = this._currentQIndex;
-    var (dcDelta, acDelta) = plane switch {
-      0 => (this._fh.DeltaQYDc, 0),
-      1 => (this._fh.DeltaQUDc, this._fh.DeltaQUAc),
-      _ => (this._fh.DeltaQVDc, this._fh.DeltaQVAc),
-    };
+  /// <summary>DC and AC quantiser of each plane for <see cref="_dequantizerIndex"/>.</summary>
+  private readonly int[] _dequantizers = new int[6];
+  private int _dequantizerIndex = -1;
 
-    return (Av1Quantizer.DcQ(qIndex + dcDelta, this._bitDepth), Av1Quantizer.AcQ(qIndex + acDelta, this._bitDepth));
+  /// <summary>AV1 7.12.2: looks the quantisers of the block's own index up.</summary>
+  private void _PrepareDequantizers() {
+    var index = this._fh.SegmentQIndex(this._segmentId, this._currentQIndex);
+    if (index == this._dequantizerIndex)
+      return;
+
+    this._dequantizerIndex = index;
+    this._dequantizers[0] = Av1Quantizer.DcQ(index + this._fh.DeltaQYDc, this._bitDepth);
+    this._dequantizers[1] = Av1Quantizer.AcQ(index, this._bitDepth);
+    this._dequantizers[2] = Av1Quantizer.DcQ(index + this._fh.DeltaQUDc, this._bitDepth);
+    this._dequantizers[3] = Av1Quantizer.AcQ(index + this._fh.DeltaQUAc, this._bitDepth);
+    this._dequantizers[4] = Av1Quantizer.DcQ(index + this._fh.DeltaQVDc, this._bitDepth);
+    this._dequantizers[5] = Av1Quantizer.AcQ(index + this._fh.DeltaQVAc, this._bitDepth);
   }
 }

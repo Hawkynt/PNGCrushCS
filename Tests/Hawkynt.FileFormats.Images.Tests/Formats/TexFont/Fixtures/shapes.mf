@@ -1,0 +1,25 @@
+% Shapes that use what PK and GF fonts can hold: other measures, specials, several characters of one code.
+mode:=ljfour; mode_setup; proofing:=0;
+font_size 10pt#; font_identifier:="SHAPES"; font_coding_scheme:="None";
+pair o; o=(0,0);
+special "first"; numspecial 2.5; special "second";
+% a frame: repeated rows, black rows, a first pixel that is lit
+beginchar(0,6pt#,7pt#,0); fill unitsquare xscaled 40 yscaled 50; unfill unitsquare xscaled 30 yscaled 40 shifted (5,5); endchar;
+% grey: shorter as bits than as runs
+beginchar(1,4pt#,4pt#,0); for i=0 upto 15: for j=0 upto 15: if odd(i+j): fill unitsquare shifted (i,j); fi endfor endfor; endchar;
+% nothing at all
+beginchar(2,3pt#,0,0); endchar;
+% below the baseline and left of the origin
+beginchar(65,5pt#,2pt#,3pt#); fill fullcircle scaled 31 shifted (3,-9); unfill fullcircle scaled 13 shifted (1,-4); endchar;
+% another glyph of the same code
+charext:=3; beginchar(65,5pt#,2pt#,3pt#); fill unitsquare scaled 9; endchar; charext:=0;
+% wide, with blank rows between
+beginchar(3,20pt#,3pt#,0); fill unitsquare xscaled 300 yscaled 2; fill unitsquare xscaled 7 yscaled 3 shifted (250,290); fill unitsquare scaled 1 shifted(200,20); endchar;
+% moves the pen by parts of a pixel and up
+beginchar(200,5pt#,2pt#,0); fill unitsquare scaled 3; w:=12.25; chardy:=-3; endchar;
+special "a text of more than 255 characters: " for i=1 upto 26: & "0123456789" endfor;
+% measured, but not drawn: shipped with negative proofing
+def shipit = shipout currentpicture enddef;
+proofing:=-1; beginchar(201,5pt#,2pt#,0); fill unitsquare scaled 3; endchar; proofing:=0;
+special "behind the last";
+bye

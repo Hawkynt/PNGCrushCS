@@ -21,11 +21,12 @@ The writer emits the signature box, `ftyp` with major brand `mjp2` and compatibl
 | 18, 3 | YCbCr, BT.601 matrix, full range |
 | 4 | YCbCr, BT.601 matrix, limited range |
 | 1, 22 | YCbCr, BT.709 matrix, limited range |
+| method 5 | H.273 code points for primaries, transfer and matrix, and a full-range bit; they go before every enumerated space |
 | none | sub-sampled chroma means YCbCr, three full-size components RGB |
 | `pclr`, `cmap` | palette columns of up to 16 bits |
 | `cdef` | opacity as the last of two or four channels |
 
-Depths that have no pixel format go to the next one: YCbCr by a shift, grey and RGB scaled so that white stays white. YCbCr with opacity is handed out as RGBA. The encoder is lossless (5/3 wavelet, five levels, one tile), uses the colour transform for RGB only, and states limited range as spaces 18, 1 or 4, and 18 again, the middle one at a higher precedence: OpenJPEG takes the first specification, FFmpeg the last, and both know 18 alone.
+Depths that have no pixel format go to the next one: YCbCr by a shift, grey and RGB scaled so that white stays white. YCbCr with opacity is handed out as RGBA. The encoder is lossless (5/3 wavelet, five levels, one tile), uses the colour transform for RGB only, and states limited range as spaces 18, 1 or 4, and 18 again, the middle one at a higher precedence: OpenJPEG takes the first specification, FFmpeg the last, and both know 18 alone. BT.2020 and P3 primaries and the PQ and HLG transfers have no enumerated space here and are stated with method 5.
 
 Refused by name: more than four components, CMYK, Lab and other spaces, colour channels in another order, code-block modes bypass, reset, termination and predictable termination, regions of interest, progression changes, packed packet headers. Refused as damaged: a codestream without EOC, cut off or lacking a tile.
 

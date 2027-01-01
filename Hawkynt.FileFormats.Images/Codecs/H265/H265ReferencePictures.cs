@@ -40,6 +40,12 @@ internal sealed class H265ReferencePictures {
 
   internal H265Picture[] LongTermCurrent { get; private set; } = [];
 
+  /// <summary>Pictures of lower layers that belong to the same view or one on the same side of the first.</summary>
+  internal H265Picture[] InterLayerNear { get; set; } = [];
+
+  /// <summary>Pictures of lower layers that belong to a view on the other side.</summary>
+  internal H265Picture[] InterLayerFar { get; set; } = [];
+
   /// <summary>Whether a picture of this kind is to be skipped rather than decoded.</summary>
   /// <remarks>
   /// A random access skipped leading picture follows a clean random access point in decoding order,
@@ -91,9 +97,16 @@ internal sealed class H265ReferencePictures {
   /// </summary>
   internal void ApplyReferencePictureSet(H265SliceHeader header, int poc) {
     ArgumentNullException.ThrowIfNull(header);
-
     var nal = header.Nal;
-    var entersHere = nal.IsInstantaneousRefresh || nal.IsBrokenLinkAccess || !this._sawFirstPicture;
+    this.ApplyReferencePictureSet(
+      header, poc, nal.IsInstantaneousRefresh || nal.IsBrokenLinkAccess || !this._sawFirstPicture);
+  }
+
+  /// <param name="header">The header of the picture's first slice.</param>
+  /// <param name="poc">The picture's order count.</param>
+  /// <param name="entersHere">Whether decoding begins at the picture, should it be a random access point.</param>
+  internal void ApplyReferencePictureSet(H265SliceHeader header, int poc, bool entersHere) {
+    var nal = header.Nal;
 
     if (nal.IsRandomAccessPoint) {
       this._skipRandomAccessSkippedLeading = entersHere;
@@ -197,7 +210,8 @@ internal sealed class H265ReferencePictures {
   /// <para/>
   /// A picture that may predict from itself — <c>pps_curr_pic_ref_enabled_flag</c>, which is how
   /// intra block copy is coded — closes every round of that repetition with itself, and a list that
-  /// would otherwise leave it out ends with it.
+  /// would otherwise leave it out ends with it. Pictures of lower layers stand where clause F.8.3.4
+  /// puts them: near ones second, far ones last, and the other way about in the second list.
   /// </remarks>
   internal IReadOnlyList<H265Picture>[] BuildLists(H265SliceHeader header, H265Picture current) {
     ArgumentNullException.ThrowIfNull(header);
@@ -207,11 +221,13 @@ internal sealed class H265ReferencePictures {
       return [[], []];
 
     var self = header.Pps.CurrentPictureReferenceEnabled ? current : null;
-    var list0 = _Build(this.ShortTermBefore, this.ShortTermAfter, this.LongTermCurrent, self,
+    var list0 = _Build(
+      [this.ShortTermBefore, this.InterLayerNear, this.ShortTermAfter, this.LongTermCurrent, this.InterLayerFar], self,
       header.NumRefIdxL0Active, header.ListEntryL0, true);
 
     var list1 = header.SliceType == H265SliceType.B
-      ? _Build(this.ShortTermAfter, this.ShortTermBefore, this.LongTermCurrent, self,
+      ? _Build(
+        [this.ShortTermAfter, this.InterLayerFar, this.ShortTermBefore, this.LongTermCurrent, this.InterLayerNear], self,
         header.NumRefIdxL1Active, header.ListEntryL1, false)
       : [];
 
@@ -235,9 +251,11 @@ internal sealed class H265ReferencePictures {
   }
 
   private static H265Picture[] _Build(
-    H265Picture[] first, H265Picture[] second, H265Picture[] longTerm, H265Picture? current, int active,
-    int[]? entries, bool firstList) {
-    var others = first.Length + second.Length + longTerm.Length;
+    ReadOnlySpan<H265Picture[]> groups, H265Picture? current, int active, int[]? entries, bool firstList) {
+    var others = 0;
+    foreach (var group in groups)
+      others += group.Length;
+
     var available = others + (current != null ? 1 : 0);
     if (available == 0)
       throw new InvalidDataException(
@@ -250,17 +268,10 @@ internal sealed class H265ReferencePictures {
     var temporary = new H265Picture[length + 1];
     var at = 0;
     while (at < length) {
-      foreach (var picture in first)
-        if (at < length)
-          temporary[at++] = picture;
-
-      foreach (var picture in second)
-        if (at < length)
-          temporary[at++] = picture;
-
-      foreach (var picture in longTerm)
-        if (at < length)
-          temporary[at++] = picture;
+      foreach (var group in groups)
+        foreach (var picture in group)
+          if (at < length)
+            temporary[at++] = picture;
 
       if (current != null)
         temporary[at++] = current;
@@ -297,9 +308,9 @@ internal sealed class H265ReferencePictures {
     ];
     picture.ReferenceIsLongTerm = [_LongTermFlags(lists[0]), _LongTermFlags(lists[1])];
 
-    picture.Marking = header.Nal.IsSubLayerReference
-      ? H265ReferenceMarking.ShortTerm
-      : H265ReferenceMarking.Unused;
+    // A sub-layer non-reference picture is only barred from its own sub-layer: pictures of a higher one may still name
+    // it, so it stays a reference like any other until a reference picture set leaves it out (clause 8.1.3).
+    picture.Marking = H265ReferenceMarking.ShortTerm;
 
     this._buffer.Add(picture);
     this._sawFirstPicture = true;
@@ -307,6 +318,27 @@ internal sealed class H265ReferencePictures {
     if (header.Nal.TemporalId == 0 && header.Nal.IsSubLayerReference && !_IsLeading(header.Nal)) {
       this._previousPocLsb = header.PicOrderCntLsb;
       this._previousPocMsb = picture.PictureOrderCount - header.PicOrderCntLsb;
+    }
+  }
+
+  /// <summary>Stores a picture of one of several layers, whose output and order count are kept elsewhere.</summary>
+  internal void Store(H265Picture picture, IReadOnlyList<H265Picture>[] lists) {
+    picture.ReferencePictureOrderCounts = [_OrderCounts(lists[0]), _OrderCounts(lists[1])];
+    picture.ReferenceIsLongTerm = [_LongTermFlags(lists[0]), _LongTermFlags(lists[1])];
+    picture.Marking = H265ReferenceMarking.ShortTerm;
+    this._buffer.Add(picture);
+  }
+
+  /// <summary>Forgets every picture, which is what a discontinuity of the layer asks for.</summary>
+  internal void Clear() => this._buffer.Clear();
+
+  /// <summary>Moves every picture's order count, and those of the pictures it referred to, back by an amount.</summary>
+  internal void ShiftOrderCounts(int by) {
+    foreach (var picture in this._buffer) {
+      picture.PictureOrderCount -= by;
+      foreach (var counts in picture.ReferencePictureOrderCounts)
+        for (var i = 0; i < counts.Length; ++i)
+          counts[i] -= by;
     }
   }
 

@@ -18,6 +18,9 @@ public static class AnsiArtReader {
 
   internal const int TabWidth = 8;
 
+  /// <summary>Rows of characters that have to take the place of others before a file that does not say so is an animation.</summary>
+  private const int _MinReplacedRows = 2;
+
   /// <summary>The colours of the codes in the order of the EGA, which is its own inverse.</summary>
   internal static ReadOnlySpan<byte> ColorOrder => [0, 4, 2, 6, 1, 5, 3, 7];
 
@@ -38,7 +41,35 @@ public static class AnsiArtReader {
   public static AnsiArtFile FromSpan(ReadOnlySpan<byte> data) {
     var sauce = SauceRecord.Detach(data, out var content);
     var end = content.IndexOf(EndOfFile);
-    return FromText(end < 0 ? content : content[..end], sauce, AnsiArtFile.Name);
+    var text = end < 0 ? content : content[..end];
+    return Play(text, sauce) ?? FromText(text, sauce, AnsiArtFile.Name);
+  }
+
+  /// <summary>Plays an animation.</summary>
+  /// <returns>Its pictures, or null where the text is a still picture.</returns>
+  internal static AnsiArtFile? Play(ReadOnlySpan<byte> text, SauceRecord? sauce) {
+    var isDeclared = sauce is { DataType: SauceRecord.CharacterDataType, FileType: AnsiArtFile.SauceAnimationType };
+    if (!isDeclared && sauce is { DataType: SauceRecord.CharacterDataType })
+      return null;
+
+    var columns = SauceRecord.ColumnsOfText(sauce, AnsiArtFile.Name);
+    var rows = isDeclared && sauce!.TInfo2 > 0 ? sauce.TInfo2 : AnsiArtPlayer.DefaultRows;
+    if (columns * rows > AnsiArtPlayer.MaxScreenCells)
+      return null;
+
+    AnsiArtPlayer player = new(columns, rows, sauce?.Flags.HasFlag(SauceFlags.NonBlink) == true);
+    var pictures = player.Play(text, AnsiArtFile.Name);
+    if (!isDeclared && (pictures.Count < 2 || player.LeftTheScreen || player.Cleared == 0 && player.Replaced < _MinReplacedRows * columns))
+      return null;
+
+    return new() {
+      ColumnCount = columns,
+      RowCount = rows,
+      Cells = pictures[0].Cells,
+      TrueColors = pictures[0].TrueColors,
+      Pictures = pictures,
+      Sauce = sauce,
+    };
   }
 
   /// <summary>Reads the text before the end-of-file byte.</summary>
@@ -49,7 +80,7 @@ public static class AnsiArtReader {
     var columns = SauceRecord.ColumnsOfText(sauce, format);
     var canvas = _Draw(text, columns, sauce?.Flags.HasFlag(SauceFlags.NonBlink) == true, format);
 
-    Cell blank = new(new((byte)' ', Style.DefaultLetter, 0), default);
+    AnsiArtCell blank = new(new((byte)' ', AnsiArtStyle.DefaultLetter, 0), default);
     var cells = canvas.IsEmpty ? [.. Enumerable.Repeat(blank, columns)] : canvas.ToCells(blank);
     var hasTrueColors = cells.Any(static c => c.Colors != default);
     if (hasTrueColors && cells.Length > TextScreenPainter.MaxTrueColorCells)
@@ -64,9 +95,9 @@ public static class AnsiArtReader {
     };
   }
 
-  private static TextCanvas<Cell> _Draw(ReadOnlySpan<byte> text, int columns, bool nonBlink, string format) {
-    TextCanvas<Cell> canvas = new(columns, TextScreenPainter.MaxCells, format);
-    Style style = new();
+  private static TextCanvas<AnsiArtCell> _Draw(ReadOnlySpan<byte> text, int columns, bool nonBlink, string format) {
+    TextCanvas<AnsiArtCell> canvas = new(columns, TextScreenPainter.MaxCells, format);
+    AnsiArtStyle style = new();
     (int Row, int Column) saved = default;
     List<int> numbers = [];
     for (var i = 0; i < text.Length; ++i)
@@ -82,7 +113,10 @@ public static class AnsiArtReader {
           break;
         case Escape when i + 1 < text.Length && text[i + 1] == Bracket:
           i += 2;
-          var command = _ReadCode(text, ref i, numbers);
+          var command = ReadCode(text, ref i, numbers, out var isPrivate);
+          if (isPrivate)
+            break;
+
           if (command == 'm')
             style.Apply(numbers);
           else if (command == 't')
@@ -100,11 +134,15 @@ public static class AnsiArtReader {
   }
 
   /// <summary>Reads a code from behind its bracket and stops at its last byte.</summary>
-  /// <returns>The last byte; 0, which does nothing, where the code is private, cut off or broken.</returns>
-  private static char _ReadCode(ReadOnlySpan<byte> text, ref int at, List<int> numbers) {
+  /// <param name="text">Characters and codes.</param>
+  /// <param name="at">Where the code goes on behind the bracket; then its last byte.</param>
+  /// <param name="numbers">Takes the numbers, at least one.</param>
+  /// <param name="isPrivate">Whether the code has other bytes than numbers in it, so that it means something else.</param>
+  /// <returns>The last byte; 0, which does nothing, where the code is cut off or broken.</returns>
+  internal static char ReadCode(ReadOnlySpan<byte> text, ref int at, List<int> numbers, out bool isPrivate) {
     numbers.Clear();
     numbers.Add(0);
-    var isKnown = true;
+    isPrivate = false;
     for (; at < text.Length; ++at)
       switch (text[at]) {
         case >= (byte)'0' and <= (byte)'9':
@@ -114,10 +152,10 @@ public static class AnsiArtReader {
           numbers.Add(0);
           break;
         case >= 0x20 and <= 0x3F:
-          isKnown = false;
+          isPrivate = true;
           break;
         case >= 0x40 and <= 0x7E:
-          return isKnown ? (char)text[at] : '\0';
+          return (char)text[at];
         default:
           // Not part of a code: it stands for itself.
           --at;
@@ -127,7 +165,7 @@ public static class AnsiArtReader {
     return '\0';
   }
 
-  private static void _Execute(char command, List<int> numbers, TextCanvas<Cell> canvas, ref (int Row, int Column) saved, int columns, Cell blank) {
+  private static void _Execute(char command, List<int> numbers, TextCanvas<AnsiArtCell> canvas, ref (int Row, int Column) saved, int columns, AnsiArtCell blank) {
     long Count(int index) => index < numbers.Count ? Math.Max(1, numbers[index]) : 1;
     void MoveTo(long row, long column) => canvas.MoveTo((uint)Math.Max(0, row), (uint)Math.Clamp(column, 0, columns - 1));
 
@@ -141,86 +179,6 @@ public static class AnsiArtReader {
       case 'u': MoveTo(saved.Row, saved.Column); break;
       case 'J' when numbers[0] == 2: canvas.Clear(); break;
       case 'K' when numbers[0] == 0: canvas.FillRow(blank); break;
-    }
-  }
-
-  /// <summary>A cell and the colours it has instead of those of the EGA.</summary>
-  private readonly record struct Cell(TextCell Text, AnsiArtColors Colors);
-
-  /// <summary>How the next character looks.</summary>
-  private sealed class Style {
-
-    public const byte DefaultLetter = 7;
-
-    private byte _letter;
-    private byte _ground;
-    private bool _bright;
-    private bool _blinks;
-    private bool _swapped;
-    private AnsiArtColors _colors;
-
-    public Style() => this._Reset();
-
-    private void _Reset() {
-      (this._letter, this._ground) = (DefaultLetter, 0);
-      this._bright = this._blinks = this._swapped = false;
-      this._colors = default;
-    }
-
-    public Cell ToCell(byte character, bool nonBlink) {
-      var (letter, ground, colors) = this._swapped
-        ? (this._ground, this._letter, new(this._colors.Ground, this._colors.Letter))
-        : (this._letter, this._ground, this._colors);
-      return new(new(
-        character,
-        (byte)(this._bright ? letter | 8 : letter),
-        (byte)(this._blinks && nonBlink ? ground | 8 : ground),
-        this._blinks && !nonBlink), colors);
-    }
-
-    public void Apply(List<int> numbers) {
-      foreach (var number in numbers)
-        switch (number) {
-          case 0:
-            this._Reset();
-            break;
-          case 1:
-            this._bright = true;
-            this._colors = this._colors with { Letter = null };
-            break;
-          case 2 or 22:
-            this._bright = false;
-            break;
-          case 5:
-            this._blinks = true;
-            this._colors = this._colors with { Ground = null };
-            break;
-          case 25:
-            this._blinks = false;
-            break;
-          case 7:
-            this._swapped = true;
-            break;
-          case 27:
-            this._swapped = false;
-            break;
-          case (>= 30 and <= 37) or 39:
-            this._letter = number == 39 ? DefaultLetter : ColorOrder[number - 30];
-            this._colors = this._colors with { Letter = null };
-            break;
-          case (>= 40 and <= 47) or 49:
-            this._ground = number == 49 ? (byte)0 : ColorOrder[number - 40];
-            this._colors = this._colors with { Ground = null };
-            break;
-        }
-    }
-
-    public void ApplyTrueColor(List<int> numbers) {
-      if (numbers is not [0 or 1, >= 0 and <= 255, >= 0 and <= 255, >= 0 and <= 255])
-        return;
-
-      CellColor color = new((byte)numbers[1], (byte)numbers[2], (byte)numbers[3]);
-      this._colors = numbers[0] == 0 ? this._colors with { Ground = color } : this._colors with { Letter = color };
     }
   }
 }

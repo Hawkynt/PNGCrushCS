@@ -66,7 +66,7 @@ internal static class Jpeg2000PictureReader {
       throw new NotSupportedException("JPEG 2000 components are supported with full-size luma, opacity and equally sub-sampled chroma.");
 
     if (!subsampled && header?.IsLumaChroma != true)
-      return _Interleaved(picture, planes);
+      return _Interleaved(picture, planes, header?.ColorInfo);
 
     var yuv = _LumaChroma(picture, planes, header?.ColorInfo);
     return alpha < 0 ? yuv : _WithAlpha(yuv, planes[3]);
@@ -136,7 +136,7 @@ internal static class Jpeg2000PictureReader {
   }
 
   /// <summary>Grey or RGB, with or without opacity, at eight bits or at sixteen (big-endian).</summary>
-  private static RawImage _Interleaved(Jpeg2000Planes picture, Jpeg2000Plane[] planes) {
+  private static RawImage _Interleaved(Jpeg2000Planes picture, Jpeg2000Plane[] planes, RawImageColorInfo? colour = null) {
     var deep = _Precision(planes) > 8;
     var channels = planes.Length;
     var pixels = new byte[checked(picture.Width * picture.Height * channels * (deep ? 2 : 1))];
@@ -163,6 +163,7 @@ internal static class Jpeg2000PictureReader {
         _ => PixelFormat.Rgba64,
       },
       PixelData = pixels,
+      ColorInfo = colour,
     };
   }
 

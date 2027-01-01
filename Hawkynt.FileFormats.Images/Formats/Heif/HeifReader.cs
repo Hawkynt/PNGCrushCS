@@ -24,6 +24,8 @@ public static partial class HeifReader {
     "avci", "avcs",
     // ISO/IEC 15444-16: JPEG 2000 image items.
     "j2ki",
+    // H.266 pictures and sequences.
+    "vvic", "vvis",
   };
 
   private static readonly HashSet<string> _HEVC_ITEM_TYPES = new(StringComparer.Ordinal) {
@@ -34,6 +36,9 @@ public static partial class HeifReader {
   private static readonly HashSet<string> _AVC_ITEM_TYPES = new(StringComparer.Ordinal) {
     "avc1", "avc2", "avc3", "avc4",
   };
+
+  /// <summary>The item type whose picture is an H.266 access unit.</summary>
+  private const string _VVC_ITEM_TYPE = "vvc1";
 
   private static readonly HashSet<string> _DERIVED_ITEM_TYPES = new(StringComparer.Ordinal) {
     "grid", "iden",
@@ -74,7 +79,7 @@ public static partial class HeifReader {
       sequenceRefusal = error.Message;
     }
     if (container.Items.Count == 0 && frames.Count > 0)
-      return _FromSequenceOnly(container, frames);
+      return _FromSequenceOnly(container, frames, _CodecOfTrack(_SequenceTrack(bytes)!));
     if (container.Items.Count == 0 && !hasMeta)
       throw new InvalidDataException("HEIF: the file has neither image items nor an image-sequence track.");
 
@@ -86,7 +91,7 @@ public static partial class HeifReader {
       var primaryType = container.ItemInfos.TryGetValue(container.PrimaryItemId, out var type) ? type : "unknown";
       throw new NotSupportedException(
         $"HEIF: the primary item {container.PrimaryItemId} has type '{primaryType}', "
-        + "but this reader currently decodes directly coded HEVC/AVC items and grid/identity derived images.");
+        + "but this reader currently decodes directly coded HEVC/AVC/VVC items and grid/identity derived images.");
     }
 
     var images = new HeifImage[visible.Count];
@@ -101,6 +106,7 @@ public static partial class HeifReader {
       Brand = container.Brand,
       Compression = _CompressionForItem(container, primary.ItemId, [], 0) switch {
         "AVC" => HeifCompression.Avc,
+        "VVC" => HeifCompression.Vvc,
         "JPEG2000" => HeifCompression.Jpeg2000,
         "HEVC" => HeifCompression.Hevc,
         _ when _DescribeItem(container, primary.ItemId).ItemType == HeifUncompressedCodec.ItemType => HeifCompression.Uncompressed,
@@ -113,14 +119,14 @@ public static partial class HeifReader {
     };
   }
 
-  private static HeifFile _FromSequenceOnly(HeifContainer container, IReadOnlyList<HeifFrame> frames) {
+  private static HeifFile _FromSequenceOnly(HeifContainer container, IReadOnlyList<HeifFrame> frames, string? codec) {
     var first = frames[0];
     return new() {
       Width = first.Width,
       Height = first.Height,
       PixelData = first.PixelData[..],
       Brand = container.Brand,
-      Compression = HeifCompression.Hevc,
+      Compression = codec switch { "AVC" => HeifCompression.Avc, "VVC" => HeifCompression.Vvc, _ => HeifCompression.Hevc },
       RawImageData = [],
       Images = [],
       Frames = frames,
@@ -133,8 +139,8 @@ public static partial class HeifReader {
       var bytes = data.ToArray();
       var container = _Parse(bytes);
 
-      if (container.Items.Count == 0 && IsoBmffTracks.Read(bytes).FirstOrDefault(t => t.Handler is "pict" or "vide" && t.AuxiliaryFor.Count == 0) is { Width: > 0, Height: > 0 } track)
-        return new(track.Width, track.Height, 24, "Rgb24", track.SampleEntry is "avc1" or "avc3" ? "AVC" : "HEVC", track.Samples.Count);
+      if (container.Items.Count == 0 && _SequenceTrack(bytes) is { Width: > 0, Height: > 0 } track)
+        return new(track.Width, track.Height, 24, "Rgb24", _CodecOfTrack(track) ?? "HEVC", track.Samples.Count);
 
       if (container.Items.Count == 0) {
         var legacy = _LegacyDescriptor(container);
@@ -143,7 +149,7 @@ public static partial class HeifReader {
         if (legacyWidth <= 0 || legacyHeight <= 0)
           return null;
         if (legacy.Aperture != null
-            && _TryResolveCleanAperture(
+            && IsoBmffTransforms.TryResolveCleanAperture(
               legacy.Aperture.Value, legacyWidth, legacyHeight,
               out _, out _, out var legacyCleanWidth, out var legacyCleanHeight)) {
           legacyWidth = legacyCleanWidth;
@@ -170,7 +176,9 @@ public static partial class HeifReader {
         24,
         "Rgb24",
         _CompressionForItem(container, itemId, [], 0),
-        Math.Max(1, visible.Count));
+        _SequenceTrack(bytes) is { Samples.Count: > 0 } sequence && _CodecOfTrack(sequence) != null
+          ? sequence.Samples.Count
+          : Math.Max(1, visible.Count));
     } catch {
       return null;
     }
@@ -198,10 +206,10 @@ public static partial class HeifReader {
 
     var pixels = raw[..];
     if (descriptor.Aperture != null
-        && _TryResolveCleanAperture(
+        && IsoBmffTransforms.TryResolveCleanAperture(
           descriptor.Aperture.Value, width, height,
           out var x, out var y, out var cleanWidth, out var cleanHeight)) {
-      pixels = _CropRgb24(pixels, width, x, y, cleanWidth, cleanHeight);
+      pixels = IsoBmffTransforms.Crop(pixels, width, x, y, cleanWidth, cleanHeight, 3);
       width = cleanWidth;
       height = cleanHeight;
     }
@@ -262,22 +270,24 @@ public static partial class HeifReader {
     if (descriptor.ItemType is HeifUncompressedCodec.ItemType or HeifJpeg2000Codec.ItemType)
       return _DecodeStillCodecItem(container, bytes, itemId, descriptor);
 
-    if (descriptor.HevcConfiguration == null && descriptor.AvcConfiguration == null)
+    if (descriptor.HevcConfiguration == null && descriptor.AvcConfiguration == null && descriptor.VvcConfiguration == null)
       throw new NotSupportedException(
-        $"HEIF: image item {itemId} ('{descriptor.ItemType}') has neither an hvcC nor an avcC property. "
-        + "Only directly coded HEVC and AVC items are implemented.");
+        $"HEIF: image item {itemId} ('{descriptor.ItemType}') has no hvcC, avcC or vvcC property. "
+        + "Only directly coded HEVC, AVC and VVC items are implemented.");
 
     if (!container.Locations.TryGetValue(itemId, out var location))
       throw new InvalidDataException($"HEIF: image item {itemId} has no iloc entry.");
 
     var sample = _ReadItemData(container, bytes, location);
     RawImage decoded;
-    var codec = descriptor.HevcConfiguration != null ? "HEVC" : "AVC";
+    var codec = descriptor.HevcConfiguration != null ? "HEVC" : descriptor.AvcConfiguration != null ? "AVC" : "VVC";
     try {
       // The property says which codec the item is coded in; the item type agrees with it.
       decoded = descriptor.HevcConfiguration != null
         ? HeifHevcDecoder.Decode(sample, descriptor.HevcConfiguration, descriptor.Colour)
-        : HeifAvcDecoder.Decode(sample, descriptor.AvcConfiguration!);
+        : descriptor.AvcConfiguration != null
+          ? HeifAvcDecoder.Decode(sample, descriptor.AvcConfiguration)
+          : _DecodeVvcItem(sample, descriptor);
     } catch (NotSupportedException e) {
       throw new NotSupportedException($"HEIF/{codec} item {itemId}: {e.Message}", e);
     }
@@ -290,7 +300,7 @@ public static partial class HeifReader {
     if (descriptor.CodedWidth > 0 && descriptor.CodedHeight > 0) {
       if (width == descriptor.CodedWidth && height == descriptor.CodedHeight) {
       } else if (descriptor.Aperture != null
-                 && _TryResolveCleanAperture(
+                 && IsoBmffTransforms.TryResolveCleanAperture(
                    descriptor.Aperture.Value, descriptor.CodedWidth, descriptor.CodedHeight,
                    out _, out _, out var cleanWidth, out var cleanHeight)
                  && width == cleanWidth && height == cleanHeight) {
@@ -314,6 +324,13 @@ public static partial class HeifReader {
       PixelData = pixels,
       RawImageData = sample.ToArray(),
     };
+  }
+
+  /// <summary>Decodes an H.266 item; where ispe states the coded size, as Nokia's writer does, the conformance window is not applied.</summary>
+  private static RawImage _DecodeVvcItem(byte[] sample, ItemDescriptor descriptor) {
+    var picture = HeifVvcDecoder.DecodeItem(sample, descriptor.VvcConfiguration);
+    var isCodedSize = (descriptor.CodedWidth, descriptor.CodedHeight) == (picture.Widths[0], picture.Heights[0]);
+    return HeifVvcDecoder.ToRgb24(picture, descriptor.Colour, isCodedSize);
   }
 
   /// <summary>Decodes an item whose payload is uncompressed samples or a JPEG 2000 codestream.</summary>
@@ -501,16 +518,22 @@ public static partial class HeifReader {
       throw new InvalidDataException($"HEIF: grid item {itemId}'s descriptor ends inside its output extent.");
 
     var width = largeFields
-      ? checked((int)BinaryPrimitives.ReadUInt32BigEndian(data[4..]))
+      ? _ReadExtent(data[4..])
       : BinaryPrimitives.ReadUInt16BigEndian(data[4..]);
     var height = largeFields
-      ? checked((int)BinaryPrimitives.ReadUInt32BigEndian(data[8..]))
+      ? _ReadExtent(data[8..])
       : BinaryPrimitives.ReadUInt16BigEndian(data[6..]);
 
     if (width <= 0 || height <= 0)
       throw new InvalidDataException($"HEIF: grid item {itemId} states an empty output extent {width}x{height}.");
 
     return new(rows, columns, width, height);
+  }
+
+  /// <summary>Reads a width or height of 32 bits.</summary>
+  private static int _ReadExtent(ReadOnlySpan<byte> data) {
+    var extent = BinaryPrimitives.ReadUInt32BigEndian(data);
+    return extent <= int.MaxValue ? (int)extent : throw new InvalidDataException($"HEIF: a picture of {extent} samples in one direction cannot exist.");
   }
 
   private static (byte[] Pixels, int Width, int Height) _ApplyItemTransforms(
@@ -523,95 +546,24 @@ public static partial class HeifReader {
     // MIAF 7.3.6.7 fixes the application order: clean aperture, then rotation, then mirror.
     if (!skipAperture
         && descriptor.Aperture != null
-        && _TryResolveCleanAperture(
+        && IsoBmffTransforms.TryResolveCleanAperture(
           descriptor.Aperture.Value, width, height,
           out var x, out var y, out var cleanWidth, out var cleanHeight)) {
-      pixels = _CropRgb24(pixels, width, x, y, cleanWidth, cleanHeight);
+      pixels = IsoBmffTransforms.Crop(pixels, width, x, y, cleanWidth, cleanHeight, 3);
       width = cleanWidth;
       height = cleanHeight;
     }
 
     if (descriptor.Rotation is > 0) {
-      pixels = _RotateRgb24(pixels, width, height, descriptor.Rotation.Value, out var rotatedWidth, out var rotatedHeight);
+      pixels = IsoBmffTransforms.Rotate(pixels, width, height, 3, descriptor.Rotation.Value, out var rotatedWidth, out var rotatedHeight);
       width = rotatedWidth;
       height = rotatedHeight;
     }
 
     if (descriptor.MirrorAxis != null)
-      pixels = _MirrorRgb24(pixels, width, height, descriptor.MirrorAxis.Value);
+      pixels = IsoBmffTransforms.Mirror(pixels, width, height, 3, descriptor.MirrorAxis.Value);
 
     return (pixels, width, height);
-  }
-
-  private static byte[] _RotateRgb24(
-    byte[] source,
-    int width,
-    int height,
-    byte quarterTurnsCounterClockwise,
-    out int resultWidth,
-    out int resultHeight
-  ) {
-    var angle = quarterTurnsCounterClockwise & 3;
-    if (angle == 0) {
-      resultWidth = width;
-      resultHeight = height;
-      return source;
-    }
-
-    resultWidth = angle is 1 or 3 ? height : width;
-    resultHeight = angle is 1 or 3 ? width : height;
-    var result = new byte[checked(resultWidth * resultHeight * 3)];
-
-    for (var y = 0; y < height; ++y)
-      for (var x = 0; x < width; ++x) {
-        int targetX;
-        int targetY;
-        switch (angle) {
-          case 1:
-            targetX = y;
-            targetY = width - 1 - x;
-            break;
-          case 2:
-            targetX = width - 1 - x;
-            targetY = height - 1 - y;
-            break;
-          default:
-            targetX = height - 1 - y;
-            targetY = x;
-            break;
-        }
-
-        var sourceOffset = checked((y * width + x) * 3);
-        var targetOffset = checked((targetY * resultWidth + targetX) * 3);
-        source.AsSpan(sourceOffset, 3).CopyTo(result.AsSpan(targetOffset, 3));
-      }
-
-    return result;
-  }
-
-  private static byte[] _MirrorRgb24(byte[] source, int width, int height, byte axis) {
-    if (axis > 1)
-      throw new InvalidDataException($"HEIF: imir axis {axis} is outside the defined range 0..1.");
-
-    var result = new byte[source.Length];
-    var stride = checked(width * 3);
-
-    if (axis == 0) {
-      // Horizontal axis: top-to-bottom mirroring.
-      for (var y = 0; y < height; ++y)
-        source.AsSpan(y * stride, stride).CopyTo(result.AsSpan((height - 1 - y) * stride, stride));
-      return result;
-    }
-
-    // Vertical axis: left-to-right mirroring.
-    for (var y = 0; y < height; ++y)
-      for (var x = 0; x < width; ++x) {
-        var sourceOffset = checked((y * width + x) * 3);
-        var targetOffset = checked((y * width + (width - 1 - x)) * 3);
-        source.AsSpan(sourceOffset, 3).CopyTo(result.AsSpan(targetOffset, 3));
-      }
-
-    return result;
   }
 
   private static IReadOnlyList<uint> _VisibleImageItems(HeifContainer container) {
@@ -620,7 +572,7 @@ public static partial class HeifReader {
     bool IsDecodable(uint id) {
       var type = container.ItemInfos.TryGetValue(id, out var itemType) ? itemType : string.Empty;
       return _HEVC_ITEM_TYPES.Contains(type) || _AVC_ITEM_TYPES.Contains(type) || _DERIVED_ITEM_TYPES.Contains(type)
-             || _STILL_CODEC_ITEM_TYPES.Contains(type)
+             || _STILL_CODEC_ITEM_TYPES.Contains(type) || type == _VVC_ITEM_TYPE
              || _HasProperty(container, id, IsoBmffBox.HvcC) || _HasProperty(container, id, IsoBmffBox.AvcC);
     }
 
@@ -659,6 +611,7 @@ public static partial class HeifReader {
     var height = 0;
     byte[]? hvcc = null;
     byte[]? avcc = null;
+    byte[]? vvcc = null;
     byte[]? uncC = null;
     byte[]? cmpd = null;
     byte[]? cmpC = null;
@@ -680,14 +633,14 @@ public static partial class HeifReader {
         switch (property.Type) {
           case IsoBmffBox.Ispe:
             if (property.Data.Length >= 12) {
-              width = checked((int)BinaryPrimitives.ReadUInt32BigEndian(property.Data.AsSpan(4)));
-              height = checked((int)BinaryPrimitives.ReadUInt32BigEndian(property.Data.AsSpan(8)));
+              width = _ReadExtent(property.Data.AsSpan(4));
+              height = _ReadExtent(property.Data.AsSpan(8));
             }
             break;
 
           case IsoBmffBox.Clap:
             if (property.Data.Length >= _CLAP_PAYLOAD_SIZE)
-              aperture = _ReadCleanAperture(property.Data);
+              aperture = CleanAperture.Read(property.Data);
             break;
 
           case IsoBmffBox.Irot:
@@ -718,6 +671,10 @@ public static partial class HeifReader {
             avcc = property.Data;
             break;
 
+          case IsoBmffBox.VvcC:
+            vvcc = property.Data;
+            break;
+
           case HeifUncompressedCodec.UncC:
             uncC = property.Data;
             break;
@@ -742,6 +699,7 @@ public static partial class HeifReader {
     }
 
     return new(itemType, width, height, aperture, colour, rotation, mirrorAxis, hvcc, avcc) {
+      VvcConfiguration = vvcc,
       UncompressedLayout = uncC,
       ComponentDefinition = cmpd,
       GenericCompression = cmpC,
@@ -798,7 +756,7 @@ public static partial class HeifReader {
         return default;
 
       if (descriptor.Aperture != null
-          && _TryResolveCleanAperture(
+          && IsoBmffTransforms.TryResolveCleanAperture(
             descriptor.Aperture.Value, width, height,
             out _, out _, out var cleanWidth, out var cleanHeight)) {
         width = cleanWidth;
@@ -829,6 +787,8 @@ public static partial class HeifReader {
         return "HEVC";
       if (descriptor.AvcConfiguration != null || _AVC_ITEM_TYPES.Contains(descriptor.ItemType))
         return "AVC";
+      if (descriptor.VvcConfiguration != null || descriptor.ItemType == _VVC_ITEM_TYPE)
+        return "VVC";
       if (descriptor.ItemType == HeifUncompressedCodec.ItemType)
         return descriptor.GenericCompression is { Length: >= 8 } cmpC ? Encoding.ASCII.GetString(cmpC, 4, 4) : "None";
       if (descriptor.ItemType == HeifJpeg2000Codec.ItemType)
@@ -896,10 +856,10 @@ public static partial class HeifReader {
     for (var i = 1; i < container.Properties.Count; ++i) {
       var property = container.Properties[i];
       if (property.Type == IsoBmffBox.Ispe && property.Data.Length >= 12) {
-        width = checked((int)BinaryPrimitives.ReadUInt32BigEndian(property.Data.AsSpan(4)));
-        height = checked((int)BinaryPrimitives.ReadUInt32BigEndian(property.Data.AsSpan(8)));
+        width = _ReadExtent(property.Data.AsSpan(4));
+        height = _ReadExtent(property.Data.AsSpan(8));
       } else if (property.Type == IsoBmffBox.Clap && property.Data.Length >= _CLAP_PAYLOAD_SIZE) {
-        aperture = _ReadCleanAperture(property.Data);
+        aperture = CleanAperture.Read(property.Data);
       }
     }
 
@@ -1303,89 +1263,6 @@ public static partial class HeifReader {
     return boxes;
   }
 
-  private static CleanAperture _ReadCleanAperture(byte[] data) => new(
-    BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(0)),
-    BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(4)),
-    BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(8)),
-    BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(12)),
-    BinaryPrimitives.ReadInt32BigEndian(data.AsSpan(16)),
-    BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(20)),
-    BinaryPrimitives.ReadInt32BigEndian(data.AsSpan(24)),
-    BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(28))
-  );
-
-  private static bool _TryResolveCleanAperture(
-    CleanAperture clap,
-    int codedWidth,
-    int codedHeight,
-    out int cropX,
-    out int cropY,
-    out int cropWidth,
-    out int cropHeight
-  ) {
-    cropX = cropY = cropWidth = cropHeight = 0;
-
-    if (clap.WidthD == 0 || clap.HeightD == 0 || clap.HorizOffD == 0 || clap.VertOffD == 0)
-      return false;
-    if (codedWidth <= 0 || codedHeight <= 0)
-      return false;
-
-    var cleanWidth = (2L * clap.WidthN + clap.WidthD) / (2L * clap.WidthD);
-    var cleanHeight = (2L * clap.HeightN + clap.HeightD) / (2L * clap.HeightD);
-
-    if (cleanWidth <= 0 || cleanHeight <= 0 || cleanWidth > codedWidth || cleanHeight > codedHeight)
-      return false;
-    if (cleanWidth * cleanHeight * 3 > int.MaxValue)
-      return false;
-
-    if (cleanWidth == codedWidth && cleanHeight == codedHeight)
-      return false;
-
-    var left = _FloorDiv(
-      (codedWidth - cleanWidth) * clap.HorizOffD + 2L * clap.HorizOffN,
-      2L * clap.HorizOffD);
-    var top = _FloorDiv(
-      (codedHeight - cleanHeight) * clap.VertOffD + 2L * clap.VertOffN,
-      2L * clap.VertOffD);
-
-    if (left < 0 || top < 0 || left + cleanWidth > codedWidth || top + cleanHeight > codedHeight)
-      return false;
-
-    cropX = checked((int)left);
-    cropY = checked((int)top);
-    cropWidth = checked((int)cleanWidth);
-    cropHeight = checked((int)cleanHeight);
-    return true;
-  }
-
-  private static byte[] _CropRgb24(
-    byte[] source,
-    int sourceWidth,
-    int x,
-    int y,
-    int width,
-    int height
-  ) {
-    var sourceStride = checked(sourceWidth * 3);
-    var targetStride = checked(width * 3);
-    var result = new byte[checked(targetStride * height)];
-
-    for (var row = 0; row < height; ++row) {
-      var sourceOffset = checked((y + row) * sourceStride + x * 3);
-      source.AsSpan(sourceOffset, targetStride).CopyTo(result.AsSpan(row * targetStride, targetStride));
-    }
-
-    return result;
-  }
-
-  private static long _FloorDiv(long numerator, long denominator) {
-    var quotient = numerator / denominator;
-    var remainder = numerator % denominator;
-    if (remainder != 0 && numerator < 0)
-      --quotient;
-    return quotient;
-  }
-
   private static byte _ReadByte(ReadOnlySpan<byte> data, ref int at) {
     if ((uint)at >= (uint)data.Length)
       throw new InvalidDataException("HEIF: box payload ends unexpectedly.");
@@ -1447,17 +1324,6 @@ public static partial class HeifReader {
     ItemExtent[] Extents
   );
 
-  private readonly record struct CleanAperture(
-    uint WidthN,
-    uint WidthD,
-    uint HeightN,
-    uint HeightD,
-    int HorizOffN,
-    uint HorizOffD,
-    int VertOffN,
-    uint VertOffD
-  );
-
   private readonly record struct ItemDescriptor(
     string ItemType,
     int CodedWidth,
@@ -1469,6 +1335,7 @@ public static partial class HeifReader {
     byte[]? HevcConfiguration,
     byte[]? AvcConfiguration
   ) {
+    internal byte[]? VvcConfiguration { get; init; }
     internal byte[]? UncompressedLayout { get; init; }
     internal byte[]? ComponentDefinition { get; init; }
     internal byte[]? GenericCompression { get; init; }

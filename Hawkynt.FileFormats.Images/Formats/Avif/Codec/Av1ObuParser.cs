@@ -75,7 +75,12 @@ internal static class Av1ObuParser {
 
     int payloadSize;
     if (hasSize) {
-      payloadSize = (int)_ReadLeb128(data, ref offset, startOffset + maxLength);
+      // Compared before it is narrowed: a size beyond 31 bits would turn negative and lead backwards.
+      var size = _ReadLeb128(data, ref offset, startOffset + maxLength);
+      if (size > (ulong)(startOffset + maxLength - offset))
+        throw new InvalidOperationException("AV1: an OBU runs past the end of the data.");
+
+      payloadSize = (int)size;
     } else {
       payloadSize = startOffset + maxLength - offset;
     }

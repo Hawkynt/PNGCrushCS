@@ -255,23 +255,10 @@ internal sealed class Av1TileEncoder {
 
     // skip = 0: this encoder always codes a residual, even when it is all zero, because the
     // per-transform-block all_zero flag already covers that case at a lower cost.
-    var skipContext = 0;
-    if (this._availU && this._reconstruction.Skips[(miRow - 1) * this._miCols + miCol])
-      ++skipContext;
-    if (this._availL && this._reconstruction.Skips[miRow * this._miCols + miCol - 1])
-      ++skipContext;
-    this._writer.WriteSymbol(this._cdf.Skip, skipContext * 3, 2, 0);
+    this._writer.WriteSymbol(this._cdf.Skip, 0, 2, 0);
 
-    // intra_frame_y_mode, using the above and left modes as context. Everything is DC_PRED here.
-    var aboveMode = this._availU
-      ? (Av1PredictionMode)this._reconstruction.YModes[(miRow - 1) * this._miCols + miCol]
-      : Av1PredictionMode.DcPred;
-    var leftMode = this._availL
-      ? (Av1PredictionMode)this._reconstruction.YModes[miRow * this._miCols + miCol - 1]
-      : Av1PredictionMode.DcPred;
-    var modeOffset = (Av1StructureTables.IntraModeContext[(int)aboveMode] * 5
-      + Av1StructureTables.IntraModeContext[(int)leftMode]) * Av1CdfContext.KeyFrameYModeStride;
-    this._writer.WriteSymbol(this._cdf.KeyFrameYMode, modeOffset, Av1Constants.IntraModes, (int)Av1PredictionMode.DcPred);
+    // intra_frame_y_mode: every block is DC_PRED, so the modes above and to the left are as well.
+    this._writer.WriteSymbol(this._cdf.KeyFrameYMode, 0, Av1Constants.IntraModes, (int)Av1PredictionMode.DcPred);
 
     if (this._numPlanes > 1) {
       // Chroma-from-luma needs a 4x4 chroma block in a lossless frame, which never happens here, so
@@ -280,24 +267,7 @@ internal sealed class Av1TileEncoder {
       this._writer.WriteSymbol(this._cdf.UvMode, uvOffset, Av1Constants.IntraModes, (int)Av1PredictionMode.DcPred);
     }
 
-    this._RecordModeInfo();
     this._EncodeResidual();
-  }
-
-  private void _RecordModeInfo() {
-    var bw4 = Av1StructureTables.MiSizeWide[(int)this._miSize];
-    var bh4 = Av1StructureTables.MiSizeHigh[(int)this._miSize];
-    var rowEnd = Math.Min(this._miRows, this._miRow + bh4);
-    var colEnd = Math.Min(this._miCols, this._miCol + bw4);
-
-    for (var row = this._miRow; row < rowEnd; ++row)
-      for (var col = this._miCol; col < colEnd; ++col) {
-        var index = row * this._miCols + col;
-        this._reconstruction.BlockSizes[index] = (byte)this._miSize;
-        this._reconstruction.YModes[index] = (byte)Av1PredictionMode.DcPred;
-        this._reconstruction.UvModes[index] = (byte)Av1PredictionMode.DcPred;
-        this._reconstruction.Skips[index] = false;
-      }
   }
 
   private void _EncodeResidual() {
@@ -383,10 +353,6 @@ internal sealed class Av1TileEncoder {
       for (var j = 0; j < 4; ++j)
         samples[(startY + i) * stride + startX + j] = sourcePlane[(startY + i) * sourceStride + startX + j];
 
-    var loopRow = row >> subY;
-    var loopCol = col >> subX;
-    if (loopRow < this._miRows && loopCol < this._miCols)
-      this._reconstruction.TxSizes[plane][loopRow * this._miCols + loopCol] = (byte)Av1TxSize.Tx4x4;
     flags[this._BlockDecodedIndex(subBlockMiRow >> subY, subBlockMiCol >> subX)] = true;
   }
 

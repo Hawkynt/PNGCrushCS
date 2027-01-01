@@ -1,0 +1,28 @@
+JPEG XS in MPEG transport streams: FFmpeg and GStreamer reference notice
+=======================================================================
+
+The stream type, the video descriptor and the header of JPEG XS access units in transport streams follow
+FFmpeg and GStreamer.
+
+FFmpeg source consulted:
+  libavformat/mpegts.c
+  https://github.com/FFmpeg/FFmpeg
+  Copyright (c) 2002-2003 Fabrice Bellard
+  Licensed under the GNU Lesser General Public License, version 2.1 or later.
+
+GStreamer source consulted:
+  subprojects/gst-plugins-bad/gst/mpegtsmux/
+  subprojects/gst-plugins-bad/gst/mpegtsdemux/
+  https://gitlab.freedesktop.org/gstreamer/gstreamer
+  Copyright (C) 2011, Hewlett-Packard Development Company, L.P.
+  Copyright (C) 2011 Jan Schmidt
+  Copyright (C) 2013 Edward Hervey
+  Copyright (C) 2024 Centricular ltd
+  Portions created by Fluendo, S.L. are Copyright (C) 2005
+  Licensed under the GNU Library General Public License, version 2 or later.
+
+The converted implementation in this package is distributed under this repository's LGPL-3.0-or-later
+license. Neither program is required at runtime.
+
+The numbers of the sampling structures were checked against oxideav-jpegxs (MIT); its notice is with the
+JPEG XS image format.

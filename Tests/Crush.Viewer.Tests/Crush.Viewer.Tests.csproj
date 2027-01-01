@@ -29,9 +29,44 @@
     </None>
   </ItemGroup>
 
+  <!-- Fonts of GNU Unifont and GRUB, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\UnifontHex\Fixtures\excerpt.hex;..\Hawkynt.FileFormats.Images.Tests\Formats\GrubFont\Fixtures\terminus-12.pf2" Link="Fixtures\%(Filename)%(Extension)">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- Pixel enumerations of ImageMagick, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\MagickText\Fixtures\modes.txt" Link="Fixtures\modes.txt">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- A text of sng, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Sng\Fixtures\basn3p08-trns.sng" Link="Fixtures\basn3p08-trns.sng">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- TeX fonts, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\TexFont\Fixtures\cmr10.600*" Link="Fixtures\%(Filename)%(Extension)">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- The same font compiled for X11, shared from the format tests. -->
   <ItemGroup>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\PcfFont\Fixtures\symb08.pcf" Link="Fixtures\symb08.pcf">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- X-Faces compface wrote, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\XFace\Fixtures\fields.xface" Link="Fixtures\fields.xface">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>
@@ -52,7 +87,42 @@
 
   <!-- A DTED cell from GDAL's tests, shared from the format tests. -->
   <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Avif\Fixtures\av1\inter.mp4" Link="Fixtures\inter.mp4">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Dted\Fixtures\n43.dt0" Link="Fixtures\n43.dt0">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- An AV2 film, shared from the codec tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Video.Tests\Fixtures\Av2\lowdelay.webm" Link="Fixtures\av2.webm">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- H.265 films of several layers: two views, and two sizes. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Video.Tests\Fixtures\Shvc\views.mp4" Link="Fixtures\h265-views.mp4" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Hawkynt.FileFormats.Video.Tests\Fixtures\Shvc\double.hevc" Link="Fixtures\h265-scalable.hevc" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- A Dolby Vision film of profile 5, shared from the codec tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Video.Tests\Fixtures\DolbyVision\dovi-p5.mp4" Link="Fixtures\dolby-vision.mp4" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- An H.266 film, shared from the codec tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Video.Tests\Fixtures\Vvc\lowdelay.mp4" Link="Fixtures\vvc.mp4">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- An H.266 picture in HEIF, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Heif\Fixtures\vvc_rgb.heif" Link="Fixtures\vvc.vvic">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>
@@ -147,6 +217,16 @@
     </None>
   </ItemGroup>
 
+  <!-- ECW files with colours and with opacity, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Ecw\Fixtures\jrc.ecw" Link="Fixtures\jrc.ecw">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Ecw\Fixtures\stefan_full_rgba_ecwv3_meta.ecw" Link="Fixtures\stefan_full_rgba_ecwv3_meta.ecw">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- NITF files with two images and with a mask, shared from the format tests. -->
   <ItemGroup>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Nitf\Fixtures\two_images_jp2.ntf" Link="Fixtures\two_images_jp2.ntf">
@@ -163,6 +243,12 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\JpegXs\Fixtures\iso-main422-10.jxsc" Link="Fixtures\iso-main422-10.jxsc">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\Hawkynt.FileFormats.Video.Tests\Codecs\JpegXs\Fixtures\svt-444-8.jxs" Link="Fixtures\svt-444-8.jxs">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\JpegXs\Fixtures\tdc-lossless-8.jxs" Link="Fixtures\tdc-lossless-8.jxs">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>
@@ -183,6 +269,9 @@
 
   <!-- Text screens, shared from the format tests. -->
   <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\TextScreens\Fixtures\scenes.ans" Link="Fixtures\scenes.ans">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\TextScreens\Fixtures\colours.ans" Link="Fixtures\colours.ans">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>

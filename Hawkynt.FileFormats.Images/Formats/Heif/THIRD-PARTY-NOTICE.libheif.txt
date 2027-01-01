@@ -19,3 +19,6 @@ https://www.gnu.org/licenses/lgpl-3.0.html
 The test fixtures uncompressed_*.heif and rgb_generic_compressed_*.heif under
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/Heif/Fixtures are copied unchanged from
 libheif's tests/data at the same revision.
+
+vvc_corpus.heif in the same folder is fuzzing/data/corpus/vvc32.heif of libheif, copied unchanged and under the
+same licence.

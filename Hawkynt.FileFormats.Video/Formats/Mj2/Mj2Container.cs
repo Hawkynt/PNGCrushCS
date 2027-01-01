@@ -145,9 +145,10 @@ public sealed class Mj2Container : IVideoContainerReader<Mj2Container> {
     return result is { } found ? found with { FieldCount = fields } : null;
   }
 
-  /// <summary>The body of the first box of a type inside a whole <c>mjp2</c> visual sample entry, or null.</summary>
-  internal static byte[]? SampleEntryBox(ReadOnlySpan<byte> sampleEntry, string type) {
-    if (sampleEntry.Length < _VISUAL_SAMPLE_ENTRY_SIZE || !sampleEntry.Slice(4, 4).SequenceEqual("mjp2"u8))
+  /// <summary>The body of the first box of a type inside a whole visual sample entry of a coding, or null.</summary>
+  internal static byte[]? SampleEntryBox(ReadOnlySpan<byte> sampleEntry, string type, string coding = "mjp2") {
+    if (sampleEntry.Length < _VISUAL_SAMPLE_ENTRY_SIZE
+        || System.Text.Encoding.Latin1.GetString(sampleEntry.Slice(4, 4)) != coding)
       return null;
 
     foreach (var (found, body) in _Boxes(sampleEntry[_VISUAL_SAMPLE_ENTRY_SIZE..]))

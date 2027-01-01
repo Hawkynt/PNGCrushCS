@@ -172,13 +172,13 @@ public sealed class H265VideoDecoderTests {
 
   [Test]
   [Category("Unit")]
-  public void AMultilayerExtension_IsRefusedByName() {
-    var message = _Refusal(new H265TestStream()
+  public void AMultilayerExtension_IsRead() {
+    var stream = new H265TestStream()
       .VideoParameterSet()
       .SequenceParameterSet(multilayerExtension: true)
-      .ToArray());
+      .ToArray();
 
-    Assert.That(message, Does.Contain("multilayer"));
+    Assert.That(_Decode(stream), Is.Null, "its one flag promises something of the encoder and changes no sample");
   }
 
   [Test]
@@ -265,10 +265,11 @@ public sealed class H265VideoDecoderTests {
 
   [Test]
   [Category("Unit")]
-  public void AnEnhancementLayerUnit_IsRefusedByItsLayer() {
-    byte[] stream = [0, 0, 0, 1, 0x42, 0x09, 0x00];
-    var message = _Refusal(stream);
-    Assert.That(message, Does.Contain("nuh_layer_id"));
+  public void AUnitOfAHigherLayerNobodyDescribed_IsIgnored() {
+    // Clause 7.4.2.2 has a decoder that knows nothing of the layer pass over its units.
+    var decoder = H265VideoDecoder.Create(_ByteStream);
+    Assert.That(decoder.TryDecode(new(0, new byte[] { 0, 0, 0, 1, 0x42, 0x09, 0x00 }), out _), Is.False);
+    Assert.That(decoder.Flush(), Is.Empty);
   }
 
   [Test]

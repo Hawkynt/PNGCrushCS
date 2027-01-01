@@ -27,7 +27,15 @@ namespace FileFormat.Codecs.H265;
 /// </remarks>
 internal sealed class H265SequenceParameterSet {
 
+  /// <summary>
+  /// The value of <c>sps_ext_or_max_sub_layers_minus1</c> that leaves the picture format to the video parameter set.
+  /// </summary>
+  private const int _TAKES_FORMAT_FROM_VPS = 7;
+
   private H265SequenceParameterSet() { }
+
+  /// <summary>MaxLumaPs of level 7.2, the highest Table A.8 knows.</summary>
+  private const int _MAX_SAMPLES = 142_606_336;
 
   internal int Id { get; private init; }
 
@@ -207,6 +215,9 @@ internal sealed class H265SequenceParameterSet {
   /// </remarks>
   internal RawImageColorInfo? ColorInfo { get; private init; }
 
+  /// <summary>Where the chroma samples of the top field or the frame lie: <c>chroma_sample_loc_type_top_field</c>, left by default.</summary>
+  internal RawChromaLocation ChromaLocation { get; private init; } = RawChromaLocation.Left;
+
   /// <summary>Whether two sequence parameter sets describe pictures of the same shape.</summary>
   internal bool SameGeometryAs(H265SequenceParameterSet other)
     => this.Width == other.Width
@@ -215,45 +226,98 @@ internal sealed class H265SequenceParameterSet {
        && this.BitDepthLuma == other.BitDepthLuma
        && this.BitDepthChroma == other.BitDepthChroma;
 
-  internal static H265SequenceParameterSet Parse(ReadOnlySpan<byte> payload) {
+  /// <summary>Reads the identifier of a set without the rest of it, whose meaning may depend on other sets.</summary>
+  /// <param name="payload">The unescaped payload of the NAL unit.</param>
+  /// <param name="layerId">The <c>nuh_layer_id</c> of the NAL unit.</param>
+  internal static int ReadId(ReadOnlySpan<byte> payload, int layerId) {
+    var reader = new H265BitReader(payload);
+    reader.Skip(4); // sps_video_parameter_set_id
+    var maxSubLayersMinus1 = reader.ReadBits(3);
+    if (layerId == 0 || maxSubLayersMinus1 != _TAKES_FORMAT_FROM_VPS) {
+      reader.Skip(1); // sps_temporal_id_nesting_flag
+      H265ProfileTierLevel.Parse(ref reader, true, maxSubLayersMinus1);
+    }
+
+    return reader.ReadUnsignedExpGolomb();
+  }
+
+  /// <summary>
+  /// Reads a set — clause 7.3.2.2, and clause F.7.3.2.2.1 for a set of an enhancement layer.
+  /// </summary>
+  /// <param name="payload">The unescaped payload of the NAL unit.</param>
+  /// <param name="layerId">The <c>nuh_layer_id</c> of the NAL unit, which decides the syntax.</param>
+  /// <param name="videoParameterSet">The set the picture format comes from where this one leaves it out.</param>
+  /// <param name="layer">The layer the set is activated for, which need not be the one it was sent in.</param>
+  /// <param name="scalingListOf">The scaling lists in force in another layer, for a set that borrows them.</param>
+  internal static H265SequenceParameterSet Parse(
+    ReadOnlySpan<byte> payload, int layerId = 0, H265VideoParameterSet? videoParameterSet = null,
+    H265Layer? layer = null, Func<int, H265ScalingList?>? scalingListOf = null) {
     var reader = new H265BitReader(payload);
 
     var videoParameterSetId = reader.ReadBits(4);
     var maxSubLayersMinus1 = reader.ReadBits(3);
-    reader.Skip(1); // sps_temporal_id_nesting_flag
+    var takesFormatFromVps = layerId != 0 && maxSubLayersMinus1 == _TAKES_FORMAT_FROM_VPS;
+    var profileTierLevel = H265ProfileTierLevel.Unstated;
+    if (takesFormatFromVps) {
+      if (videoParameterSet == null || layer == null)
+        throw new InvalidDataException(
+          $"An H.265 sequence parameter set of layer {layerId} takes its picture format from video parameter set "
+          + $"{videoParameterSetId}, which this stream has not carried.");
 
-    var profileTierLevel = H265ProfileTierLevel.Parse(ref reader, true, maxSubLayersMinus1);
+      maxSubLayersMinus1 = videoParameterSet.MaxSubLayersMinus1;
+    } else {
+      reader.Skip(1); // sps_temporal_id_nesting_flag
+      profileTierLevel = H265ProfileTierLevel.Parse(ref reader, true, maxSubLayersMinus1);
+    }
 
     var id = reader.ReadUnsignedExpGolomb();
-    var chromaFormatIdc = reader.ReadUnsignedExpGolomb();
-    var separateColourPlane = chromaFormatIdc == 3 && reader.ReadFlag();
-
-    var width = reader.ReadUnsignedExpGolomb();
-    var height = reader.ReadUnsignedExpGolomb();
-
+    int chromaFormatIdc, width, height, bitDepthLuma, bitDepthChroma;
+    bool separateColourPlane;
     var left = 0;
     var right = 0;
     var top = 0;
     var bottom = 0;
-    if (reader.ReadFlag()) {
-      left = reader.ReadUnsignedExpGolomb();
-      right = reader.ReadUnsignedExpGolomb();
-      top = reader.ReadUnsignedExpGolomb();
-      bottom = reader.ReadUnsignedExpGolomb();
+    if (takesFormatFromVps) {
+      var index = reader.ReadFlag() ? reader.ReadBits(8) : layer!.RepresentationFormat;
+      var formats = videoParameterSet!.RepresentationFormats;
+      if (index >= formats.Count)
+        throw new InvalidDataException(
+          $"An H.265 sequence parameter set names picture format {index} of the {formats.Count} its video parameter set has.");
+
+      (width, height, chromaFormatIdc, separateColourPlane, bitDepthLuma, bitDepthChroma, left, right, top, bottom) = formats[index];
+    } else {
+      chromaFormatIdc = reader.ReadUnsignedExpGolomb();
+      separateColourPlane = chromaFormatIdc == 3 && reader.ReadFlag();
+
+      width = reader.ReadUnsignedExpGolomb();
+      height = reader.ReadUnsignedExpGolomb();
+
+      if (reader.ReadFlag()) {
+        left = reader.ReadUnsignedExpGolomb();
+        right = reader.ReadUnsignedExpGolomb();
+        top = reader.ReadUnsignedExpGolomb();
+        bottom = reader.ReadUnsignedExpGolomb();
+      }
+
+      bitDepthLuma = reader.ReadUnsignedExpGolomb() + 8;
+      bitDepthChroma = reader.ReadUnsignedExpGolomb() + 8;
     }
 
-    var bitDepthLuma = reader.ReadUnsignedExpGolomb() + 8;
-    var bitDepthChroma = reader.ReadUnsignedExpGolomb() + 8;
+    if (width <= 0 || height <= 0 || (long)width * height > _MAX_SAMPLES)
+      throw new InvalidDataException(
+        $"An H.265 sequence parameter set states a {width}x{height} picture. The largest any level of Annex A permits "
+        + $"has {_MAX_SAMPLES} luma samples.");
+
     var log2MaxPocLsb = reader.ReadUnsignedExpGolomb() + 4;
 
-    var subLayerOrderingInfoPresent = reader.ReadFlag();
     var maxDecodedPictureBuffering = 1;
     var maxNumReorder = 0;
-    for (var i = subLayerOrderingInfoPresent ? 0 : maxSubLayersMinus1; i <= maxSubLayersMinus1; ++i) {
-      maxDecodedPictureBuffering = reader.ReadUnsignedExpGolomb() + 1;
-      maxNumReorder = reader.ReadUnsignedExpGolomb();
-      reader.ReadUnsignedExpGolomb(); // sps_max_latency_increase_plus1
-    }
+    if (!takesFormatFromVps)
+      for (var i = reader.ReadFlag() ? 0 : maxSubLayersMinus1; i <= maxSubLayersMinus1; ++i) {
+        maxDecodedPictureBuffering = reader.ReadUnsignedExpGolomb() + 1;
+        maxNumReorder = reader.ReadUnsignedExpGolomb();
+        reader.ReadUnsignedExpGolomb(); // sps_max_latency_increase_plus1
+      }
 
     var minCbLog2SizeY = reader.ReadUnsignedExpGolomb() + 3;
     var ctbLog2SizeY = minCbLog2SizeY + reader.ReadUnsignedExpGolomb();
@@ -265,9 +329,14 @@ internal sealed class H265SequenceParameterSet {
     var scalingListEnabled = reader.ReadFlag();
     H265ScalingList? scalingList = null;
     if (scalingListEnabled)
-      // Enabled but not stated means the defaults of Tables 7-5 and 7-6, which are not the flat
-      // matrix a disabled stream uses. A picture parameter set may still replace them.
-      scalingList = reader.ReadFlag() ? H265ScalingList.Parse(ref reader) : H265ScalingList.Default();
+      if (takesFormatFromVps && reader.ReadFlag())
+        scalingList = scalingListOf?.Invoke(reader.ReadBits(6))
+          ?? throw new InvalidDataException(
+            "An H.265 sequence parameter set borrows the scaling lists of a layer that has none in force.");
+      else
+        // Enabled but not stated means the defaults of Tables 7-5 and 7-6, which are not the flat
+        // matrix a disabled stream uses. A picture parameter set may still replace them.
+        scalingList = reader.ReadFlag() ? H265ScalingList.Parse(ref reader) : H265ScalingList.Default();
 
     var ampEnabled = reader.ReadFlag();
     var saoEnabled = reader.ReadFlag();
@@ -321,13 +390,14 @@ internal sealed class H265SequenceParameterSet {
     var strongIntraSmoothing = reader.ReadFlag();
 
     RawImageColorInfo? colorInfo = null;
+    var chromaLocation = RawChromaLocation.Left;
     if (reader.ReadFlag())
-      colorInfo = _ReadVideoUsabilityInformation(ref reader, maxSubLayersMinus1);
+      colorInfo = _ReadVideoUsabilityInformation(ref reader, maxSubLayersMinus1, out chromaLocation);
 
     var rangeExtension = H265RangeExtension.None;
     var screenContent = H265ScreenContentExtension.None;
     if (reader.ReadFlag())
-      (rangeExtension, screenContent) = _ReadExtensions(ref reader, chromaFormatIdc, bitDepthLuma, bitDepthChroma);
+      (rangeExtension, screenContent) = _ReadExtensions(ref reader, chromaFormatIdc, bitDepthLuma, bitDepthChroma, layerId != 0);
 
     var sps = new H265SequenceParameterSet {
       Id = id,
@@ -369,6 +439,7 @@ internal sealed class H265SequenceParameterSet {
       TemporalMvpEnabled = temporalMvpEnabled,
       StrongIntraSmoothingEnabled = strongIntraSmoothing,
       ColorInfo = colorInfo,
+      ChromaLocation = chromaLocation,
       RangeExtension = rangeExtension,
       ScreenContent = screenContent,
     };
@@ -411,6 +482,17 @@ internal sealed class H265SequenceParameterSet {
         $"An H.265 sequence parameter set codes PCM samples at {this.PcmBitDepthLuma} and {this.PcmBitDepthChroma} "
         + $"bits for pictures of {this.BitDepthLuma} and {this.BitDepthChroma} bits. Clause 7.4.3.2.1 bounds the PCM "
         + "depth by the picture's, so these bytes are not a parameter set.");
+
+    var largestTransform = Math.Min(this.CtbLog2SizeY, 5);
+    if (this.CtbLog2SizeY > 6 || this.MinTbLog2SizeY >= this.MinCbLog2SizeY || this.MaxTbLog2SizeY > largestTransform
+        || this.MaxTransformHierarchyDepthInter > this.CtbLog2SizeY - this.MinTbLog2SizeY
+        || this.MaxTransformHierarchyDepthIntra > this.CtbLog2SizeY - this.MinTbLog2SizeY
+        || (this.PcmEnabled && (this.Log2MinPcmCbSizeY < Math.Min(this.MinCbLog2SizeY, 5) || this.Log2MaxPcmCbSizeY > largestTransform))
+        || this.Width % this.MinCbSizeY != 0 || this.Height % this.MinCbSizeY != 0)
+      throw new InvalidDataException(
+        $"An H.265 sequence parameter set divides a {this.Width}x{this.Height} picture into coding blocks of 2^"
+        + $"{this.MinCbLog2SizeY} to 2^{this.CtbLog2SizeY} samples and transforms of 2^{this.MinTbLog2SizeY} to 2^"
+        + $"{this.MaxTbLog2SizeY}, which clause 7.4.3.2.1 rules out.");
   }
 
   /// <summary>
@@ -418,23 +500,21 @@ internal sealed class H265SequenceParameterSet {
   /// refusing the extensions whose syntax this decoder does not have.
   /// </summary>
   /// <remarks>
-  /// The extensions follow each other in the order of their flags, so the screen content one is
-  /// read after the range one and would be read after the multilayer and 3D ones, were those not
-  /// refused first.
+  /// The extensions follow each other in the order of their flags: range, multilayer, 3D, screen
+  /// content.
   /// </remarks>
   private static (H265RangeExtension Range, H265ScreenContentExtension ScreenContent) _ReadExtensions(
-    ref H265BitReader reader, int chromaFormatIdc, int bitDepthLuma, int bitDepthChroma) {
+    ref H265BitReader reader, int chromaFormatIdc, int bitDepthLuma, int bitDepthChroma, bool isHigherLayer) {
     var rangeExtension = reader.ReadFlag();
     var multilayerExtension = reader.ReadFlag();
     var threeDimensionalExtension = reader.ReadFlag();
     var screenContentExtension = reader.ReadFlag();
     reader.Skip(4); // sps_extension_4bits
 
-    if (multilayerExtension || threeDimensionalExtension)
+    if (threeDimensionalExtension)
       throw new NotSupportedException(
-        "This H.265 sequence parameter set carries a multilayer or 3D extension (clause 7.3.2.2.1, Annexes F, G and "
-        + "I). Only the base layer syntax is implemented, and a stream whose extension layers were dropped is not "
-        + "the stream that was encoded.");
+        "This H.265 sequence parameter set carries a 3D extension (clause 7.3.2.2.1, Annex I). The coding tools "
+        + "of 3D-HEVC are not implemented.");
 
     var range = H265RangeExtension.None;
     if (rangeExtension)
@@ -451,7 +531,11 @@ internal sealed class H265SequenceParameterSet {
         CabacBypassAlignmentEnabled = reader.ReadFlag(),
       };
 
-    var screenContent = screenContentExtension
+    if (multilayerExtension)
+      reader.Skip(1); // inter_view_mv_vert_constraint_flag, a promise of the encoder
+
+    // No profile for several layers has screen content tools, and sets of higher layers use the bit as reserved data.
+    var screenContent = screenContentExtension && !isHigherLayer
       ? H265ScreenContentExtension.Parse(ref reader, chromaFormatIdc, bitDepthLuma, bitDepthChroma)
       : H265ScreenContentExtension.None;
 
@@ -475,7 +559,7 @@ internal sealed class H265SequenceParameterSet {
   /// reaches the caller alongside the samples.
   /// </remarks>
   private static RawImageColorInfo? _ReadVideoUsabilityInformation(
-    ref H265BitReader reader, int maxSubLayersMinus1) {
+    ref H265BitReader reader, int maxSubLayersMinus1, out RawChromaLocation chromaLocation) {
     if (reader.ReadFlag() && reader.ReadBits(8) == 255)
       reader.Skip(32); // sar_width, sar_height
 
@@ -498,14 +582,21 @@ internal sealed class H265SequenceParameterSet {
         matrix = reader.ReadBits(8);
       }
 
-      // Left siting, because H.265 codes 4:2:0 chroma level with the even luma column unless a
-      // chroma sample location SEI message says otherwise, and nothing sends that.
+      // Left siting, the default of H.265. What the stream states instead is in ChromaLocation.
       colorInfo = RawImageColorInfo.FromCodePoints(primaries, transfer, matrix, fullRange, RawChromaLocation.Left);
     }
 
+    chromaLocation = RawChromaLocation.Left;
     if (reader.ReadFlag()) {
-      reader.ReadUnsignedExpGolomb();
-      reader.ReadUnsignedExpGolomb();
+      chromaLocation = reader.ReadUnsignedExpGolomb() switch {
+        1 => RawChromaLocation.Center,
+        2 => RawChromaLocation.TopLeft,
+        3 => RawChromaLocation.Top,
+        4 => RawChromaLocation.BottomLeft,
+        5 => RawChromaLocation.Bottom,
+        _ => RawChromaLocation.Left,
+      };
+      reader.ReadUnsignedExpGolomb(); // the bottom field
     }
 
     reader.Skip(3); // neutral_chroma_indication_flag, field_seq_flag, frame_field_info_present_flag
@@ -521,7 +612,7 @@ internal sealed class H265SequenceParameterSet {
         reader.ReadUnsignedExpGolomb(); // vui_num_ticks_poc_diff_one_minus1
 
       if (reader.ReadFlag())
-        _SkipHypotheticalReferenceDecoderParameters(ref reader, true, maxSubLayersMinus1);
+        SkipHypotheticalReferenceDecoderParameters(ref reader, true, maxSubLayersMinus1);
     }
 
     if (!reader.ReadFlag())
@@ -535,7 +626,7 @@ internal sealed class H265SequenceParameterSet {
   }
 
   /// <summary>Steps over <c>hrd_parameters()</c> — Annex E.2.2.</summary>
-  private static void _SkipHypotheticalReferenceDecoderParameters(
+  internal static void SkipHypotheticalReferenceDecoderParameters(
     ref H265BitReader reader, bool commonInfoPresent, int maxSubLayersMinus1) {
     var nalPresent = false;
     var vclPresent = false;

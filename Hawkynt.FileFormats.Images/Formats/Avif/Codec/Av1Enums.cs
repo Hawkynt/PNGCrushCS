@@ -26,11 +26,23 @@ internal enum Av1TxType {
 /// <summary>The 1D transforms a <see cref="Av1TxType"/> decomposes into.</summary>
 internal enum Av1TxType1d { Dct = 0, Adst = 1, FlipAdst = 2, Identity = 3 }
 
-/// <summary>AV1 intra prediction modes. <c>UvCfl</c> is a chroma-only mode.</summary>
+/// <summary>AV1 prediction modes: the intra modes, the chroma-only <c>UvCfl</c>, then the single and the
+/// compound inter modes.</summary>
 internal enum Av1PredictionMode {
   DcPred = 0, VPred, HPred, D45Pred, D135Pred, D113Pred, D157Pred, D203Pred, D67Pred,
   SmoothPred, SmoothVPred, SmoothHPred, PaethPred, UvCflPred,
+  NearestMv, NearMv, GlobalMv, NewMv,
+  NearestNearestMv, NearNearMv, NearestNewMv, NewNearestMv, NearNewMv, NewNearMv, GlobalGlobalMv, NewNewMv,
 }
+
+/// <summary>How a block combines its motion compensated prediction (motion_mode).</summary>
+internal enum Av1MotionMode { Simple = 0, Obmc, LocalWarp }
+
+/// <summary>How two predictions are combined (compound_type).</summary>
+internal enum Av1CompoundType { Wedge = 0, DifferenceWeighted, Average, Intra, Distance }
+
+/// <summary>Global motion and local warp model types (GmType).</summary>
+internal enum Av1WarpType { Identity = 0, Translation, RotZoom, Affine }
 
 /// <summary>AV1 partition types for one level of the superblock quadtree.</summary>
 internal enum Av1PartitionType {
@@ -41,8 +53,9 @@ internal enum Av1PartitionType {
 /// <summary>AV1 recursive intra filter modes (FILTER_INTRA_MODE).</summary>
 internal enum Av1FilterIntraMode { DcPred = 0, VPred, HPred, D157Pred, Paeth }
 
-/// <summary>AV1 loop restoration types, in the order the frame header signals them.</summary>
-internal enum Av1RestorationType { None = 0, Switchable, Wiener, SgrProj }
+/// <summary>AV1 loop restoration types (FrameRestorationType and restoration_type, AV1 6.10.15). The
+/// first three are also the symbols of a switchable unit.</summary>
+internal enum Av1RestorationType { None = 0, Wiener, SgrProj, Switchable }
 
 /// <summary>Constants shared across the AV1 codec, named after the specification.</summary>
 internal static class Av1Constants {
@@ -88,4 +101,30 @@ internal static class Av1Constants {
   public const int WienerCoeffs = 3;
 
   public const int CdefVeryLarge = 0x4000;
+
+  public const int NumRefFrames = 8;
+  public const int RefsPerFrame = 7;
+  public const int PrimaryRefNone = 7;
+  public const int MaxSegments = 8;
+  public const int SegmentFeatures = 8;
+  public const int WarpedModelPrecBits = 16;
+  public const int SuperResNumerator = 8;
+
+  // Values of ref_frame.
+  public const int NoneFrame = -1;
+  public const int IntraFrame = 0;
+  public const int LastFrame = 1;
+  public const int Last2Frame = 2;
+  public const int Last3Frame = 3;
+  public const int GoldenFrame = 4;
+  public const int BwdRefFrame = 5;
+  public const int AltRef2Frame = 6;
+  public const int AltRefFrame = 7;
+
+  // Segmentation features (AV1 6.8.13).
+  public const int SegmentAltQ = 0;
+  public const int SegmentAltLfYV = 1;
+  public const int SegmentRefFrame = 5;
+  public const int SegmentSkip = 6;
+  public const int SegmentGlobalMv = 7;
 }

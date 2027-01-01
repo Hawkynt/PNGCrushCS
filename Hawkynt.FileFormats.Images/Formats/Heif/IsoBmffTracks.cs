@@ -14,7 +14,11 @@ internal readonly record struct IsoBmffSample(int Offset, int Size, uint Duratio
 /// <param name="Handler">hdlr's handler_type: <c>pict</c> for HEIF/AVIF image sequences, <c>vide</c>, or <c>auxv</c>.</param>
 /// <param name="SampleEntry">The first sample entry's type, such as <c>hvc1</c>, <c>avc1</c> or <c>av01</c>.</param>
 /// <param name="SampleEntryChildren">The sample entry's child boxes, by type (hvcC, avcC, av1C, colr, auxi...).</param>
+/// <param name="ColourBoxes">Every <c>colr</c> box of the sample entry: one may state code points and another an ICC profile.</param>
 /// <param name="AuxiliaryFor">Track IDs this track's <c>auxl</c> track reference names.</param>
+/// <param name="PremultipliedBy">Track IDs its <c>prem</c> track reference names: the alpha its colours are multiplied by.</param>
+/// <param name="PlayCount">How often the edit list plays the track, 0 for endlessly; <c>null</c> without an edit list.</param>
+/// <param name="Meta">The payload of the track's own <c>meta</c> box, which holds its Exif and XMP.</param>
 internal sealed record IsoBmffTrack(
   uint TrackId,
   string Handler,
@@ -23,9 +27,12 @@ internal sealed record IsoBmffTrack(
   int Height,
   uint Timescale,
   IReadOnlyDictionary<string, byte[]> SampleEntryChildren,
+  IReadOnlyList<byte[]> ColourBoxes,
   IReadOnlyList<IsoBmffSample> Samples,
   IReadOnlyList<uint> AuxiliaryFor,
-  bool Repeats
+  IReadOnlyList<uint> PremultipliedBy,
+  int? PlayCount,
+  byte[]? Meta
 );
 
 /// <summary>
@@ -64,7 +71,11 @@ internal static class IsoBmffTracks {
     var handler = string.Empty;
     uint timescale = 0;
     var auxiliaryFor = new List<uint>();
-    var repeats = false;
+    var premultipliedBy = new List<uint>();
+    var trackDuration = 0UL;
+    var segmentDuration = 0UL;
+    bool? repeats = null;
+    byte[]? meta = null;
     (int Start, int End)? stbl = null;
 
     foreach (var (type, boxStart, boxEnd) in _Children(file, start, end))
@@ -72,21 +83,29 @@ internal static class IsoBmffTracks {
         case "tkhd": {
           var version = _Byte(file, boxStart, boxEnd);
           trackId = _U32(file, boxStart + (version == 1 ? 20 : 12), boxEnd);
+          trackDuration = _Duration(file, boxStart + (version == 1 ? 28 : 20), boxEnd, version);
           break;
         }
 
         case "tref":
           foreach (var (refType, refStart, refEnd) in _Children(file, boxStart, boxEnd))
-            if (refType == "auxl")
+            if ((refType == "auxl" ? auxiliaryFor : refType == "prem" ? premultipliedBy : null) is { } references)
               for (var at = refStart; at + 4 <= refEnd; at += 4)
-                auxiliaryFor.Add(_U32(file, at, refEnd));
+                references.Add(_U32(file, at, refEnd));
           break;
 
         case "edts":
-          // An edit list whose flags say "repeat" loops the sequence (ISO/IEC 23008-12 7.2.3.2).
+          // An edit list whose flags say "repeat" plays its one edit until the track's duration is
+          // used up (ISO/IEC 23008-12 7.2.3.2).
           foreach (var (editType, editStart, editEnd) in _Children(file, boxStart, boxEnd))
-            if (editType == "elst" && editEnd - editStart >= 4 && (file[editStart + 3] & 1) != 0)
-              repeats = true;
+            if (editType == "elst" && _U32(file, editStart + 4, editEnd) != 0) {
+              repeats = (file[editStart + 3] & 1) != 0;
+              segmentDuration = _Duration(file, editStart + 8, editEnd, _Byte(file, editStart, editEnd));
+            }
+          break;
+
+        case "meta":
+          meta = file.AsSpan(boxStart, boxEnd - boxStart).ToArray();
           break;
 
         case "mdia":
@@ -112,7 +131,27 @@ internal static class IsoBmffTracks {
     if (stbl == null || handler is not ("pict" or "vide" or "auxv"))
       return null;
 
-    return _ReadSampleTable(file, stbl.Value.Start, stbl.Value.End, trackId, handler, timescale, auxiliaryFor, repeats);
+    return _ReadSampleTable(file, stbl.Value.Start, stbl.Value.End, trackId, handler, timescale) with {
+      AuxiliaryFor = auxiliaryFor,
+      PremultipliedBy = premultipliedBy,
+      PlayCount = _PlayCount(repeats, trackDuration, segmentDuration),
+      Meta = meta,
+    };
+  }
+
+  /// <summary>How often an edit list plays its track: 0 for endlessly, <c>null</c> where nothing says so.</summary>
+  private static int? _PlayCount(bool? repeats, ulong trackDuration, ulong segmentDuration) {
+    if (repeats is not { } repeating)
+      return null;
+    if (!repeating)
+      return 1;
+    if (trackDuration == ulong.MaxValue)
+      return 0;
+    if (trackDuration == 0 || segmentDuration == 0)
+      return null;
+
+    var plays = trackDuration / segmentDuration + (trackDuration % segmentDuration != 0 ? 1UL : 0);
+    return plays > int.MaxValue ? 0 : (int)plays;
   }
 
   private static IsoBmffTrack _ReadSampleTable(
@@ -121,14 +160,13 @@ internal static class IsoBmffTracks {
     int end,
     uint trackId,
     string handler,
-    uint timescale,
-    List<uint> auxiliaryFor,
-    bool repeats
+    uint timescale
   ) {
     var entry = string.Empty;
     var width = 0;
     var height = 0;
     var children = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+    var colourBoxes = new List<byte[]>();
     uint[]? durations = null;
     (uint First, uint PerChunk)[]? chunkRuns = null;
     uint[]? sizes = null;
@@ -147,8 +185,12 @@ internal static class IsoBmffTracks {
               throw new InvalidDataException($"ISOBMFF: track {trackId}'s '{entryType}' sample entry is truncated.");
             width = BinaryPrimitives.ReadUInt16BigEndian(file.AsSpan(entryStart + 24));
             height = BinaryPrimitives.ReadUInt16BigEndian(file.AsSpan(entryStart + 26));
-            foreach (var (childType, childStart, childEnd) in _Children(file, entryStart + _VISUAL_SAMPLE_ENTRY_SIZE, entryEnd))
-              children.TryAdd(childType, file.AsSpan(childStart, childEnd - childStart).ToArray());
+            foreach (var (childType, childStart, childEnd) in _Children(file, entryStart + _VISUAL_SAMPLE_ENTRY_SIZE, entryEnd)) {
+              var payload = file.AsSpan(childStart, childEnd - childStart).ToArray();
+              children.TryAdd(childType, payload);
+              if (childType == "colr")
+                colourBoxes.Add(payload);
+            }
             break;
           }
           break;
@@ -263,7 +305,7 @@ internal static class IsoBmffTracks {
       throw new InvalidDataException(
         $"ISOBMFF: track {trackId}'s chunks hold {samples.Count} of its {sizes.Length} samples.");
 
-    return new(trackId, handler, entry, width, height, timescale, children, samples, auxiliaryFor, repeats);
+    return new(trackId, handler, entry, width, height, timescale, children, colourBoxes, samples, [], [], null, null);
   }
 
   /// <summary>A FullBox table's entry count, checked against the bytes the box has for its entries.</summary>
@@ -306,6 +348,14 @@ internal static class IsoBmffTracks {
     => at >= 0 && at + 4 <= end
       ? BinaryPrimitives.ReadUInt32BigEndian(file.AsSpan(at))
       : throw new InvalidDataException("ISOBMFF: a box ends inside a 32-bit field.");
+
+  /// <summary>A duration of 32 or, in a box of version 1, 64 bits; all ones, "indefinite", reads as the largest number.</summary>
+  private static ulong _Duration(byte[] file, int at, int end, int version) {
+    var high = _U32(file, at, end);
+    if (version != 1)
+      return high == uint.MaxValue ? ulong.MaxValue : high;
+    return (ulong)high << 32 | _U32(file, at + 4, end);
+  }
 
   private static string _FourCc(byte[] file, int at, int end)
     => at >= 0 && at + 4 <= end

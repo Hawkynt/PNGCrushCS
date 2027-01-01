@@ -870,10 +870,10 @@ public sealed class MatroskaReaderTests {
   [Test]
   [Category("Unit")]
   public void AStreamNothingDecodes_StillComesApartIntoItsPackets() {
-    // A WebM full of AV1 is a perfectly good WebM, and copying its packets into another container
+    // A Matroska file full of AVS3 is a perfectly good one, and copying its packets into another container
     // needs no decoder at all. The refusal happens when a decoder is asked for, and names the codec
     // the file names rather than a four-character code no file contains.
-    var document = MatroskaTestContainer.Build("V_AV1", [_Payload(1, 20), _Payload(2, 30)]);
+    var document = MatroskaTestContainer.Build("V_AVS3", [_Payload(1, 20), _Payload(2, 30)]);
 
     Assert.That(_Packets(document).Select(p => p.Data.Length), Is.EqualTo(new[] { 20, 30 }));
 
@@ -881,7 +881,7 @@ public sealed class MatroskaReaderTests {
     Assert.That(VideoFormatRegistry.CanDecode(stream), Is.False);
 
     var failure = Assert.Throws<NotSupportedException>(() => VideoFormatRegistry.CreateDecoder(stream));
-    Assert.That(failure!.Message, Does.Contain("V_AV1"));
+    Assert.That(failure!.Message, Does.Contain("V_AVS3"));
   }
 
   [Test]
@@ -894,8 +894,8 @@ public sealed class MatroskaReaderTests {
     // codec nothing here reads.
     // The track has to be one nothing here decodes, or the test would pass for the wrong reason —
     // so it needs a new one each time a codec is added. This test named V_THEORA until Theora gained
-    // a decoder; AV1 is the one it stands on now, the same code the refusal test above uses.
-    var stream = _Streams(MatroskaTestContainer.Build([new MatroskaTestTrack { CodecId = "V_AV1" }]))[0];
+    // a decoder, V_AV1 until AV1 did and V_MPEGI/ISO/VVC until VVC did, V_AV2 until AV2 did; AVS3 is the one it stands on now, the same code the refusal test above uses.
+    var stream = _Streams(MatroskaTestContainer.Build([new MatroskaTestTrack { CodecId = "V_AVS3" }]))[0];
 
     Assert.That(stream.Codec, Is.EqualTo(CodecTag.None));
     Assert.That(VideoFormatRegistry.CanDecode(stream), Is.False);

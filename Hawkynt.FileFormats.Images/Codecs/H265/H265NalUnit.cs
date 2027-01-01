@@ -150,6 +150,16 @@ internal sealed class H265NalUnit {
     return escapedOffset - removed;
   }
 
+  /// <summary>
+  /// The NAL unit this one carries as its payload, which is how Dolby Vision puts an enhancement layer into units of
+  /// type 63.
+  /// </summary>
+  internal H265NalUnit Unwrap() {
+    var inner = H265NalReader.Parse(this.Payload.AsSpan(0, Math.Min(2, this.Payload.Length)));
+    return new(
+      inner.Type, inner.LayerId, inner.TemporalId, this.Payload[2..], Array.ConvertAll(this._escapeRemovals, static at => at - 2));
+  }
+
   /// <summary>Where an offset into the unescaped payload sits in the escaped one.</summary>
   internal int EscapedOffsetOf(int unescapedOffset) {
     var removed = 0;

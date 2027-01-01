@@ -18,6 +18,9 @@ public enum HeifCompression {
 
   /// <summary>ISO/IEC 15444-16 JPEG 2000 codestream (<c>j2k1</c>); the writer emits lossless Part 1.</summary>
   Jpeg2000,
+
+  /// <summary>H.266 (<c>vvc1</c>); read only, the writer codes such an image as HEVC.</summary>
+  Vvc,
 }
 
 /// <summary>One picture of a HEIF image sequence (ISO/IEC 23008-12 clause 7), decoded to RGB24.</summary>
@@ -45,8 +48,8 @@ public readonly record struct HeifImage {
 
 /// <summary>In-memory representation of HEIF/HEIC (ISO/IEC 23008-12).</summary>
 /// <remarks>
-/// Directly coded HEVC and AVC image items are resolved through iinf/iloc/ipma and decoded with the
-/// managed H.265/H.264 implementations shared with the video package. HEIF <c>grid</c> and
+/// Directly coded HEVC, AVC and VVC image items are resolved through iinf/iloc/ipma and decoded with the
+/// managed H.265/H.264/H.266 implementations shared with the video package. HEIF <c>grid</c> and
 /// <c>iden</c> derived images are resolved through their <c>dimg</c> references, including the
 /// normative clean-aperture, rotation and mirror transforms. The primary item is exposed through the
 /// ordinary single-image contract, while every independent top-level image is available through
@@ -70,9 +73,9 @@ public readonly record struct HeifFile :
   /// <summary>
   /// The names this container comes under. <c>.avci</c> is the same container
   /// with an H.264 picture in it rather than an H.265 one, which is a different
-  /// codec inside the same boxes and not a different format.
+  /// codec inside the same boxes and not a different format; so is <c>.vvic</c> with H.266.
   /// </summary>
-  static string[] IImageFormatMetadata<HeifFile>.FileExtensions => [".heic", ".heif", ".avci", ".avcs", ".heics", ".heifs", ".hej2"];
+  static string[] IImageFormatMetadata<HeifFile>.FileExtensions => [".heic", ".heif", ".avci", ".avcs", ".heics", ".heifs", ".hej2", ".vvic"];
   static FormatCapability IImageFormatMetadata<HeifFile>.Capabilities => FormatCapability.MultiImage;
   static HeifFile IImageFormatReader<HeifFile>.FromSpan(ReadOnlySpan<byte> data) => HeifReader.FromSpan(data);
   static byte[] IImageFormatWriter<HeifFile>.ToBytes(HeifFile file) => HeifWriter.ToBytes(file);
@@ -127,6 +130,8 @@ public readonly record struct HeifFile :
           || brand.SequenceEqual("hevs"u8)
           || brand.SequenceEqual("avci"u8)
           || brand.SequenceEqual("j2ki"u8)
+          || brand.SequenceEqual("vvic"u8)
+          || brand.SequenceEqual("vvis"u8)
           || brand.SequenceEqual("avcs"u8))
         hasSpecificHeifBrand = true;
     }
