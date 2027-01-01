@@ -222,3 +222,6 @@ Tests/Hawkynt.FileFormats.Images.Tests/Formats/JpegXs/Fixtures/*.tsv text eol=lf
 *.tlf -text
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/TextScreens/Fixtures/*.figlet.txt -text
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/TextScreens/Fixtures/*.toilet.txt -text
+
+# ECW pictures.
+*.ecw binary
