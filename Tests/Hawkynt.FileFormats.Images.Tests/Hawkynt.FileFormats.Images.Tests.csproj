@@ -43,6 +43,14 @@
     </None>
   </ItemGroup>
 
+  <!-- Pixel enumerations ImageMagick wrote, and what it makes of their colour spaces. -->
+  <ItemGroup>
+    <None Include="Formats\MagickText\Fixtures\*.*">
+      <Link>MagickTextFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- TeX fonts Metafont drew and gftopk packed. -->
   <ItemGroup>
     <None Include="Formats\TexFont\Fixtures\*.*">
