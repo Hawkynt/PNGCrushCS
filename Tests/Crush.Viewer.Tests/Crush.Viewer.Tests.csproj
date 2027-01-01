@@ -29,6 +29,13 @@
     </None>
   </ItemGroup>
 
+  <!-- TeX fonts, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\TexFont\Fixtures\cmr10.600*" Link="Fixtures\%(Filename)%(Extension)">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- The same font compiled for X11, shared from the format tests. -->
   <ItemGroup>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\PcfFont\Fixtures\symb08.pcf" Link="Fixtures\symb08.pcf">

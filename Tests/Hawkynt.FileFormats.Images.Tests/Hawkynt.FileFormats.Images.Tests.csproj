@@ -43,6 +43,14 @@
     </None>
   </ItemGroup>
 
+  <!-- TeX fonts Metafont drew and gftopk packed. -->
+  <ItemGroup>
+    <None Include="Formats\TexFont\Fixtures\*.*">
+      <Link>TexFontFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- Compiled X11 fonts, what FreeType draws of fonts named by content hash, and what bdftopcf writes. -->
   <ItemGroup>
     <None Include="Formats\PcfFont\Fixtures\*.*">

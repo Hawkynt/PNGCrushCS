@@ -495,6 +495,40 @@ public sealed class ConversionServiceTests {
     }
   }
 
+  [TestCase(ImageFormat.TexPackedFont, "cmr10.600pk")]
+  [TestCase(ImageFormat.TexGenericFont, "cmr10.600gf")]
+  public void ConvertBatch_TexFontToAndFromPngTiffAndJpeg(ImageFormat kind, string name) {
+    using var scratch = new ScratchFolder("batch-tex");
+    var entry = FormatRegistry.GetEntry(kind)!;
+    Assert.That(FormatRegistry.SupportedWriteFormats, Does.Contain(entry));
+
+    // Given a real TeX font, whose name ends in its resolution, which is listed and opens as the sheet of its glyphs.
+    var font = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", name));
+    Assert.That(FolderModel.IsReadable(font), Is.True);
+    var sheet = FormatRegistry.Read(font)!;
+    Assert.That((sheet.Width, sheet.Height), Is.EqualTo((16 * 86, 8 * 83)));
+
+    foreach (var format in new[] { ImageFormat.Png, ImageFormat.Tiff, ImageFormat.Jpeg }) {
+      // When it is converted to a picture, then the picture is the sheet.
+      var target = scratch.Sub("to-" + format);
+      var results = ConversionService.ConvertBatch([font], FormatRegistry.GetEntry(format)!, target, overwrite: true);
+      Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var picture = target.GetFiles().Single();
+      var converted = FormatRegistry.Read(picture)!;
+      Assert.That((converted.Width, converted.Height), Is.EqualTo((sheet.Width, sheet.Height)), format.ToString());
+      if (format != ImageFormat.Jpeg)
+        Assert.That(converted.ToRgb24(), Is.EqualTo(sheet.ToRgb24()), format.ToString());
+
+      // And when that picture is converted to a font, then the font draws the same sheet.
+      var fonts = scratch.Sub("from-" + format);
+      var back = ConversionService.ConvertBatch([picture], entry, fonts, overwrite: true);
+      Assert.That(back.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var written = fonts.GetFiles("*" + entry.PrimaryExtension).Single();
+      Assert.That(FormatRegistry.DetectFromFile(written), Is.EqualTo(kind));
+      Assert.That(FormatRegistry.Read(written)!.ToRgb24(), Is.EqualTo(sheet.ToRgb24()), format.ToString());
+    }
+  }
+
   [TestCase(ImageFormat.FontCollection, "shared.ttc", 28)]
   [TestCase(ImageFormat.Woff, "outlines.woff", 28)]
   [TestCase(ImageFormat.Woff2, "shared.woff2", 28)]
