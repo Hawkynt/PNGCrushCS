@@ -170,6 +170,16 @@
     </None>
   </ItemGroup>
 
+  <!-- ECW files with colours and with opacity, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Ecw\Fixtures\jrc.ecw" Link="Fixtures\jrc.ecw">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Ecw\Fixtures\stefan_full_rgba_ecwv3_meta.ecw" Link="Fixtures\stefan_full_rgba_ecwv3_meta.ecw">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- NITF files with two images and with a mask, shared from the format tests. -->
   <ItemGroup>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Nitf\Fixtures\two_images_jp2.ntf" Link="Fixtures\two_images_jp2.ntf">

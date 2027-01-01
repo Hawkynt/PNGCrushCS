@@ -1020,6 +1020,44 @@ public sealed class ConversionServiceTests {
     }
   }
 
+  [TestCase("jrc.ecw", 400, 400, 2)]
+  [TestCase("stefan_full_rgba_ecwv3_meta.ecw", 162, 150, 3)]
+  public void ConvertBatch_EcwToAndFromPngTiffAndJpeg(string name, int width, int height, byte version) {
+    using var scratch = new ScratchFolder("batch-ecw");
+    var entry = FormatRegistry.GetEntry(ImageFormat.Ecw)!;
+    Assert.That(FormatRegistry.SupportedWriteFormats, Does.Contain(entry));
+
+    // Given a real picture with colours, or with opacity as well.
+    var source = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", name));
+    var first = FormatRegistry.Read(source)!;
+    Assert.That((first.Width, first.Height), Is.EqualTo((width, height)));
+
+    foreach (var format in new[] { ImageFormat.Png, ImageFormat.Tiff, ImageFormat.Jpeg }) {
+      // When it is converted, then the other format shows the same picture.
+      var target = scratch.Sub("to-" + format);
+      var results = ConversionService.ConvertBatch([source], FormatRegistry.GetEntry(format)!, target, overwrite: true);
+      Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var picture = target.GetFiles().Single();
+      var shown = FormatRegistry.Read(picture)!;
+      if (format != ImageFormat.Jpeg)
+        Assert.That(shown.ToRgba32(), Is.EqualTo(first.ToRgba32()), format.ToString());
+
+      // And when that is converted back, then every sample is the same within a few steps.
+      var pictures = scratch.Sub("from-" + format);
+      var back = ConversionService.ConvertBatch([picture], entry, pictures, overwrite: true);
+      Assert.That(back.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var written = pictures.GetFiles("*.ecw").Single();
+      Assert.That(FormatRegistry.DetectFromFile(written), Is.EqualTo(ImageFormat.Ecw));
+      if (format != ImageFormat.Jpeg)
+        Assert.That(File.ReadAllBytes(written.FullName)[version == 2 ? 1 : 15], Is.EqualTo(version));
+
+      var expected = shown.ToRgba32();
+      var actual = FormatRegistry.Read(written)!.ToRgba32();
+      Assert.That(actual, Has.Length.EqualTo(expected.Length));
+      Assert.That(actual.Zip(expected, (a, b) => Math.Abs(a - b)).Max(), Is.LessThanOrEqualTo(5), format.ToString());
+    }
+  }
+
   [Test]
   public void ConvertBatch_AnimationsToAndFromPngAndJpeg() {
     using var scratch = new ScratchFolder("batch-lottie");
