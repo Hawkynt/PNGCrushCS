@@ -53,8 +53,12 @@ internal sealed class FolderModel {
   /// no disk access at all — and a header read only for the ones it does not.
   /// </remarks>
   internal static bool IsReadable(FileInfo file)
-    => (!file.Extension.Equals(".dat", StringComparison.OrdinalIgnoreCase) && _readableExtensions.Value.Contains(file.Extension))
+    => (!_SaysNothing(file.Extension) && _readableExtensions.Value.Contains(file.Extension))
        || _HasReadableHeader(file);
+
+  /// <summary>Whether a name is one a reader claims but that nearly always means something else.</summary>
+  private static bool _SaysNothing(string extension)
+    => extension.Equals(".dat", StringComparison.OrdinalIgnoreCase) || extension.Equals(".txt", StringComparison.OrdinalIgnoreCase);
 
   /// <summary>Lists a folder and selects <paramref name="select"/> in it if it is there.</summary>
   internal void Open(DirectoryInfo folder, FileInfo? select = null) {

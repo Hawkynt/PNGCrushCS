@@ -231,5 +231,8 @@ Tests/Hawkynt.FileFormats.Images.Tests/Formats/TextScreens/Fixtures/*.toilet.txt
 *.600gf binary
 *.600pk binary
 
+# Pixel enumerations of ImageMagick; the tests compare them byte for byte.
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/MagickText/Fixtures/*.txt -text
+
 # Texts of sng.
 *.sng -text

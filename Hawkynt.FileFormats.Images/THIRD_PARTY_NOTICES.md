@@ -287,6 +287,10 @@ Source: https://github.com/LJMUAstroecology/flirpy
 
 `Formats/FigletFont` converts the reading of fonts from FIGlet 2.2.5 (BSD-3-Clause, Copyright (c) 1991-2012 Glenn Chappell, Ian Chai, John Cowan, Christiaan Keet and Claudio Matsuoka), and the colours and the widths of characters from libcaca (WTFPL-2, Copyright (c) 2002-2018 Sam Hocevar). `Formats/FigletFont/Unscii16.dfl` is unscii-16 2.1 by Viznut (public domain, http://viznut.fi/unscii/) without the characters for private use. The notices are in `Formats/FigletFont/THIRD-PARTY-NOTICE.Figlet-Libcaca-Unscii.txt`. The font `standard.flf` of the tests comes with FIGlet under the same licence.
 
+## Pixel enumeration (ImageMagick)
+
+`Formats/MagickText` is converted from ImageMagick 7.1.2-39 (ImageMagick License, Copyright @ 1999 ImageMagick Studio LLC): the lines, the notation and names of colours, and the conversion of its colour spaces to sRGB. The notice is in `Formats/MagickText/THIRD-PARTY-NOTICE.ImageMagick.txt`.
+
 ## TeX fonts (gftype, pktype)
 
 `Formats/TexFont` takes the layout of GF and PK fonts and the unpacking of PK fonts from `gftype.web` by David Fuchs and `pktype.web` by Tomas Rokicki, which are free of copyright. The notice is in `Formats/TexFont/THIRD-PARTY-NOTICE.TeX.txt`. The font `cmr10` of the tests is Computer Modern by Donald E. Knuth.
