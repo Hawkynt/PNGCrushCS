@@ -1,0 +1,46 @@
+These data are freely available under a Creative Commons Attribution 4.0 International Licence (CC BY 4.0)
+
+When using the data, please cite:
+I.F. Palacios Orejuela (2021). The geometric geoid of Macas City: GEOID-MACAS2021. V. 1.0. GFZ Data Services. http://doi.org/10.5880/isg.2021.007
+
+The original data were provided by I.F. Palacios Oerjuela (email of 11/05/2022 to M. Reguzzoni).
+The present file is distributed by ISG (www.isgeoid.polimi.it).
+
+Created by Matlab isg2write v1.2
+
+begin_of_head ================================================
+model name     : GEOID-MACAS2021
+model year     : 2021
+model type     : geometric
+data type      : geoid
+data format    : grid
+data units     : meters
+data ordering  : N-to-S, W-to-E
+ref ellipsoid  : GRS80
+ref frame      : ITRF2008
+height datum   : official Ecuadorean vertical datum (La Libertad)
+tide system    : ---
+coord type     : projected
+coord units    : meters
+map projection : UTM zone 17S
+EPSG code      : ---
+north min      = 9748073.200
+north max      = 9748364.400
+east min       =  819703.800
+east max       =  820078.200
+delta north    =      41.600
+delta east     =      41.600
+nrows          =           8
+ncols          =          10
+nodata         =  -9999.0000
+creation date  =  19/05/2022
+ISG format     =         2.0
+end_of_head ==================================================
+-9999.0000 -9999.0000 -9999.0000 -9999.0000 -9999.0000 -9999.0000 -9999.0000 -9999.0000 -9999.0000 -9999.0000
+-9999.0000 -9999.0000 -9999.0000 -9999.0000 -9999.0000 -9999.0000 -9999.0000 -9999.0000 -9999.0000 -9999.0000
+-9999.0000 -9999.0000 -9999.0000 -9999.0000 -9999.0000 -9999.0000 -9999.0000 -9999.0000 -9999.0000 -9999.0000
+-9999.0000 -9999.0000 -9999.0000 -9999.0000 -9999.0000 -9999.0000 -9999.0000 -9999.0000 -9999.0000 -9999.0000
+-9999.0000 -9999.0000 -9999.0000 -9999.0000 -9999.0000 -9999.0000 -9999.0000    19.8271    19.8208    19.8145
+-9999.0000 -9999.0000 -9999.0000 -9999.0000    19.8404    19.8342    19.8279    19.8217    19.8154    19.8091
+-9999.0000 -9999.0000 -9999.0000 -9999.0000    19.8348    19.8286    19.8224    19.8161    19.8098    19.8035
+-9999.0000 -9999.0000 -9999.0000 -9999.0000    19.8292    19.8230    19.8167    19.8104    19.8041    19.7978

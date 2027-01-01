@@ -1,6 +1,7 @@
-The NTv2, VDatum, NADCON and NOAA .b grid readers and writers in this folder follow the
-NTv2, GTX, LOSLAS and NOAA_B drivers of GDAL (https://github.com/OSGeo/gdal,
-frmts/raw/ntv2dataset.cpp, gtxdataset.cpp, loslasdataset.cpp and noaabdataset.cpp,
+The NTv2, VDatum, NADCON, NOAA .b, BYN and ISG grid readers and writers in this folder follow
+the NTv2, GTX, LOSLAS, NOAA_B, BYN and ISG drivers of GDAL (https://github.com/OSGeo/gdal,
+frmts/raw/ntv2dataset.cpp, gtxdataset.cpp, loslasdataset.cpp, noaabdataset.cpp and
+byndataset.cpp, and frmts/aaigrid/aaigriddataset.cpp,
 master branch as of January 2027): the layout of the
 headers, the order of the nodes, the value for nodes without data, how files
 of double precision are told apart and how the byte order of .b files is found.
@@ -10,6 +11,8 @@ Copyright notices carried by those files:
   Copyright (c) 2010, Frank Warmerdam
   Copyright (c) 2010-2013, Even Rouault <even dot rouault at spatialys.com>
   Copyright (c) 2022, Even Rouault <even dot rouault at spatialys.com>
+  Copyright (c) 2018, Ivan Lucena
+  Copyright (c) 2018, Even Rouault
 
 SPDX-License-Identifier: MIT
 

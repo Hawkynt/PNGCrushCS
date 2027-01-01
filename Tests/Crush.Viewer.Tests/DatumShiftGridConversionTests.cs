@@ -5,7 +5,7 @@ using Hawkynt.FileFormats.Images;
 
 namespace Crush.Viewer.Tests;
 
-/// <summary>NTv2, VDatum and NADCON shift grids in the viewer.</summary>
+/// <summary>NTv2, VDatum, NADCON and geoid grids in the viewer.</summary>
 [TestFixture]
 public sealed class DatumShiftGridConversionTests {
 
@@ -14,6 +14,8 @@ public sealed class DatumShiftGridConversionTests {
   [TestCase(ImageFormat.NadconGrid, "pvhpgn.los", 1)]
   [TestCase(ImageFormat.NadconGrid, "vertcone-excerpt.94", 1)]
   [TestCase(ImageFormat.NoaaBGrid, "nadcon5.nad83_2007.nad83_2011.prvi.lat.trn.20160901.b", 1)]
+  [TestCase(ImageFormat.BynGrid, "cgg2013ai08_reduced.byn", 1)]
+  [TestCase(ImageFormat.IsgGrid, "Madeira_2015_GEOMAD_gravG_20210203.isg", 1)]
   public void ConvertBatch_ShiftGridToAndFromPngTiffAndJpeg(ImageFormat kind, string name, int pictures) {
     using var scratch = new ScratchFolder("batch-" + kind);
     var entry = FormatRegistry.GetEntry(kind)!;

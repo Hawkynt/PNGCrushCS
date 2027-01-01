@@ -6,7 +6,7 @@ using Hawkynt.FileFormats.Images;
 
 namespace FileFormat.DatumShiftGrid.Tests;
 
-/// <summary>VDatum and NADCON 5 grids have no signature; VDatum shares <c>.gtx</c> with textures of the Wii U, NADCON <c>.geo</c> with GeoPaint.</summary>
+/// <summary>VDatum, NADCON 5 and BYN grids have no signature; VDatum shares <c>.gtx</c> with textures of the Wii U, NADCON <c>.geo</c> with GeoPaint.</summary>
 [TestFixture]
 [Category("Unit")]
 public sealed class DatumShiftGridDetectionTests {
@@ -25,6 +25,13 @@ public sealed class DatumShiftGridDetectionTests {
   [TestCase("vertcone-excerpt.94", ImageFormat.NadconGrid)]
   [TestCase("nadcon5.nad83_2007.nad83_2011.prvi.lat.trn.20160901.b", ImageFormat.NoaaBGrid)]
   [TestCase("guvd63.guvd04.guam.trn.b", ImageFormat.NoaaBGrid)]
+  [TestCase("cgg2013ai08_reduced.byn", ImageFormat.BynGrid)]
+  [TestCase("test_invalid_header_bytes.byn", ImageFormat.BynGrid)]
+  [TestCase("written-int32-little.err", ImageFormat.BynGrid)]
+  [TestCase("test.isg", ImageFormat.IsgGrid)]
+  [TestCase("Madeira_2015_GEOMAD_gravG_20210203.isg", ImageFormat.IsgGrid)]
+  [TestCase("Ghana_2017_GGG2017_gravG_20220616.isg", ImageFormat.IsgGrid)]
+  [TestCase("macas-excerpt.isg", ImageFormat.IsgGrid)]
   [TestCase("test.b", ImageFormat.NoaaBGrid)]
   [TestCase("test_little_endian.b", ImageFormat.NoaaBGrid)]
   public void RealGrids_AreDetected(string name, ImageFormat expected) {
@@ -35,7 +42,7 @@ public sealed class DatumShiftGridDetectionTests {
   }
 
   [Test]
-  public void OtherFilesUnderTheNames_AreNotTaken([Values(".gtx", ".gsb", ".los", ".las", ".geo", ".94", ".b")] string extension) {
+  public void OtherFilesUnderTheNames_AreNotTaken([Values(".gtx", ".gsb", ".los", ".las", ".geo", ".94", ".b", ".byn", ".err", ".isg")] string extension) {
     var directory = Directory.CreateTempSubdirectory("shift");
     try {
       var picture = new RawImage { Width = 8, Height = 8, Format = PixelFormat.Rgb24, PixelData = Enumerable.Range(0, 192).Select(static i => (byte)(i * 5)).ToArray() };
@@ -48,6 +55,8 @@ public sealed class DatumShiftGridDetectionTests {
         Assert.That(() => Ntv2GridFile.FromBytes(data), Throws.TypeOf<InvalidDataException>());
         Assert.That(() => NadconGridFile.FromBytes(data), Throws.TypeOf<InvalidDataException>());
         Assert.That(() => NoaaBGridFile.FromBytes(data), Throws.TypeOf<InvalidDataException>());
+        Assert.That(() => BynGridFile.FromBytes(data), Throws.TypeOf<InvalidDataException>());
+        Assert.That(() => IsgGridFile.FromBytes(data), Throws.TypeOf<InvalidDataException>());
       }
     } finally {
       directory.Delete(true);

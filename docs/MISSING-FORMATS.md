@@ -37,7 +37,7 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | [Modern & standard still-image codecs](#modern--standard-still-image-codecs) | [#513](https://github.com/Hawkynt/PNGCrushCS/issues/513) | 29 | 0 | 0 | 0 | 29 |
 | [Camera RAW & sensor data](#camera-raw--sensor-data) | [#514](https://github.com/Hawkynt/PNGCrushCS/issues/514) | 4 | 0 | 0 | 0 | 4 |
-| [Geospatial & remote sensing](#geospatial--remote-sensing) | [#515](https://github.com/Hawkynt/PNGCrushCS/issues/515) | 64 | 0 | 0 | 0 | 64 |
+| [Geospatial & remote sensing](#geospatial--remote-sensing) | [#515](https://github.com/Hawkynt/PNGCrushCS/issues/515) | 62 | 0 | 0 | 0 | 62 |
 | [Medical & scientific imaging](#medical--scientific-imaging) | [#516](https://github.com/Hawkynt/PNGCrushCS/issues/516) | 20 | 0 | 0 | 0 | 20 |
 | [GPU textures & game assets](#gpu-textures--game-assets) | [#517](https://github.com/Hawkynt/PNGCrushCS/issues/517) | 0 | 0 | 0 | 0 | 0 |
 | [Retro computer & legacy platforms](#retro-computer--legacy-platforms) | [#518](https://github.com/Hawkynt/PNGCrushCS/issues/518) | 82 | 0 | 0 | 0 | 82 |
@@ -52,7 +52,7 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 2 | 0 | 0 | 2 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 4 | 5 | 0 | 9 |
 | [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 0 | 0 | 0 |
-| **All** | | **371** | **64** | **182** | **0** | **617** |
+| **All** | | **369** | **64** | **182** | **0** | **615** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -122,7 +122,6 @@ GIS rasters, elevation models, SAR and planetary imagery. Tracked in [#515](http
 | Arc/Info Binary Grid (AIG coverage) | Image | `.adf` | read + write | missing | low | [#635](https://github.com/Hawkynt/PNGCrushCS/issues/635) |
 | ASCII gridded XYZ | Image | `.xyz`, `.csv`, `.txt` | read + write | missing | low | [#636](https://github.com/Hawkynt/PNGCrushCS/issues/636) |
 | BAG (Bathymetry Attributed Grid) | Image | `.bag` | read + write | missing | low | [#637](https://github.com/Hawkynt/PNGCrushCS/issues/637) |
-| BYN (NRCan geoid) | Image | `.byn`, `.err` | read + write | missing | low | [#638](https://github.com/Hawkynt/PNGCrushCS/issues/638) |
 | CEOS image (optical/SAR leader+imagery files) | Image | `.dat`, `.img`, `.ldr`, `.trl`, `.vol` | read + write | missing | low | [#639](https://github.com/Hawkynt/PNGCrushCS/issues/639) |
 | Convair PolGASP (CPG) | Image | `.img`, `.hdr` | read + write | missing | low | [#640](https://github.com/Hawkynt/PNGCrushCS/issues/640) |
 | Daylon Leveller heightfield | Image | `.ter` | read + write | missing | low | [#641](https://github.com/Hawkynt/PNGCrushCS/issues/641) |
@@ -143,7 +142,6 @@ GIS rasters, elevation models, SAR and planetary imagery. Tracked in [#515](http
 | IDRISI raster (RST/RDC) | Image | `.rst`, `.rdc` | read + write | missing | low | [#659](https://github.com/Hawkynt/PNGCrushCS/issues/659) |
 | ILWIS raster map (.mpr / .mpl) | Image | `.mpr`, `.mpl`, `.mp#` | read + write | missing | low | [#660](https://github.com/Hawkynt/PNGCrushCS/issues/660) |
 | ISCE raster | Image | `.xml` | read + write | missing | low | [#661](https://github.com/Hawkynt/PNGCrushCS/issues/661) |
-| ISG (International Service for the Geoid) grid | Image | `.isg` | read + write | missing | low | [#662](https://github.com/Hawkynt/PNGCrushCS/issues/662) |
 | Japanese DEM (.mem) | Image | `.mem` | read + write | missing | low | [#663](https://github.com/Hawkynt/PNGCrushCS/issues/663) |
 | KEA (HDF5-based GDAL raster) | Image | `.kea` | read + write | missing | low | [#664](https://github.com/Hawkynt/PNGCrushCS/issues/664) |
 | Meteosat Second Generation native (.nat) | Image | `.nat` | read + write | missing | low | [#665](https://github.com/Hawkynt/PNGCrushCS/issues/665) |

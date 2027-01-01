@@ -21,11 +21,23 @@ VERTCON 2's vertcone.94 (https://geodesy.noaa.gov/PC_PROD/VERTCON/) and GEOID93'
 (https://geodesy.noaa.gov/pub/GEOID/GEOID93/PC/), with the place moved to fit. All are works of
 NOAA's National Geodetic Survey and in the public domain.
 
+cgg2013ai08_reduced.byn, test_invalid_header_bytes.byn and test.isg come unchanged from GDAL's
+test suite (byn and isg).
+
+Madeira_2015_GEOMAD_gravG_20210203.isg and Ghana_2017_GGG2017_gravG_20220616.isg come unchanged
+from the International Service for the Geoid (https://www.isgeoid.polimi.it/Geoid/reg_list.html).
+macas-excerpt.isg is 10 columns and 8 rows cut out of its
+Macas_City_2021_GEOID-MACAS2021_geomG_20220519.isg, with the place moved to fit. All three are under
+the Creative Commons Attribution 4.0 licence (https://creativecommons.org/licenses/by/4.0/); each
+file names its authors at the top.
+
 written-* are what this package's writers make of the grids in the tests.
 
 expected.tsv is what GDAL 3.12.2 decodes from every .gsb and .gtx file, captured with
 capture_oracle.py, and expected-noaa.tsv what it decodes from the .los, .las, .geo, .94 and .b
-files, captured with capture_noaa_oracle.py.
+files, captured with capture_noaa_oracle.py. expected-geoid.tsv is what it decodes from the .byn,
+.err and .isg files, captured with capture_geoid_oracle.py; it does not read grids in metres such as
+macas-excerpt.isg.
 
 PROJ:
 
