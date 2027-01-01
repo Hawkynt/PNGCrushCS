@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using FileFormat.Core;
 using Hawkynt.FileFormats.Images;
 
 namespace Crush.Viewer.Tests;
@@ -39,6 +40,26 @@ public sealed class ConversionServiceTests {
     var sizes = written.Select(f => FormatRegistry.Read(f)!).Select(i => (i.Width, i.Height)).ToArray();
     Assert.That(sizes, Does.Contain((8, 4)));
     Assert.That(sizes, Does.Contain((16, 6)));
+  }
+
+  [Test]
+  public void Convert_TransparentPictureToAvifAndBack_KeepsEveryPixel() {
+    using var scratch = new ScratchFolder("avif-alpha");
+    var source = new FileInfo(Path.Combine(scratch.Directory.FullName, "in.png"));
+    var picture = ViewerTestPictures.Flat(9, 5, 10, 200, 30, 77);
+    Assert.That(FormatRegistry.Write(picture, ImageFormat.Png, source), Is.True);
+    var avif = new FileInfo(Path.Combine(scratch.Directory.FullName, "out.avif"));
+    var png = new FileInfo(Path.Combine(scratch.Directory.FullName, "back.png"));
+
+    var there = ConversionService.Convert(source, FormatRegistry.GetEntry(ImageFormat.Avif)!, avif, overwrite: false);
+    avif.Refresh();
+    var back = ConversionService.Convert(avif, FormatRegistry.GetEntry(ImageFormat.Png)!, png, overwrite: false);
+
+    png.Refresh();
+    Assert.That((there.Succeeded, back.Succeeded), Is.EqualTo((true, true)), there.Message + back.Message);
+    Assert.That(
+      FormatRegistry.Read(png)!.EnsureFormat(PixelFormat.Rgba32).PixelData,
+      Is.EqualTo(FormatRegistry.Read(source)!.EnsureFormat(PixelFormat.Rgba32).PixelData));
   }
 
   [Test]

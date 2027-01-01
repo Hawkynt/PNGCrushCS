@@ -20,18 +20,25 @@ internal static class Av1FrameDecoder {
   }
 
   /// <summary>Converts the decoded planes to interleaved RGB24.</summary>
-  public static byte[] ConvertToRgb(Av1DecodeResult result) {
+  /// <param name="colour">The matrix and range the container states; they win over the stream's own.</param>
+  public static byte[] ConvertToRgb(Av1DecodeResult result, (Av1MatrixCoefficients Matrix, bool FullRange)? colour = null) {
     var seq = result.Sequence;
     var frame = result.Picture;
     var width = frame.Width;
     var height = frame.Height;
     var planes = frame.Planes;
     var strides = frame.Strides;
+    var matrix = seq.MatrixCoefficients;
+    var fullRange = colour?.FullRange ?? seq.ColorRange;
+    // Green, blue and red planes cannot be subsampled, so an identity matrix is believed for 4:4:4 only.
+    if (colour is { Matrix: not Av1MatrixCoefficients.Unspecified } stated
+        && (stated.Matrix != Av1MatrixCoefficients.Identity || seq is { SubsamplingX: 0, SubsamplingY: 0 }))
+      matrix = stated.Matrix;
 
     if (seq.MonoChrome)
-      return Av1YuvToRgb.ConvertMonoToRgb(planes[0], strides[0], width, height, seq.BitDepth, seq.ColorRange);
+      return Av1YuvToRgb.ConvertMonoToRgb(planes[0], strides[0], width, height, seq.BitDepth, fullRange);
 
-    if (seq.MatrixCoefficients == Av1MatrixCoefficients.Identity)
+    if (matrix == Av1MatrixCoefficients.Identity)
       return Av1YuvToRgb.ConvertIdentityToRgb(
         planes[0], strides[0], planes[1], strides[1], planes[2], strides[2],
         width, height, seq.BitDepth);
@@ -39,12 +46,12 @@ internal static class Av1FrameDecoder {
     if (seq.SubsamplingX != 0 && seq.SubsamplingY != 0)
       return Av1YuvToRgb.ConvertYuv420ToRgb(
         planes[0], strides[0], planes[1], strides[1], planes[2], strides[2],
-        width, height, seq.BitDepth, seq.MatrixCoefficients, seq.ColorRange);
+        width, height, seq.BitDepth, matrix, fullRange);
 
     if (seq.SubsamplingX == 0 && seq.SubsamplingY == 0)
       return Av1YuvToRgb.ConvertYuv444ToRgb(
         planes[0], strides[0], planes[1], strides[1], planes[2], strides[2],
-        width, height, seq.BitDepth, seq.MatrixCoefficients, seq.ColorRange);
+        width, height, seq.BitDepth, matrix, fullRange);
 
     // 4:2:2 has full vertical chroma resolution, so only the horizontal axis needs replicating.
     var chromaWidth = (width + 1) >> 1;
@@ -52,7 +59,7 @@ internal static class Av1FrameDecoder {
     var upsampledV = _RepeatHorizontally(planes[2], strides[2], chromaWidth, height, width);
     return Av1YuvToRgb.ConvertYuv444ToRgb(
       planes[0], strides[0], upsampledU, width, upsampledV, width,
-      width, height, seq.BitDepth, seq.MatrixCoefficients, seq.ColorRange);
+      width, height, seq.BitDepth, matrix, fullRange);
   }
 
   private static short[] _RepeatHorizontally(short[] source, int sourceStride, int sourceWidth, int height, int width) {

@@ -62,28 +62,58 @@ and `dav1d` 1.6.0 where there are none.
 `AV1_VECTORS` names a folder of `.ivf` streams with their `.md5` beside them; the test then
 decodes all of them.
 
-## Image sequences (`avis`)
+## The container
 
-Sources: AV1 Image File Format 1.1 clause 7 (image sequences) and ISO/IEC 14496-12 clause 8, as
-described in libavif's `src/read.c` (structure only, nothing converted). The track tables are read
-by `FileFormat.Heif.IsoBmffTracks`, shared with HEIF sequences.
+Sources: AV1 Image File Format 1.2, ISO/IEC 14496-12 clause 8 and ISO/IEC 23008-12; where they leave a
+choice, libavif 1.4.2 `src/read.c` and `src/write.c` (behaviour only, nothing converted). The track
+tables, the track writer and the transformations are `FileFormat.Heif.IsoBmffTracks`,
+`IsoBmffTrackWriter` and `IsoBmffTransforms`, shared with HEIF.
 
-* The first non-auxiliary `pict`/`vide` track whose sample entry is `av01` becomes
-  `AvifFile.Frames` (RGB24, or RGBA32 when a track references it through `auxl` as its alpha), with
-  durations from `stts` and the sync flag from `stss`. The configuration OBUs of
-  `av1C` are decoded before the first sample.
-* Each track has one decoder from its first sample to its last, since a sample may refer to the ones
-  before it. When a sequence is damaged but the file also has a still primary item, the still is kept
-  and `SequenceRefusal` carries the reason.
+```mermaid
+flowchart LR
+  item[primary item: still] --> dec[AV1 decoder]
+  track[pict track: frames] --> dec
+  aux[alpha item or auxv track] --> dec
+  dec --> rgb[RGB by colr nclx, else by the stream] --> join[alpha joined, prem undone] --> clap --> irot --> imir --> out[RGB24 or RGBA32]
+```
+
+| Box | Read | Written |
+| --- | --- | --- |
+| `auxC`, `auxi` | only the alpha types count; depth maps and others are left alone; a track without `auxi` is alpha | `urn:mpeg:mpegB:cicp:systems:auxiliary:alpha` |
+| `prem` reference | colours are divided by their alpha again | never: colours are stored unmultiplied |
+| `colr` | `nclx` wins over the stream's matrix and range; ignored on alpha; `prof` and `rICC` are the ICC profile | `nclx`, and `prof` where there is a profile |
+| `clap`, `irot`, `imir` | applied in this order, of items and of sample entries | never |
+| `tkhd`, `elst` | `PlayCount`: flag "repeat" and duration / segment, 0 for an indefinite duration, `null` without an edit list | the same; no edit list where all durations are 0 |
+| `stts`, `stss` | durations in milliseconds, sync samples | durations in milliseconds; every sample is a sync sample |
+| `ccst` | ignored | intra pictures only |
+| `Exif`, XMP (`mime`) | of the primary item, else of the track's own `meta` | in both |
+
+* Alpha has full range by the standard. FFmpeg and GPAC write it in limited range and say so in the
+  stream; it is spread to full range then.
+* Exif's orientation is not applied, since HEIF leaves rotation to `irot` and `imir`. The `Exif` block
+  stays whole; the metadata handed to other formats goes without the orientation.
+* One decoder runs over each track from its first sample to its last, since a sample may refer to the
+  ones before it. When a sequence is damaged but the file also has a still primary item, the still is
+  kept and `SequenceRefusal` carries the reason.
 * Decoded frames are budgeted at 384 MiB, checked from the sample entry before decoding.
-* Writing: every frame is a lossless 4:4:4 AV1 key frame (the only AV1 coding this library
-  produces), in one `av01` track with `av1C` and `colr`; the first sample doubles as the primary
-  still item. Brands `avis avif msf1 iso8 mif1 miaf`. Alpha tracks are not written.
+* Other tracks, such as sound, are ignored. Pictures are handed out with 8 bits.
+* Writing: every picture is a lossless key frame, 4:4:4 with the identity matrix, alpha a lossless
+  monochrome one (profile 0, full range). The first frame is the primary item too. One frame with alpha
+  gives the sequence an alpha track, in which frames without are opaque.
 
-### Verification of sequences
+Not read: grids and other derived items, gain maps.
 
-`avifenc` 1.4.2 (libaom 3.15.3), eight predicted frames with an alpha track: alpha equals `avifdec`'s
-exactly, colour within one step, which is the rounding of its conversion to RGB. libheif 1.23.7 `heif-enc -S -A -L
---gop-structure intra-only` (libaom 3.15) decodes to the source exactly, as FFmpeg 9.1 (libdav1d) does. The writer's sequences are read by
-`avifdec` 1.4.2 (all frames, durations kept) and by FFmpeg 9.1 (the track is its second stream)
-to exactly the source.
+### Verification
+
+| What | Against | Result |
+| --- | --- | --- |
+| 10 real sequences with 183 frames (libavif's test data, Link-U, Netflix; 8 to 12 bits, 4:2:0 to 4:4:4, alpha, depth, sound) | `avifdec` 1.4.2 at 16 bits | 8-bit alpha and colour equal; 10 and 12 bits within one step, the narrowing to 8 |
+| 3 Link-U sequences with alpha, whose still names a missing item 0 as its alpha, which `avifdec` refuses; 15 frames, 8 to 12 bits | FFmpeg 9.1, limited range expanded | alpha of the frames equal, the still is opaque |
+| `animated_alpha_sample_without_shown_frame.avif` | `avifdec` | both refuse the second frame; the still is kept |
+| sequences of `avifenc` and FFmpeg 9.1: premultiplied, limited-range alpha, ICC | `avifdec` | alpha equal, colour within one step |
+| 8 stills with `clap`, `irot`, `imir` | libheif 1.23.7 | equal |
+| 18 written files, stills and sequences, 1x1 to 200x130, alpha, metadata, play counts | `avifdec`; libheif (the still) | equal to the source, metadata and play count present |
+| 36564 damaged files | | refused or decoded |
+
+`avifenc` 1.4.2 crashes when it writes a sequence with `irot`, `imir` or `clap`, so no such file was at
+hand; the test turns a box of a written file into an `irot`.

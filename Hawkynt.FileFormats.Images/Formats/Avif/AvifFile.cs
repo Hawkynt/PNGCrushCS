@@ -1,29 +1,32 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using FileFormat.Core;
 
 namespace FileFormat.Avif;
 
 /// <summary>In-memory representation of an AVIF (AV1 Image File Format) image.</summary>
 /// <remarks>
-/// Reading covers what AVIF still pictures actually contain: an AV1 key frame, 8 to 12 bits,
-/// monochrome or 4:2:0, 4:2:2 or 4:4:4, with an alpha auxiliary item when the file carries one.
-/// Writing produces a lossless 4:4:4 key frame with the identity colour matrix, so the file
-/// round-trips exactly and other AV1 decoders read it back sample for sample. Anything outside that
-/// — inter prediction, film grain, scalability, super-resolution, palette blocks, intra block copy —
-/// is refused by name rather than approximated.
+/// Reading covers still pictures and image sequences with every AV1 tool, 8 to 12 bits, monochrome or
+/// 4:2:0, 4:2:2 or 4:4:4, with alpha. Cropping, rotation and mirroring are applied and premultiplied
+/// colours are divided by their alpha again. Writing produces lossless key frames, 4:4:4 with the
+/// identity colour matrix and monochrome for alpha, so the file round-trips exactly and other AV1
+/// decoders read it back sample for sample.
 /// </remarks>
 [FormatMimeType("image/avif", "image/avif-sequence")]
 [VerifiedBy(ConformanceOracle.ImageMagick, ConformanceOracle.XnView, ConformanceOracle.IrfanView, ConformanceOracle.AvifDec, ConformanceOracle.FFmpeg)]
 public readonly record struct AvifFile
   : IImageFormatReader<AvifFile>, IImageToRawImage<AvifFile>, IImageFromRawImage<AvifFile>, IImageFormatWriter<AvifFile>,
-    IMultiImageFileFormat<AvifFile> {
+    IMultiImageFileFormat<AvifFile>, IImageInfoReader<AvifFile> {
 
   static string IImageFormatMetadata<AvifFile>.PrimaryExtension => ".avif";
   static string[] IImageFormatMetadata<AvifFile>.FileExtensions => [".avif", ".avifs"];
   static FormatCapability IImageFormatMetadata<AvifFile>.Capabilities => FormatCapability.MultiImage;
   static AvifFile IImageFormatReader<AvifFile>.FromSpan(ReadOnlySpan<byte> data) => AvifReader.FromSpan(data);
   static byte[] IImageFormatWriter<AvifFile>.ToBytes(AvifFile file) => AvifWriter.ToBytes(file);
+
+  /// <summary>Reads size, alpha and frame count without decoding a picture; <c>null</c> where the container does not say.</summary>
+  public static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> data) => AvifReader.ReadInfo(data);
 
   static bool? IImageFormatMetadata<AvifFile>.MatchesSignature(ReadOnlySpan<byte> header) {
     if (header.Length < 12 || header[4] != 0x66 || header[5] != 0x74 || header[6] != 0x79 || header[7] != 0x70)
@@ -62,9 +65,24 @@ public readonly record struct AvifFile
 
   /// <summary>
   /// Why the file's image sequence was not decoded although its still primary item was — for
-  /// example, frames that use AV1 inter prediction. <c>null</c> when there is no such sequence.
+  /// example, a damaged frame. <c>null</c> when there is no such sequence.
   /// </summary>
   public string? SequenceRefusal { get; init; }
+
+  /// <summary>
+  /// How often the sequence plays: 1 for once, 0 for endlessly, <c>null</c> where the file does not say.
+  /// </summary>
+  public int? PlayCount { get; init; }
+
+  /// <summary>The Exif block as a TIFF stream, or <c>null</c>. Its orientation is not to be applied:
+  /// <see cref="PixelData"/> and <see cref="Frames"/> are upright already.</summary>
+  public byte[]? Exif { get; init; }
+
+  /// <summary>The XMP packet, UTF-8 XML as stored, or <c>null</c>.</summary>
+  public byte[]? Xmp { get; init; }
+
+  /// <summary>The ICC profile, or <c>null</c>.</summary>
+  public byte[]? IccProfile { get; init; }
 
   public static int ImageCount(AvifFile file) => file.Frames?.Count is > 0 ? file.Frames.Count : 1;
 
@@ -81,6 +99,7 @@ public readonly record struct AvifFile
       Height = frame.Height,
       Format = frame.HasAlpha ? PixelFormat.Rgba32 : PixelFormat.Rgb24,
       PixelData = frame.PixelData[..],
+      Metadata = file._Metadata(),
     };
   }
 
@@ -97,22 +116,50 @@ public readonly record struct AvifFile
       Height = file.Height,
       Format = file.HasAlpha ? PixelFormat.Rgba32 : PixelFormat.Rgb24,
       PixelData = file.PixelData[..],
+      Metadata = file._Metadata(),
+    };
+  }
+
+  /// <summary>The metadata as other formats take it. HEIF tells readers to follow the file's own rotation
+  /// and ignore Exif's, so the orientation is left out lest the next reader turn the picture again.</summary>
+  private ImageMetadata? _Metadata() {
+    var exif = this.Exif == null ? null : ExifCodec.TryParse(this.Exif);
+    if (exif == null && this.Xmp == null && this.IccProfile == null)
+      return null;
+
+    return new() {
+      Exif = exif == null ? null : new() {
+        LittleEndian = exif.LittleEndian,
+        Ifd0 = new() { Entries = exif.Ifd0.Entries.Where(e => e.Tag != ExifData.TagOrientation).ToArray() },
+        ExifIfd = exif.ExifIfd,
+        GpsIfd = exif.GpsIfd,
+      },
+      XmpPacket = this.Xmp,
+      IccProfile = this.IccProfile,
     };
   }
 
   public static AvifFile FromRawImage(RawImage image) {
     ArgumentNullException.ThrowIfNull(image);
 
-    // The writer codes three planes. An image with alpha loses it here rather than in the encoder,
-    // where the loss would be silent.
-    image = image.EnsureFormat(PixelFormat.Rgb24);
+    // Alpha costs a second coded picture, so an image that is opaque throughout goes without.
+    var metadata = image.Metadata;
+    var rgba = image.EnsureFormat(PixelFormat.Rgba32);
+    var hasAlpha = false;
+    for (var i = 3; i < rgba.PixelData.Length && !hasAlpha; i += 4)
+      hasAlpha = rgba.PixelData[i] != 255;
+    image = hasAlpha ? rgba : image.EnsureFormat(PixelFormat.Rgb24);
 
     return new() {
       Width = image.Width,
       Height = image.Height,
       PixelData = image.PixelData[..],
+      HasAlpha = hasAlpha,
       Brand = "avif",
       RawImageData = [],
+      Exif = metadata?.Exif == null ? null : ExifCodec.Write(metadata.Exif),
+      Xmp = metadata?.XmpPacket,
+      IccProfile = metadata?.IccProfile,
     };
   }
 }

@@ -143,7 +143,7 @@ public static partial class HeifReader {
         if (legacyWidth <= 0 || legacyHeight <= 0)
           return null;
         if (legacy.Aperture != null
-            && _TryResolveCleanAperture(
+            && IsoBmffTransforms.TryResolveCleanAperture(
               legacy.Aperture.Value, legacyWidth, legacyHeight,
               out _, out _, out var legacyCleanWidth, out var legacyCleanHeight)) {
           legacyWidth = legacyCleanWidth;
@@ -198,10 +198,10 @@ public static partial class HeifReader {
 
     var pixels = raw[..];
     if (descriptor.Aperture != null
-        && _TryResolveCleanAperture(
+        && IsoBmffTransforms.TryResolveCleanAperture(
           descriptor.Aperture.Value, width, height,
           out var x, out var y, out var cleanWidth, out var cleanHeight)) {
-      pixels = _CropRgb24(pixels, width, x, y, cleanWidth, cleanHeight);
+      pixels = IsoBmffTransforms.Crop(pixels, width, x, y, cleanWidth, cleanHeight, 3);
       width = cleanWidth;
       height = cleanHeight;
     }
@@ -290,7 +290,7 @@ public static partial class HeifReader {
     if (descriptor.CodedWidth > 0 && descriptor.CodedHeight > 0) {
       if (width == descriptor.CodedWidth && height == descriptor.CodedHeight) {
       } else if (descriptor.Aperture != null
-                 && _TryResolveCleanAperture(
+                 && IsoBmffTransforms.TryResolveCleanAperture(
                    descriptor.Aperture.Value, descriptor.CodedWidth, descriptor.CodedHeight,
                    out _, out _, out var cleanWidth, out var cleanHeight)
                  && width == cleanWidth && height == cleanHeight) {
@@ -523,95 +523,24 @@ public static partial class HeifReader {
     // MIAF 7.3.6.7 fixes the application order: clean aperture, then rotation, then mirror.
     if (!skipAperture
         && descriptor.Aperture != null
-        && _TryResolveCleanAperture(
+        && IsoBmffTransforms.TryResolveCleanAperture(
           descriptor.Aperture.Value, width, height,
           out var x, out var y, out var cleanWidth, out var cleanHeight)) {
-      pixels = _CropRgb24(pixels, width, x, y, cleanWidth, cleanHeight);
+      pixels = IsoBmffTransforms.Crop(pixels, width, x, y, cleanWidth, cleanHeight, 3);
       width = cleanWidth;
       height = cleanHeight;
     }
 
     if (descriptor.Rotation is > 0) {
-      pixels = _RotateRgb24(pixels, width, height, descriptor.Rotation.Value, out var rotatedWidth, out var rotatedHeight);
+      pixels = IsoBmffTransforms.Rotate(pixels, width, height, 3, descriptor.Rotation.Value, out var rotatedWidth, out var rotatedHeight);
       width = rotatedWidth;
       height = rotatedHeight;
     }
 
     if (descriptor.MirrorAxis != null)
-      pixels = _MirrorRgb24(pixels, width, height, descriptor.MirrorAxis.Value);
+      pixels = IsoBmffTransforms.Mirror(pixels, width, height, 3, descriptor.MirrorAxis.Value);
 
     return (pixels, width, height);
-  }
-
-  private static byte[] _RotateRgb24(
-    byte[] source,
-    int width,
-    int height,
-    byte quarterTurnsCounterClockwise,
-    out int resultWidth,
-    out int resultHeight
-  ) {
-    var angle = quarterTurnsCounterClockwise & 3;
-    if (angle == 0) {
-      resultWidth = width;
-      resultHeight = height;
-      return source;
-    }
-
-    resultWidth = angle is 1 or 3 ? height : width;
-    resultHeight = angle is 1 or 3 ? width : height;
-    var result = new byte[checked(resultWidth * resultHeight * 3)];
-
-    for (var y = 0; y < height; ++y)
-      for (var x = 0; x < width; ++x) {
-        int targetX;
-        int targetY;
-        switch (angle) {
-          case 1:
-            targetX = y;
-            targetY = width - 1 - x;
-            break;
-          case 2:
-            targetX = width - 1 - x;
-            targetY = height - 1 - y;
-            break;
-          default:
-            targetX = height - 1 - y;
-            targetY = x;
-            break;
-        }
-
-        var sourceOffset = checked((y * width + x) * 3);
-        var targetOffset = checked((targetY * resultWidth + targetX) * 3);
-        source.AsSpan(sourceOffset, 3).CopyTo(result.AsSpan(targetOffset, 3));
-      }
-
-    return result;
-  }
-
-  private static byte[] _MirrorRgb24(byte[] source, int width, int height, byte axis) {
-    if (axis > 1)
-      throw new InvalidDataException($"HEIF: imir axis {axis} is outside the defined range 0..1.");
-
-    var result = new byte[source.Length];
-    var stride = checked(width * 3);
-
-    if (axis == 0) {
-      // Horizontal axis: top-to-bottom mirroring.
-      for (var y = 0; y < height; ++y)
-        source.AsSpan(y * stride, stride).CopyTo(result.AsSpan((height - 1 - y) * stride, stride));
-      return result;
-    }
-
-    // Vertical axis: left-to-right mirroring.
-    for (var y = 0; y < height; ++y)
-      for (var x = 0; x < width; ++x) {
-        var sourceOffset = checked((y * width + x) * 3);
-        var targetOffset = checked((y * width + (width - 1 - x)) * 3);
-        source.AsSpan(sourceOffset, 3).CopyTo(result.AsSpan(targetOffset, 3));
-      }
-
-    return result;
   }
 
   private static IReadOnlyList<uint> _VisibleImageItems(HeifContainer container) {
@@ -687,7 +616,7 @@ public static partial class HeifReader {
 
           case IsoBmffBox.Clap:
             if (property.Data.Length >= _CLAP_PAYLOAD_SIZE)
-              aperture = _ReadCleanAperture(property.Data);
+              aperture = CleanAperture.Read(property.Data);
             break;
 
           case IsoBmffBox.Irot:
@@ -798,7 +727,7 @@ public static partial class HeifReader {
         return default;
 
       if (descriptor.Aperture != null
-          && _TryResolveCleanAperture(
+          && IsoBmffTransforms.TryResolveCleanAperture(
             descriptor.Aperture.Value, width, height,
             out _, out _, out var cleanWidth, out var cleanHeight)) {
         width = cleanWidth;
@@ -899,7 +828,7 @@ public static partial class HeifReader {
         width = checked((int)BinaryPrimitives.ReadUInt32BigEndian(property.Data.AsSpan(4)));
         height = checked((int)BinaryPrimitives.ReadUInt32BigEndian(property.Data.AsSpan(8)));
       } else if (property.Type == IsoBmffBox.Clap && property.Data.Length >= _CLAP_PAYLOAD_SIZE) {
-        aperture = _ReadCleanAperture(property.Data);
+        aperture = CleanAperture.Read(property.Data);
       }
     }
 
@@ -1303,89 +1232,6 @@ public static partial class HeifReader {
     return boxes;
   }
 
-  private static CleanAperture _ReadCleanAperture(byte[] data) => new(
-    BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(0)),
-    BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(4)),
-    BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(8)),
-    BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(12)),
-    BinaryPrimitives.ReadInt32BigEndian(data.AsSpan(16)),
-    BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(20)),
-    BinaryPrimitives.ReadInt32BigEndian(data.AsSpan(24)),
-    BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(28))
-  );
-
-  private static bool _TryResolveCleanAperture(
-    CleanAperture clap,
-    int codedWidth,
-    int codedHeight,
-    out int cropX,
-    out int cropY,
-    out int cropWidth,
-    out int cropHeight
-  ) {
-    cropX = cropY = cropWidth = cropHeight = 0;
-
-    if (clap.WidthD == 0 || clap.HeightD == 0 || clap.HorizOffD == 0 || clap.VertOffD == 0)
-      return false;
-    if (codedWidth <= 0 || codedHeight <= 0)
-      return false;
-
-    var cleanWidth = (2L * clap.WidthN + clap.WidthD) / (2L * clap.WidthD);
-    var cleanHeight = (2L * clap.HeightN + clap.HeightD) / (2L * clap.HeightD);
-
-    if (cleanWidth <= 0 || cleanHeight <= 0 || cleanWidth > codedWidth || cleanHeight > codedHeight)
-      return false;
-    if (cleanWidth * cleanHeight * 3 > int.MaxValue)
-      return false;
-
-    if (cleanWidth == codedWidth && cleanHeight == codedHeight)
-      return false;
-
-    var left = _FloorDiv(
-      (codedWidth - cleanWidth) * clap.HorizOffD + 2L * clap.HorizOffN,
-      2L * clap.HorizOffD);
-    var top = _FloorDiv(
-      (codedHeight - cleanHeight) * clap.VertOffD + 2L * clap.VertOffN,
-      2L * clap.VertOffD);
-
-    if (left < 0 || top < 0 || left + cleanWidth > codedWidth || top + cleanHeight > codedHeight)
-      return false;
-
-    cropX = checked((int)left);
-    cropY = checked((int)top);
-    cropWidth = checked((int)cleanWidth);
-    cropHeight = checked((int)cleanHeight);
-    return true;
-  }
-
-  private static byte[] _CropRgb24(
-    byte[] source,
-    int sourceWidth,
-    int x,
-    int y,
-    int width,
-    int height
-  ) {
-    var sourceStride = checked(sourceWidth * 3);
-    var targetStride = checked(width * 3);
-    var result = new byte[checked(targetStride * height)];
-
-    for (var row = 0; row < height; ++row) {
-      var sourceOffset = checked((y + row) * sourceStride + x * 3);
-      source.AsSpan(sourceOffset, targetStride).CopyTo(result.AsSpan(row * targetStride, targetStride));
-    }
-
-    return result;
-  }
-
-  private static long _FloorDiv(long numerator, long denominator) {
-    var quotient = numerator / denominator;
-    var remainder = numerator % denominator;
-    if (remainder != 0 && numerator < 0)
-      --quotient;
-    return quotient;
-  }
-
   private static byte _ReadByte(ReadOnlySpan<byte> data, ref int at) {
     if ((uint)at >= (uint)data.Length)
       throw new InvalidDataException("HEIF: box payload ends unexpectedly.");
@@ -1445,17 +1291,6 @@ public static partial class HeifReader {
     ushort DataReferenceIndex,
     ulong BaseOffset,
     ItemExtent[] Extents
-  );
-
-  private readonly record struct CleanAperture(
-    uint WidthN,
-    uint WidthD,
-    uint HeightN,
-    uint HeightD,
-    int HorizOffN,
-    uint HorizOffD,
-    int VertOffN,
-    uint VertOffD
   );
 
   private readonly record struct ItemDescriptor(
