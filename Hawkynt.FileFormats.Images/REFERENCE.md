@@ -1326,7 +1326,7 @@ Implements `IEquatable<Anime4EverFile>`, `IImageFormatMetadata<Anime4EverFile>`,
 
 ### Namespace `FileFormat.AnsiArt`
 
-[`AnsiArtColors`](#ansiartcolors) · [`AnsiArtFile`](#ansiartfile) · [`AnsiArtReader`](#ansiartreader) · [`AnsiArtWriter`](#ansiartwriter)
+[`AnsiArtColors`](#ansiartcolors) · [`AnsiArtFile`](#ansiartfile) · [`AnsiArtPicture`](#ansiartpicture) · [`AnsiArtReader`](#ansiartreader) · [`AnsiArtWriter`](#ansiartwriter)
 
 #### `AnsiArtColors`
 
@@ -1340,17 +1340,31 @@ Implements `IEquatable<AnsiArtColors>`.
 
 #### `AnsiArtFile`
 
-Implements `IEquatable<AnsiArtFile>`, `IImageFormatMetadata<AnsiArtFile>`, `IImageFormatReader<AnsiArtFile>`, `IImageFormatWriter<AnsiArtFile>`, `IImageFromRawImage<AnsiArtFile>`, `IImageToRawImage<AnsiArtFile>`.
+Implements `IEquatable<AnsiArtFile>`, `IImageFormatMetadata<AnsiArtFile>`, `IImageFormatReader<AnsiArtFile>`, `IImageFormatWriter<AnsiArtFile>`, `IImageFromRawImage<AnsiArtFile>`, `IImageToRawImage<AnsiArtFile>`, `IMultiImageFileFormat<AnsiArtFile>`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `Cells` | `TextCell[] Cells { get; init; }` |  |
 | `ColumnCount` | `int ColumnCount { get; init; }` |  |
+| `Pictures` | `IReadOnlyList<AnsiArtPicture> Pictures { get; init; }` |  |
 | `RowCount` | `int RowCount { get; init; }` |  |
 | `Sauce` | `SauceRecord Sauce { get; init; }` |  |
 | `TrueColors` | `AnsiArtColors[] TrueColors { get; init; }` |  |
 | `FromRawImage` | `static AnsiArtFile FromRawImage(RawImage image)` |  |
+| `FromRawImages` | `static AnsiArtFile FromRawImages(IReadOnlyList<RawImage> images)` |  |
+| `ImageCount` | `static int ImageCount(AnsiArtFile file)` |  |
 | `ToRawImage` | `static RawImage ToRawImage(AnsiArtFile file)` |  |
+| `ToRawImage` | `static RawImage ToRawImage(AnsiArtFile file, int index)` |  |
+
+#### `AnsiArtPicture`
+
+Implements `IEquatable<AnsiArtPicture>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `AnsiArtPicture` | `AnsiArtPicture(TextCell[] Cells, AnsiArtColors[] TrueColors = null)` |  |
+| `Cells` | `TextCell[] Cells { get; init; }` |  |
+| `TrueColors` | `AnsiArtColors[] TrueColors { get; init; }` |  |
 
 #### `AnsiArtReader`
 

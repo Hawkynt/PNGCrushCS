@@ -103,7 +103,6 @@ public sealed class AnsiArtTests {
   [TestCase("abc\rd", new[] { "dbc" })]
   [TestCase("a\tb", new[] { "a       b" })]
   [TestCase("a\u001Ab", new[] { "a" }, Description = "the end-of-file byte ends the text")]
-  [TestCase("gone\r\ntoo\u001B[2Jb", new[] { "b" })]
   [TestCase("abc\u001B[2D\u001B[1Cd", new[] { "abd" })]
   [TestCase("a\r\nb\u001B[Ac\u001B[2Bd", new[] { "ac", "b", "  d" })]
   [TestCase("\u001B[2;3Ha\u001B[;2Hb", new[] { " b", "  a" })]
