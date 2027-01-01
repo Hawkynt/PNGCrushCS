@@ -1,7 +1,7 @@
 The .ans, .nfo, .diz, .adf, .idf, .bin, .pcb, .tnd, .tdf and .tlf files were put together by a script that follows the SPEC.md files of the formats, not by the writers here.
 
 colours.ans    100 cells in a row and bright grounds that only SAUCE states, comments, all pairs of colours, moves, clearing; no character ansilove has another shape for
-scenes.ans     an animation of three pictures: moves, lines that go up, a character in the last place, clearing, music, one of 256 colours
+scenes.ans     an animation of three pictures: moves, lines that go up, a character in the last place, clearing, music, one of 256 colours; no character FFmpeg has another shape for
 lines.nfo      100 cells in a row, which only SAUCE states, comments, every kind of line end, tabs, blanks behind a line; no line is full
 colours.diz    codes for colours and moves, the end-of-file byte before the end, no SAUCE
 colours.adf    colour 6 differs between entries 6 and 20 of the 64, a glyph and three colours of its own, SAUCE
