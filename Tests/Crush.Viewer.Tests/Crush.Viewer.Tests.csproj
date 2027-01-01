@@ -43,6 +43,13 @@
     </None>
   </ItemGroup>
 
+  <!-- X-Faces compface wrote, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\XFace\Fixtures\fields.xface" Link="Fixtures\fields.xface">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- A Windows font library with three sizes, shared from the format tests. -->
   <ItemGroup>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\WindowsFont\Fixtures\sserife.fon" Link="Fixtures\sserife.fon">

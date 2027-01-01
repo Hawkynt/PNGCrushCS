@@ -224,6 +224,9 @@ Tests/Hawkynt.FileFormats.Images.Tests/Formats/JpegXs/Fixtures/*.tsv text eol=lf
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/TextScreens/Fixtures/*.figlet.txt -text
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/TextScreens/Fixtures/*.toilet.txt -text
 
+# X-Faces; the tests compare them byte for byte.
+*.xface -text
+
 # ECW pictures.
 *.ecw binary
 
