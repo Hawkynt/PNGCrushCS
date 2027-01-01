@@ -5,7 +5,7 @@ using Hawkynt.FileFormats.Images;
 
 namespace Crush.Viewer.Tests;
 
-/// <summary>Fonts of GNU Unifont and GRUB in the viewer.</summary>
+/// <summary>Fonts of GNU Unifont, GRUB and DOS in the viewer.</summary>
 [TestFixture]
 public sealed class BootFontConversionTests {
 
@@ -20,6 +20,7 @@ public sealed class BootFontConversionTests {
 
   [TestCase(ImageFormat.UnifontHex, "excerpt.hex")]
   [TestCase(ImageFormat.GrubFont, "terminus-12.pf2")]
+  [TestCase(ImageFormat.DosCodePageFont, "8x16.cp")]
   public void ConvertBatch_FontToAndFromPngTiffAndJpeg(ImageFormat kind, string name) {
     using var scratch = new ScratchFolder("batch-" + kind);
     var entry = FormatRegistry.GetEntry(kind)!;
