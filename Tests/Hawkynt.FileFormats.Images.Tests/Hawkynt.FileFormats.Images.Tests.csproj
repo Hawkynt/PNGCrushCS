@@ -67,6 +67,14 @@
     </None>
   </ItemGroup>
 
+  <!-- X-Faces compface and FFmpeg wrote. -->
+  <ItemGroup>
+    <None Include="Formats\XFace\Fixtures\*.*">
+      <Link>XFaceFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- Compiled X11 fonts, what FreeType draws of fonts named by content hash, and what bdftopcf writes. -->
   <ItemGroup>
     <None Include="Formats\PcfFont\Fixtures\*.*">

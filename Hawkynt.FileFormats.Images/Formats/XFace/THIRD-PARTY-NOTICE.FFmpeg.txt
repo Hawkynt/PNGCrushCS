@@ -1,0 +1,24 @@
+The X-Face codec is converted from FFmpeg (libavcodec/xface.c, xface.h, xfacedec.c, xfaceenc.c):
+
+  Copyright (c) 1990 James Ashton - Sydney University
+  Copyright (c) 2012 Stefano Sabatini
+
+  FFmpeg is free software; you can redistribute it and/or modify it under the terms of the
+  GNU Lesser General Public License as published by the Free Software Foundation; either
+  version 2.1 of the License, or (at your option) any later version.
+
+  FFmpeg is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without
+  even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU Lesser General Public License for more details.
+
+FFmpeg's codec is based on compface:
+
+  Compface - 48x48x1 image compression and decompression
+  Copyright (c) James Ashton 1990.
+  Written 89/11/11
+
+  Feel free to distribute this source at will so long as the above
+  message and this message are included in full.
+
+Changed: rewritten in C#; damaged digits are refused; the digits are written in the lines of compface.
+Taken over unchanged: the tables of guesses and the ranges of the decisions.

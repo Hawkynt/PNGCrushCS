@@ -251,6 +251,10 @@ Source: https://github.com/LJMUAstroecology/flirpy
 
 `Formats/Emf` converts what the EMF and EMF+ records mean from LibreOffice (commit `1302b679`, `emfio/source/reader` and `drawinglayer/source/tools/emfp*`, Mozilla Public License 2.0), and the widening of lines, the hatch patterns and the gradient ramps from the GDI+ of Wine 11.0 (`dlls/gdiplus`, LGPL-2.1-or-later). Which file went where, the copyright notices and the licence text are in `Formats/Emf/THIRD-PARTY-NOTICE.LibreOffice.txt` and `Formats/Emf/THIRD-PARTY-NOTICE.Wine.txt`.
 
+## X-Face (FFmpeg, compface)
+
+`Formats/XFace` converts FFmpeg's X-Face codec (`libavcodec/xface*.c`, LGPL-2.1-or-later, Copyright (c) 1990 James Ashton, 2012 Stefano Sabatini), which is based on James Ashton's compface. The notice is in `Formats/XFace/THIRD-PARTY-NOTICE.FFmpeg.txt`.
+
 ## CLIP STUDIO PAINT documents (csp-format, clip_to_psd)
 
 `Formats/ClipStudio` converts the container, the tables, stored pixels, blend modes, corrections, gradients, borders and texts from csp-format (MIT, Copyright (c) 2026 nanikasheila, commit `bc45d0db`), and takes what a gradient does beyond its ends from clip_to_psd (MIT, Copyright (c) 2024, commit `e8db68c7`). The licence texts are in `Formats/ClipStudio/THIRD-PARTY-NOTICE.CspFormat.txt` and `Formats/ClipStudio/THIRD-PARTY-NOTICE.ClipToPsd.txt`.

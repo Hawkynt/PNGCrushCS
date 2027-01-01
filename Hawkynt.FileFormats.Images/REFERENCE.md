@@ -52613,6 +52613,43 @@ Implements `IEquatable<XBinFile>`, `IImageFormatMetadata<XBinFile>`, `IImageForm
 | --- | --- | --- |
 | `ToBytes` | `static byte[] ToBytes(XBinFile file)` |  |
 
+### Namespace `FileFormat.XFace`
+
+[`XFaceFile`](#xfacefile) · [`XFaceReader`](#xfacereader) · [`XFaceWriter`](#xfacewriter)
+
+#### `XFaceFile`
+
+Implements `IEquatable<XFaceFile>`, `IImageFormatMetadata<XFaceFile>`, `IImageFormatReader<XFaceFile>`, `IImageFormatWriter<XFaceFile>`, `IImageFromRawImage<XFaceFile>`, `IImageInfoReader<XFaceFile>`, `IImageToRawImage<XFaceFile>`, `IMultiImageFileFormat<XFaceFile>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `XFaceFile` | `XFaceFile()` |  |
+| `Side` | `const int Side` |  |
+| `Faces` | `IReadOnlyList<byte[]> Faces { get; init; }` |  |
+| `HasFieldName` | `bool HasFieldName { get; init; }` |  |
+| `FromRawImage` | `static XFaceFile FromRawImage(RawImage image)` |  |
+| `FromRawImages` | `static XFaceFile FromRawImages(IReadOnlyList<RawImage> images)` |  |
+| `ImageCount` | `static int ImageCount(XFaceFile file)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
+| `ReadImageInfo` | `static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header)` |  |
+| `ToRawImage` | `static RawImage ToRawImage(XFaceFile file)` |  |
+| `ToRawImage` | `static RawImage ToRawImage(XFaceFile file, int index)` |  |
+
+#### `XFaceReader`
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FromBytes` | `static XFaceFile FromBytes(byte[] data)` |  |
+| `FromFile` | `static XFaceFile FromFile(FileInfo file)` |  |
+| `FromSpan` | `static XFaceFile FromSpan(ReadOnlySpan<byte> data)` |  |
+| `FromStream` | `static XFaceFile FromStream(Stream stream)` |  |
+
+#### `XFaceWriter`
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `ToBytes` | `static byte[] ToBytes(XFaceFile file)` |  |
+
 ### Namespace `FileFormat.XFliEditor`
 
 [`XFliEditorFile`](#xflieditorfile) · [`XFliEditorReader`](#xflieditorreader) · [`XFliEditorWriter`](#xflieditorwriter)
@@ -56358,71 +56395,72 @@ Implements `IEquatable<FormatEntry>`.
 | `X11Puzzle` | `1049` |  |
 | `X3f` | `1050` |  |
 | `XBin` | `1051` |  |
-| `XFliEditor` | `1052` |  |
-| `Xar` | `1053` |  |
-| `Xbm` | `1054` |  |
-| `XbmColor` | `1055` |  |
-| `XboxXpr` | `1056` |  |
-| `Xcf` | `1057` |  |
-| `Xcursor` | `1058` |  |
-| `XeroxDoodleBrush` | `1059` |  |
-| `Ximage` | `1060` |  |
-| `XionicsSmp` | `1061` |  |
-| `Xisf` | `1062` |  |
-| `XlPaint` | `1063` |  |
-| `Xld4` | `1064` |  |
-| `Xnb` | `1065` |  |
-| `Xpm` | `1066` |  |
-| `XvThumbnail` | `1067` |  |
-| `Xwd` | `1068` |  |
-| `Xxx` | `1069` |  |
-| `Xyz` | `1070` |  |
-| `YanagisawaPic` | `1071` |  |
-| `Ybm` | `1072` |  |
-| `YoungPicasso` | `1073` |  |
-| `YuvRaw` | `1074` |  |
-| `ZeissBivas` | `1075` |  |
-| `ZeissCzi` | `1076` |  |
-| `ZeissLsm` | `1077` |  |
-| `ZengHsingZhs` | `1078` |  |
-| `Zinc` | `1079` |  |
-| `ZonerBrush` | `1080` |  |
-| `Zoom4` | `1081` |  |
-| `Zoomatic` | `1082` |  |
-| `Zpng` | `1083` |  |
-| `ZsStaffKid98` | `1084` |  |
-| `ZskDsb` | `1085` |  |
-| `ZskDsz` | `1086` |  |
-| `ZskZxy` | `1087` |  |
-| `Zx81` | `1088` |  |
-| `ZxArtStudio` | `1089` |  |
-| `ZxAttributes` | `1090` |  |
-| `ZxAttributesGigascreen` | `1091` |  |
-| `ZxBigFont` | `1092` |  |
-| `ZxBorderMulticolor` | `1093` |  |
-| `ZxBorderScreen` | `1094` |  |
-| `ZxChrd` | `1095` |  |
-| `ZxFlash` | `1096` |  |
-| `ZxFont` | `1097` |  |
-| `ZxGigascreen` | `1098` |  |
-| `ZxMlg` | `1099` |  |
-| `ZxMultiArtist` | `1100` |  |
-| `ZxMulticolor` | `1101` |  |
-| `ZxNext` | `1102` |  |
-| `ZxNextImage` | `1103` |  |
-| `ZxPaintbrush` | `1104` |  |
-| `ZxPaintyOne` | `1105` |  |
-| `ZxPaintyOneRaw` | `1106` |  |
-| `ZxRgb3` | `1107` |  |
-| `ZxSnapshot` | `1108` |  |
-| `ZxSpectrum` | `1109` |  |
-| `ZxTimex` | `1110` |  |
-| `ZxTimexUlaPlus` | `1111` |  |
-| `ZxTrefiBorderScreen` | `1112` |  |
-| `ZxTricolor` | `1113` |  |
-| `ZxUlaPlus` | `1114` |  |
-| `ZxUnoRadastan` | `1115` |  |
-| `ZzRough` | `1116` |  |
+| `XFace` | `1052` |  |
+| `XFliEditor` | `1053` |  |
+| `Xar` | `1054` |  |
+| `Xbm` | `1055` |  |
+| `XbmColor` | `1056` |  |
+| `XboxXpr` | `1057` |  |
+| `Xcf` | `1058` |  |
+| `Xcursor` | `1059` |  |
+| `XeroxDoodleBrush` | `1060` |  |
+| `Ximage` | `1061` |  |
+| `XionicsSmp` | `1062` |  |
+| `Xisf` | `1063` |  |
+| `XlPaint` | `1064` |  |
+| `Xld4` | `1065` |  |
+| `Xnb` | `1066` |  |
+| `Xpm` | `1067` |  |
+| `XvThumbnail` | `1068` |  |
+| `Xwd` | `1069` |  |
+| `Xxx` | `1070` |  |
+| `Xyz` | `1071` |  |
+| `YanagisawaPic` | `1072` |  |
+| `Ybm` | `1073` |  |
+| `YoungPicasso` | `1074` |  |
+| `YuvRaw` | `1075` |  |
+| `ZeissBivas` | `1076` |  |
+| `ZeissCzi` | `1077` |  |
+| `ZeissLsm` | `1078` |  |
+| `ZengHsingZhs` | `1079` |  |
+| `Zinc` | `1080` |  |
+| `ZonerBrush` | `1081` |  |
+| `Zoom4` | `1082` |  |
+| `Zoomatic` | `1083` |  |
+| `Zpng` | `1084` |  |
+| `ZsStaffKid98` | `1085` |  |
+| `ZskDsb` | `1086` |  |
+| `ZskDsz` | `1087` |  |
+| `ZskZxy` | `1088` |  |
+| `Zx81` | `1089` |  |
+| `ZxArtStudio` | `1090` |  |
+| `ZxAttributes` | `1091` |  |
+| `ZxAttributesGigascreen` | `1092` |  |
+| `ZxBigFont` | `1093` |  |
+| `ZxBorderMulticolor` | `1094` |  |
+| `ZxBorderScreen` | `1095` |  |
+| `ZxChrd` | `1096` |  |
+| `ZxFlash` | `1097` |  |
+| `ZxFont` | `1098` |  |
+| `ZxGigascreen` | `1099` |  |
+| `ZxMlg` | `1100` |  |
+| `ZxMultiArtist` | `1101` |  |
+| `ZxMulticolor` | `1102` |  |
+| `ZxNext` | `1103` |  |
+| `ZxNextImage` | `1104` |  |
+| `ZxPaintbrush` | `1105` |  |
+| `ZxPaintyOne` | `1106` |  |
+| `ZxPaintyOneRaw` | `1107` |  |
+| `ZxRgb3` | `1108` |  |
+| `ZxSnapshot` | `1109` |  |
+| `ZxSpectrum` | `1110` |  |
+| `ZxTimex` | `1111` |  |
+| `ZxTimexUlaPlus` | `1112` |  |
+| `ZxTrefiBorderScreen` | `1113` |  |
+| `ZxTricolor` | `1114` |  |
+| `ZxUlaPlus` | `1115` |  |
+| `ZxUnoRadastan` | `1116` |  |
+| `ZzRough` | `1117` |  |
 
 #### `MagicSignature`
 

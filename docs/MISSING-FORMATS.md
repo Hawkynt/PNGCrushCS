@@ -43,7 +43,7 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 | [Retro computer & legacy platforms](#retro-computer--legacy-platforms) | [#518](https://github.com/Hawkynt/PNGCrushCS/issues/518) | 82 | 0 | 0 | 0 | 82 |
 | [Vector, document & print](#vector-document--print) | [#519](https://github.com/Hawkynt/PNGCrushCS/issues/519) | 83 | 0 | 0 | 0 | 83 |
 | [Fonts, text-mode & teletext](#fonts-text-mode--teletext) | [#520](https://github.com/Hawkynt/PNGCrushCS/issues/520) | 41 | 0 | 0 | 0 | 41 |
-| [Editor & application native](#editor--application-native) | [#521](https://github.com/Hawkynt/PNGCrushCS/issues/521) | 43 | 0 | 0 | 0 | 43 |
+| [Editor & application native](#editor--application-native) | [#521](https://github.com/Hawkynt/PNGCrushCS/issues/521) | 42 | 0 | 0 | 0 | 42 |
 | [Embroidery & industrial](#embroidery--industrial) | [#522](https://github.com/Hawkynt/PNGCrushCS/issues/522) | 10 | 0 | 0 | 0 | 10 |
 | [Standard & broadcast video](#standard--broadcast-video) | [#523](https://github.com/Hawkynt/PNGCrushCS/issues/523) | 0 | 12 | 5 | 0 | 17 |
 | [Game & multimedia-title video](#game--multimedia-title-video) | [#524](https://github.com/Hawkynt/PNGCrushCS/issues/524) | 0 | 28 | 168 | 0 | 196 |
@@ -52,7 +52,7 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 2 | 0 | 0 | 2 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 4 | 5 | 0 | 9 |
 | [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 0 | 0 | 0 |
-| **All** | | **383** | **64** | **182** | **0** | **629** |
+| **All** | | **382** | **64** | **182** | **0** | **628** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -492,7 +492,6 @@ Paint/photo editor project files, brushes, albums, thumbnails, OS/UI resources. 
 | Ulead PhotoImpact object file (UFO) | Image | `.ufo` | read + write | missing | low | [#1081](https://github.com/Hawkynt/PNGCrushCS/issues/1081) |
 | Vizrt Binary Image (VBN) | Image | `.vbn` | read + write | missing | low | [#1082](https://github.com/Hawkynt/PNGCrushCS/issues/1082) |
 | Windows compiled resource (.res) bitmaps/icons/cursors | Image | `.res` | read + write | missing | low | [#1083](https://github.com/Hawkynt/PNGCrushCS/issues/1083) |
-| X-Face | Image | `xface`, `X-Face:` | read + write | missing | low | [#1084](https://github.com/Hawkynt/PNGCrushCS/issues/1084) |
 | XNG (animated) | Image | `.xng` | read + write | missing | low | [#1085](https://github.com/Hawkynt/PNGCrushCS/issues/1085) |
 | xRes LRG | Image | `.lrg` | read + write | missing | low | [#1086](https://github.com/Hawkynt/PNGCrushCS/issues/1086) |
 | Zoner bitmap (BMI) | Image | `.bmi` | read + write | missing | low | [#1087](https://github.com/Hawkynt/PNGCrushCS/issues/1087) |
