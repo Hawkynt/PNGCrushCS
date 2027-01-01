@@ -9,6 +9,9 @@ namespace FileFormat.Codecs.Jpeg2000;
 /// <summary>What a JP2 header box (<c>jp2h</c>, ISO/IEC 15444-1 Annex I.5.3) says about the components of a picture.</summary>
 internal sealed class Jpeg2000PictureHeader {
 
+  /// <summary>METH of a colour specification in H.273 code points.</summary>
+  internal const byte PARAMETERIZED = 5;
+
   internal const uint BI_LEVEL_WHITE_ZERO = 0;
   internal const uint BT709_LIMITED = 1;
   internal const uint BT601_FULL = 3;
@@ -34,10 +37,15 @@ internal sealed class Jpeg2000PictureHeader {
   internal int? AlphaChannel { get; private set; }
 
   /// <summary>Whether the header states chroma and luma rather than RGB or grey.</summary>
-  internal bool IsLumaChroma => this.ColourSpace is BT709_LIMITED or BT601_FULL or BT601_LIMITED or SYCC or BT709_LIMITED_1125;
+  internal bool IsLumaChroma => this._codePoints is { Matrix: not RawMatrixCoefficients.Unspecified } stated
+    ? stated.Matrix != RawMatrixCoefficients.Identity
+    : this.ColourSpace is BT709_LIMITED or BT601_FULL or BT601_LIMITED or SYCC or BT709_LIMITED_1125;
 
-  /// <summary>The range and matrix the enumerated colour space fixes, or null for one that is not luma and chroma.</summary>
-  internal RawImageColorInfo? ColorInfo => this.ColourSpace switch {
+  /// <summary>What a parameterized colour specification (METH 5, T.814 D.4) states in H.273 code points, or null.</summary>
+  private RawImageColorInfo? _codePoints;
+
+  /// <summary>The colour the code points state, or else the range and matrix the enumerated colour space fixes; null for one that is neither.</summary>
+  internal RawImageColorInfo? ColorInfo => this._codePoints ?? this.ColourSpace switch {
     BT709_LIMITED or BT709_LIMITED_1125 => new() { Range = RawColorRange.Limited, Matrix = RawMatrixCoefficients.Bt709 },
     BT601_LIMITED => new() { Range = RawColorRange.Limited, Matrix = RawMatrixCoefficients.Bt601 },
     BT601_FULL or SYCC => new() { Range = RawColorRange.Full, Matrix = RawMatrixCoefficients.Bt601 },
@@ -54,6 +62,11 @@ internal sealed class Jpeg2000PictureHeader {
         case "colr" when body.Length >= 7 && body[0] == 1 && (sbyte)body[1] > precedence:
           precedence = (sbyte)body[1];
           result.ColourSpace = BinaryPrimitives.ReadUInt32BigEndian(body.AsSpan(3));
+          break;
+        case "colr" when body.Length >= 10 && body[0] == PARAMETERIZED:
+          result._codePoints = RawImageColorInfo.FromCodePoints(
+            BinaryPrimitives.ReadUInt16BigEndian(body.AsSpan(3)), BinaryPrimitives.ReadUInt16BigEndian(body.AsSpan(5)),
+            BinaryPrimitives.ReadUInt16BigEndian(body.AsSpan(7)), (body[9] & 0x80) != 0);
           break;
         case "pclr":
           result._ReadPalette(body);

@@ -16,6 +16,9 @@ namespace FileFormat.Codecs.Dirac;
 /// which one this follows, is listed in SPEC.md; in short, the bitstream is read as the standard says
 /// and the pictures are formed as FFmpeg forms them, because FFmpeg is what the files in circulation
 /// were checked against.
+/// <para/>
+/// What VC-2 version 3 adds is written from ST 2042-1:2022 alone, because FFmpeg has none of it: transforms with
+/// further levels across only and another filter along the rows (12.4.4), and pictures cut into fragments (14).
 /// </remarks>
 internal sealed class DiracStreamDecoder {
 
@@ -34,7 +37,7 @@ internal sealed class DiracStreamDecoder {
   private readonly Queue<DiracPicture> _ready = new();
   private readonly int[] _codeblockWidths = new int[MaximumWaveletDepth + 1];
   private readonly int[] _codeblockHeights = new int[MaximumWaveletDepth + 1];
-  private readonly int[,] _quantMatrix = new int[MaximumWaveletDepth, 4];
+  private int[,] _quantMatrix = new int[1, 4];
 
   private DiracSequenceHeader? _sequence;
   private bool _oldDeltaQuant;
@@ -47,14 +50,22 @@ internal sealed class DiracStreamDecoder {
   private bool _hqPicture;
   private bool _dcPrediction;
   private bool _zeroResidual;
+  private bool _dirac22LowDelay;
   private int _wavelet;
+  private int _horizontalWavelet;
   private int _depth;
+  private int _horizontalDepth;
   private int _sliceCountX;
   private int _sliceCountY;
   private long _sliceBytesNumerator;
   private long _sliceBytesDenominator;
   private int _prefixBytes;
   private int _sizeScaler;
+
+  // The fragmented picture being gathered (ST 2042-1 14), the parse code of its fragments and its slices so far.
+  private DiracPicture? _fragmented;
+  private int _fragmentCode;
+  private long _fragmentSlices;
 
   internal DiracSequenceHeader? Sequence => this._sequence;
 
@@ -89,7 +100,9 @@ internal sealed class DiracStreamDecoder {
   }
 
   /// <summary>Every picture still held for reordering, in display order.</summary>
+  /// <remarks>A fragmented picture whose last fragments never came is left out, like any other picture cut short.</remarks>
   internal IEnumerable<DiracPicture> Flush() {
+    this._fragmented = null;
     this._DrainDelayed();
     while (this._ready.Count > 0)
       yield return this._ready.Dequeue();
@@ -111,6 +124,7 @@ internal sealed class DiracStreamDecoder {
         this._references.Clear();
         this._sequence = null;
         this._frameNumber = -1;
+        this._ExpectNoFragmentedPicture();
         return null;
       case 0x20:
         if (payloadSize > 1 && data[payload] == 1)
@@ -118,7 +132,14 @@ internal sealed class DiracStreamDecoder {
         return null;
     }
 
-    return (code & 0x08) == 0 ? null : this._DecodePicture(data, payload, payloadSize, code);
+    if ((code & 0x08) == 0)
+      return null;
+
+    var sequence = this._sequence
+      ?? throw new InvalidDataException("A Dirac/VC-2 picture arrives before any sequence header.");
+    return sequence.MajorVersion >= 3 && (code & 0x8C) == 0x8C
+      ? this._DecodeFragment(data, payload, payloadSize, code, sequence)
+      : this._DecodePicture(data, payload, payloadSize, code, sequence);
   }
 
   /// <summary>Schrödinger before 1.0.8 sends no quantiser change for a subband coded as one codeblock.</summary>
@@ -202,10 +223,8 @@ internal sealed class DiracStreamDecoder {
   // Picture
   // ---------------------------------------------------------------------------------------------
 
-  private DiracPicture _DecodePicture(byte[] data, int offset, int size, int code) {
-    var sequence = this._sequence
-      ?? throw new InvalidDataException("A Dirac/VC-2 picture arrives before any sequence header.");
-
+  /// <summary>Takes from the parse code how the picture's data is coded; returns whether it comes in slices.</summary>
+  private bool _ReadPictureKind(int code) {
     this._numRefs = code & 3;
     if (this._numRefs > 2)
       throw new InvalidDataException($"A Dirac picture with parse code 0x{code:X2} states three references; two is the most.");
@@ -213,19 +232,99 @@ internal sealed class DiracStreamDecoder {
     this._isArith = (code & 0x48) == 0x08;
     var lowDelay = (code & 0x88) == 0x88;
     this._hqPicture = (code & 0xF8) == 0xE8;
-    var ldPicture = (code & 0xF8) is 0xC8 or 0x88;
+    this._dirac22LowDelay = (code & 0xF8) == 0x88;
     this._dcPrediction = (code & 0x28) == 0x08;
-    var reference = (code & 0x0C) == 0x0C;
-    if (lowDelay && !(ldPicture || this._hqPicture))
+    if (lowDelay && !this._hqPicture && (code & 0xF8) is not (0xC8 or 0x88))
       throw new InvalidDataException($"Parse code 0x{code:X2} marks a low-delay picture of neither the low-delay nor the high-quality kind.");
-    if (lowDelay && sequence.MajorVersion >= 3 && reference)
-      throw new NotSupportedException(
-        $"Parse code 0x{code:X2} is a VC-2 version 3 picture fragment (ST 2042-1:2022 14.4); fragmented pictures are not decoded here.");
     if (lowDelay && this._numRefs != 0)
       throw new InvalidDataException($"Parse code 0x{code:X2} states a low-delay picture with references; low-delay pictures are intra only.");
+
+    return lowDelay;
+  }
+
+  private static DiracPicture _NewPicture(DiracSequenceHeader sequence, uint number, bool reference) {
+    int[] widths = [sequence.Width, sequence.Width >> sequence.ChromaShiftX, sequence.Width >> sequence.ChromaShiftX];
+    int[] heights = [sequence.PictureHeight, sequence.PictureHeight >> sequence.ChromaShiftY, sequence.PictureHeight >> sequence.ChromaShiftY];
+    return new() {
+      Number = number, Reference = reference, Sequence = sequence, Widths = widths, Heights = heights,
+      Planes = [new ushort[widths[0] * heights[0]], new ushort[widths[1] * heights[1]], new ushort[widths[2] * heights[2]]],
+    };
+  }
+
+  /// <summary>
+  /// ST 2042-1 14: a fragment without slices opens a picture and brings its transform parameters, the ones
+  /// after it bring the slices in raster order. Returns the picture with its last slice, else nothing.
+  /// </summary>
+  private DiracPicture? _DecodeFragment(byte[] data, int offset, int size, int code, DiracSequenceHeader sequence) {
+    var bits = new DiracBitReader(data, offset, size, onesPastEnd: false);
+    var number = bits.ReadBits(32);
+    bits.ReadBits(16); // fragment_data_length, which takes no part in decoding
+    var count = (int)bits.ReadBits(16);
+    if (count == 0) {
+      this._ExpectNoFragmentedPicture();
+      this._ReadPictureKind(code);
+      if (this._frameNumber < 0)
+        this._frameNumber = number;
+
+      var opened = _NewPicture(sequence, number, reference: false);
+      this._ReadTransformParameters(bits, sliced: true, sequence.MajorVersion, opened.Widths[0], opened.Heights[0]);
+      this._ConfigurePlanes(opened);
+      this._fragmented = opened;
+      this._fragmentCode = code;
+      this._fragmentSlices = 0;
+      return null;
+    }
+
+    var picture = this._fragmented
+      ?? throw new InvalidDataException($"A fragment of VC-2 picture {number} brings slices, and no fragment with its transform parameters came before.");
+    this._fragmented = null; // comes back once the fragment has proved sound
+    if (number != picture.Number || code != this._fragmentCode)
+      throw new InvalidDataException(
+        $"A fragment of VC-2 picture {number} with parse code 0x{code:X2} arrives amid the fragments of picture {picture.Number} with 0x{this._fragmentCode:X2}.");
+
+    var x = bits.ReadBits(16);
+    var y = bits.ReadBits(16);
+    var total = (long)this._sliceCountX * this._sliceCountY;
+    if (y * (long)this._sliceCountX + x != this._fragmentSlices || count > total - this._fragmentSlices)
+      throw new InvalidDataException(
+        $"A fragment of VC-2 picture {number} brings {count} slices from {x},{y} on, where slice {this._fragmentSlices} of {total} is due.");
+
+    this._DecodeSlices(data, bits, this._fragmentSlices, count);
+    this._fragmentSlices += count;
+    if (this._fragmentSlices < total) {
+      this._fragmented = picture;
+      return null;
+    }
+
+    this._PredictSlicedDc();
+    for (var c = 0; c < 3; ++c)
+      this._Reconstruct(picture, c, [], sequence);
+    return picture;
+  }
+
+  /// <summary>Refuses whatever may not come before the last fragment of a picture, and gives that picture up.</summary>
+  private void _ExpectNoFragmentedPicture() {
+    if (this._fragmented is not { } picture)
+      return;
+
+    this._fragmented = null;
+    throw new InvalidDataException(
+      $"VC-2 picture {picture.Number} ends after {this._fragmentSlices} of its {(long)this._sliceCountX * this._sliceCountY} slices; the rest of its fragments are missing.");
+  }
+
+  private void _ConfigurePlanes(DiracPicture picture) {
+    for (var c = 0; c < 3; ++c)
+      this._planes[c].Configure(
+        picture.Widths[c], picture.Heights[c], this._zeroResidual ? 0 : this._depth, this._zeroResidual ? 0 : this._horizontalDepth);
+  }
+
+  private DiracPicture _DecodePicture(byte[] data, int offset, int size, int code, DiracSequenceHeader sequence) {
+    this._ExpectNoFragmentedPicture();
+    var sliced = this._ReadPictureKind(code);
+    var reference = (code & 0x0C) == 0x0C;
     if (this._numRefs != 0 && sequence.LumaDepth != 8)
       throw new NotSupportedException(
-        $"A Dirac sequence of {sequence.LumaDepth}-bit samples carries motion-compensated pictures; motion compensation is decoded at eight bits only, as in FFmpeg.");
+        $"A Dirac sequence of {sequence.LumaDepth}-bit samples carries motion-compensated pictures; motion compensation is decoded at eight bits only, as in FFmpeg and Schroedinger.");
 
     var bits = new DiracBitReader(data, offset, size, onesPastEnd: false);
     var number = bits.ReadBits(32);
@@ -250,16 +349,8 @@ internal sealed class DiracStreamDecoder {
         throw new InvalidDataException($"Dirac picture {number} predicts from picture {wanted}, and no reference picture has been decoded.");
     }
 
-    var widths = new int[3];
-    var heights = new int[3];
-    widths[0] = sequence.Width;
-    heights[0] = sequence.PictureHeight;
-    widths[1] = widths[2] = sequence.Width >> sequence.ChromaShiftX;
-    heights[1] = heights[2] = sequence.PictureHeight >> sequence.ChromaShiftY;
-    var picture = new DiracPicture {
-      Number = number, Reference = reference, Sequence = sequence, Widths = widths, Heights = heights,
-      Planes = [new ushort[widths[0] * heights[0]], new ushort[widths[1] * heights[1]], new ushort[widths[2] * heights[2]]],
-    };
+    var picture = _NewPicture(sequence, number, reference);
+    int lumaWidth = picture.Widths[0], lumaHeight = picture.Heights[0];
 
     var retiredAt = -1;
     DiracPicture? retired = null;
@@ -279,17 +370,17 @@ internal sealed class DiracStreamDecoder {
     try {
       if (this._numRefs > 0) {
         this._motion.ReadPredictionParameters(bits, this._numRefs, sequence.ChromaShiftX, sequence.ChromaShiftY);
-        this._motion.ReadBlockMotionData(data, bits, this._numRefs, widths[0], heights[0]);
+        this._motion.ReadBlockMotionData(data, bits, this._numRefs, lumaWidth, lumaHeight);
       }
 
-      this._ReadTransformParameters(bits, lowDelay, ldPicture, widths[0], heights[0]);
-      for (var c = 0; c < 3; ++c)
-        this._planes[c].Configure(widths[c], heights[c], this._zeroResidual ? 0 : this._depth);
+      this._ReadTransformParameters(bits, sliced, sequence.MajorVersion, lumaWidth, lumaHeight);
+      this._ConfigurePlanes(picture);
 
       if (!this._zeroResidual) {
-        if (lowDelay)
-          this._DecodeSlices(data, bits);
-        else
+        if (sliced) {
+          this._DecodeSlices(data, bits, 0, (long)this._sliceCountX * this._sliceCountY);
+          this._PredictSlicedDc();
+        } else
           for (var c = 0; c < 3; ++c)
             this._DecodeComponent(data, bits, c);
       }
@@ -309,7 +400,7 @@ internal sealed class DiracStreamDecoder {
     return picture;
   }
 
-  private void _ReadTransformParameters(DiracBitReader bits, bool lowDelay, bool ldPicture, int lumaWidth, int lumaHeight) {
+  private void _ReadTransformParameters(DiracBitReader bits, bool sliced, int majorVersion, int lumaWidth, int lumaHeight) {
     bits.ByteAlign();
     this._zeroResidual = this._numRefs > 0 && bits.ReadBool();
     if (this._zeroResidual)
@@ -322,10 +413,12 @@ internal sealed class DiracStreamDecoder {
     this._depth = bits.ReadUIntAsInt();
     if (this._depth > MaximumWaveletDepth)
       throw new NotSupportedException($"A Dirac/VC-2 picture states a {this._depth}-level transform; up to {MaximumWaveletDepth} levels are decoded.");
-    if (this._depth == 0 && !lowDelay)
+    if (this._depth == 0 && !sliced)
       throw new InvalidDataException("A Dirac core-syntax picture states a transform of no levels.");
 
-    if (!lowDelay) {
+    this._horizontalWavelet = this._wavelet;
+    this._horizontalDepth = 0;
+    if (!sliced) {
       if (bits.ReadBool()) {
         for (var i = 0; i <= this._depth; ++i) {
           var width = bits.ReadUIntAsInt();
@@ -348,17 +441,23 @@ internal sealed class DiracStreamDecoder {
       return;
     }
 
+    if (majorVersion >= 3)
+      this._ReadExtendedTransformParameters(bits);
+
     this._sliceCountX = bits.ReadUIntAsInt();
     this._sliceCountY = bits.ReadUIntAsInt();
     if (this._sliceCountX == 0 || this._sliceCountY == 0 || this._sliceCountX > lumaWidth || this._sliceCountY > lumaHeight)
       throw new InvalidDataException(
         $"A VC-2 picture states {this._sliceCountX}x{this._sliceCountY} slices for a {lumaWidth}x{lumaHeight} picture.");
 
-    if (ldPicture) {
+    if (!this._hqPicture) {
       this._sliceBytesNumerator = bits.ReadUInt();
       this._sliceBytesDenominator = bits.ReadUInt();
       if (this._sliceBytesDenominator == 0)
         throw new InvalidDataException("A VC-2 low-delay picture states a slice size with a zero denominator.");
+      if (this._sliceBytesNumerator < this._sliceBytesDenominator)
+        throw new InvalidDataException(
+          $"A VC-2 low-delay picture states slices of {this._sliceBytesNumerator}/{this._sliceBytesDenominator} bytes; ST 2042-1 12.4.5.2 asks for one at least.");
     } else {
       this._prefixBytes = bits.ReadUIntAsInt();
       this._sizeScaler = bits.ReadUIntAsInt();
@@ -367,22 +466,29 @@ internal sealed class DiracStreamDecoder {
     }
 
     if (bits.ReadBool()) {
-      foreach (var (level, orientation) in DiracCoefficientPlane.CodingOrder(this._depth))
+      this._quantMatrix = new int[Math.Max(this._depth + this._horizontalDepth, 1), 4];
+      foreach (var (level, orientation) in DiracCoefficientPlane.CodingOrder(this._depth, this._horizontalDepth))
         this._quantMatrix[level, orientation] = bits.ReadUIntAsInt();
-    } else if (this._depth == 0)
-      this._quantMatrix[0, 0] = 0;
-    else {
-      if (this._depth > 4)
-        throw new InvalidDataException(
-          $"A VC-2 picture with a {this._depth}-level transform omits its quantisation matrix; ST 2042-1 Annex D defines defaults up to four levels only.");
-      for (var level = 0; level < this._depth; ++level)
-        for (var orientation = 0; orientation < 4; ++orientation) {
-          int value = DiracTables.DefaultQuantMatrix[this._wavelet, level, orientation];
-          if (this._wavelet == DiracInverseWavelet.HaarNoShift)
-            value += 4 * (this._depth - 1 - level);
-          this._quantMatrix[level, orientation] = value;
-        }
+    } else {
+      this._quantMatrix = DiracTables.DefaultQuantMatrix(this._wavelet, this._horizontalWavelet, this._depth, this._horizontalDepth)
+        ?? throw new InvalidDataException(
+          $"A VC-2 picture with filters {this._wavelet} and {this._horizontalWavelet} over {this._depth} levels and {this._horizontalDepth} across only omits its quantisation matrix; ST 2042-1 Annex D has no default for it.");
     }
+  }
+
+  /// <summary>ST 2042-1 12.4.4: another filter along the rows, and further levels across only.</summary>
+  private void _ReadExtendedTransformParameters(DiracBitReader bits) {
+    if (bits.ReadBool()) {
+      this._horizontalWavelet = bits.ReadUIntAsInt();
+      if (this._horizontalWavelet > 6)
+        throw new InvalidDataException($"A VC-2 picture names horizontal wavelet {this._horizontalWavelet}; ST 2042-1 Table 15 defines 0 to 6.");
+    }
+
+    if (bits.ReadBool())
+      this._horizontalDepth = bits.ReadUIntAsInt();
+    if (this._horizontalDepth > MaximumWaveletDepth - this._depth)
+      throw new NotSupportedException(
+        $"A VC-2 picture states a transform of {this._depth} levels and {this._horizontalDepth} across only; up to {MaximumWaveletDepth} together are decoded.");
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -570,13 +676,12 @@ internal sealed class DiracStreamDecoder {
   // Low-delay and high-quality slices (ST 2042-1 13.5)
   // ---------------------------------------------------------------------------------------------
 
-  private void _DecodeSlices(byte[] data, DiracBitReader bits) {
+  /// <summary>Decodes <paramref name="count"/> slices in raster order, <paramref name="first"/> being the number of the first.</summary>
+  private void _DecodeSlices(byte[] data, DiracBitReader bits, long first, long count) {
     bits.ByteAlign();
     var position = bits.Position >> 3;
     var end = (bits.Position + bits.BitsLeft) >> 3;
-    var slices = (long)this._sliceCountX * this._sliceCountY;
-
-    for (long n = 0; n < slices; ++n) {
+    for (var n = first; n < first + count; ++n) {
       var sx = (int)(n % this._sliceCountX);
       var sy = (int)(n / this._sliceCountX);
       long bytes;
@@ -599,7 +704,9 @@ internal sealed class DiracStreamDecoder {
         this._DecodeLowDelaySlice(data, position, bytes, sx, sy);
       position += bytes;
     }
+  }
 
+  private void _PredictSlicedDc() {
     if (this._dcPrediction)
       foreach (var plane in this._planes)
         this._PredictDc(plane.Bands[0, 0]);
@@ -608,7 +715,10 @@ internal sealed class DiracStreamDecoder {
   private void _DecodeLowDelaySlice(byte[] data, long position, long bytes, int sx, int sy) {
     var slice = new DiracBitReader(data, position * 8, (position + bytes) * 8, onesPastEnd: true);
     var qindex = (int)slice.ReadBits(7);
-    var lengthBits = 64 - System.Numerics.BitOperations.LeadingZeroCount((ulong)(8 * bytes));
+    // ST 2042-1 13.5.3.1 states the length in intlog2(8 * bytes - 7) bits. The Schroedinger encoder, whose pictures
+    // have the parse code of Dirac 2.2, spends one more where the slice size is a power of two, and four on one byte.
+    var largest = this._dirac22LowDelay ? 8 * bytes : 8 * (bytes - 1);
+    var lengthBits = 64 - System.Numerics.BitOperations.LeadingZeroCount((ulong)largest);
     long lumaBits = 0;
     for (var i = 0; i < lengthBits; ++i)
       lumaBits = (lumaBits << 1) | (uint)slice.ReadBit();
@@ -620,9 +730,9 @@ internal sealed class DiracStreamDecoder {
 
     var luma = new DiracBitReader(data, lumaStart, lumaStart + lumaBits, onesPastEnd: true);
     var chroma = new DiracBitReader(data, lumaStart + lumaBits, (position + bytes) * 8, onesPastEnd: true);
-    foreach (var (level, orientation) in DiracCoefficientPlane.CodingOrder(this._depth))
+    foreach (var (level, orientation) in DiracCoefficientPlane.CodingOrder(this._depth, this._horizontalDepth))
       this._SliceBand(luma, qindex, level, orientation, sx, sy, this._planes[0], null);
-    foreach (var (level, orientation) in DiracCoefficientPlane.CodingOrder(this._depth))
+    foreach (var (level, orientation) in DiracCoefficientPlane.CodingOrder(this._depth, this._horizontalDepth))
       this._SliceBand(chroma, qindex, level, orientation, sx, sy, this._planes[1], this._planes[2]);
   }
 
@@ -654,7 +764,7 @@ internal sealed class DiracStreamDecoder {
     for (var c = 0; c < 3; ++c) {
       var length = data[at++] * (long)this._sizeScaler;
       var bits = new DiracBitReader(data, at * 8, (at + length) * 8, onesPastEnd: true);
-      foreach (var (level, orientation) in DiracCoefficientPlane.CodingOrder(this._depth))
+      foreach (var (level, orientation) in DiracCoefficientPlane.CodingOrder(this._depth, this._horizontalDepth))
         this._SliceBand(bits, qindex, level, orientation, sx, sy, this._planes[c], null);
       at += length;
     }
@@ -667,7 +777,8 @@ internal sealed class DiracStreamDecoder {
   private void _Reconstruct(DiracPicture picture, int component, DiracPicture?[] references, DiracSequenceHeader sequence) {
     var plane = this._planes[component];
     if (!this._zeroResidual)
-      DiracInverseWavelet.Synthesise(plane.Buffer, plane.Origin, plane.PaddedWidth, plane.PaddedHeight, plane.Stride, this._wavelet, this._depth, plane.Temp);
+      DiracInverseWavelet.Synthesise(plane.Buffer, plane.Origin, plane.PaddedWidth, plane.PaddedHeight, plane.Stride,
+        this._wavelet, this._horizontalWavelet, this._depth, this._horizontalDepth, plane.Temp);
 
     var width = picture.Widths[component];
     var height = picture.Heights[component];

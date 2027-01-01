@@ -38,6 +38,9 @@ internal sealed class H265ProfileTierLevel {
   /// <summary>The format range extensions (Annex A.3.5 onwards).</summary>
   internal const int FORMAT_RANGE_EXTENSIONS = 4;
 
+  /// <summary>What a set that leaves its profile to the video parameter set states: nothing.</summary>
+  internal static H265ProfileTierLevel Unstated { get; } = new(0, false, 0, 0, 0);
+
   private H265ProfileTierLevel(int profileSpace, bool highTier, int profileIdc, uint compatibility, int levelIdc) {
     this.ProfileSpace = profileSpace;
     this.HighTier = highTier;

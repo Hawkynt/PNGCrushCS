@@ -100,6 +100,7 @@ internal static class StreamingMedia {
       Channels = stream.Channels,
       BitsPerSample = stream.BitsPerSample,
       CodecPrivateData = stream.CodecPrivateData,
+      CodecPrivateAdditions = stream.CodecPrivateAdditions,
       ContainerPrivateData = stream.ContainerPrivateData,
       Language = stream.Language ?? language,
       Name = stream.Name ?? name,

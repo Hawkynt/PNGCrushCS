@@ -61,6 +61,13 @@ internal static class MatroskaElementId {
   internal const uint CHANNELS = 0x9F;
   internal const uint BIT_DEPTH = 0x6264;
   internal const uint CONTENT_ENCODINGS = 0x6D80;
+
+  /// <summary>What the additions of a track's blocks are, or a description of the codec beside its private data.</summary>
+  internal const uint BLOCK_ADDITION_MAPPING = 0x41E4;
+
+  internal const uint BLOCK_ADD_ID_TYPE = 0x41E7;
+
+  internal const uint BLOCK_ADD_ID_EXTRA_DATA = 0x41ED;
   internal const uint CONTENT_ENCODING = 0x6240;
   internal const uint CONTENT_ENCODING_TYPE = 0x5033;
   internal const uint CONTENT_COMPRESSION = 0x5034;

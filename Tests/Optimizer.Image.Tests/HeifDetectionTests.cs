@@ -12,6 +12,8 @@ public sealed class HeifDetectionTests {
   [TestCase("hevs")]
   [TestCase("avci")]
   [TestCase("avcs")]
+  [TestCase("vvic")]
+  [TestCase("vvis")]
   public void DetectFromSignature_RegisteredHeifMajorBrands_ReturnHeif(string brand) {
     Assert.That(ImageFormatDetector.DetectFromSignature(_Ftyp(brand, "mif1")), Is.EqualTo(ImageFormat.Heif));
   }

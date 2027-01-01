@@ -35,24 +35,24 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 
 | Category | Tracking issue | Images | Codecs | Containers | Encoders | Total |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| [Modern & standard still-image codecs](#modern--standard-still-image-codecs) | [#513](https://github.com/Hawkynt/PNGCrushCS/issues/513) | 31 | 0 | 0 | 0 | 31 |
+| [Modern & standard still-image codecs](#modern--standard-still-image-codecs) | [#513](https://github.com/Hawkynt/PNGCrushCS/issues/513) | 29 | 0 | 0 | 0 | 29 |
 | [Camera RAW & sensor data](#camera-raw--sensor-data) | [#514](https://github.com/Hawkynt/PNGCrushCS/issues/514) | 4 | 0 | 0 | 0 | 4 |
-| [Geospatial & remote sensing](#geospatial--remote-sensing) | [#515](https://github.com/Hawkynt/PNGCrushCS/issues/515) | 72 | 0 | 0 | 0 | 72 |
+| [Geospatial & remote sensing](#geospatial--remote-sensing) | [#515](https://github.com/Hawkynt/PNGCrushCS/issues/515) | 71 | 0 | 0 | 0 | 71 |
 | [Medical & scientific imaging](#medical--scientific-imaging) | [#516](https://github.com/Hawkynt/PNGCrushCS/issues/516) | 20 | 0 | 0 | 0 | 20 |
 | [GPU textures & game assets](#gpu-textures--game-assets) | [#517](https://github.com/Hawkynt/PNGCrushCS/issues/517) | 0 | 0 | 0 | 0 | 0 |
 | [Retro computer & legacy platforms](#retro-computer--legacy-platforms) | [#518](https://github.com/Hawkynt/PNGCrushCS/issues/518) | 82 | 0 | 0 | 0 | 82 |
 | [Vector, document & print](#vector-document--print) | [#519](https://github.com/Hawkynt/PNGCrushCS/issues/519) | 83 | 0 | 0 | 0 | 83 |
-| [Fonts, text-mode & teletext](#fonts-text-mode--teletext) | [#520](https://github.com/Hawkynt/PNGCrushCS/issues/520) | 45 | 0 | 0 | 0 | 45 |
-| [Editor & application native](#editor--application-native) | [#521](https://github.com/Hawkynt/PNGCrushCS/issues/521) | 43 | 0 | 0 | 0 | 43 |
+| [Fonts, text-mode & teletext](#fonts-text-mode--teletext) | [#520](https://github.com/Hawkynt/PNGCrushCS/issues/520) | 39 | 0 | 0 | 0 | 39 |
+| [Editor & application native](#editor--application-native) | [#521](https://github.com/Hawkynt/PNGCrushCS/issues/521) | 42 | 0 | 0 | 0 | 42 |
 | [Embroidery & industrial](#embroidery--industrial) | [#522](https://github.com/Hawkynt/PNGCrushCS/issues/522) | 10 | 0 | 0 | 0 | 10 |
-| [Standard & broadcast video](#standard--broadcast-video) | [#523](https://github.com/Hawkynt/PNGCrushCS/issues/523) | 0 | 20 | 6 | 0 | 26 |
-| [Game & multimedia-title video](#game--multimedia-title-video) | [#524](https://github.com/Hawkynt/PNGCrushCS/issues/524) | 0 | 29 | 168 | 0 | 197 |
+| [Standard & broadcast video](#standard--broadcast-video) | [#523](https://github.com/Hawkynt/PNGCrushCS/issues/523) | 0 | 12 | 5 | 0 | 17 |
+| [Game & multimedia-title video](#game--multimedia-title-video) | [#524](https://github.com/Hawkynt/PNGCrushCS/issues/524) | 0 | 28 | 168 | 0 | 196 |
 | [Legacy PC & capture-card video](#legacy-pc--capture-card-video) | [#525](https://github.com/Hawkynt/PNGCrushCS/issues/525) | 0 | 16 | 4 | 0 | 20 |
 | [Screen-capture video](#screen-capture-video) | [#526](https://github.com/Hawkynt/PNGCrushCS/issues/526) | 0 | 2 | 0 | 0 | 2 |
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 2 | 0 | 0 | 2 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 4 | 5 | 0 | 9 |
 | [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 0 | 0 | 0 |
-| **All** | | **390** | **73** | **183** | **0** | **647** |
+| **All** | | **380** | **64** | **182** | **0** | **626** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -60,11 +60,14 @@ Each issue carries the labels `cat: <category>`, its kind (`image-format`, `vide
 
 JPEG/JPEG 2000/HEIF variants, wavelet, HDR and research still-image codecs. Tracked in [#513](https://github.com/Hawkynt/PNGCrushCS/issues/513).
 
-JPEG XS ([#536](https://github.com/Hawkynt/PNGCrushCS/issues/536)) is read only and stays so: no writer, because its coding is covered by patents of a licensing pool.
+JPEG XS ([#536](https://github.com/Hawkynt/PNGCrushCS/issues/536), films [#1120](https://github.com/Hawkynt/PNGCrushCS/issues/1120)) is read only and stays so: no writer or encoder, because its coding is covered by patents of a licensing pool.
+AV1 films ([#1110](https://github.com/Hawkynt/PNGCrushCS/issues/1110)), AV2 films ([#1109](https://github.com/Hawkynt/PNGCrushCS/issues/1109)) and H.266 films ([#1111](https://github.com/Hawkynt/PNGCrushCS/issues/1111)) are decoded and not encoded for the same reason; AVIF pictures are written.
+H.266 pictures in HEIF ([#588](https://github.com/Hawkynt/PNGCrushCS/issues/588)) are read and not written for that reason too.
+The layers of SHVC and MV-HEVC films ([#1128](https://github.com/Hawkynt/PNGCrushCS/issues/1128)) are decoded and not encoded for that reason too.
+So is Dolby Vision ([#1117](https://github.com/Hawkynt/PNGCrushCS/issues/1117)); its profiles over H.264 and profile 4 are refused, for want of a sample and of a description.
 
 | Format | Kind | Extensions / ids | Needs | Status | Priority | Issue |
 | --- | --- | --- | --- | --- | --- | --- |
-| AVIF image sequence (animated AVIF, 'avis') | Image | `.avifs`, `.avif` | read + write | partial | medium | [#531](https://github.com/Hawkynt/PNGCrushCS/issues/531) |
 | AOL ART (Johnson-Grace compressed image) | Image | `.art` | read + write | missing | low | [#538](https://github.com/Hawkynt/PNGCrushCS/issues/538) |
 | BCIF | Image | `.bcif` | read + write | missing | low | [#539](https://github.com/Hawkynt/PNGCrushCS/issues/539) |
 | BEF (Unified Color HDR) | Image | `.bef` | read + write | missing | low | [#540](https://github.com/Hawkynt/PNGCrushCS/issues/540) |
@@ -93,7 +96,6 @@ JPEG XS ([#536](https://github.com/Hawkynt/PNGCrushCS/issues/536)) is read only 
 | Tencent TAP | Image | `.tap` | read + write | missing | low | [#582](https://github.com/Hawkynt/PNGCrushCS/issues/582) |
 | UHIC | Image | `.uhi` | read + write | missing | low | [#585](https://github.com/Hawkynt/PNGCrushCS/issues/585) |
 | V-Ray image (.vrimg) | Image | `.vrimg` | read + write | missing | low | [#587](https://github.com/Hawkynt/PNGCrushCS/issues/587) |
-| VVC (H.266) in HEIF | Image | `.heif`, `.vvic` | read + write | missing | low | [#588](https://github.com/Hawkynt/PNGCrushCS/issues/588) |
 | WebP 2 (experimental) | Image | `.wp2` | read + write | missing | low | [#590](https://github.com/Hawkynt/PNGCrushCS/issues/590) |
 
 ## Camera RAW & sensor data
@@ -113,7 +115,6 @@ GIS rasters, elevation models, SAR and planetary imagery. Tracked in [#515](http
 
 | Format | Kind | Extensions / ids | Needs | Status | Priority | Issue |
 | --- | --- | --- | --- | --- | --- | --- |
-| ECW (ER Mapper/ERDAS Enhanced Compression Wavelet, real codec) | Image | `.ecw` | read + write | missing | medium | [#622](https://github.com/Hawkynt/PNGCrushCS/issues/622) |
 | MrSID (Multi-resolution Seamless Image Database). MG2 greyscale, RGB and CMYK; MG3 greyscale and RGB; checked MG4 8-bit and 16-bit band layouts. [Authoring profiles](../Hawkynt.FileFormats.Images/Formats/MrSid/SPEC.md#raster-authoring-and-metadata-rewrites) cover seven fresh raw-plane MG3/MG4 rasters, native MG3 plane cuts and metadata rewrites in all three generations. Native fresh-raster acceptance, MG2 coding and other layouts remain open. | Image | `.sid` | read + write | partial | medium | [#626](https://github.com/Hawkynt/PNGCrushCS/issues/626) |
 | ACE2 global DEM | Image | `.ace2` | read + write | missing | low | [#632](https://github.com/Hawkynt/PNGCrushCS/issues/632) |
 | ADRG (ARC Digitized Raster Graphics) | Image | `.gen`, `.thf`, `.img` | read + write | missing | low | [#633](https://github.com/Hawkynt/PNGCrushCS/issues/633) |
@@ -406,7 +407,6 @@ Bitmap/outline fonts, ANSI/text-mode art, teletext. Tracked in [#520](https://gi
 | --- | --- | --- | --- | --- | --- | --- |
 | Acorn RISC OS font (outline/bitmap) | Image |  | read + write | missing | low | [#987](https://github.com/Hawkynt/PNGCrushCS/issues/987) |
 | Amiga bitmap font (.font + size files) | Image | `.font` | read + write | missing | low | [#988](https://github.com/Hawkynt/PNGCrushCS/issues/988) |
-| ANSImation (animated ANSI) | Image | `.ans` | read + write | missing | low | [#989](https://github.com/Hawkynt/PNGCrushCS/issues/989) |
 | Atari ST 8x16 system font | Image | `.fnt` | read + write | missing | low | [#991](https://github.com/Hawkynt/PNGCrushCS/issues/991) |
 | AutoCAD shape/font (SHX / SHP) | Image | `.shx`, `.shp` | read + write | missing | low | [#992](https://github.com/Hawkynt/PNGCrushCS/issues/992) |
 | AVATAR/0 (Advanced Video Attribute Terminal Assembler and Recreator) | Image | `.avt` | read + write | missing | low | [#993](https://github.com/Hawkynt/PNGCrushCS/issues/993) |
@@ -424,11 +424,8 @@ Bitmap/outline fonts, ANSI/text-mode art, teletext. Tracked in [#520](https://gi
 | FontForge Spline Font Database (SFD) | Image | `.sfd` | read + write | missing | low | [#1007](https://github.com/Hawkynt/PNGCrushCS/issues/1007) |
 | GEM bitmap font / Atari GDOS font | Image | `.gft`, `.fnt` | read + write | missing | low | [#1008](https://github.com/Hawkynt/PNGCrushCS/issues/1008) |
 | GEOS font (Commodore 64/128 CVT) | Image | `.cvt` | read + write | missing | low | [#1009](https://github.com/Hawkynt/PNGCrushCS/issues/1009) |
-| GNU Unifont HEX | Image | `.hex` | read + write | missing | low | [#1010](https://github.com/Hawkynt/PNGCrushCS/issues/1010) |
 | GRASP font | Image | `.set`, `.fnt` | read + write | missing | low | [#1011](https://github.com/Hawkynt/PNGCrushCS/issues/1011) |
-| GRUB 2 PFF2 font | Image | `.pf2` | read + write | missing | low | [#1012](https://github.com/Hawkynt/PNGCrushCS/issues/1012) |
 | Image 72 font (PC) | Image | `.fnt` | read + write | missing | low | [#1014](https://github.com/Hawkynt/PNGCrushCS/issues/1014) |
-| ImageMagick TXT pixel enumeration | Image | `.txt` | read + write | missing | low | [#1015](https://github.com/Hawkynt/PNGCrushCS/issues/1015) |
 | Instant Graphics and Sound (IG/IGS) | Image | `.ig`, `.igs` | read + write | missing | low | [#1016](https://github.com/Hawkynt/PNGCrushCS/issues/1016) |
 | libvips matrix file (.mat) | Image | `.mat` | read + write | missing | low | [#1017](https://github.com/Hawkynt/PNGCrushCS/issues/1017) |
 | Macintosh bitmap/outline font (NFNT/FONT, FOND, dfont suitcase) | Image | `.dfont`, `.suit` | read + write | missing | low | [#1018](https://github.com/Hawkynt/PNGCrushCS/issues/1018) |
@@ -440,10 +437,8 @@ Bitmap/outline fonts, ANSI/text-mode art, teletext. Tracked in [#520](https://gi
 | Portable Font Resource (TrueDoc PFR) | Image | `.pfr` | read + write | missing | low | [#1025](https://github.com/Hawkynt/PNGCrushCS/issues/1025) |
 | Self-displaying DOS text screens (ACiDDraw COM, Laughing Dog .DOG/COM, P-Screen, OPTIKS, PCX2COM, GRABBER) | Image | `.com`, `.dog`, `.exe` | read + write | missing | low | [#1026](https://github.com/Hawkynt/PNGCrushCS/issues/1026) |
 | Signum! font (Atari ST) | Image | `.e24`, `.p24`, `.l30`, `.p9` | read + write | missing | low | [#1027](https://github.com/Hawkynt/PNGCrushCS/issues/1027) |
-| SNG - Scriptable Network Graphics | Image | `.sng` | read + write | missing | low | [#1028](https://github.com/Hawkynt/PNGCrushCS/issues/1028) |
 | Softel teletext page (EP1) | Image | `.ep1` | read + write | missing | low | [#1029](https://github.com/Hawkynt/PNGCrushCS/issues/1029) |
 | Teletext packets (T42) and raw teletext dumps | Image | `.t42`, `.bin` | read + write | missing | low | [#1030](https://github.com/Hawkynt/PNGCrushCS/issues/1030) |
-| TeX Packed Font (PK) and Generic Font (GF) | Image | `.pk`, `.gf` | read + write | missing | low | [#1031](https://github.com/Hawkynt/PNGCrushCS/issues/1031) |
 | TexFont texture-mapped font (TXF) | Image | `.txf` | read + write | missing | low | [#1032](https://github.com/Hawkynt/PNGCrushCS/issues/1032) |
 | TheDraw save file (.TD) and TheDraw COM | Image | `.td`, `.com` | read + write | missing | low | [#1034](https://github.com/Hawkynt/PNGCrushCS/issues/1034) |
 | Universal BitMap Format (UBF) font | Image | `.ubf` | read + write | missing | low | [#1036](https://github.com/Hawkynt/PNGCrushCS/issues/1036) |
@@ -495,7 +490,6 @@ Paint/photo editor project files, brushes, albums, thumbnails, OS/UI resources. 
 | Ulead PhotoImpact object file (UFO) | Image | `.ufo` | read + write | missing | low | [#1081](https://github.com/Hawkynt/PNGCrushCS/issues/1081) |
 | Vizrt Binary Image (VBN) | Image | `.vbn` | read + write | missing | low | [#1082](https://github.com/Hawkynt/PNGCrushCS/issues/1082) |
 | Windows compiled resource (.res) bitmaps/icons/cursors | Image | `.res` | read + write | missing | low | [#1083](https://github.com/Hawkynt/PNGCrushCS/issues/1083) |
-| X-Face | Image | `xface`, `X-Face:` | read + write | missing | low | [#1084](https://github.com/Hawkynt/PNGCrushCS/issues/1084) |
 | XNG (animated) | Image | `.xng` | read + write | missing | low | [#1085](https://github.com/Hawkynt/PNGCrushCS/issues/1085) |
 | xRes LRG | Image | `.lrg` | read + write | missing | low | [#1086](https://github.com/Hawkynt/PNGCrushCS/issues/1086) |
 | Zoner bitmap (BMI) | Image | `.bmi` | read + write | missing | low | [#1087](https://github.com/Hawkynt/PNGCrushCS/issues/1087) |
@@ -523,16 +517,7 @@ ITU/ISO/SMPTE/AOM codecs, broadcast and professional intermediates, streaming. T
 
 | Format | Kind | Extensions / ids | Needs | Status | Priority | Issue |
 | --- | --- | --- | --- | --- | --- | --- |
-| AOMedia Video 2 (AV2) | Codec | `av02`, `AV2` | decode + encode | missing | high | [#1109](https://github.com/Hawkynt/PNGCrushCS/issues/1109) |
-| AV1 (full video decoder) | Codec | `.obu`, `.ivf`, `.mp4`, `.mkv`, `.webm` | decode + encode | missing | high | [#1110](https://github.com/Hawkynt/PNGCrushCS/issues/1110) |
-| H.266 / VVC (Versatile Video Coding) | Codec | `.266`, `.vvc`, `.h266`, `.mp4`, `.mkv`, `.ts` | decode + encode | missing | high | [#1111](https://github.com/Hawkynt/PNGCrushCS/issues/1111) |
 | VC-1 Advanced Profile, interlace, and WMV3 Complex Profile | Codec | `.wmv`, `.vc1`, `.rcv`, `.mkv`, `.m2ts`, `.evo` | decode + encode | partial | high | [#1114](https://github.com/Hawkynt/PNGCrushCS/issues/1114) |
-| Dirac / SMPTE VC-2 | Codec | `.drc` | decode + encode | partial | medium | [#1116](https://github.com/Hawkynt/PNGCrushCS/issues/1116) |
-| Dolby Vision (RPU metadata + enhancement layer) | Codec | `dvhe`, `dvh1`, `dvav` | decode + encode | missing | medium | [#1117](https://github.com/Hawkynt/PNGCrushCS/issues/1117) |
-| JPEG XS (ISO/IEC 21122) | Codec | `.jxs`, `.mxf`, `.mp4` | decode + encode | missing | medium | [#1120](https://github.com/Hawkynt/PNGCrushCS/issues/1120) |
-| RealVideo 2.0 (RV20) | Codec | `.rm`, `.rmvb` | decode + encode | partial | medium | [#1125](https://github.com/Hawkynt/PNGCrushCS/issues/1125) |
-| Scalable HEVC (SHVC) and MV-HEVC multilayer decoding | Codec | `SHVC`, `MV-HEVC`, `nuh_layer_id>0` | decode + encode | missing | medium | [#1128](https://github.com/Hawkynt/PNGCrushCS/issues/1128) |
-| Interoperable Master Format (IMF) composition | Container | `.xml` | demux + mux | partial | medium | [#1119](https://github.com/Hawkynt/PNGCrushCS/issues/1119) |
 | AVS2 video (IEEE 1857.4 / GB/T 33475.2) | Codec | `.avs2` | decode + encode | missing | low | [#1133](https://github.com/Hawkynt/PNGCrushCS/issues/1133) |
 | AVS3 video (IEEE 1857.10) | Codec | `.avs3` | decode + encode | missing | low | [#1134](https://github.com/Hawkynt/PNGCrushCS/issues/1134) |
 | Chinese AVS1-P2 (JiZhun) / AVS+ | Codec | `.cavs`, `.avs` | decode + encode | partial | low | [#1140](https://github.com/Hawkynt/PNGCrushCS/issues/1140) |
@@ -557,7 +542,6 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Format | Kind | Extensions / ids | Needs | Status | Priority | Issue |
 | --- | --- | --- | --- | --- | --- | --- |
 | Bink Video 2 | Codec | `KB2a`, `KB2b`, `KB2c` | decode + encode | container only | medium | [#1162](https://github.com/Hawkynt/PNGCrushCS/issues/1162) |
-| Sony PlayStation MDEC | Codec | `.str` | decode + encode | missing | medium | [#1166](https://github.com/Hawkynt/PNGCrushCS/issues/1166) |
 | 4X Movie video | Codec | `.4xm` | decode + encode | missing | low | [#1168](https://github.com/Hawkynt/PNGCrushCS/issues/1168) |
 | Amazing Studio Packed Animation File Video | Codec | `.paf` | decode + encode | missing | low | [#1181](https://github.com/Hawkynt/PNGCrushCS/issues/1181) |
 | American Laser Games MM Video | Codec | `.mm` | decode + encode | missing | low | [#1184](https://github.com/Hawkynt/PNGCrushCS/issues/1184) |

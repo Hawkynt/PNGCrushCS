@@ -1,8 +1,8 @@
-# HEIF: uncompressed items, JPEG 2000 items and image sequences
+# HEIF: uncompressed, JPEG 2000 and H.266 items, and image sequences
 
 This note covers what was added on top of the HEVC/AVC still-image reader: ISO/IEC 23001-17
-uncompressed items, ISO/IEC 15444-16 JPEG 2000 items and ISO/IEC 23008-12 clause 7 image
-sequences. Pixels leave the reader as RGB24 in every case; alpha and samples deeper than 8 bits
+uncompressed items, ISO/IEC 15444-16 JPEG 2000 items, H.266 items and ISO/IEC 23008-12 clause 7
+image sequences. Pixels leave the reader as RGB24 in every case; alpha and samples deeper than 8 bits
 are reduced (alpha dropped, deeper samples keep their top 8 bits, shallower ones are scaled to
 full range).
 
@@ -56,6 +56,38 @@ Verification: libheif 1.23.7 `heif-enc --jpeg2000` (OpenJPEG 2.5.4) lossless and
 `--htj2k` (OpenJPH 0.33) lossless files decode to libheif's own decode (lossless: identical to the
 source); `heif-dec` reads the writer's files to exactly the source.
 
+## H.266 items (`vvc1`, ISO/IEC 23008-12)
+
+Sources: the boxes as in libheif's `vvc_boxes.cc` at revision 12a259a5 (structure only, nothing
+converted), the record after ISO/IEC 14496-15 clause 11.2.4.2, the pictures by this library's H.266
+decoder ([its specification](../../Codecs/H266/SPEC.md)).
+
+| Part | Rule |
+| --- | --- |
+| Brands | `vvic` for pictures, `vvis` for sequences; `mif1` and `msf1` beside them |
+| Item | type `vvc1`; the payload is one access unit, a length before every NAL unit |
+| `vvcC` | full box with the decoder configuration record; its parameter sets come before the payload |
+| Size | `ispe` states the picture inside the conformance window |
+| Size, older writers | Nokia's files state the coded size there; the picture is then shown without the window |
+| Odd sizes | libheif pads to whole coding blocks, states the padded size in `ispe` and cuts with `clap` |
+| Colour | `colr` nclx, else what the sequence parameter set says, else BT.601 in full range, unlike H.265 items |
+| Samples | 8 to 16 bits; monochrome, 4:2:0, 4:2:2, 4:4:4, and RGB with the identity matrix |
+| Layers | of a picture with several layers the highest output layer is shown |
+| Grids, tracks | `grid` and `iden` take H.266 tiles; `vvc1` tracks are sequences |
+
+The bit depth and chroma format of `vvcC` are not used: Nokia's file states 15 bits for a stream of
+10. Refused by name: subpicture items (`vvs1`), and items without the `vvcC` property.
+
+Not read: files with the `mini` box (brand `mif3`), for any codec.
+
+There is no writer: a licensing pool claims patents on the coding. An H.266 file is saved as H.265,
+as one with H.264 is.
+
+Verification: the pictures of VVenC and VTM in HEIF agree with libheif 1.23.7 with VVdeC within 4
+levels (10 bits: 9), which is its plainer spreading of halved chroma; monochrome and lossless RGB are
+equal. Nokia's photo of 2048x1368 agrees with VVdeC's planes, converted by FFmpeg, within 4 levels.
+Sequences of 5 and 12 pictures agree with `heif-dec -S` within 4 levels.
+
 ## Image sequences (ISO/IEC 23008-12 clause 7)
 
 Sources: ISO/IEC 14496-12 clause 8 (moov/trak/tkhd/tref/edts/mdia/mdhd/hdlr/minf/stbl/stsd/stts/
@@ -63,16 +95,16 @@ stsc/stsz/stz2/stco/co64/stss) and 23008-12 clause 7 (brand `msf1`, handler `pic
 in libheif's `libheif/sequences/` (structure only).
 
 * The first non-auxiliary `pict` or `vide` track coded `hvc1`/`hev1` (H.265, decoded by the shared
-  H.265 stream decoder, inter prediction included) or `avc1`/`avc3` (H.264, by the H.264 stream
-  decoder shared with the video package) becomes `HeifFile.Frames`, with per-frame durations from
-  `stts`. A `clap` in the sample entry is applied. Frames are the file's pages; the still primary
+  H.265 stream decoder, inter prediction included), `avc1`/`avc3` (H.264, by the H.264 stream
+  decoder shared with the video package) or `vvc1`/`vvi1` (H.266) becomes `HeifFile.Frames`, with
+  per-frame durations from `stts`. A `clap` in the sample entry is applied. Frames are the file's pages; the still primary
   item that libheif writes as a cover remains the top-level picture.
 * Every table count is checked against its box, every sample against the file, and the decoded
   frames against a 384 MiB budget computed from the sample entry before decoding.
 * When a file has still items too and its track uses something this reader lacks, the stills are
   kept and `SequenceRefusal` says why the frames are missing.
 * Not applied: alpha (`auxl`) tracks, edit lists other than the repeat flag, `sbgp`/`sgpd`
-  sample groups, `vvc1` and other codecs (refused by name when there are no stills).
+  sample groups, other codecs (refused by name when there are no stills).
 * Writing: one `hvc1` track whose samples are PCM-coded IDR pictures (the only HEVC coding this
   library produces), brands `msf1 iso8 hevc`, a `clap` for odd sizes; no still item.
 
@@ -88,3 +120,5 @@ The loss against the source is the 4:2:0 chroma of the PCM pictures.
 * uncC version 1 profiles other than `rgb3`, `rgba` and `i420` (no sample file).
 * `icef` units with 8-byte offsets/sizes, `cmpC` unit type 4 (tile-row units).
 * `co64` and `stz2` sample tables (no sample file uses them).
+* H.266 items with 4:2:2, more than 10 bits or several layers, and tracks coded `vvi1` (no sample file; the decoder
+  itself is checked with such streams).

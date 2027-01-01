@@ -112,6 +112,9 @@ internal sealed class H265PictureParameterSet {
   /// </summary>
   internal int[][]? PalettePredictorInitializers { get; private init; }
 
+  /// <summary>What the set says of the layers below the one it is used for.</summary>
+  internal H265MultilayerPictureExtension Multilayer { get; private init; } = H265MultilayerPictureExtension.None;
+
   /// <summary>
   /// <c>TwoVersionsOfCurrDecPicFlag</c> of clause 7.4.3.3.3: a picture that predicts from itself
   /// and has a loop filter to run is kept twice while it is decoded — unfiltered, for its own
@@ -121,7 +124,18 @@ internal sealed class H265PictureParameterSet {
     => this.CurrentPictureReferenceEnabled
        && (sps.SampleAdaptiveOffsetEnabled || !this.DeblockingFilterDisabled || this.DeblockingFilterOverrideEnabled);
 
-  internal static H265PictureParameterSet Parse(ReadOnlySpan<byte> payload) {
+  /// <summary>Refuses values that are out of range for the sequence the set is used with — clause 7.4.3.3.1.</summary>
+  internal void RefuseIfUnusableWith(H265SequenceParameterSet sps) {
+    var depths = sps.CtbLog2SizeY - sps.MinCbLog2SizeY;
+    if (this.InitQp < -sps.QpBdOffsetLuma || this.InitQp > 51 || this.DiffCuQpDeltaDepth > depths || this.DiffCuChromaQpOffsetDepth > depths
+        || this.Log2ParallelMergeLevel > sps.CtbLog2SizeY
+        || (this.TransformSkipEnabled && this.Log2MaxTransformSkipBlockSize > sps.MaxTbLog2SizeY))
+      throw new InvalidDataException(
+        $"An H.265 picture parameter set {this.Id} states a quantiser or block size its sequence parameter set rules out "
+        + "(clause 7.4.3.3.1).");
+  }
+
+  internal static H265PictureParameterSet Parse(ReadOnlySpan<byte> payload, int layerId = 0) {
     var reader = new H265BitReader(payload);
 
     var id = reader.ReadUnsignedExpGolomb();
@@ -196,8 +210,9 @@ internal sealed class H265PictureParameterSet {
 
     var range = RangeExtensionValues.None;
     var screen = ScreenContentValues.None;
+    var multilayer = H265MultilayerPictureExtension.None;
     if (reader.ReadFlag())
-      (range, screen) = _ReadExtensions(ref reader, transformSkip);
+      (range, multilayer, screen) = _ReadExtensions(ref reader, layerId != 0, transformSkip);
 
     return new() {
       Id = id,
@@ -252,6 +267,7 @@ internal sealed class H265PictureParameterSet {
       ActQpOffsetCb = screen.ActQpOffsetCb,
       ActQpOffsetCr = screen.ActQpOffsetCr,
       PalettePredictorInitializers = screen.PalettePredictorInitializers,
+      Multilayer = multilayer,
     };
   }
 
@@ -285,25 +301,27 @@ internal sealed class H265PictureParameterSet {
   }
 
   /// <summary>
-  /// Reads the extension flags, keeping the format range and screen content coding extensions and
-  /// refusing the extensions whose syntax this decoder does not have.
+  /// Reads the extension flags, keeping the format range, multilayer and screen content coding
+  /// extensions and refusing the one whose syntax this decoder does not have.
   /// </summary>
-  private static (RangeExtensionValues Range, ScreenContentValues ScreenContent) _ReadExtensions(
-    ref H265BitReader reader, bool transformSkipEnabled) {
+  private static (RangeExtensionValues Range, H265MultilayerPictureExtension Multilayer, ScreenContentValues ScreenContent) _ReadExtensions(
+    ref H265BitReader reader, bool isHigherLayer, bool transformSkipEnabled) {
     var rangeExtension = reader.ReadFlag();
     var multilayerExtension = reader.ReadFlag();
     var threeDimensionalExtension = reader.ReadFlag();
     var screenContentExtension = reader.ReadFlag();
     reader.Skip(4); // pps_extension_4bits
 
-    if (multilayerExtension || threeDimensionalExtension)
+    if (threeDimensionalExtension)
       throw new NotSupportedException(
-        "This H.265 picture parameter set carries a multilayer or 3D extension (clause 7.3.2.3.1, Annexes F, G and "
-        + "I). Only the base layer syntax is implemented.");
+        "This H.265 picture parameter set carries a 3D extension (clause 7.3.2.3.1, Annex I). The coding tools of "
+        + "3D-HEVC are not implemented.");
 
     var range = rangeExtension ? _ReadRangeExtension(ref reader, transformSkipEnabled) : RangeExtensionValues.None;
-    var screen = screenContentExtension ? _ReadScreenContentExtension(ref reader) : ScreenContentValues.None;
-    return (range, screen);
+    var multilayer = multilayerExtension ? H265MultilayerPictureExtension.Parse(ref reader) : H265MultilayerPictureExtension.None;
+    // No profile for several layers has screen content tools, and sets of higher layers use the bit as reserved data.
+    var screen = screenContentExtension && !isHigherLayer ? _ReadScreenContentExtension(ref reader) : ScreenContentValues.None;
+    return (range, multilayer, screen);
   }
 
   /// <summary>Reads <c>pps_screen_content_coding_extension()</c> — clause 7.3.2.3.3.</summary>

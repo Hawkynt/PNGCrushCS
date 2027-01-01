@@ -4,11 +4,11 @@ This package contains managed ports/adaptations of permissively licensed referen
 
 ## AV1 codec
 
-`Formats/Avif/Codec` is a managed AV1 still-picture codec derived from two permissively licensed reference implementations.
+`Formats/Avif/Codec` is a managed AV1 decoder and lossless still-picture encoder derived from two permissively licensed reference implementations.
 
 **libaom** (BSD 2-Clause, Alliance for Open Media), pinned at tag `v3.15.0`, is the source of everything the AV1 specification leaves as a table and of the algorithms whose structure libaom fixes:
 
-- Every constant table under `Formats/Avif/Codec/Tables` is transcribed from libaom's own source, value for value. `Av1DefaultCdfTables` and `Av1CoefficientCdfTables` come from `av1/common/entropymode.c` and `av1/common/token_cdfs.h`; `Av1ScanTables` from `av1/common/scan.c`; `Av1QuantizerTables` and `Av1QuantizerMatrixTables` from `av1/common/quant_common.c`; `Av1CoefficientContextTables` from `av1/common/txb_common.c`; `Av1IntraTables` from `av1/common/reconintra.{c,h}`, `aom_dsp/intrapred_common.h` and `av1/common/blockd.h`; `Av1StructureTables` from `av1/common/common_data.{c,h}` and `av1/common/blockd.{c,h}`; `Av1PostFilterTables` from `av1/common/cdef_block.c` and `av1/common/restoration.c`. A re-derived probability table is simply a wrong one, so these are copies rather than reconstructions.
+- Every constant table under `Formats/Avif/Codec/Tables` is transcribed from libaom's own source, value for value. `Av1DefaultCdfTables` and `Av1CoefficientCdfTables` come from `av1/common/entropymode.c` and `av1/common/token_cdfs.h`; `Av1ScanTables` from `av1/common/scan.c`; `Av1QuantizerTables` and `Av1QuantizerMatrixTables` from `av1/common/quant_common.c`; `Av1CoefficientContextTables` from `av1/common/txb_common.c`; `Av1IntraTables` from `av1/common/reconintra.{c,h}`, `aom_dsp/intrapred_common.h` and `av1/common/blockd.h`; `Av1StructureTables` from `av1/common/common_data.{c,h}` and `av1/common/blockd.{c,h}`; `Av1PostFilterTables` from `av1/common/cdef_block.c` and `av1/common/restoration.c`; `Av1InterCdfTables` from `av1/common/entropymode.c` and `av1/common/entropymv.c`; `Av1InterTables` from the AV1 specification, whose filter, warp, division, wedge, overlap and Gaussian tables are the same numbers as libaom's. A re-derived probability table is simply a wrong one, so these are copies rather than reconstructions.
 - `Av1InverseTransform.cs` ports `av1_inv_txfm2d_add_c`, the `av1_idct*`/`av1_iadst*`/`av1_iidentity*` butterflies and `av1_highbd_iwht4x4_16_add_c`, with their cosine, shift and range tables.
 - `Av1ForwardTransform.cs` ports `av1_fwht4x4_c`.
 - `Av1IntraPrediction.cs` ports `build_intra_predictors` and the directional, smooth, Paeth, recursive-filter and chroma-from-luma predictors from `av1/common/reconintra.c`, `aom_dsp/intrapred.c` and `av1/common/cfl.c`.
@@ -231,6 +231,10 @@ Exiftool is provided under the terms of its license, derived from Perl:
 
 Source: https://github.com/LJMUAstroecology/flirpy
 
+## ECW (ecw2tiff)
+
+`Formats/Ecw` converts the decoder of [ecw2tiff](https://github.com/itamarwe/ecw2tiff) (commit `20aab5c`, `src/codec` and `docs/SPEC.md`, MIT, Copyright (c) 2026 Itamar Weiss). The writer is original. The licence text is in `Formats/Ecw/THIRD-PARTY-NOTICE.Ecw2tiff.txt`.
+
 ## KOLOR Raw (GDAL)
 
 `Formats/Kro` converts the header layout, the accepted sample depths and the size check of GDAL's KRO driver, `frmts/raw/krodataset.cpp` (MIT, Copyright (c) 2014 Even Rouault). The licence text is in `Formats/Kro/THIRD-PARTY-NOTICE.Kro.txt`.
@@ -246,6 +250,10 @@ Source: https://github.com/LJMUAstroecology/flirpy
 ## Windows enhanced metafiles (LibreOffice, Wine)
 
 `Formats/Emf` converts what the EMF and EMF+ records mean from LibreOffice (commit `1302b679`, `emfio/source/reader` and `drawinglayer/source/tools/emfp*`, Mozilla Public License 2.0), and the widening of lines, the hatch patterns and the gradient ramps from the GDI+ of Wine 11.0 (`dlls/gdiplus`, LGPL-2.1-or-later). Which file went where, the copyright notices and the licence text are in `Formats/Emf/THIRD-PARTY-NOTICE.LibreOffice.txt` and `Formats/Emf/THIRD-PARTY-NOTICE.Wine.txt`.
+
+## X-Face (FFmpeg, compface)
+
+`Formats/XFace` converts FFmpeg's X-Face codec (`libavcodec/xface*.c`, LGPL-2.1-or-later, Copyright (c) 1990 James Ashton, 2012 Stefano Sabatini), which is based on James Ashton's compface. The notice is in `Formats/XFace/THIRD-PARTY-NOTICE.FFmpeg.txt`.
 
 ## CLIP STUDIO PAINT documents (csp-format, clip_to_psd)
 
@@ -273,7 +281,7 @@ Source: https://github.com/LJMUAstroecology/flirpy
 
 ## Text screens (libansilove, FFmpeg)
 
-`Formats/Artworx`, `Formats/IceDraw` and `Formats/BinaryText` convert the layout of the three files, the registers of the 16 colours and the ninth dot of a cell from libansilove 1.4.7 (BSD-2-Clause, Copyright (c) 2011-2026 Stefan Vogt, Brian Cassidy, and Frederic Cambus), and the runs, the width of a screen and the shapes of 19 characters from FFmpeg 8.0 (`libavformat/bintext.c`, `libavformat/sauce.c`, `libavcodec/bintext.c`, `libavutil/xga_font_data.c`, LGPL-2.1-or-later, Copyright (c) 2010 Peter Ross). `Formats/PcBoard` converts the control characters, the wrapping and the codes `@X` and `@CLS@`, `Formats/AnsiArt` the control characters, the wrapping, the clearing and the 24-bit colours, and `Formats/Tundra` the layout of the file, from the same libansilove; the bits of its commands and the characters behind them are as in PabloDraw (MIT, Copyright (c) 2022 Curtis Wensley). The licence texts are in `Formats/TextMode/THIRD-PARTY-NOTICE.Libansilove.txt` and `Formats/Tundra/THIRD-PARTY-NOTICE.PabloDraw.txt`.
+`Formats/Artworx`, `Formats/IceDraw` and `Formats/BinaryText` convert the layout of the three files, the registers of the 16 colours and the ninth dot of a cell from libansilove 1.4.7 (BSD-2-Clause, Copyright (c) 2011-2026 Stefan Vogt, Brian Cassidy, and Frederic Cambus), and the runs, the width of a screen and the shapes of 19 characters from FFmpeg 8.0 (`libavformat/bintext.c`, `libavformat/sauce.c`, `libavcodec/bintext.c`, `libavutil/xga_font_data.c`, LGPL-2.1-or-later, Copyright (c) 2010 Peter Ross). `Formats/PcBoard` converts the control characters, the wrapping and the codes `@X` and `@CLS@`, `Formats/AnsiArt` the control characters, the wrapping, the clearing and the 24-bit colours, and `Formats/Tundra` the layout of the file, from the same libansilove; the screen animations are played on, the music and the 256 colours are as in FFmpeg (`libavcodec/ansi.c`, LGPL-2.1-or-later, Copyright (c) 2010 Peter Ross); the bits of its commands and the characters behind them are as in PabloDraw (MIT, Copyright (c) 2022 Curtis Wensley). The licence texts are in `Formats/TextMode/THIRD-PARTY-NOTICE.Libansilove.txt` and `Formats/Tundra/THIRD-PARTY-NOTICE.PabloDraw.txt`.
 
 ## TheDraw fonts (tdfiglet, retrofont)
 
@@ -282,3 +290,27 @@ Source: https://github.com/LJMUAstroecology/flirpy
 ## FIGlet and TOIlet fonts (FIGlet, libcaca, unscii)
 
 `Formats/FigletFont` converts the reading of fonts from FIGlet 2.2.5 (BSD-3-Clause, Copyright (c) 1991-2012 Glenn Chappell, Ian Chai, John Cowan, Christiaan Keet and Claudio Matsuoka), and the colours and the widths of characters from libcaca (WTFPL-2, Copyright (c) 2002-2018 Sam Hocevar). `Formats/FigletFont/Unscii16.dfl` is unscii-16 2.1 by Viznut (public domain, http://viznut.fi/unscii/) without the characters for private use. The notices are in `Formats/FigletFont/THIRD-PARTY-NOTICE.Figlet-Libcaca-Unscii.txt`. The font `standard.flf` of the tests comes with FIGlet under the same licence.
+
+## Pixel enumeration (ImageMagick)
+
+`Formats/MagickText` is converted from ImageMagick 7.1.2-39 (ImageMagick License, Copyright @ 1999 ImageMagick Studio LLC): the lines, the notation and names of colours, and the conversion of its colour spaces to sRGB. The notice is in `Formats/MagickText/THIRD-PARTY-NOTICE.ImageMagick.txt`.
+
+## TeX fonts (gftype, pktype)
+
+`Formats/TexFont` takes the layout of GF and PK fonts and the unpacking of PK fonts from `gftype.web` by David Fuchs and `pktype.web` by Tomas Rokicki, which are free of copyright. The notice is in `Formats/TexFont/THIRD-PARTY-NOTICE.TeX.txt`. The font `cmr10` of the tests is Computer Modern by Donald E. Knuth.
+
+## GNU Unifont HEX and GRUB fonts (Deark, monobit)
+
+`Formats/UnifontHex` and `Formats/GrubFont` follow the readers of [Deark](https://github.com/jsummers/deark) (`modules/unifont.c`, `modules/pff2.c`; MIT, Copyright (C) 2016-2026 Jason Summers) and [monobit](https://github.com/robhagemans/monobit) (`text/hex.py`, `unix/pff2.py`; MIT, Copyright (c) 2019-2023 Rob Hagemans). The notices are in `THIRD-PARTY-NOTICE.Deark-monobit.txt` beside the code. The fonts of the tests are excerpts of GNU Unifont and Terminus, both under the SIL Open Font License 1.1.
+
+## SNG (sng)
+
+`Formats/Sng` converts the syntax, the chunks and the forms of pixel data from `sng` 1.1.2 (licence of libpng and zlib, Copyright (C) 1999 by Eric S. Raymond). The notice is in `Formats/Sng/THIRD-PARTY-NOTICE.Sng.txt`.
+
+## AV2 (AV2 specification)
+
+`Codecs/Av2` converts the pseudo code and copies the tables of the AV2 Bitstream & Decoding Process Specification 1.0.0 (Copyright 2026, Alliance for Open Media). The notice is in `Codecs/Av2/THIRD-PARTY-NOTICE.AOM.txt`.
+
+## H.266 / VVC (FFmpeg)
+
+`Codecs/H266` converts FFmpeg's H.266 decoder (`libavcodec/vvc`, LGPL-2.1-or-later, Copyright (c) 2021-2023 Nuo Mi, 2022 Xu Mu, 2024 Wu Jianhua, 2024 Intel Corporation), and through it the transform matrices of the VVC Test Model (BSD-3-Clause, Copyright (c) 2010-2021 ITU/ISO/IEC). The notices are in `Codecs/H266/THIRD-PARTY-NOTICE.FFmpeg.txt`.

@@ -45,6 +45,14 @@
       <Link>Fixtures\Dirac\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
+    <!-- VC-2 streams the encoder of the BBC's vc2_conformance 1.0 wrote from synthetic pictures: version 3 transforms and
+         fragments, and low-delay slices of whole powers of two. expected.txt gives for each the number of frames and the
+         SHA-256 of what its reference decoder makes of them (with Table 21's +10 in the Fidelity filter, where the
+         package has a sign wrong). -->
+    <None Include="Codecs\Dirac\Fixtures\Vc2\*">
+      <Link>Fixtures\Dirac\Vc2\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
 
   <ItemGroup>
@@ -97,6 +105,16 @@
     </None>
   </ItemGroup>
 
+  <!-- JPEG XS films of synthetic pictures: raw codestreams of the encoder of SVT-JPEG-XS (BSD-2-Clause-Patent), the 4:2:2
+       film also as GStreamer's mpegtsmux and BBC's bmx wrapped it, and the temporally coded ones of the image tests. The
+       .tsv files hold the hashes of what the reference decoder of ISO/IEC 21122-5 makes of each picture. -->
+  <ItemGroup>
+    <None Include="Codecs\JpegXs\Fixtures\*;..\Hawkynt.FileFormats.Images.Tests\Formats\JpegXs\Fixtures\tdc-*.jxs;..\Hawkynt.FileFormats.Images.Tests\Formats\JpegXs\Fixtures\temporal.tsv">
+      <Link>Fixtures\JpegXs\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- Two single DV frames ffmpeg's own encoder wrote, so the decoder can be checked against a
        reference bitstream rather than only against streams built here. A DV frame is a fixed
        120000 or 240000 bytes whatever it contains, so these are one picture each and not a clip. -->
@@ -137,4 +155,39 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>
+  <!-- AV1 streams with the MD5 of what aomdec and dav1d decode them to. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Avif\Fixtures\av1\*" Exclude="..\Hawkynt.FileFormats.Images.Tests\Formats\Avif\Fixtures\av1\*.sh">
+      <Link>Fixtures\Av1\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+  <!-- AV2 streams with the MD5 of what the reference decoder makes of them. -->
+  <ItemGroup>
+    <None Include="Fixtures\Av2\*" Exclude="Fixtures\Av2\*.sh;Fixtures\Av2\*.patch">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- Dolby Vision films with the pictures libplacebo composes of them, and metadata with what FFmpeg reads of it. -->
+  <ItemGroup>
+    <None Include="Fixtures\DolbyVision\*" Exclude="Fixtures\DolbyVision\*.sh;Fixtures\DolbyVision\*.py;Fixtures\DolbyVision\*.c">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- H.265 streams of several layers with the MD5 of what SHM and FFmpeg decode them to. -->
+  <ItemGroup>
+    <None Include="Fixtures\Shvc\*" Exclude="Fixtures\Shvc\*.sh">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- H.266 streams with the MD5 of what VTM and VVdeC decode them to. -->
+  <ItemGroup>
+    <None Include="Fixtures\Vvc\*" Exclude="Fixtures\Vvc\*.sh">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
 </Project>

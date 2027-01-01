@@ -13,6 +13,9 @@ internal static class EaReader {
   private const int _CMV_HEADER_MIN_LENGTH = 0x10;
   private const int _TGV_HEADER_MIN_LENGTH = 0x0C;
 
+  /// <summary>What an <c>mTCD</c> chunk has in front of its picture: four bytes of zero, width and height.</summary>
+  internal const int MdecHeaderLength = 8;
+
   internal readonly record struct ChunkHeader(uint FourCc, int PayloadLength, int PayloadOffset) {
     internal int ChunkStart => this.PayloadOffset - _CHUNK_HEADER_LENGTH;
     internal int ChunkLength => this.PayloadLength + _CHUNK_HEADER_LENGTH;
@@ -30,7 +33,7 @@ internal static class EaReader {
 
   private static bool _IsKnownChunk(uint fourCc)
     => EaChunkType.IsCmv(fourCc) || EaChunkType.IsTgv(fourCc) || EaChunkType.IsMad(fourCc)
-       || EaChunkType.IsTgq(fourCc) || fourCc == EaChunkType.pIQT || EaChunkType.IsAudio(fourCc);
+       || EaChunkType.IsTgq(fourCc) || fourCc is EaChunkType.pIQT or EaChunkType.mTCD || EaChunkType.IsAudio(fourCc);
 
   /// <summary>
   /// Whether the chunk sizes are big-endian, as the console releases write them: FFmpeg's test, the
@@ -126,6 +129,15 @@ internal static class EaReader {
           height = BinaryPrimitives.ReadUInt16LittleEndian(payload[2..]);
         }
         ++frames;
+      } else if (chunk.FourCc == EaChunkType.mTCD) {
+        if (codec == EaVideoCodecKind.None)
+          codec = EaVideoCodecKind.Mdec;
+        if (width == 0 && payload.Length >= MdecHeaderLength) {
+          width = BinaryPrimitives.ReadUInt16LittleEndian(payload[4..]);
+          height = BinaryPrimitives.ReadUInt16LittleEndian(payload[6..]);
+        }
+        if (payload.Length >= MdecHeaderLength)
+          ++frames;
       } else if (EaChunkType.IsAudio(chunk.FourCc))
         hasAudio = true;
     }
@@ -155,9 +167,9 @@ internal static class EaReader {
         throw new InvalidDataException($"A chunk at byte {at} states a size of {size}, shorter than its header.");
 
       var payloadOffset = at + _CHUNK_HEADER_LENGTH;
-      var payloadLength = checked((int)size - _CHUNK_HEADER_LENGTH);
-      if (payloadOffset + (long)payloadLength > data.Length)
+      if (at + (long)size > data.Length)
         yield break;
+      var payloadLength = (int)size - _CHUNK_HEADER_LENGTH;
 
       // After a sound stream's end chunk FFmpeg's demuxer skips everything up to the next header chunk;
       // what lies between is not part of the film it plays, and is not part of the one read here.
@@ -228,6 +240,18 @@ internal static class EaReader {
           DecodeTimestamp: frameIndex,
           Duration: 1,
           IsKeyFrame: chunk.FourCc is not (EaChunkType.MADm or EaChunkType.MADe));
+        ++frameIndex;
+      } else if (chunk.FourCc == EaChunkType.mTCD) {
+        if (!hasVideo || chunk.PayloadLength < MdecHeaderLength)
+          continue;
+        // As FFmpeg does it: the size is the container's, and the packet is the bare picture.
+        yield return new(
+          StreamIndex: 0,
+          Data: data.Slice(chunk.PayloadOffset + MdecHeaderLength, chunk.PayloadLength - MdecHeaderLength),
+          PresentationTimestamp: frameIndex,
+          DecodeTimestamp: frameIndex,
+          Duration: 1,
+          IsKeyFrame: true);
         ++frameIndex;
       } else if (EaChunkType.IsAudio(chunk.FourCc) && container.HasAudio)
         yield return new(StreamIndex: audioStream, Data: _WithHeader(data, chunk), IsKeyFrame: true);

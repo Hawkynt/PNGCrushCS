@@ -16,14 +16,15 @@ public static class AnsiArtWriter {
   internal static ReadOnlySpan<byte> NotCharacters => [AnsiArtReader.Tab, AnsiArtReader.LineFeed, AnsiArtReader.CarriageReturn, AnsiArtReader.EndOfFile];
 
   public static byte[] ToBytes(AnsiArtFile file) {
+    if (file.Pictures is { } pictures)
+      return _Animation(file, pictures);
+
     Check(file, AnsiArtFile.Name);
-    var hasBrightGround = file.Cells.Any(static c => c.Background >= _Bright);
-    if (hasBrightGround && file.Cells.Any(static c => c.Blink))
-      throw new ArgumentException("ANSI art has either blinking letters or bright grounds.", nameof(file));
+    var hasBrightGround = _HasBrightGround(file.Cells);
 
     using MemoryStream target = new();
     target.Write("\e[0m"u8);
-    Look current = new(7, 0, false, default);
+    var current = Look.Start;
     byte last = 0;
     for (var row = 0; row < file.RowCount; ++row) {
       var first = row * file.ColumnCount;
@@ -33,17 +34,8 @@ public static class AnsiArtWriter {
         --used;
 
       for (var i = first; i < first + used; ++i) {
-        var cell = file.Cells[i];
-        Look wanted = new((byte)(cell.Foreground & 0x0F), (byte)(cell.Background & 0x07), cell.Blink || cell.Background >= _Bright, file.TrueColors?[i] ?? default);
-
-        // Nobody sees the colour of a blank.
-        if (cell.CodePoint == ' ')
-          wanted = wanted with { Letter = current.Letter, Colors = wanted.Colors with { Letter = current.Colors.Letter } };
-
-        // A code between an arrow and a bracket keeps the two from being the start of one.
-        _Change(target, current, wanted, isForced: last == AnsiArtReader.Escape && cell.CodePoint == AnsiArtReader.Bracket);
-        current = wanted;
-        target.WriteByte(last = cell.CodePoint);
+        _Prepare(target, file.Cells[i], file.TrueColors?[i] ?? default, ref current, last);
+        target.WriteByte(last = file.Cells[i].CodePoint);
       }
 
       // The cursor is on the next row already where the last column was written.
@@ -54,8 +46,88 @@ public static class AnsiArtWriter {
       target.WriteByte(last = AnsiArtReader.LineFeed);
     }
 
-    _SauceOf(file, hasBrightGround)?.Append(target, target.Length);
+    var sauce = _SauceOf(file, hasBrightGround);
+
+    // A few characters and sizes look like an animation where no record says that this is none.
+    if (AnsiArtReader.Play(target.GetBuffer().AsSpan(0, (int)target.Length), sauce) != null)
+      sauce = (sauce ?? new()) with { DataType = SauceRecord.CharacterDataType, FileType = AnsiArtFile.SauceFileType, TInfo1 = (ushort)file.ColumnCount };
+
+    sauce?.Append(target, target.Length);
     return target.ToArray();
+  }
+
+  /// <summary>Writes every picture whole, each from the upper left, so that no picture needs the one before it.</summary>
+  private static byte[] _Animation(AnsiArtFile file, IReadOnlyList<AnsiArtPicture> pictures) {
+    if (pictures.Count == 0)
+      throw new ArgumentException("An animation has at least one picture.", nameof(file));
+    if ((long)file.ColumnCount * file.RowCount > AnsiArtPlayer.MaxScreenCells)
+      throw new ArgumentException($"The screen of an ANSI animation has at most {AnsiArtPlayer.MaxScreenCells} cells, not {file.ColumnCount}×{file.RowCount}.", nameof(file));
+
+    foreach (var picture in pictures) {
+      Check(file with { Cells = picture.Cells, TrueColors = picture.TrueColors }, AnsiArtFile.Name);
+      foreach (var cell in picture.Cells)
+        if (AnsiArtPlayer.Controls.Contains(cell.CodePoint))
+          throw new ArgumentException($"An ANSI animation cannot show character {cell.CodePoint:X2}.", nameof(file));
+    }
+
+    var hasBrightGround = _HasBrightGround([.. pictures.SelectMany(static p => p.Cells)]);
+    using MemoryStream target = new();
+    target.Write("\e[0m\e[2J"u8);
+    var current = Look.Start;
+    foreach (var picture in pictures) {
+      target.Write("\e[H"u8);
+      byte last = 0;
+      for (var i = 0; i < picture.Cells.Length; ++i) {
+        var cell = picture.Cells[i];
+        _Prepare(target, cell, picture.TrueColors?[i] ?? default, ref current, last);
+        last = cell.CodePoint;
+
+        // A character in the last place would move the screen up.
+        if (i < picture.Cells.Length - 1)
+          target.WriteByte(last);
+        else if (last == ' ' && file.RowCount > 1)
+          target.Write("\e[K"u8);
+        else {
+          target.Write("\e[?7l"u8);
+          target.WriteByte(last);
+          target.Write("\e[?7h"u8);
+        }
+      }
+    }
+
+    var sauce = (file.Sauce ?? new()) with {
+      DataType = SauceRecord.CharacterDataType,
+      FileType = AnsiArtFile.SauceAnimationType,
+      TInfo1 = (ushort)file.ColumnCount,
+      TInfo2 = (ushort)file.RowCount,
+    };
+    var hasBlinking = pictures.Any(static p => p.Cells.Any(static c => c.Blink));
+    (sauce with {
+      Flags = hasBrightGround ? sauce.Flags | SauceFlags.NonBlink : hasBlinking ? sauce.Flags & ~SauceFlags.NonBlink : sauce.Flags,
+    }).Append(target, target.Length);
+    return target.ToArray();
+  }
+
+  /// <summary>Whether a ground is bright, which is written as blinking, so that no letter can blink then.</summary>
+  private static bool _HasBrightGround(TextCell[] cells) {
+    var hasBrightGround = cells.Any(static c => c.Background >= _Bright);
+    if (hasBrightGround && cells.Any(static c => c.Blink))
+      throw new ArgumentException("ANSI art has either blinking letters or bright grounds.");
+
+    return hasBrightGround;
+  }
+
+  /// <summary>Writes the codes that a cell needs before its character.</summary>
+  private static void _Prepare(MemoryStream target, TextCell cell, AnsiArtColors colors, ref Look current, byte last) {
+    Look wanted = new((byte)(cell.Foreground & 0x0F), (byte)(cell.Background & 0x07), cell.Blink || cell.Background >= _Bright, colors);
+
+    // Nobody sees the colour of a blank.
+    if (cell.CodePoint == ' ')
+      wanted = wanted with { Letter = current.Letter, Colors = wanted.Colors with { Letter = current.Colors.Letter } };
+
+    // A code between an arrow and a bracket keeps the two from being the start of one.
+    _Change(target, current, wanted, isForced: last == AnsiArtReader.Escape && cell.CodePoint == AnsiArtReader.Bracket);
+    current = wanted;
   }
 
   /// <summary>Refuses a screen that is not whole rows, or has characters that text cannot show.</summary>
@@ -96,7 +168,7 @@ public static class AnsiArtWriter {
     // Only a reset switches bright letters and blinking off in every program.
     if ((state.Letter & ~to.Letter & _Bright) != 0 || state.Blinks && !to.Blinks) {
       numbers.Add(0);
-      state = new(7, 0, false, default);
+      state = Look.Start;
     }
 
     // Each number takes the colour of 24 bits away from what it sets.
@@ -129,5 +201,9 @@ public static class AnsiArtWriter {
   }
 
   /// <summary>What the codes set: a letter of 16 colours, a ground of 8, blinking and colours of 24 bits.</summary>
-  private readonly record struct Look(byte Letter, byte Ground, bool Blinks, AnsiArtColors Colors);
+  private readonly record struct Look(byte Letter, byte Ground, bool Blinks, AnsiArtColors Colors) {
+
+    /// <summary>After a reset.</summary>
+    public static Look Start => new(7, 0, false, default);
+  }
 }

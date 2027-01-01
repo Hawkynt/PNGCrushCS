@@ -1,0 +1,8 @@
+The layout of the fonts and the unpacking of PK fonts were taken from these programs of the TeX distribution
+(https://ctan.org/tex-archive/systems/knuth/dist/mfware):
+
+gftype.web   "This program by D. R. Fuchs is not copyrighted and can be used freely."
+pktype.web   by Tomas Rokicki, "This program is not copyrighted and can be used freely."
+
+Which packing and which commands are written follows what gftopk (Tomas Rokicki) and Metafont (Donald E. Knuth) write.
+No code was taken from either.

@@ -1,23 +1,26 @@
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using FileFormat.Avif.Codec;
+using FileFormat.Core;
+using FileFormat.Heif;
 
 namespace FileFormat.Avif;
 
 /// <summary>Reads AVIF files from bytes, streams, or file paths.</summary>
 /// <remarks>
-/// The picture inside an AVIF file is an AV1 key frame, so this reads the ISO base media container
-/// down to the primary item's bytes and then hands them to the AV1 decoder under <c>Codec</c>. That
-/// decoder covers what AVIF still pictures actually contain — intra frames, 8-bit 4:2:0 and 4:4:4,
-/// monochrome — and refuses anything outside it by name rather than guessing.
+/// This reads the ISO base media container down to the bytes of the primary item and of the tracks and
+/// hands them to the AV1 decoder under <c>Codec</c>. What the container says about a picture is applied
+/// to it: colour description, alpha, cropping, rotation and mirroring.
 /// </remarks>
 public static partial class AvifReader {
 
   private const int _MIN_FILE_SIZE = 12;
   private const string _AVIF_BRAND = "avif";
   private const string _AVIS_BRAND = "avis";
+  internal const string XmpContentType = "application/rdf+xml";
 
   public static AvifFile FromFile(FileInfo file) {
     ArgumentNullException.ThrowIfNull(file);
@@ -50,15 +53,15 @@ public static partial class AvifReader {
     // A sequence file also carries a still primary item. When its track uses coding this decoder
     // lacks, the still is still shown and the reason the frames are missing is kept.
     var hasMeta = boxes.Any(b => b.Type == IsoBmffBox.Meta);
-    IReadOnlyList<AvifFrame> frames;
+    var sequence = _Sequence.None;
     string? sequenceRefusal = null;
     try {
-      frames = _DecodeSequence(bytes);
+      sequence = _DecodeSequence(bytes);
     } catch (Exception error) when (error is NotSupportedException or InvalidDataException && hasMeta) {
-      frames = [];
       sequenceRefusal = error.Message;
     }
 
+    var frames = sequence.Frames;
     if (frames.Count > 0 && !hasMeta)
       return new() {
         Width = frames[0].Width,
@@ -68,6 +71,10 @@ public static partial class AvifReader {
         Brand = brand,
         RawImageData = [],
         Frames = frames,
+        PlayCount = sequence.PlayCount,
+        Exif = sequence.Exif,
+        Xmp = sequence.Xmp,
+        IccProfile = sequence.IccProfile,
       };
 
     var layout = AvifItemLayout.Parse(bytes);
@@ -77,27 +84,99 @@ public static partial class AvifReader {
         $"AVIF: the primary item is of type '{itemType}'. Only AV1-coded items ('av01') are supported.");
 
     var coded = _GatherCodedData(bytes, layout, primary);
-    var (width, height, rgb) = Av1FrameDecoder.Decode(coded, 0, coded.Length);
+    var colourBoxes = layout.GetProperties(primary, IsoBmffBox.Colr).ToArray();
+    var picture = Av1FrameDecoder.DecodeToPlanes(coded, 0, coded.Length);
+    var (width, height) = (picture.Picture.Width, picture.Picture.Height);
+    var pixelData = Av1FrameDecoder.ConvertToRgb(picture, _StatedColour(colourBoxes));
 
     var alphaItem = layout.FindAlphaItem(primary);
-    byte[]? alpha = null;
     if (alphaItem is { } alphaId) {
       var alphaCoded = _GatherCodedData(bytes, layout, alphaId);
-      alpha = _DecodeAlphaPlane(alphaCoded, width, height);
+      var alpha = _AlphaPlane(Av1FrameDecoder.DecodeToPlanes(alphaCoded, 0, alphaCoded.Length), width, height);
+      var premultiplied = layout.References.Exists(r => r.Type == IsoBmffBox.Prem && r.From == primary && r.To.Contains(alphaId));
+      pixelData = _Interleave(pixelData, alpha, width, height, premultiplied);
     }
 
-    var pixelData = alpha == null ? rgb : _Interleave(rgb, alpha, width, height);
+    (pixelData, width, height) = IsoBmffTransforms.Apply(
+      pixelData, width, height, alphaItem == null ? 3 : 4,
+      layout.GetProperty(primary, IsoBmffBox.Clap), layout.GetProperty(primary, IsoBmffBox.Irot), layout.GetProperty(primary, IsoBmffBox.Imir));
 
     return new() {
       Width = width,
       Height = height,
       PixelData = pixelData,
-      HasAlpha = alpha != null,
+      HasAlpha = alphaItem != null,
       Brand = brand,
       RawImageData = coded,
       Frames = frames,
       SequenceRefusal = sequenceRefusal,
+      PlayCount = sequence.PlayCount,
+      Exif = _TiffOf(layout.FindMetadata(bytes, "Exif", null, primary)) ?? sequence.Exif,
+      Xmp = layout.FindMetadata(bytes, "mime", XmpContentType, primary) ?? sequence.Xmp,
+      IccProfile = _IccProfile(colourBoxes) ?? sequence.IccProfile,
     };
+  }
+
+  /// <summary>Reads size, alpha and frame count from the container without decoding a picture.</summary>
+  internal static ImageInfo? ReadInfo(ReadOnlySpan<byte> data) {
+    try {
+      var bytes = data.ToArray();
+      var boxes = IsoBmffBox.ReadBoxes(bytes, 0, bytes.Length);
+      if (boxes.FirstOrDefault(b => b.Type == IsoBmffBox.Ftyp) is not { } ftyp || _ReadBrand(ftyp.Data) is not (_AVIF_BRAND or _AVIS_BRAND))
+        return null;
+
+      var tracks = IsoBmffTracks.Read(bytes);
+      var colour = _ColourTrack(tracks);
+      var frameCount = Math.Max(1, colour?.Samples.Count ?? 0);
+
+      int width, height;
+      bool hasAlpha;
+      if (boxes.FirstOrDefault(b => b.Type == IsoBmffBox.Meta) is { } meta) {
+        var layout = AvifItemLayout.ParseMeta(meta.Data);
+        if (!layout.ItemExtents.ContainsKey(layout.PrimaryItemId) || layout.ItemTypes.GetValueOrDefault(layout.PrimaryItemId, "av01") != "av01")
+          return null;
+        (width, height) = IsoBmffTransforms.Resize(
+          layout.Width, layout.Height,
+          layout.GetProperty(layout.PrimaryItemId, IsoBmffBox.Clap), layout.GetProperty(layout.PrimaryItemId, IsoBmffBox.Irot));
+        hasAlpha = layout.FindAlphaItem(layout.PrimaryItemId) != null;
+      } else if (colour != null) {
+        (width, height) = IsoBmffTransforms.Resize(
+          colour.Width, colour.Height, colour.SampleEntryChildren.GetValueOrDefault("clap"), colour.SampleEntryChildren.GetValueOrDefault("irot"));
+        hasAlpha = _AlphaTrack(tracks, colour) != null;
+      } else
+        return null;
+
+      return width > 0 && height > 0 ? new(width, height, hasAlpha ? 32 : 24, hasAlpha ? "Rgba32" : "Rgb24", "AV1", frameCount) : null;
+    } catch (Exception error) when (error is InvalidDataException or NotSupportedException or ArgumentException or IndexOutOfRangeException or OverflowException) {
+      return null;
+    }
+  }
+
+  /// <summary>The matrix and range of the first <c>colr</c> box that states code points (<c>nclx</c>).</summary>
+  private static (Av1MatrixCoefficients Matrix, bool FullRange)? _StatedColour(IEnumerable<byte[]> colourBoxes) {
+    foreach (var box in colourBoxes)
+      if (box.Length >= 11 && box.AsSpan(0, 4).SequenceEqual("nclx"u8))
+        return ((Av1MatrixCoefficients)BinaryPrimitives.ReadUInt16BigEndian(box.AsSpan(8)), (box[10] & 0x80) != 0);
+
+    return null;
+  }
+
+  /// <summary>The ICC profile of the first <c>colr</c> box that holds one, restricted or not.</summary>
+  private static byte[]? _IccProfile(IEnumerable<byte[]> colourBoxes) {
+    foreach (var box in colourBoxes)
+      if (box.Length > 4 && (box.AsSpan(0, 4).SequenceEqual("prof"u8) || box.AsSpan(0, 4).SequenceEqual("rICC"u8)))
+        return box[4..];
+
+    return null;
+  }
+
+  /// <summary>The TIFF stream of an <c>Exif</c> item, which begins with the distance to it (ISO/IEC 23008-12 A.2.1).</summary>
+  private static byte[]? _TiffOf(byte[]? item) {
+    if (item is not { Length: > 4 })
+      return null;
+
+    var offset = BinaryPrimitives.ReadUInt32BigEndian(item);
+    return offset < item.Length - 4 ? item[(4 + (int)offset)..] : null;
   }
 
   /// <summary>
@@ -121,8 +200,11 @@ public static partial class AvifReader {
     return result;
   }
 
-  private static byte[] _DecodeAlphaPlane(byte[] coded, int width, int height) {
-    var result = Av1FrameDecoder.DecodeToPlanes(coded, 0, coded.Length);
+  /// <summary>
+  /// The 8-bit alpha plane of a decoded monochrome picture. AVIF asks for full range; a plane whose
+  /// stream says otherwise, as FFmpeg and GPAC write it, is spread to full range like luma.
+  /// </summary>
+  private static byte[] _AlphaPlane(Av1DecodeResult result, int width, int height) {
     if (!result.Sequence.MonoChrome)
       throw new NotSupportedException("AVIF: the alpha auxiliary item is not monochrome.");
 
@@ -130,23 +212,30 @@ public static partial class AvifReader {
     var stride = result.Picture.Strides[0];
     var shift = result.Sequence.BitDepth - 8;
     var alpha = new byte[width * height];
+    var (black, white) = result.Sequence.ColorRange ? (0, 255 << shift) : (16 << shift, 235 << shift);
 
     for (var y = 0; y < height; ++y)
       for (var x = 0; x < width; ++x) {
-        var sample = y < result.Frame.FrameHeight && x < result.Frame.FrameWidth ? plane[y * stride + x] : 255 << shift;
-        alpha[y * width + x] = (byte)Math.Clamp(sample >> shift, 0, 255);
+        var sample = y < result.Picture.Height && x < result.Picture.Width ? plane[y * stride + x] : white;
+        alpha[y * width + x] = (byte)(result.Sequence.ColorRange
+          ? Math.Clamp(sample >> shift, 0, 255)
+          : Math.Clamp(((sample - black) * 255 + (white - black) / 2) / (white - black), 0, 255));
       }
 
     return alpha;
   }
 
-  private static byte[] _Interleave(byte[] rgb, byte[] alpha, int width, int height) {
+  /// <summary>Joins colour and alpha; colours that were multiplied by their alpha are divided by it again.</summary>
+  private static byte[] _Interleave(byte[] rgb, byte[] alpha, int width, int height, bool premultiplied) {
     var result = new byte[width * height * 4];
     for (var i = 0; i < width * height; ++i) {
       result[i * 4] = rgb[i * 3];
       result[i * 4 + 1] = rgb[i * 3 + 1];
       result[i * 4 + 2] = rgb[i * 3 + 2];
       result[i * 4 + 3] = alpha[i];
+      if (premultiplied && alpha[i] != 255)
+        for (var c = 0; c < 3; ++c)
+          result[i * 4 + c] = alpha[i] == 0 ? (byte)0 : (byte)Math.Min(255, (rgb[i * 3 + c] * 255 + alpha[i] / 2) / alpha[i]);
     }
     return result;
   }

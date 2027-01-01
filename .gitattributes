@@ -10,6 +10,7 @@ Hawkynt.FileFormats.Images/README.md text eol=crlf
 *.pbm binary
 *.pnm binary
 *.pam binary
+*.rgb binary
 
 # The PE resource oracle: a DLL rc.exe and link.exe built, and the cursor and icon it was built
 # from. Their whole value is that the bytes are Microsoft's rather than ours, so nothing may be
@@ -28,6 +29,7 @@ Hawkynt.FileFormats.Images/README.md text eol=crlf
 # H.265 elementary streams the range extension tests decode. They begin with a start code and so
 # with a NUL, but a conformance bitstream is evidence and nothing may rewrite it in a checkout.
 *.bit binary
+*.hevc binary
 
 # Metafiles, from LibreOffice's tests and made by hand.
 *.emf binary
@@ -221,3 +223,24 @@ Tests/Hawkynt.FileFormats.Images.Tests/Formats/JpegXs/Fixtures/*.tsv text eol=lf
 *.tlf -text
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/TextScreens/Fixtures/*.figlet.txt -text
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/TextScreens/Fixtures/*.toilet.txt -text
+
+# X-Faces; the tests compare them byte for byte.
+*.xface -text
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/XFace/Fixtures/*.hex -text
+
+# ECW pictures.
+*.ecw binary
+
+# TeX fonts; the tests compare them byte for byte.
+*.600gf binary
+*.600pk binary
+
+# Fonts of GNU Unifont and GRUB; the tests compare them byte for byte.
+*.hex -text
+*.pf2 binary
+
+# Pixel enumerations of ImageMagick; the tests compare them byte for byte.
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/MagickText/Fixtures/*.txt -text
+
+# Texts of sng.
+*.sng -text

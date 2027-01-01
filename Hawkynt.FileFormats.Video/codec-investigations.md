@@ -3692,22 +3692,14 @@ no place for either.
 Grouping matters because codecs within a family share a bitstream ancestor, and one decoder usually
 opens several names. The families are roughly in descending order of what they buy.
 
-**Modern standards** — `av1`, `vvc`. `dirac`, `snow`, `cavs` and `apv` came out of this group: each now has a
+**Modern standards** — `vvc`, `av1`, `dirac`, `snow`, `cavs` and `apv` came out of this group: each of the last four now has a
 decoder converted from FFmpeg and an encoder FFmpeg decodes exactly (Chinese AVS against FFmpeg's git master for
 the decoder). HEVC is decoded for intra
 pictures; its predicted and bidirectional slices are written but refused, for the reason given in
-`README.md`. AV1 still pays twice — a correct one
-would close a video codec and a still-image format together — but the AVIF reader's own decoder has
-now been examined against the reference and is not a candidate for repair. It reads
-equal-probability literal bits where AV1 uses context-indexed CDFs and carries none of the normative
-default tables, so it desynchronises at the first partition decision: on a 32x32 still it returns a
-flat 130 across the plane where the reference has structure, 1024 samples of 1024 wrong. That path
-now refuses. A real AV1 decoder has to be built from the specification, and that is a job on the
-scale of this package's H.265 work rather than a gap to be filled in passing. *(Superseded for stills: the AVIF reader's
-decoder was rewritten from the specification afterwards — context-indexed CDFs, the normative default
-tables, tile decoding — and decodes key frames; see `Hawkynt.FileFormats.Images/Formats/Avif/Codec/`.
-The video registry still has no AV1 codec: inter prediction, reference frames and film grain are
-what remains.)*
+`README.md`. AV1 is
+decoded by the decoder the AVIF reader uses, which gained inter prediction, reference frames and film
+grain; see [notes/av1.md](notes/av1.md). VVC is decoded in full and not encoded; see [notes/vvc.md](notes/vvc.md).
+AV2 likewise; see [notes/av2.md](notes/av2.md).
 
 **Windows Media before VC-1** — `wmv1`, `wmv2`, `msmpeg4v1`, `msmpeg4` (that is version 3), `msp2`,
 `mss1`, `mss2`, `msa1`, `mts2`. Version 2 is done. Versions 1 and 3 are argued in `README.md` to be
@@ -3728,7 +3720,7 @@ LGPL-2.1-or-later sources under the sourcing ladder; each section above says so.
 
 **On2 and RealVideo** — `vp4`, `vp5`, `vp6`, `vp7`. `rv30`, `rv40` and `rv60` came out of this group, with `rv20`:
 all four decoders are converted from FFmpeg and match it picture for picture on the public samples (RealVideo 2
-bar a few macroblocks of two B-picture films), and each has a
+but for three defects of FFmpeg's, named in its specification), and each has a
 small encoder of this package's own that FFmpeg decodes exactly. VP3 shares almost all of
 its structure with Theora, which is done and exact, so it is the cheapest of these by a wide margin.
 VP4, VP6 and VP7 are the three already investigated, and none is implemented, for three different
@@ -3918,7 +3910,7 @@ specification; most are described on MultimediaWiki from reverse engineering. Th
 preservation rather than reach, and each is
 small.
 
-**Everything else** — `indeo2`, `mdec`, `mimic`, `amv`, `mxpeg`, `sp5x`,
+**Everything else** — `indeo2`, `mimic`, `amv`, `mxpeg`, `sp5x`,
 `truemotion2` and the remainder. `cljr` came out of this group and reached exact equality; it is the
 one lossy packing among the fixed layouts, measured against ffmpeg's own decode rather than the
 source because its encoder dithers. `asv1` came out of the group too, on a genuine specification —

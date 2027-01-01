@@ -20,6 +20,9 @@ internal sealed class AvifItemLayout {
   /// <summary>Item type four-character code per item id, from <c>iinf</c>.</summary>
   public Dictionary<uint, string> ItemTypes { get; } = [];
 
+  /// <summary>Content type per <c>mime</c> item id, from <c>iinf</c>.</summary>
+  public Dictionary<uint, string> ItemContentTypes { get; } = [];
+
   /// <summary>Byte extents per item id, from <c>iloc</c>, already resolved against the base offset.</summary>
   public Dictionary<uint, List<(long Offset, long Length)>> ItemExtents { get; } = [];
 
@@ -48,8 +51,22 @@ internal sealed class AvifItemLayout {
     var meta = boxes.FirstOrDefault(b => b.Type == IsoBmffBox.Meta)
       ?? throw new InvalidDataException("AVIF: no meta box.");
 
+    return ParseMeta(meta.Data);
+  }
+
+  /// <summary>Reads the payload of a <c>meta</c> box, the file's own or a track's.</summary>
+  /// <exception cref="InvalidDataException">A box inside it ends before its fields do.</exception>
+  public static AvifItemLayout ParseMeta(byte[] meta) {
+    try {
+      return _ParseMeta(meta);
+    } catch (Exception error) when (error is IndexOutOfRangeException or ArgumentException) {
+      throw new InvalidDataException("AVIF: the meta box is damaged; a box inside it ends before its fields do.", error);
+    }
+  }
+
+  private static AvifItemLayout _ParseMeta(byte[] meta) {
     var layout = new AvifItemLayout();
-    foreach (var child in IsoBmffBox.ReadBoxes(meta.Data, 4, meta.Data.Length - 4))
+    foreach (var child in IsoBmffBox.ReadBoxes(meta, 4, meta.Length - 4))
       if (child.Type == IsoBmffBox.Pitm)
         layout._ParsePrimaryItem(child.Data);
       else if (child.Type == IsoBmffBox.Iinf)
@@ -91,16 +108,39 @@ internal sealed class AvifItemLayout {
   }
 
   /// <summary>Returns a property of the given type attached to an item, if it has one.</summary>
-  public byte[]? GetProperty(uint itemId, uint type) {
-    if (!this.ItemProperties.TryGetValue(itemId, out var indices))
-      return null;
+  public byte[]? GetProperty(uint itemId, uint type) => this.GetProperties(itemId, type).FirstOrDefault();
 
-    foreach (var index in indices)
-      if (index >= 1 && index <= this.Properties.Count && this.Properties[index - 1].Type == type)
-        return this.Properties[index - 1].Data;
+  /// <summary>Every property of the given type attached to an item, in the order of its associations.</summary>
+  public IEnumerable<byte[]> GetProperties(uint itemId, uint type) =>
+    this.ItemProperties.TryGetValue(itemId, out var indices)
+      ? indices.Where(i => i >= 1 && i <= this.Properties.Count && this.Properties[i - 1].Type == type).Select(i => this.Properties[i - 1].Data)
+      : [];
+
+  /// <summary>
+  /// The bytes of the first item of the given type and content type, or <c>null</c>. With
+  /// <paramref name="describes"/> only an item that refers to that item through <c>cdsc</c> counts.
+  /// Metadata outside the file is treated as absent: the picture is readable without it.
+  /// </summary>
+  public byte[]? FindMetadata(byte[] file, string itemType, string? contentType, uint? describes) {
+    foreach (var (id, type) in this.ItemTypes) {
+      if (type != itemType || contentType != null && this.ItemContentTypes.GetValueOrDefault(id) != contentType)
+        continue;
+      if (describes is { } target && !this.References.Exists(r => r.Type == IsoBmffBox.Cdsc && r.From == id && r.To.Contains(target)))
+        continue;
+
+      try {
+        return this.GetItemData(file, id);
+      } catch (InvalidDataException) {
+        return null;
+      }
+    }
 
     return null;
   }
+
+  /// <summary>Whether an auxiliary type, as <c>auxC</c> and <c>auxi</c> carry it behind their version and flags, names alpha.</summary>
+  public static bool IsAlphaType(byte[] auxiliaryType) =>
+    _ReadNullTerminated(auxiliaryType, 4) is "urn:mpeg:mpegB:cicp:systems:auxiliary:alpha" or "urn:mpeg:hevc:2015:auxid:1";
 
   /// <summary>Finds the alpha auxiliary item attached to an image item, if the file carries one.</summary>
   public uint? FindAlphaItem(uint colorItemId) {
@@ -109,12 +149,7 @@ internal sealed class AvifItemLayout {
         continue;
 
       var auxC = this.GetProperty(from, IsoBmffBox.AuxC);
-      if (auxC == null)
-        continue;
-
-      // auxC carries a null-terminated URN; the alpha plane's is fixed by the AVIF specification.
-      var urn = _ReadNullTerminated(auxC, 4);
-      if (urn == "urn:mpeg:mpegB:cicp:systems:auxiliary:alpha")
+      if (auxC != null && IsAlphaType(auxC))
         return from;
     }
 
@@ -156,7 +191,11 @@ internal sealed class AvifItemLayout {
       if (p + 4 > entry.Data.Length)
         continue;
 
-      this.ItemTypes[itemId] = IsoBmffBox.FourCCToString(BinaryPrimitives.ReadUInt32BigEndian(entry.Data.AsSpan(p)));
+      var type = IsoBmffBox.FourCCToString(BinaryPrimitives.ReadUInt32BigEndian(entry.Data.AsSpan(p)));
+      this.ItemTypes[itemId] = type;
+      if (type == "mime")
+        // item_name and content_type, both ended by a zero byte.
+        this.ItemContentTypes[itemId] = _ReadNullTerminated(entry.Data, p + 4 + _ReadNullTerminated(entry.Data, p + 4).Length + 1);
     }
   }
 
@@ -304,6 +343,9 @@ internal sealed class AvifItemLayout {
   }
 
   private static string _ReadNullTerminated(byte[] data, int offset) {
+    if (offset >= data.Length)
+      return string.Empty;
+
     var end = offset;
     while (end < data.Length && data[end] != 0)
       ++end;

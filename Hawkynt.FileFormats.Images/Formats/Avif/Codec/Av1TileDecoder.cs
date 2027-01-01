@@ -1,28 +1,29 @@
 using System;
+using System.IO;
 
 namespace FileFormat.Avif.Codec;
 
 /// <summary>
-/// Decodes one AV1 tile of a key frame: the superblock partition tree, intra mode information,
-/// residual coefficients, and the reconstruction that follows each transform block.
+/// Decodes the tiles of one frame: the superblock partition tree, the mode information, the residual,
+/// and the prediction and reconstruction that go with them.
 /// </summary>
 /// <remarks>
-/// Only intra frames reach this class. AVIF still pictures are always key frames, so the inter
-/// paths of AV1 5.11 have no counterpart here and anything that would need them is refused by name
-/// rather than approximated.
+/// The parts follow the syntax of AV1 5.11: mode information, motion vectors (7.10), palettes,
+/// residual, coefficients, inter prediction (7.11.3) and loop restoration parameters.
 /// </remarks>
 internal sealed partial class Av1TileDecoder {
 
   private const int _MI_SIZE = 4;
   private const int _MI_SIZE_LOG2 = 2;
   private const int _MAX_ANGLE_DELTA = 3;
-  private const int _ANGLE_STEP = 3;
   private const int _DELTA_Q_SMALL = 3;
   private const int _DELTA_LF_SMALL = 3;
   private const int _FRAME_LF_COUNT = 4;
+  private const int _MAX_LOOP_FILTER = 63;
 
   private readonly Av1SequenceHeader _seq;
   private readonly Av1FrameHeader _fh;
+  private readonly Av1FrameState _state;
   private readonly Av1DecodedFrame _frame;
   private readonly Av1CdfContext _frameCdf;
   private readonly Av1LoopRestorationUnits? _restoration;
@@ -30,6 +31,8 @@ internal sealed partial class Av1TileDecoder {
   private readonly int _bitDepth;
   private readonly int _miCols;
   private readonly int _miRows;
+  private readonly int _subX;
+  private readonly int _subY;
   private readonly int _sbSize4;
   private readonly int _sbMask;
   private readonly Av1BlockSize _sbSize;
@@ -40,6 +43,8 @@ internal sealed partial class Av1TileDecoder {
   private readonly byte[][] _leftEntropyContext;
   private readonly byte[] _aboveTxfmContext;
   private readonly byte[] _leftTxfmContext;
+  private readonly byte[] _aboveSegmentPredicted;
+  private readonly byte[] _leftSegmentPredicted;
   private readonly bool[][] _blockDecoded;
   private readonly int _blockDecodedStride;
 
@@ -53,50 +58,24 @@ internal sealed partial class Av1TileDecoder {
   private int _tileMiRowEnd;
   private int _tileMiColStart;
   private int _tileMiColEnd;
-
-  // Block-scoped mode information, mirroring the spec's frame-level variables.
-  private int _miRow;
-  private int _miCol;
-  private Av1BlockSize _miSize;
-  private bool _skip;
-  private bool _hasChroma;
-  private bool _availU;
-  private bool _availL;
-  private bool _availUChroma;
-  private bool _availLChroma;
-  private Av1PredictionMode _yMode;
-  private Av1PredictionMode _uvMode;
-  private int _angleDeltaY;
-  private int _angleDeltaUv;
-  private bool _useFilterIntra;
-  private Av1FilterIntraMode _filterIntraMode;
-  private int _cflAlphaU;
-  private int _cflAlphaV;
-  private Av1TxSize _txSize;
-  private int _segmentId;
   private int _currentQIndex;
   private bool _readDeltas;
   private readonly int[] _deltaLf = new int[_FRAME_LF_COUNT];
-  private int _maxLumaWidth;
-  private int _maxLumaHeight;
 
-  public Av1TileDecoder(
-    Av1SequenceHeader seq,
-    Av1FrameHeader fh,
-    Av1DecodedFrame frame,
-    Av1CdfContext frameCdf,
-    Av1LoopRestorationUnits? restoration
-  ) {
-    this._seq = seq;
-    this._fh = fh;
-    this._frame = frame;
+  public Av1TileDecoder(Av1FrameState state, Av1CdfContext frameCdf) {
+    this._state = state;
+    this._seq = state.Sequence;
+    this._fh = state.Header;
+    this._frame = state.Picture;
     this._frameCdf = frameCdf;
-    this._restoration = restoration;
-    this._numPlanes = frame.NumPlanes;
-    this._bitDepth = seq.BitDepth;
-    this._miCols = frame.MiCols;
-    this._miRows = frame.MiRows;
-    this._sbSize = seq.Use128x128Superblock ? Av1BlockSize.Block128x128 : Av1BlockSize.Block64x64;
+    this._restoration = state.Restoration;
+    this._numPlanes = this._frame.NumPlanes;
+    this._bitDepth = this._seq.BitDepth;
+    this._miCols = state.MiCols;
+    this._miRows = state.MiRows;
+    this._subX = this._numPlanes > 1 ? this._seq.SubsamplingX : 0;
+    this._subY = this._numPlanes > 1 ? this._seq.SubsamplingY : 0;
+    this._sbSize = this._seq.Use128x128Superblock ? Av1BlockSize.Block128x128 : Av1BlockSize.Block64x64;
     this._sbSize4 = Av1StructureTables.MiSizeWide[(int)this._sbSize];
     this._sbMask = this._sbSize4 - 1;
 
@@ -104,6 +83,8 @@ internal sealed partial class Av1TileDecoder {
     this._leftPartitionContext = new byte[this._sbSize4 + 32];
     this._aboveTxfmContext = new byte[this._miCols + 32];
     this._leftTxfmContext = new byte[this._sbSize4 + 32];
+    this._aboveSegmentPredicted = new byte[this._miCols + 32];
+    this._leftSegmentPredicted = new byte[this._sbSize4 + 32];
 
     this._aboveEntropyContext = new byte[this._numPlanes][];
     this._leftEntropyContext = new byte[this._numPlanes][];
@@ -124,7 +105,7 @@ internal sealed partial class Av1TileDecoder {
     this._refSgrXqd = [new int[2], new int[2], new int[2]];
   }
 
-  /// <summary>The CDF state the tile finished with, which a frame-end update would adopt.</summary>
+  /// <summary>The CDF state the last tile finished with, which a frame-end update may adopt.</summary>
   public Av1CdfContext TileCdf => this._cdf;
 
   /// <summary>AV1 5.11.2 decode_tile(): decodes one tile into the frame buffers.</summary>
@@ -132,19 +113,15 @@ internal sealed partial class Av1TileDecoder {
     this._reader = new(data, offset, length, this._fh.DisableCdfUpdate);
     this._cdf = this._frameCdf.Clone();
 
-    var colStartSb = this._fh.TileColStarts[tileCol];
-    var colEndSb = this._fh.TileColStarts[tileCol + 1];
-    var rowStartSb = this._fh.TileRowStarts[tileRow];
-    var rowEndSb = this._fh.TileRowStarts[tileRow + 1];
-
-    this._tileMiColStart = colStartSb * this._sbSize4;
-    this._tileMiColEnd = Math.Min(this._miCols, colEndSb * this._sbSize4);
-    this._tileMiRowStart = rowStartSb * this._sbSize4;
-    this._tileMiRowEnd = Math.Min(this._miRows, rowEndSb * this._sbSize4);
+    this._tileMiColStart = this._fh.MiColStarts[tileCol];
+    this._tileMiColEnd = this._fh.MiColStarts[tileCol + 1];
+    this._tileMiRowStart = this._fh.MiRowStarts[tileRow];
+    this._tileMiRowEnd = this._fh.MiRowStarts[tileRow + 1];
 
     // AV1 5.11.2 clear_above_context(): the above contexts are per tile, not per frame.
     Array.Clear(this._abovePartitionContext);
     Array.Clear(this._aboveTxfmContext);
+    Array.Clear(this._aboveSegmentPredicted);
     foreach (var plane in this._aboveEntropyContext)
       Array.Clear(plane);
 
@@ -161,6 +138,7 @@ internal sealed partial class Av1TileDecoder {
     for (var miRow = this._tileMiRowStart; miRow < this._tileMiRowEnd; miRow += this._sbSize4) {
       Array.Clear(this._leftPartitionContext);
       Array.Clear(this._leftTxfmContext);
+      Array.Clear(this._leftSegmentPredicted);
       foreach (var plane in this._leftEntropyContext)
         Array.Clear(plane);
 
@@ -216,6 +194,10 @@ internal sealed partial class Av1TileDecoder {
       : this._ReadPartition(miRow, miCol, blockSize, hasRows, hasCols);
 
     var subSize = _PartitionSubsize(partition, blockSize);
+    if (subSize == Av1BlockSize.Invalid
+        || Av1Structure.PlaneResidualSize(subSize, this._subX, this._subY) == Av1BlockSize.Invalid)
+      throw new InvalidDataException($"AV1: partition {partition} does not fit a block of {blockSize} here.");
+
     var splitSize = _PartitionSubsize(Av1PartitionType.Split, blockSize);
 
     switch (partition) {

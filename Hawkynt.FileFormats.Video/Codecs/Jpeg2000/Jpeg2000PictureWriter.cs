@@ -9,8 +9,15 @@ namespace FileFormat.Codecs.Jpeg2000;
 /// <summary>Turns a <see cref="RawImage"/> into component planes at its own depth and sub-sampling, and describes them in a JP2 header.</summary>
 internal static class Jpeg2000PictureWriter {
 
-  /// <summary>The planes to code, whether they are RGB and take the reversible colour transform, and the colour spaces to state.</summary>
-  internal readonly record struct Picture(Jpeg2000Planes Planes, bool IsRgb, uint[] ColourSpaces);
+  /// <summary>The planes to code, whether they are RGB and take the reversible colour transform, the colour spaces to state, and the colour no colour space number names.</summary>
+  internal readonly record struct Picture(Jpeg2000Planes Planes, bool IsRgb, uint[] ColourSpaces, RawImageColorInfo? CodePoints = null);
+
+  /// <summary>The colour where an enumerated colour space cannot state it: wide primaries, or a transfer function for high dynamic range.</summary>
+  internal static RawImageColorInfo? NeedsCodePoints(RawImageColorInfo? colour)
+    => colour is { Primaries: RawColorPrimaries.Bt2020 or RawColorPrimaries.DciP3 or RawColorPrimaries.DisplayP3 }
+         or { Transfer: RawTransferCharacteristic.Smpte2084 or RawTransferCharacteristic.HybridLogGamma }
+         or { Matrix: RawMatrixCoefficients.Bt2020NonConstantLuminance or RawMatrixCoefficients.Bt2020ConstantLuminance }
+      ? colour : null;
 
   internal static Picture FromRawImage(RawImage frame) {
     if (frame.IsPlanarYuv)
@@ -53,7 +60,8 @@ internal static class Jpeg2000PictureWriter {
       planes[c] = new(frame.Width, frame.Height, depth, 1, 1, samples);
     }
 
-    return new(new(frame.Width, frame.Height, planes), channels >= 3, [channels >= 3 ? Jpeg2000PictureHeader.SRGB : Jpeg2000PictureHeader.GREY]);
+    return new(new(frame.Width, frame.Height, planes), channels >= 3, [channels >= 3 ? Jpeg2000PictureHeader.SRGB : Jpeg2000PictureHeader.GREY],
+      channels >= 3 && NeedsCodePoints(frame.ColorInfo) is { } colour ? colour with { Matrix = RawMatrixCoefficients.Identity, Range = colour.Range == RawColorRange.Limited ? RawColorRange.Limited : RawColorRange.Full } : null);
   }
 
   private static Picture _LumaChroma(RawImage frame) {
@@ -69,16 +77,20 @@ internal static class Jpeg2000PictureWriter {
       planes[c] = new(width, height, depth, c == 0 ? 1 : dx, c == 0 ? 1 : dy, samples);
     }
 
+    return new(new(frame.Width, frame.Height, planes), false, LumaChromaSpaces(frame.ColorInfo, frame.Width, frame.Height), NeedsCodePoints(frame.ColorInfo));
+  }
+
+  /// <summary>The colour spaces to state for YCbCr, in the order readers need them.</summary>
+  internal static uint[] LumaChromaSpaces(RawImageColorInfo? colour, int width, int height) {
     // sYCC, the only YCbCr of a plain JP2 reader, is full range. Limited range is stated beside it with a higher
     // precedence, in the numbers of T.801 Table M.25, for readers that know them. sYCC stands on both sides of it
     // because JP2 readers, OpenJPEG among them, take the first specification and FFmpeg takes the last.
-    var bt709 = frame.ColorInfo?.Matrix is { } matrix and not RawMatrixCoefficients.Unspecified
+    var bt709 = colour?.Matrix is { } matrix and not RawMatrixCoefficients.Unspecified
       ? matrix == RawMatrixCoefficients.Bt709
-      : frame.Width >= 720 || frame.Height >= 576;
-    uint[] spaces = frame.ColorInfo?.Range == RawColorRange.Full
+      : width >= 720 || height >= 576;
+    return colour?.Range == RawColorRange.Full
       ? [Jpeg2000PictureHeader.SYCC]
       : [Jpeg2000PictureHeader.SYCC, bt709 ? Jpeg2000PictureHeader.BT709_LIMITED : Jpeg2000PictureHeader.BT601_LIMITED, Jpeg2000PictureHeader.SYCC];
-    return new(new(frame.Width, frame.Height, planes), false, spaces);
   }
 
   /// <summary>Takes every second row of every component, from row <paramref name="first"/> on.</summary>
@@ -100,24 +112,24 @@ internal static class Jpeg2000PictureWriter {
     using var output = new MemoryStream();
     output.Write(Jp2Box.JP2_SIGNATURE_BYTES);
     Jp2Box.WriteBox(output, Jp2Box.TYPE_FILE_TYPE, [.. "jp2 "u8, 0, 0, 0, 0, .. "jp2 "u8]);
-    Jp2Box.WriteBox(output, Jp2Box.TYPE_JP2_HEADER, _Header(picture, height));
+    Jp2Box.WriteBox(output, Jp2Box.TYPE_JP2_HEADER, Header(picture.Planes.Width, height, picture.Planes.Planes.Length, picture.Planes.Planes[0].Precision, picture.ColourSpaces, picture.CodePoints));
     foreach (var codestream in codestreams)
       Jp2Box.WriteBox(output, Jp2Box.TYPE_CODESTREAM, codestream);
     return output.ToArray();
   }
 
-  private static byte[] _Header(Picture picture, int height) {
-    var planes = picture.Planes.Planes;
+  /// <summary>The body of a JP2 header box: size, colour specifications and, for two or four channels, which one is opacity.</summary>
+  internal static byte[] Header(int width, int height, int components, int precision, uint[] colourSpaces, RawImageColorInfo? codePoints) {
     using var output = new MemoryStream();
     var ihdr = new byte[14];
     BinaryPrimitives.WriteUInt32BigEndian(ihdr, (uint)height);
-    BinaryPrimitives.WriteUInt32BigEndian(ihdr.AsSpan(4), (uint)picture.Planes.Width);
-    BinaryPrimitives.WriteUInt16BigEndian(ihdr.AsSpan(8), (ushort)planes.Length);
-    ihdr[10] = (byte)(planes[0].Precision - 1);
+    BinaryPrimitives.WriteUInt32BigEndian(ihdr.AsSpan(4), (uint)width);
+    BinaryPrimitives.WriteUInt16BigEndian(ihdr.AsSpan(8), (ushort)components);
+    ihdr[10] = (byte)(precision - 1);
     ihdr[11] = 7;
     Jp2Box.WriteBox(output, Jp2Box.TYPE_IMAGE_HEADER, ihdr);
 
-    foreach (var space in picture.ColourSpaces) {
+    foreach (var space in colourSpaces) {
       var colr = new byte[7];
       colr[0] = 1;
       colr[1] = (byte)(space is Jpeg2000PictureHeader.BT709_LIMITED or Jpeg2000PictureHeader.BT601_LIMITED ? 1 : 0);
@@ -125,13 +137,24 @@ internal static class Jpeg2000PictureWriter {
       Jp2Box.WriteBox(output, Jp2Box.TYPE_COLOUR_SPEC, colr);
     }
 
-    if (planes.Length is not (2 or 4))
+    if (codePoints != null) {
+      var (primaries, transfer, matrix) = Apv.ApvColour.CodePoints(codePoints);
+      var colr = new byte[10];
+      colr[0] = Jpeg2000PictureHeader.PARAMETERIZED;
+      BinaryPrimitives.WriteUInt16BigEndian(colr.AsSpan(3), (ushort)primaries);
+      BinaryPrimitives.WriteUInt16BigEndian(colr.AsSpan(5), (ushort)transfer);
+      BinaryPrimitives.WriteUInt16BigEndian(colr.AsSpan(7), (ushort)matrix);
+      colr[9] = (byte)(codePoints.Range == RawColorRange.Full ? 0x80 : 0);
+      Jp2Box.WriteBox(output, Jp2Box.TYPE_COLOUR_SPEC, colr);
+    }
+
+    if (components is not (2 or 4))
       return output.ToArray();
 
-    var cdef = new byte[2 + 6 * planes.Length];
-    BinaryPrimitives.WriteUInt16BigEndian(cdef, (ushort)planes.Length);
-    for (var c = 0; c < planes.Length; ++c) {
-      var opacity = c == planes.Length - 1;
+    var cdef = new byte[2 + 6 * components];
+    BinaryPrimitives.WriteUInt16BigEndian(cdef, (ushort)components);
+    for (var c = 0; c < components; ++c) {
+      var opacity = c == components - 1;
       BinaryPrimitives.WriteUInt16BigEndian(cdef.AsSpan(2 + 6 * c), (ushort)c);
       BinaryPrimitives.WriteUInt16BigEndian(cdef.AsSpan(4 + 6 * c), (ushort)(opacity ? 1 : 0));
       BinaryPrimitives.WriteUInt16BigEndian(cdef.AsSpan(6 + 6 * c), (ushort)(opacity ? 0 : c + 1));

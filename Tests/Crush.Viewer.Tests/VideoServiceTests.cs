@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using FileFormat.H264Video;
 using System.IO;
 using System.Linq;
+using FileFormat.Codecs;
 using FileFormat.Core;
 using FileFormat.Gif;
 using Hawkynt.FileFormats.Images;
@@ -3665,6 +3666,59 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void RealVideo2SavesOpensStepsAndConvertsBack() {
+    using var scratch = new ScratchFolder("video-rv20");
+    var (source, _) = _Film(scratch.Directory, "source.avi");
+    var film = new FileInfo(Path.Combine(scratch.Directory.FullName, "film.rm"));
+    var back = new FileInfo(Path.Combine(scratch.Directory.FullName, "back.avi"));
+    var saved = VideoService.Convert(source, VideoFormat.RealMedia, CodecTag.FromCharacters("RV20"), film, overwrite: false);
+    Assert.That(saved.Succeeded, Is.True, saved.Message);
+    var converted = VideoService.Convert(film, VideoFormat.Avi, CodecTag.FromCharacters("I420"), back, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+
+    // RealVideo 2 is lossy: what the film decodes to is what has to come back.
+    var expected = _Frames(film);
+    var video = VideoService.Open(film);
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video!.FrameCount, Is.EqualTo(_FRAMES));
+    Assert.That(video.Frame(_FRAMES - 1)!.ToRgb24(), Is.EqualTo(expected[^1]));
+    Assert.That(video.Frame(0)!.ToRgb24(), Is.EqualTo(expected[0]));
+    Assert.That(_Frames(back), Is.EqualTo(expected));
+  }
+
+  /// <summary>A JPEG XS film opens, steps, is copied into another container and converts to another codec; there is no way back, for nothing here codes JPEG XS.</summary>
+  [Test]
+  public void JpegXsOpensStepsAndIsCopiedAndConverted() {
+    using var scratch = new ScratchFolder("video-jpegxs");
+    var film = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", "svt-444-8.jxs"));
+    var picture = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", "iso-main422-10.jxsc"));
+    var temporal = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", "tdc-lossless-8.jxs"));
+    var copy = new FileInfo(Path.Combine(scratch.Directory.FullName, "film.ts"));
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "film.avi"));
+
+    var video = VideoService.Open(film);
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video!.FrameCount, Is.EqualTo(5));
+    var expected = _Frames(film);
+    Assert.That(video.Frame(4)!.ToRgb24(), Is.EqualTo(expected[4]));
+    Assert.That(video.Frame(0)!.ToRgb24(), Is.EqualTo(expected[0]));
+    Assert.That(VideoService.Open(picture), Is.Null, "one codestream is a picture");
+
+    // The window asks the image formats first, and they leave a film to the video formats.
+    var shown = PictureLoader.Decode(film);
+    Assert.That((shown.PageCount, shown.Video != null, shown.Entry == null), Is.EqualTo((5, true, true)));
+    Assert.That(PictureLoader.Decode(picture).PageCount, Is.EqualTo(1));
+
+    // Its codestreams go into a transport stream as they are, and one with RGB pictures and temporal coding becomes ZMBV.
+    var saved = VideoService.Convert(film, VideoFormat.TransportStream, null, copy, overwrite: false);
+    Assert.That(saved.Succeeded, Is.True, saved.Message);
+    Assert.That(_Frames(copy), Is.EqualTo(expected));
+    var converted = VideoService.Convert(temporal, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), target, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+    Assert.That(_Frames(target), Is.EqualTo(_Frames(temporal)));
+  }
+
+  [Test]
   public void MotionJpeg2000SavesOpensStepsAndConvertsBack() {
     using var scratch = new ScratchFolder("video-mj2");
     var (source, pictures) = _Film(scratch.Directory, "source.avi");
@@ -3683,6 +3737,69 @@ public sealed class VideoServiceTests {
     Assert.That(video.Frame(0)!.ToRgb24(), Is.EqualTo(expected[0]));
     Assert.That(_Frames(mj2), Is.EqualTo(expected));
     Assert.That(_Frames(back), Is.EqualTo(expected));
+  }
+
+  /// <summary>A PlayStation film saved, opened, stepped through and converted back, on disc sectors and in EA's chunks.</summary>
+  [TestCase(VideoFormat.Str, ".str", 10)]
+  [TestCase(VideoFormat.Ea, ".dct", 15)]
+  public void PlayStationFilmsSaveOpenStepAndConvertBack(VideoFormat format, string extension, int framesPerSecond) {
+    using var scratch = new ScratchFolder("video-mdec");
+    var (source, pictures) = _Film(scratch.Directory, "source.avi");
+    var film = new FileInfo(Path.Combine(scratch.Directory.FullName, "film" + extension));
+    var back = new FileInfo(Path.Combine(scratch.Directory.FullName, "back.avi"));
+    var saved = VideoService.Convert(source, format, CodecTag.FromCharacters("MDEC"), film, overwrite: false);
+    Assert.That(saved.Succeeded, Is.True, saved.Message);
+    var converted = VideoService.Convert(film, VideoFormat.Avi, CodecTag.FromCharacters("HFYU"), back, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+
+    var video = VideoService.Open(film);
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video!.FrameCount, Is.EqualTo(_FRAMES));
+    Assert.That(video.EffectiveFrameRate, Is.EqualTo(new Rational(framesPerSecond, 1)));
+    var shown = _Frames(film);
+    Assert.That(video.Frame(_FRAMES - 1)!.ToRgb24(), Is.EqualTo(shown[^1]));
+    Assert.That(_Frames(back), Is.EqualTo(shown));
+    for (var i = 0; i < _FRAMES; ++i) {
+      var expected = pictures[i].ToRgb24();
+      Assert.That(shown[i].Zip(expected, static (a, b) => Math.Abs(a - b)).Max(), Is.LessThanOrEqualTo(4), $"picture {i}");
+    }
+  }
+
+  /// <summary>A VC-2 version 3 film, whose pictures come in fragments, has as many frames as pictures.</summary>
+  [Test]
+  public void FragmentedVc2OpensStepsAndConverts() {
+    using var scratch = new ScratchFolder("video-vc2");
+    var encoder = DiracVideoEncoder.Create(
+      new() { Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("drac"), TimeBase = new Rational(1, 10), FrameRate = new Rational(10, 1) },
+      new() { SlicesPerFragment = 1, HorizontalDepth = 1 });
+    var packets = new List<CodedPacket>();
+    for (var i = 0; i < _FRAMES; ++i) {
+      Assert.That(encoder.TryEncode(ViewerTestPictures.Flat(64, 48, (byte)(48 + i * 24), 100, 160), i, out var packet), Is.True);
+      packets.Add(packet);
+    }
+
+    var film = new FileInfo(Path.Combine(scratch.Directory.FullName, "film.vc2"));
+    File.WriteAllBytes(film.FullName, VideoFormatRegistry.Mux(VideoFormat.DiracVideo, [encoder.DescribeStream()], packets));
+    var saved = new FileInfo(Path.Combine(scratch.Directory.FullName, "saved.avi"));
+    var again = new FileInfo(Path.Combine(scratch.Directory.FullName, "again.drc"));
+    var converted = VideoService.Convert(film, VideoFormat.Avi, CodecTag.FromCharacters("I420"), saved, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+    var back = VideoService.Convert(saved, VideoFormat.DiracVideo, CodecTag.FromCharacters("drac"), again, overwrite: false);
+    Assert.That(back.Succeeded, Is.True, back.Message);
+
+    var video = VideoService.Open(film);
+    Assert.That(video, Is.Not.Null);
+    var frames = _Frames(film);
+    Assert.That(frames, Has.Count.EqualTo(_FRAMES));
+    Assert.That(frames.Select(static f => f[2]).Distinct().Count(), Is.EqualTo(_FRAMES), "every picture has another blue");
+    Assert.That(video!.Frame(_FRAMES - 1)!.ToRgb24(), Is.EqualTo(frames[^1]));
+    Assert.That(video.Frame(0)!.ToRgb24(), Is.EqualTo(frames[0]));
+
+    // I420 in an AVI states no colour matrix, so the samples are compared and not the RGB made of them.
+    static List<byte[]> Samples(FileInfo file) => VideoFormatRegistry.DecodeFrames(file).Select(static f => f.Image.PixelData).ToList();
+    var samples = Samples(film);
+    Assert.That(Samples(saved), Is.EqualTo(samples));
+    Assert.That(Samples(again), Is.EqualTo(samples));
   }
 
   [Test]
@@ -4199,6 +4316,101 @@ public sealed class VideoServiceTests {
     var openedMxf = VideoService.Open(mxfTarget);
     Assert.That(openedMxf, Is.Not.Null);
     Assert.That(openedMxf!.FrameCount, Is.EqualTo(_FRAMES));
+  }
+
+  [Test]
+  public void OpensAnAv1FilmAndConvertsIt() {
+    using var scratch = new ScratchFolder("video-av1");
+    var source = new FileInfo(Path.Combine(TestContext.CurrentContext.TestDirectory, "Fixtures", "inter.mp4"));
+
+    var opened = VideoService.Open(source);
+    Assert.That(opened, Is.Not.Null);
+    Assert.That(opened!.FrameCount, Is.EqualTo(10));
+
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.mkv"));
+    var converted = VideoService.Convert(source, VideoFormat.Matroska, CodecTag.FromCharacters("mp4v"), target, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+    Assert.That(_Frames(target), Has.Count.EqualTo(10));
+  }
+
+  [Test]
+  public void OpensAnAv2FilmAndConvertsIt() {
+    using var scratch = new ScratchFolder("video-av2");
+    var source = new FileInfo(Path.Combine(TestContext.CurrentContext.TestDirectory, "Fixtures", "av2.webm"));
+
+    var opened = VideoService.Open(source);
+    Assert.That(opened, Is.Not.Null);
+    Assert.That(opened!.FrameCount, Is.EqualTo(4));
+
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.mkv"));
+    var converted = VideoService.Convert(source, VideoFormat.Matroska, CodecTag.FromCharacters("mp4v"), target, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+    Assert.That(_Frames(target), Has.Count.EqualTo(4));
+  }
+
+  [TestCase("h265-views.mp4", 5)]
+  [TestCase("h265-scalable.hevc", 4)]
+  public void PlaysAnH265FilmOfSeveralLayers(string name, int frames) {
+    var opened = VideoService.Open(new FileInfo(Path.Combine(TestContext.CurrentContext.TestDirectory, "Fixtures", name)));
+
+    Assert.That(opened, Is.Not.Null);
+    Assert.That(opened!.FrameCount, Is.EqualTo(frames));
+    for (var i = 0; i < frames; ++i)
+      Assert.That(opened.Frame(i)!.Width, Is.EqualTo(128), $"frame {i}");
+  }
+
+  [Test]
+  public void ConvertsAnH265FilmOfTwoViews() {
+    using var scratch = new ScratchFolder("video-h265-views");
+    var source = new FileInfo(Path.Combine(TestContext.CurrentContext.TestDirectory, "Fixtures", "h265-views.mp4"));
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.mkv"));
+
+    var converted = VideoService.Convert(source, VideoFormat.Matroska, CodecTag.FromCharacters("mp4v"), target, overwrite: false);
+
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+    Assert.That(_Frames(target), Has.Count.EqualTo(5));
+  }
+
+  [Test]
+  public void PlaysADolbyVisionFilm() {
+    var source = new FileInfo(Path.Combine(TestContext.CurrentContext.TestDirectory, "Fixtures", "dolby-vision.mp4"));
+
+    var opened = VideoService.Open(source);
+
+    Assert.That(opened, Is.Not.Null);
+    Assert.That(opened!.FrameCount, Is.EqualTo(10));
+    Assert.That(opened.Frame(0)!.Width, Is.EqualTo(1920));
+  }
+
+  [Test]
+  public void OpensAnH266FilmAndConvertsIt() {
+    using var scratch = new ScratchFolder("video-vvc");
+    var source = new FileInfo(Path.Combine(TestContext.CurrentContext.TestDirectory, "Fixtures", "vvc.mp4"));
+
+    var opened = VideoService.Open(source);
+    Assert.That(opened, Is.Not.Null);
+    Assert.That(opened!.FrameCount, Is.EqualTo(4));
+
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.mkv"));
+    var converted = VideoService.Convert(source, VideoFormat.Matroska, CodecTag.FromCharacters("mp4v"), target, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+    Assert.That(_Frames(target), Has.Count.EqualTo(4));
+  }
+
+  [Test]
+  public void SavesAnImfPackageAndOpensItsPlaylist() {
+    using var scratch = new ScratchFolder("video-imf");
+    var (source, pictures) = _Film(scratch.Directory, "clip.avi");
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "CPL_clip.xml"));
+
+    var converted = VideoService.Convert(source, VideoFormat.Imf, CodecTag.FromCharacters("mjp2"), target, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+    Assert.That(File.Exists(Path.Combine(scratch.Directory.FullName, "CPL_clip-image.mxf")), Is.True);
+
+    var opened = VideoService.Open(target);
+    Assert.That(opened, Is.Not.Null);
+    Assert.That(opened!.FrameCount, Is.EqualTo(_FRAMES));
+    Assert.That(_Frames(target), Is.EqualTo(pictures.Select(static p => p.ToRgb24())));
   }
 
   [Test]

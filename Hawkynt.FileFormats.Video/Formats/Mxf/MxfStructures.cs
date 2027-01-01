@@ -82,6 +82,9 @@ internal sealed class MxfSet {
   /// <summary>How much the partition it was read from is believed (see <see cref="MxfPartition.Score"/>).</summary>
   public long Score { get; }
 
+  /// <summary>The local tags of its items.</summary>
+  public IEnumerable<int> Tags => this._items.Keys;
+
   public bool Has(int tag) => this._items.ContainsKey(tag);
 
   /// <summary>The primer pack of the partition the set came from: dynamic local tag to item UL.</summary>
@@ -246,6 +249,9 @@ internal sealed class MxfTrack {
   public bool IsEncrypted { get; init; }
   public bool IsLongGop { get; init; }
   public bool IsArriraw { get; init; }
+
+  /// <summary>Whether an edit unit is two JPEG XS codestreams, one for each field.</summary>
+  public bool IsFieldCoded { get; init; }
   public long ImageStartOffset { get; init; }
 
   /// <summary>Claims the ARRI-private picture elements of pre-RDD 54 recordings.</summary>

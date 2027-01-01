@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
+using FileFormat.Codecs.DolbyVision;
 using FileFormat.Codecs.H265;
 using FileFormat.Core;
 
@@ -15,6 +15,10 @@ namespace FileFormat.Codecs;
 /// reference-picture management, weighted prediction, CABAC, scaling lists, deblocking and
 /// sample-adaptive offset. Tile and dependent-slice transport structure is handled in the same
 /// picture decoder rather than flattened or silently ignored.
+/// <para/>
+/// Of a stream with several layers the best one of the first view is shown: the highest quality of a scalable stream,
+/// and the base view of a stereo one, whose second view <see cref="H265MultiViewDecoder"/> adds. Where a container
+/// delivers the base layer alone, that is what is shown.
 /// <para/>
 /// Completed pictures are returned as native planar samples after both in-loop filters, in the
 /// layout the sequence's own chroma format and depth name. RGB conversion remains a consumer-side
@@ -43,19 +47,13 @@ public sealed class H265VideoDecoder : IVideoCodecDecoder<H265VideoDecoder> {
     "V_MPEGH/ISO/HEVC",
   ];
 
-  private readonly ReadOnlyMemory<byte> _configurationData;
-  private readonly H265DecoderConfiguration? _configuration;
-  private readonly H265StreamDecoder _stream = new();
+  private readonly H265PacketReader _packets;
+  private readonly H265StreamDecoder _stream = new(static set => set.SingleView());
   private readonly Queue<RawImage> _ready = [];
 
-  private H265VideoDecoder(ReadOnlyMemory<byte> configurationData) {
-    this._configurationData = configurationData;
-    this._configuration = H265DecoderConfiguration.TryParse(configurationData);
-
-    var sets = new List<H265NalUnit>();
-    foreach (var set in this._configuration?.ParameterSets ?? [])
-      sets.Add(H265NalReader.Parse(set));
-    this._stream.Decode(sets);
+  private H265VideoDecoder(MediaStreamInfo stream) {
+    this._packets = new(stream);
+    this._stream.Decode(this._packets.ParameterSets);
   }
 
   public static string CodecName
@@ -64,6 +62,12 @@ public sealed class H265VideoDecoder : IVideoCodecDecoder<H265VideoDecoder> {
   public static bool Accepts(MediaStreamInfo stream) {
     ArgumentNullException.ThrowIfNull(stream);
 
+    // Without its Dolby Vision metadata such a stream has wrong colours; DolbyVisionVideoDecoder takes it.
+    return IsHevc(stream) && DolbyVisionConfiguration.Find(stream) is not { NeedsComposition: true };
+  }
+
+  /// <summary>Whether a stream is H.265, whatever its pictures need beside that.</summary>
+  internal static bool IsHevc(MediaStreamInfo stream) {
     if (stream.Kind != MediaStreamKind.Video)
       return false;
 
@@ -80,7 +84,7 @@ public sealed class H265VideoDecoder : IVideoCodecDecoder<H265VideoDecoder> {
 
   public static H265VideoDecoder Create(MediaStreamInfo stream) {
     ArgumentNullException.ThrowIfNull(stream);
-    return new(stream.CodecPrivateData);
+    return new(stream);
   }
 
   public bool TryDecode(CodedPacket packet, out RawImage frame) {
@@ -88,8 +92,8 @@ public sealed class H265VideoDecoder : IVideoCodecDecoder<H265VideoDecoder> {
     // before the general frame decoder: once that decoder has consumed pcm_flag its arithmetic state
     // has deliberately ended, so discovering afterwards that the raw handoff is unsupported is too
     // late to retry the access unit from a clean state.
-    if (!this._configurationData.IsEmpty
-        && H265PcmStillCodec.TryDecode(packet.Data, this._configurationData, out var pcm)) {
+    if (!this._packets.Configuration.IsEmpty && !this._stream.HasLayers
+        && H265PcmStillCodec.TryDecode(packet.Data, this._packets.Configuration, out var pcm)) {
       this._stream.Flush();
       this._Collect();
       this._ready.Enqueue(pcm);
@@ -98,7 +102,7 @@ public sealed class H265VideoDecoder : IVideoCodecDecoder<H265VideoDecoder> {
       return true;
     }
 
-    this._stream.Decode(this._Split(packet.Data));
+    this._stream.Decode(this._packets.Split(packet.Data));
     this._stream.EndOfAccessUnit();
     this._Collect();
 
@@ -122,19 +126,5 @@ public sealed class H265VideoDecoder : IVideoCodecDecoder<H265VideoDecoder> {
   private void _Collect() {
     while (this._stream.TryTakePicture(out var picture, out var sps))
       this._ready.Enqueue(H265StreamDecoder.ToPlanarImage(picture, sps));
-  }
-
-  private IReadOnlyList<H265NalUnit> _Split(ReadOnlyMemory<byte> data) {
-    if (this._configuration != null)
-      return H265NalReader.SplitLengthPrefixed(data, this._configuration.LengthSize);
-
-    if (data.Length > 0 && !H265NalReader.LooksLikeAnnexB(data.Span))
-      throw new InvalidDataException(
-        "This H.265 packet begins with neither a start code nor a length prefix this decoder could learn the size "
-        + "of: the container stated no HEVCDecoderConfigurationRecord, so the packets were expected to be in the "
-        + "Annex B byte stream format, and this one is not. The stream is length-prefixed and its configuration "
-        + "record is missing.");
-
-    return H265NalReader.SplitAnnexB(data);
   }
 }

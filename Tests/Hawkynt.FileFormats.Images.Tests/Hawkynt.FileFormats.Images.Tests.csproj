@@ -43,6 +43,46 @@
     </None>
   </ItemGroup>
 
+  <!-- Fonts of GNU Unifont and GRUB. -->
+  <ItemGroup>
+    <None Include="Formats\UnifontHex\Fixtures\*.*;Formats\GrubFont\Fixtures\*.*">
+      <Link>BootFontFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- Pixel enumerations ImageMagick wrote, and what it makes of their colour spaces. -->
+  <ItemGroup>
+    <None Include="Formats\MagickText\Fixtures\*.*">
+      <Link>MagickTextFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- Texts of sng, and the pictures it makes of them. -->
+  <ItemGroup>
+    <None Include="Formats\Sng\Fixtures\*.*">
+      <Link>SngFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- TeX fonts Metafont drew and gftopk packed. -->
+  <ItemGroup>
+    <None Include="Formats\TexFont\Fixtures\*.*">
+      <Link>TexFontFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- X-Faces compface and FFmpeg wrote. -->
+  <ItemGroup>
+    <None Include="Formats\XFace\Fixtures\*.*">
+      <Link>XFaceFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- Compiled X11 fonts, what FreeType draws of fonts named by content hash, and what bdftopcf writes. -->
   <ItemGroup>
     <None Include="Formats\PcfFont\Fixtures\*.*">
@@ -239,6 +279,14 @@
   <ItemGroup>
     <None Include="Formats\Grib\Fixtures\*.*" Exclude="Formats\Grib\Fixtures\*.py">
       <Link>GribFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- ECW files from GDAL's and ecw2tiff's tests. -->
+  <ItemGroup>
+    <None Include="Formats\Ecw\Fixtures\*.ecw">
+      <Link>EcwFixtures\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>
@@ -476,7 +524,11 @@
 
   <!-- AVIF image sequences libheif 1.23.7 (aom) wrote from four synthetic frames, and those frames. -->
   <ItemGroup>
-    <None Include="Formats\Avif\Fixtures\*">
+    <None Include="Formats\Avif\Fixtures\av1\*" Exclude="Formats\Avif\Fixtures\av1\*.sh">
+      <Link>Fixtures\Avif\av1\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Formats\Avif\Fixtures\*" Exclude="Formats\Avif\Fixtures\*.sh">
       <Link>Fixtures\Avif\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>

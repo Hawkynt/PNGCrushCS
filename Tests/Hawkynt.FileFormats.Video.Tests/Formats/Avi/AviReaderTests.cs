@@ -178,10 +178,10 @@ public sealed class AviReaderTests {
     Assert.Throws<InvalidDataException>(() => _Frames(container));
   }
 
-  // VP90 stood here until VP9 gained a decoder. A test that means "a code nothing reads" has to keep
-  // being given a code nothing reads, and WMV3, AV01 and DIB still are.
+  // VP90 stood here until VP9 gained a decoder, AV01 until AV1 did, VVC1 until VVC did. A test that means "a code nothing reads" has to keep
+  // being given a code nothing reads, and WMV3, EVC1 and DIB still are.
   [TestCase("WMV3")]
-  [TestCase("AV01")]
+  [TestCase("EVC1")]
   [TestCase("DIB ")]
   [Category("Unit")]
   public void UnsupportedCodec_IsRefusedWithItsFourCharacterCode(string fourCC) {
@@ -191,7 +191,7 @@ public sealed class AviReaderTests {
     Assert.That(failure!.Message, Does.Contain(fourCC));
   }
 
-  [TestCase("AV01")]
+  [TestCase("EVC1")]
   [Category("Unit")]
   public void UnsupportedCodec_StillDemuxes(string fourCC) {
     // The refusal is the codec's and not the container's. A file nothing here decodes still comes

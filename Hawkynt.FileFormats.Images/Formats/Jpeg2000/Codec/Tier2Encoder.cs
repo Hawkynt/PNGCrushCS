@@ -12,7 +12,8 @@ namespace FileFormat.Jpeg2000.Codec;
 /// </remarks>
 internal static class Tier2Encoder {
 
-  public static byte[] AssemblePackets(Jp2Image image, Jp2Tile tile) {
+  /// <summary>The tile's packets in its progression order, or only those of one component.</summary>
+  public static byte[] AssemblePackets(Jp2Image image, Jp2Tile tile, int? component = null) {
     ArgumentNullException.ThrowIfNull(image);
     ArgumentNullException.ThrowIfNull(tile);
     if (tile.Layers != 1)
@@ -20,7 +21,8 @@ internal static class Tier2Encoder {
 
     using var output = new MemoryStream();
     foreach (var packet in Jp2PacketSequence.Enumerate(image, tile))
-      _WritePacket(output, tile, packet);
+      if (component == null || packet.Component == component)
+        _WritePacket(output, tile, packet);
 
     return output.ToArray();
   }

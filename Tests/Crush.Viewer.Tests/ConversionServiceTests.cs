@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using FileFormat.Core;
 using Hawkynt.FileFormats.Images;
 
 namespace Crush.Viewer.Tests;
@@ -39,6 +40,43 @@ public sealed class ConversionServiceTests {
     var sizes = written.Select(f => FormatRegistry.Read(f)!).Select(i => (i.Width, i.Height)).ToArray();
     Assert.That(sizes, Does.Contain((8, 4)));
     Assert.That(sizes, Does.Contain((16, 6)));
+  }
+
+  [Test]
+  public void Convert_TransparentPictureToAvifAndBack_KeepsEveryPixel() {
+    using var scratch = new ScratchFolder("avif-alpha");
+    var source = new FileInfo(Path.Combine(scratch.Directory.FullName, "in.png"));
+    var picture = ViewerTestPictures.Flat(9, 5, 10, 200, 30, 77);
+    Assert.That(FormatRegistry.Write(picture, ImageFormat.Png, source), Is.True);
+    var avif = new FileInfo(Path.Combine(scratch.Directory.FullName, "out.avif"));
+    var png = new FileInfo(Path.Combine(scratch.Directory.FullName, "back.png"));
+
+    var there = ConversionService.Convert(source, FormatRegistry.GetEntry(ImageFormat.Avif)!, avif, overwrite: false);
+    avif.Refresh();
+    var back = ConversionService.Convert(avif, FormatRegistry.GetEntry(ImageFormat.Png)!, png, overwrite: false);
+
+    png.Refresh();
+    Assert.That((there.Succeeded, back.Succeeded), Is.EqualTo((true, true)), there.Message + back.Message);
+    Assert.That(
+      FormatRegistry.Read(png)!.EnsureFormat(PixelFormat.Rgba32).PixelData,
+      Is.EqualTo(FormatRegistry.Read(source)!.EnsureFormat(PixelFormat.Rgba32).PixelData));
+  }
+
+  [Test]
+  public void Convert_H266PictureToPng_KeepsEveryPixel() {
+    using var scratch = new ScratchFolder("vvic");
+    var source = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", "vvc.vvic"));
+    var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "out.png"));
+
+    var result = ConversionService.Convert(source, FormatRegistry.GetEntry(ImageFormat.Png)!, target, overwrite: false);
+
+    target.Refresh();
+    Assert.That(result.Succeeded, Is.True, result.Message);
+    var picture = FormatRegistry.Read(target)!;
+    Assert.That((picture.Width, picture.Height), Is.EqualTo((32, 24)));
+    Assert.That(
+      picture.EnsureFormat(PixelFormat.Rgb24).PixelData,
+      Is.EqualTo(FormatRegistry.Read(source)!.EnsureFormat(PixelFormat.Rgb24).PixelData));
   }
 
   [Test]
@@ -453,6 +491,106 @@ public sealed class ConversionServiceTests {
       Assert.That(back.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
       var written = fonts.GetFiles("*.pcf").Single();
       Assert.That(FormatRegistry.DetectFromFile(written), Is.EqualTo(ImageFormat.PcfFont));
+      Assert.That(FormatRegistry.Read(written)!.ToRgb24(), Is.EqualTo(sheet.ToRgb24()), format.ToString());
+    }
+  }
+
+  [Test]
+  public void ConvertBatch_PixelEnumerationToAndFromPngTiffAndJpeg() {
+    using var scratch = new ScratchFolder("batch-magick-text");
+    var entry = FormatRegistry.GetEntry(ImageFormat.MagickText)!;
+    Assert.That(FormatRegistry.SupportedWriteFormats, Does.Contain(entry));
+
+    // Given a file of ImageMagick, which is listed, and a text of the same kind of name, which is not.
+    var file = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", "modes.txt"));
+    Assert.That(FolderModel.IsReadable(file), Is.True);
+    var letter = new FileInfo(Path.Combine(scratch.Directory.FullName, "letter.txt"));
+    File.WriteAllText(letter.FullName, "# ImageMagick is mentioned here, but this is a letter.");
+    Assert.That(FolderModel.IsReadable(letter), Is.False);
+    Assert.That(FormatRegistry.GetEntry(ImageFormat.MagickText)!.LoadAllRawImages!(file), Has.Count.EqualTo(9));
+    var picture = FormatRegistry.Read(file)!;
+    Assert.That((picture.Width, picture.Height), Is.EqualTo((3, 2)));
+
+    foreach (var format in new[] { ImageFormat.Png, ImageFormat.Tiff, ImageFormat.Jpeg }) {
+      // When it is converted to a picture and back, then no pixel has changed beyond what the picture format does.
+      var target = scratch.Sub("to-" + format);
+      var results = ConversionService.ConvertBatch([file], FormatRegistry.GetEntry(format)!, target, overwrite: true);
+      Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var middle = target.GetFiles().OrderBy(f => f.Name, StringComparer.Ordinal).First();
+      var back = scratch.Sub("from-" + format);
+      results = ConversionService.ConvertBatch([middle], entry, back, overwrite: true);
+      Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+
+      var written = back.GetFiles("*.txt").Single();
+      Assert.That(FormatRegistry.DetectFromFile(written), Is.EqualTo(ImageFormat.MagickText));
+      Assert.That(FormatRegistry.Read(written)!.ToRgb24(), Is.EqualTo(FormatRegistry.Read(middle)!.ToRgb24()), format.ToString());
+      if (format != ImageFormat.Jpeg)
+        Assert.That(FormatRegistry.Read(written)!.ToRgb24(), Is.EqualTo(picture.ToRgb24()), format.ToString());
+    }
+  }
+
+  [Test]
+  public void ConvertBatch_SngToAndFromPngTiffAndJpeg() {
+    using var scratch = new ScratchFolder("batch-sng");
+    var entry = FormatRegistry.GetEntry(ImageFormat.Sng)!;
+    Assert.That(FormatRegistry.SupportedWriteFormats, Does.Contain(entry));
+
+    // Given a picture with a palette and transparency, decompiled by sng.
+    var file = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", "basn3p08-trns.sng"));
+    Assert.That(FolderModel.IsReadable(file), Is.True);
+    var expected = FormatRegistry.Read(file)!;
+    Assert.That((expected.Width, expected.Height), Is.EqualTo((32, 32)));
+
+    foreach (var format in new[] { ImageFormat.Png, ImageFormat.Tiff, ImageFormat.Jpeg }) {
+      // When it is converted to another format, then the picture is the same.
+      var target = scratch.Sub("to-" + format);
+      var results = ConversionService.ConvertBatch([file], FormatRegistry.GetEntry(format)!, target, overwrite: true);
+      Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var picture = target.GetFiles().Single();
+      var converted = FormatRegistry.Read(picture)!;
+      if (format == ImageFormat.Png)
+        Assert.That(converted.ToRgba32(), Is.EqualTo(expected.ToRgba32()));
+
+      // And when that is converted to SNG, then it is still that picture.
+      var texts = scratch.Sub("from-" + format);
+      var back = ConversionService.ConvertBatch([picture], entry, texts, overwrite: true);
+      Assert.That(back.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var written = texts.GetFiles("*.sng").Single();
+      Assert.That(FormatRegistry.DetectFromFile(written), Is.EqualTo(ImageFormat.Sng));
+      Assert.That(FormatRegistry.Read(written)!.ToRgba32(), Is.EqualTo(converted.ToRgba32()), format.ToString());
+    }
+  }
+
+  [TestCase(ImageFormat.TexPackedFont, "cmr10.600pk")]
+  [TestCase(ImageFormat.TexGenericFont, "cmr10.600gf")]
+  public void ConvertBatch_TexFontToAndFromPngTiffAndJpeg(ImageFormat kind, string name) {
+    using var scratch = new ScratchFolder("batch-tex");
+    var entry = FormatRegistry.GetEntry(kind)!;
+    Assert.That(FormatRegistry.SupportedWriteFormats, Does.Contain(entry));
+
+    // Given a real TeX font, whose name ends in its resolution, which is listed and opens as the sheet of its glyphs.
+    var font = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", name));
+    Assert.That(FolderModel.IsReadable(font), Is.True);
+    var sheet = FormatRegistry.Read(font)!;
+    Assert.That((sheet.Width, sheet.Height), Is.EqualTo((16 * 86, 8 * 83)));
+
+    foreach (var format in new[] { ImageFormat.Png, ImageFormat.Tiff, ImageFormat.Jpeg }) {
+      // When it is converted to a picture, then the picture is the sheet.
+      var target = scratch.Sub("to-" + format);
+      var results = ConversionService.ConvertBatch([font], FormatRegistry.GetEntry(format)!, target, overwrite: true);
+      Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var picture = target.GetFiles().Single();
+      var converted = FormatRegistry.Read(picture)!;
+      Assert.That((converted.Width, converted.Height), Is.EqualTo((sheet.Width, sheet.Height)), format.ToString());
+      if (format != ImageFormat.Jpeg)
+        Assert.That(converted.ToRgb24(), Is.EqualTo(sheet.ToRgb24()), format.ToString());
+
+      // And when that picture is converted to a font, then the font draws the same sheet.
+      var fonts = scratch.Sub("from-" + format);
+      var back = ConversionService.ConvertBatch([picture], entry, fonts, overwrite: true);
+      Assert.That(back.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var written = fonts.GetFiles("*" + entry.PrimaryExtension).Single();
+      Assert.That(FormatRegistry.DetectFromFile(written), Is.EqualTo(kind));
       Assert.That(FormatRegistry.Read(written)!.ToRgb24(), Is.EqualTo(sheet.ToRgb24()), format.ToString());
     }
   }
@@ -999,6 +1137,44 @@ public sealed class ConversionServiceTests {
     }
   }
 
+  [TestCase("jrc.ecw", 400, 400, 2)]
+  [TestCase("stefan_full_rgba_ecwv3_meta.ecw", 162, 150, 3)]
+  public void ConvertBatch_EcwToAndFromPngTiffAndJpeg(string name, int width, int height, byte version) {
+    using var scratch = new ScratchFolder("batch-ecw");
+    var entry = FormatRegistry.GetEntry(ImageFormat.Ecw)!;
+    Assert.That(FormatRegistry.SupportedWriteFormats, Does.Contain(entry));
+
+    // Given a real picture with colours, or with opacity as well.
+    var source = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", name));
+    var first = FormatRegistry.Read(source)!;
+    Assert.That((first.Width, first.Height), Is.EqualTo((width, height)));
+
+    foreach (var format in new[] { ImageFormat.Png, ImageFormat.Tiff, ImageFormat.Jpeg }) {
+      // When it is converted, then the other format shows the same picture.
+      var target = scratch.Sub("to-" + format);
+      var results = ConversionService.ConvertBatch([source], FormatRegistry.GetEntry(format)!, target, overwrite: true);
+      Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var picture = target.GetFiles().Single();
+      var shown = FormatRegistry.Read(picture)!;
+      if (format != ImageFormat.Jpeg)
+        Assert.That(shown.ToRgba32(), Is.EqualTo(first.ToRgba32()), format.ToString());
+
+      // And when that is converted back, then every sample is the same within a few steps.
+      var pictures = scratch.Sub("from-" + format);
+      var back = ConversionService.ConvertBatch([picture], entry, pictures, overwrite: true);
+      Assert.That(back.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var written = pictures.GetFiles("*.ecw").Single();
+      Assert.That(FormatRegistry.DetectFromFile(written), Is.EqualTo(ImageFormat.Ecw));
+      if (format != ImageFormat.Jpeg)
+        Assert.That(File.ReadAllBytes(written.FullName)[version == 2 ? 1 : 15], Is.EqualTo(version));
+
+      var expected = shown.ToRgba32();
+      var actual = FormatRegistry.Read(written)!.ToRgba32();
+      Assert.That(actual, Has.Length.EqualTo(expected.Length));
+      Assert.That(actual.Zip(expected, (a, b) => Math.Abs(a - b)).Max(), Is.LessThanOrEqualTo(5), format.ToString());
+    }
+  }
+
   [Test]
   public void ConvertBatch_AnimationsToAndFromPngAndJpeg() {
     using var scratch = new ScratchFolder("batch-lottie");
@@ -1174,6 +1350,36 @@ public sealed class ConversionServiceTests {
       var written = drawings.GetFiles("*.odg").Single();
       Assert.That(FormatRegistry.DetectFromFile(written), Is.EqualTo(ImageFormat.OpenDocumentDrawing));
       Assert.That(FormatRegistry.Read(written)!.ToRgba32(), Is.EqualTo(FormatRegistry.Read(picture)!.ToRgba32()), format.ToString());
+    }
+  }
+
+  [Test]
+  public void ConvertBatch_AnsiAnimationToAndFromPng() {
+    using var scratch = new ScratchFolder("batch-ansimation");
+    var entry = FormatRegistry.GetEntry(ImageFormat.AnsiArt)!;
+
+    // Given an animation of three pictures.
+    var source = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", "scenes.ans"));
+    Assert.That(PageService.PageCount(source, entry), Is.EqualTo(3));
+
+    // When its pictures are stored one by one, then each is a file of its own.
+    var target = scratch.Sub("pages");
+    var results = PageService.ExtractPages(source, entry, FormatRegistry.GetEntry(ImageFormat.Png)!, target, overwrite: true);
+    Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty);
+    var pages = target.GetFiles().OrderBy(f => f.Name, StringComparer.Ordinal).ToArray();
+    Assert.That(pages, Has.Length.EqualTo(3));
+
+    for (var i = 0; i < pages.Length; ++i) {
+      var page = FormatRegistry.Read(pages[i])!.ToRgb24();
+      Assert.That(page, Is.EqualTo(PageService.LoadPage(source, entry, i)!.ToRgb24()), $"picture {i}");
+
+      // And when one is converted back, then it is a still picture that looks the same.
+      var back = ConversionService.ConvertBatch([pages[i]], entry, scratch.Sub("back-" + i), overwrite: true).Single();
+      Assert.That(back.Succeeded, Is.True, back.Message);
+      var written = scratch.Sub("back-" + i).GetFiles("*.ans").Single();
+      Assert.That((PageService.PageCount(written, entry), FormatRegistry.Read(written)!.Width), Is.EqualTo((1, 640)));
+      if (i == 0)
+        Assert.That(FormatRegistry.Read(written)!.ToRgb24(), Is.EqualTo(page));
     }
   }
 

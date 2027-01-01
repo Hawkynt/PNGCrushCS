@@ -22,6 +22,10 @@ namespace FileFormat.Codecs;
 /// so a ten-bit VC-2 master is not rounded on the way through. The colour description of the sequence
 /// header travels in <see cref="RawImage.ColorInfo"/>.
 /// <para/>
+/// <b>Version 3 as the standard has it.</b> Transforms with further levels across only or another filter along the
+/// rows, and pictures in fragments, which FFmpeg does not know, were checked against the reference decoder of
+/// the standard's conformance suite. A picture appears with its last fragment; one with a hole in it is refused.
+/// <para/>
 /// <b>Fields are woven.</b> A sequence coded as fields (picture coding mode 1) decodes each field as a
 /// picture of half the frame's height; each pair, the earlier one even-numbered, is woven into one frame
 /// with the top-field-first flag of the sequence header deciding which lines are whose.
@@ -31,7 +35,7 @@ namespace FileFormat.Codecs;
 /// against it lines up; an end-of-sequence unit releases whatever is held.
 /// <para/>
 /// <b>What refuses, by name.</b> Motion compensation at more than eight bits (FFmpeg does not do it
-/// either); VC-2 version 3 picture fragments; luma and colour difference of different depths; prediction
+/// either); luma and colour difference of different depths; prediction
 /// blocks longer than 32 samples; and any picture larger than
 /// <see cref="DiracStreamDecoder.MaximumSamplesPerPicture"/> samples, refused from the sequence header
 /// before anything the size of a picture is allocated.

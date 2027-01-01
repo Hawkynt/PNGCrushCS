@@ -1,5 +1,25 @@
 # H.265 / HEVC
 
+## Several layers: SHVC and MV-HEVC
+
+What is decoded and shown, and what is refused, is in
+[SPEC.md](../../Hawkynt.FileFormats.Images/Codecs/H265/SPEC.md). Measured:
+
+| Checked against | Result |
+| --- | --- |
+| The 83 SHVC and MV-HEVC conformance streams of the JCT-VC and JCT-3V, by the picture hashes in the streams and the published sums | 82 equal; `HYBRID_A` needs a base layer from outside and is refused |
+| FFmpeg 9.1, base view of two spatial videos in MP4, its own test stream and `MVHEVCS_A` to `H` | equal |
+| FFmpeg 9.1, both views of those three and of `MVHEVCS_B` and `C` | equal, left and right too |
+| 2654 damaged streams | decoded or refused, never another failure |
+
+FFmpeg decodes no scalable stream and refuses three views or views of different sizes, so the published sums are the only
+check there. The archives of `SREXT_A` and `SREXT_C` name MD5 sums that fit no file; their sums by picture fit.
+To run the streams as a test, unpack each into a folder of its own and name the folder above them in `SHVC_CONFORMANCE`.
+
+HEVC out of MP4 and QuickTime is read by its `hvcC` and `lhvC` boxes.
+
+## One layer
+
 Intra pictures, decoded from ITU-T H.265 itself rather than from anybody's implementation: NAL and
 Annex B parsing with emulation prevention, the video, sequence and picture parameter sets, the CABAC
 engine with its contexts entered from the normative initialisation tables, the coding tree quadtree,
@@ -27,8 +47,8 @@ exact. The code stays in the tree, unreachable, with the reason recorded against
 distance left to run is small and throwing it away would mean finding it again.
 
 Also refused by name: tiles, dependent slice segments, 4:2:2, 4:4:4, monochrome, more than eight bits
-a sample, separate colour planes, and the range, screen content, multilayer and three-dimensional
-extensions. There is no `catch` anywhere that returns a blank, a copied or a partial frame.
+a sample, separate colour planes, and the range, screen content and three-dimensional extensions.
+There is no `catch` anywhere that returns a blank, a copied or a partial frame.
 
 Coding units coded as raw samples used to be refused there too and are now read. A `pcm_flag` means
 leaving the arithmetic decoder where it stands, taking the luma and chroma samples as raw bits at the

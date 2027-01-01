@@ -1,0 +1,58 @@
+FFmpeg H.266 / VVC notice
+=========================
+
+The H.266 decoder in Codecs/H266 is a conversion of FFmpeg's H.266 decoder to C#: context tables and
+arithmetic decoding, the syntax below the slice header, derivation of modes and motion, prediction,
+scaling, transforms and the in-loop filters. Constant tables were copied unchanged. Parameter sets,
+headers, the order of pictures and the decoding of several layers follow the text of ITU-T H.266, as does
+everything where the two differ (see SPEC.md).
+
+FFmpeg source converted:
+  libavcodec/vvc/cabac.c, ctu.c, data.c, filter.c, filter_template.c, inter.c, inter_template.c,
+  intra.c, intra_template.c, intra_utils.c, itx_1d.c, mvs.c, ps.c, refs.c, sei.c
+  libavcodec/cbs_h266_syntax_template.c
+  https://github.com/FFmpeg/FFmpeg
+
+Relevant FFmpeg copyright notices include:
+  Copyright (C) 2021-2023 Nuo Mi
+  Copyright (C) 2022 Xu Mu
+  Copyright (C) 2024 Wu Jianhua
+  Copyright (c) 2024 Intel Corporation
+
+Those FFmpeg files are licensed under the GNU Lesser General Public License, version 2.1 or later.
+The converted implementation in this package is distributed under this repository's LGPL-3.0-or-later
+license. No FFmpeg binary, native library or NuGet dependency is required at runtime.
+
+libavcodec/vvc/itx_1d.c, whose transforms H266Transform.cs computes, carries this notice as well:
+
+  The copyright in this software is being made available under the BSD
+  License, included below. This software may be subject to other third party
+  and contributor rights, including patent rights, and no such rights are
+  granted under this license.
+
+  Copyright (c) 2010-2021, ITU/ISO/IEC
+  All rights reserved.
+
+  Redistribution and use in source and binary forms, with or without
+  modification, are permitted provided that the following conditions are met:
+
+   * Redistributions of source code must retain the above copyright notice,
+     this list of conditions and the following disclaimer.
+   * Redistributions in binary form must reproduce the above copyright notice,
+     this list of conditions and the following disclaimer in the documentation
+     and/or other materials provided with the distribution.
+   * Neither the name of the ITU/ISO/IEC nor the names of its contributors may
+     be used to endorse or promote products derived from this software without
+     specific prior written permission.
+
+  THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+  AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+  IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+  ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS
+  BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+  CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+  SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+  INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+  CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+  ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
+  THE POSSIBILITY OF SUCH DAMAGE.

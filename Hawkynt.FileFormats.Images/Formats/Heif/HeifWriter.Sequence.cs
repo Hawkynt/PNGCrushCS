@@ -47,7 +47,8 @@ public static partial class HeifWriter {
 
     var sizes = samples.ConvertAll(sample => sample.Length);
     var ftyp = BuildFtypBox("msf1", ["msf1", "iso8", "hevc"]);
-    var moov = IsoBmffTrackWriter.BuildMoov("hvc1", displayWidth, displayHeight, entryChildren, sizes, durations, 0, repeat: false);
+    var track = new IsoBmffTrackLayout("hvc1", entryChildren, sizes, 0);
+    var moov = IsoBmffTrackWriter.BuildMoov(displayWidth, displayHeight, durations, [track]);
 
     var mdatLength = 8L;
     foreach (var size in sizes)
@@ -56,7 +57,7 @@ public static partial class HeifWriter {
       throw new NotSupportedException("HEIF: the image sequence is larger than a 32-bit mdat box holds.");
 
     var firstSample = (uint)(ftyp.Length + moov.Length + 8);
-    moov = IsoBmffTrackWriter.BuildMoov("hvc1", displayWidth, displayHeight, entryChildren, sizes, durations, firstSample, repeat: false);
+    moov = IsoBmffTrackWriter.BuildMoov(displayWidth, displayHeight, durations, [track with { FirstSampleOffset = firstSample }]);
 
     var result = new byte[checked(ftyp.Length + moov.Length + (int)mdatLength)];
     ftyp.CopyTo(result, 0);

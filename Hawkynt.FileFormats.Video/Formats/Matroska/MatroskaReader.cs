@@ -270,6 +270,7 @@ public static class MatroskaReader {
     ulong type = 0;
     string? codecId = null, language = null, languageBcp47 = null, name = null;
     var codecPrivate = ReadOnlyMemory<byte>.Empty;
+    var codecPrivateAdditions = new Dictionary<string, ReadOnlyMemory<byte>>();
     long defaultDuration = 0, codecDelay = 0;
     var width = 0;
     var height = 0;
@@ -308,6 +309,9 @@ public static class MatroskaReader {
           break;
         case MatroskaElementId.CONTENT_ENCODINGS:
           _RefuseContentEncodings(file, element, number);
+          break;
+        case MatroskaElementId.BLOCK_ADDITION_MAPPING:
+          _ReadBlockAdditionMapping(file, element, codecPrivateAdditions);
           break;
       }
 
@@ -350,6 +354,7 @@ public static class MatroskaReader {
         // identification header for A_VORBIS, an AVC decoder configuration record for H.264. What is
         // in it is defined by the codec and not by this container.
         CodecPrivateData = codecPrivate,
+        CodecPrivateAdditions = codecPrivateAdditions,
         Language = languageBcp47 ?? language ?? _DEFAULT_LANGUAGE,
         Name = name,
       },
@@ -359,6 +364,31 @@ public static class MatroskaReader {
       // 2 902 494 ns against a millisecond tick moves the track's first packet to -3 and not to -2.
       CodecDelayTicks = codecDelay == 0 ? 0 : (codecDelay + (timestampScale / 2)) / timestampScale,
     };
+  }
+
+  /// <summary>
+  /// Keeps the description a mapping holds under the four characters its type stands for. A type that is a plain number
+  /// tells of additions to the blocks and describes no codec.
+  /// </summary>
+  private static void _ReadBlockAdditionMapping(
+    ReadOnlyMemory<byte> file, EbmlElement mapping, Dictionary<string, ReadOnlyMemory<byte>> additions) {
+    ulong type = 0;
+    var data = ReadOnlyMemory<byte>.Empty;
+    foreach (var element in EbmlScanner.Children(file, mapping))
+      switch (element.Id) {
+        case MatroskaElementId.BLOCK_ADD_ID_TYPE:
+          type = element.UnsignedValue();
+          break;
+        case MatroskaElementId.BLOCK_ADD_ID_EXTRA_DATA:
+          data = element.Body;
+          break;
+      }
+
+    if (type is > 0x20000000 and <= uint.MaxValue && !data.IsEmpty)
+      additions.TryAdd(string.Create(4, type, static (name, value) => {
+        for (var i = 0; i < 4; ++i)
+          name[i] = (char)(byte)(value >> (24 - 8 * i));
+      }), data);
   }
 
   private static (int Width, int Height) _ReadVideo(ReadOnlyMemory<byte> file, EbmlElement video) {

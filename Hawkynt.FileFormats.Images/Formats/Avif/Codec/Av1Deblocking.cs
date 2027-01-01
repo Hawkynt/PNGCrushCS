@@ -7,8 +7,7 @@ namespace FileFormat.Avif.Codec;
 /// <c>set_lpf_parameters</c> / <c>get_filter_level</c> in <c>av1/common/av1_loopfilter.c</c> and the
 /// sample filters are ports of <c>filter4</c>, <c>filter6</c>, <c>filter8</c> and <c>filter14</c>
 /// from <c>aom_dsp/loopfilter.c</c>. The structure follows the specification instead of libaom's
-/// frame-level driver: libaom precomputes per-segment level tables, which buys nothing for a single
-/// still picture, and its wide filters are unrolled per size where the specification states one
+/// frame-level driver, whose wide filters are unrolled per size where the specification states one
 /// parameterised low-pass loop that produces identical taps.
 /// </summary>
 internal static class Av1Deblocking {
@@ -17,86 +16,80 @@ internal static class Av1Deblocking {
   private const int _MaxLoopFilter = 63;
 
   /// <summary>AV1 7.14: deblocks the frame in place.</summary>
-  /// <param name="frame">Reconstructed frame; its plane buffers are modified.</param>
-  /// <param name="seq">Sequence header the frame was decoded with.</param>
-  /// <param name="fh">Frame header carrying the loop filter levels, sharpness and deltas.</param>
-  public static void Apply(Av1DecodedFrame frame, Av1SequenceHeader seq, Av1FrameHeader fh) {
-    // AV1 7.20: the loop filter is only invoked when one of the two luma levels is non-zero. The
+  public static void Apply(Av1FrameState state) {
+    // AV1 7.4: the loop filter is only invoked when one of the two luma levels is non-zero. The
     // test cannot be folded into the per-edge level derivation, because a positive intra reference
     // delta would otherwise lift a zero level to 1 and filter a frame that must stay untouched.
+    var fh = state.Header;
     if (fh.LoopFilterLevel[0] == 0 && fh.LoopFilterLevel[1] == 0)
       return;
 
+    var frame = state.Picture;
     for (var plane = 0; plane < frame.NumPlanes; ++plane) {
       if (plane > 0 && fh.LoopFilterLevel[1 + plane] == 0)
         continue;
 
-      var subX = frame.SubX[plane];
-      var subY = frame.SubY[plane];
-      var rowStep = plane == 0 ? 1 : 1 << subY;
-      var colStep = plane == 0 ? 1 : 1 << subX;
+      var rowStep = 1 << frame.SubY[plane];
+      var colStep = 1 << frame.SubX[plane];
+
+      // Units starting right of or below the visible frame are not filtered.
+      var rowEnd = (frame.Height + _MiSize - 1) / _MiSize;
+      var colEnd = (frame.Width + _MiSize - 1) / _MiSize;
 
       // All vertical boundaries of a plane are filtered before any of its horizontal ones; within a
       // pass the order is irrelevant (7.14.1 note).
-      for (var pass = 0; pass < 2; ++pass)
-        for (var row = 0; row < frame.MiRows; row += rowStep)
-          for (var col = 0; col < frame.MiCols; col += colStep)
-            _FilterEdge(frame, fh, plane, pass, row, col, subX, subY);
+      for (var row = 0; row < rowEnd; row += rowStep)
+        for (var col = colStep; col < colEnd; col += colStep)
+          _FilterEdge(state, frame, fh, plane, 0, row, col);
+      for (var row = rowStep; row < rowEnd; row += rowStep)
+        for (var col = 0; col < colEnd; col += colStep)
+          _FilterEdge(state, frame, fh, plane, 1, row, col);
     }
   }
 
   /// <summary>AV1 7.14.2 edge loop filter process for one 4x4 edge.</summary>
   private static void _FilterEdge(
-    Av1DecodedFrame frame, Av1FrameHeader fh, int plane, int pass, int row, int col, int subX, int subY) {
+    Av1FrameState state, Av1DecodedFrame frame, Av1FrameHeader fh, int plane, int pass, int row, int col) {
+    var subX = frame.SubX[plane];
+    var subY = frame.SubY[plane];
+
     // (dx,dy) is the direction perpendicular to the boundary, (dy,dx) runs along it.
-    var dx = pass == 0 ? 1 : 0;
-    var dy = pass == 1 ? 1 : 0;
+    var dx = 1 - pass;
+    var dy = pass;
+    var xP = (col * _MiSize) >> subX;
+    var yP = (row * _MiSize) >> subY;
 
-    var x = col * _MiSize;
-    var y = row * _MiSize;
-
-    // onScreen: both sides of the boundary must lie inside the visible frame, and the first
-    // row/column of the frame has nothing on the far side.
-    if (x >= frame.Width || y >= frame.Height)
-      return;
-    if (pass == 0 && x == 0)
-      return;
-    if (pass == 1 && y == 0)
-      return;
-
-    // Chroma of a sub-8x8 luma block is coded at the bottom/right mode info of the 8x8 region, so
-    // the mode info lookups move there before reading.
-    row |= subY;
-    col |= subX;
-
-    var xP = x >> subX;
-    var yP = y >> subY;
-    var prevRow = row - (dy << subY);
-    var prevCol = col - (dx << subX);
-
-    // LoopfilterTxSizes is addressed in plane resolution (spec: [ row >> subY ][ col >> subX ]),
-    // unlike the mode info arrays above; the tile decoder writes it with the same convention, using
-    // the luma MiCols as the row stride.
-    var txSz = frame.TxSizes[plane][(row >> subY) * frame.MiCols + (col >> subX)];
-    var prevTxSz = frame.TxSizes[plane][(prevRow >> subY) * frame.MiCols + (prevCol >> subX)];
-
+    // The transform sizes are kept in plane resolution, unlike the blocks.
+    var txSizes = state.TxSizes[plane];
+    var txIndex = (row >> subY) * state.MiCols + (col >> subX);
+    var txSz = txSizes[txIndex];
     var isTxEdge = pass == 0
-      ? xP % Av1StructureTables.TxWidth[txSz] == 0
-      : yP % Av1StructureTables.TxHeight[txSz] == 0;
+      ? (xP & (Av1StructureTables.TxWidth[txSz] - 1)) == 0
+      : (yP & (Av1StructureTables.TxHeight[txSz] - 1)) == 0;
     if (!isTxEdge)
       return;
 
-    // applyFilter (7.14.2) is isTxEdge && ( isBlockEdge || !skip || isIntra ). Every block reaching
-    // this decoder is intra, so isIntra is 1 and a transform edge always filters. libaom instead
-    // suppresses the edge only when *both* sides are skipped inter blocks, which is the same thing
-    // for intra frames and differs only for inter ones.
-    var filterSize = _FilterSize(txSz, prevTxSz, pass, plane);
+    // Chroma of a sub-8x8 luma block is coded with the bottom right block of the 8x8 region, so the
+    // blocks are looked up there.
+    row |= subY;
+    col |= subX;
+    ref readonly var block = ref state.BlockAt(row, col);
+    if (block.Skip && block.IsInter && block.RefFrame0 > 0) {
+      var planeSize = (int)Av1Structure.PlaneResidualSize((Av1BlockSize)block.Size, subX, subY);
+      var isBlockEdge = pass == 0
+        ? (xP & (Av1StructureTables.MiSizeWide[planeSize] * _MiSize - 1)) == 0
+        : (yP & (Av1StructureTables.MiSizeHigh[planeSize] * _MiSize - 1)) == 0;
+      if (!isBlockEdge)
+        return;
+    }
 
-    var lvl = _FilterStrength(frame, fh, row, col, plane, pass);
+    var lvl = _FilterStrength(fh, block, plane, pass);
     if (lvl == 0)
-      lvl = _FilterStrength(frame, fh, prevRow, prevCol, plane, pass);
+      lvl = _FilterStrength(fh, state.BlockAt(row - (dy << subY), col - (dx << subX)), plane, pass);
     if (lvl == 0)
       return;
+
+    var filterSize = _FilterSize(txSz, txSizes[txIndex - (pass == 0 ? 1 : state.MiCols)], pass, plane);
 
     // 7.14.4: sharpness both scales the level down and caps it (libaom update_sharpness).
     var sharpness = fh.LoopFilterSharpness;
@@ -123,25 +116,32 @@ internal static class Av1Deblocking {
     return Math.Min(plane == 0 ? 16 : 8, baseSize);
   }
 
-  /// <summary>AV1 7.14.4/7.14.5 adaptive filter strength for the block at the given position.</summary>
-  private static int _FilterStrength(
-    Av1DecodedFrame frame, Av1FrameHeader fh, int row, int col, int plane, int pass) {
+  /// <summary>AV1 7.14.4/7.14.5 adaptive filter strength for a block.</summary>
+  private static int _FilterStrength(Av1FrameHeader fh, in Av1BlockInfo block, int plane, int pass) {
     var i = plane == 0 ? pass : plane + 1;
-    var mi = row * frame.MiCols + col;
-    var deltaLf = fh.DeltaLfMulti ? frame.DeltaLf[mi * 4 + i] : frame.DeltaLf[mi * 4];
-    var lvl = Math.Clamp(deltaLf + fh.LoopFilterLevel[i], 0, _MaxLoopFilter);
+    var lvl = Math.Clamp(block.DeltaLf(fh.DeltaLfMulti ? i : 0) + fh.LoopFilterLevel[i], 0, _MaxLoopFilter);
 
-    // Step 3 (SEG_LVL_ALT_LF_* feature data) is skipped: this decoder never parses segment feature
-    // data, so seg_feature_active_idx is always 0.
+    int segment = block.SegmentId;
+    var feature = Av1Constants.SegmentAltLfYV + i;
+    if (fh.HasSegmentFeature(segment, feature))
+      lvl = Math.Clamp(
+        lvl + fh.SegmentFeatureData[segment * Av1Constants.SegmentFeatures + feature], 0, _MaxLoopFilter);
 
-    if (fh.LoopFilterDeltaEnabled) {
-      // Only intra frames occur here, so ref is INTRA_FRAME (delta index 0) and the mode delta
-      // never applies (mode delta index 0 is reserved for intra/GLOBALMV in 7.14.5 step 4b).
-      var nShift = lvl >> 5;
-      lvl = Math.Clamp(lvl + (fh.LoopFilterRefDeltas[0] << nShift), 0, _MaxLoopFilter);
+    if (!fh.LoopFilterDeltaEnabled)
+      return lvl;
+
+    var nShift = lvl >> 5;
+    int reference = block.RefFrame0;
+    var delta = fh.LoopFilterRefDeltas[Math.Max(0, reference)] << nShift;
+    if (reference > 0) {
+      var mode = (Av1PredictionMode)block.YMode;
+      var modeType = mode is >= Av1PredictionMode.NearestMv and not (Av1PredictionMode.GlobalMv or Av1PredictionMode.GlobalGlobalMv)
+        ? 1
+        : 0;
+      delta += fh.LoopFilterModeDeltas[modeType] << nShift;
     }
 
-    return lvl;
+    return Math.Clamp(lvl + delta, 0, _MaxLoopFilter);
   }
 
   /// <summary>AV1 7.14.6.1/7.14.6.2: builds the masks and dispatches to the narrow or wide filter.</summary>

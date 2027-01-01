@@ -17,6 +17,7 @@ public static class Jpeg2000Writer {
   private const ushort _SIZ = 0xFF51;
   private const ushort _CAP = 0xFF50;
   private const ushort _COD = 0xFF52;
+  private const ushort _TLM = 0xFF55;
   private const ushort _QCD = 0xFF5C;
   private const ushort _SOT = 0xFF90;
   private const ushort _SOD = 0xFF93;
@@ -24,6 +25,20 @@ public static class Jpeg2000Writer {
 
   private const int _CODE_BLOCK_EXPONENT = 6;
   private const int _GUARD_BITS = 2;
+
+  /// <summary>Rsiz bit 14 announces a CAP marker with Part 15 capabilities (T.814 A.2).</summary>
+  private const ushort _RSIZ_PART_15 = 0x4000;
+
+  /// <summary>Bytes from the start of SOT to the end of SOD, which Psot counts in front of the packets.</summary>
+  private const int _TILE_PART_HEADER = 14;
+
+  private const int _LRCP = 0;
+  private const int _CPRL = 4;
+
+  // The reversible IMF profiles of T.800 Table A.52: 32 by 32 code-blocks, precincts of 128 for the NL-LL band and 256 above.
+  private const int _IMF_CODE_BLOCK_EXPONENT = 5;
+  private const int _IMF_LOWEST_PRECINCT_EXPONENT = 7;
+  private const int _IMF_PRECINCT_EXPONENT = 8;
 
   /// <summary>Wraps the codestream in a JP2 container.</summary>
   public static byte[] ToBytes(Jpeg2000File file) {
@@ -48,7 +63,8 @@ public static class Jpeg2000Writer {
   }
 
   /// <summary>Builds a bare codestream of any number of components, each on its own sample grid.</summary>
-  internal static byte[] ToCodestreamBytes(Jpeg2000Planes picture, int decompositionLevels, bool colourTransform, bool highThroughput) {
+  /// <param name="imfProfile">The Rsiz value of a reversible IMF profile (T.800 Table A.10) whose restrictions the codestream keeps, or null.</param>
+  internal static byte[] ToCodestreamBytes(Jpeg2000Planes picture, int decompositionLevels, bool colourTransform, bool highThroughput, ushort? imfProfile = null) {
     var planes = picture.Planes;
     var components = new Jp2Component[planes.Length];
     var smallest = int.MaxValue;
@@ -65,7 +81,8 @@ public static class Jpeg2000Writer {
       tile => {
         for (var c = 0; c < planes.Length; ++c)
           _LoadSamples(planes[c].Samples, planes[c].Precision, tile.Components[c]);
-      });
+      },
+      imfProfile);
   }
 
   private static byte[] _ToCodestreamBytes(Jpeg2000File file, int[]? wide) {
@@ -86,14 +103,15 @@ public static class Jpeg2000Writer {
       });
   }
 
-  private static byte[] _ToCodestreamBytes(Jp2Image image, int levels, bool useMct, bool highThroughput, Action<Jp2Tile> load) {
+  private static byte[] _ToCodestreamBytes(Jp2Image image, int levels, bool useMct, bool highThroughput, Action<Jp2Tile> load, ushort? imfProfile = null) {
     var precision = image.Components[0].Precision;
     var styles = new Jp2CodingStyle[image.Components.Length];
+    var codeBlockExponent = imfProfile == null ? _CODE_BLOCK_EXPONENT : _IMF_CODE_BLOCK_EXPONENT;
     for (var c = 0; c < styles.Length; ++c) {
       styles[c] = new() {
         DecompositionLevels = levels,
-        CodeBlockWidthExp = _CODE_BLOCK_EXPONENT,
-        CodeBlockHeightExp = _CODE_BLOCK_EXPONENT,
+        CodeBlockWidthExp = codeBlockExponent,
+        CodeBlockHeightExp = codeBlockExponent,
         CodeBlockStyle = highThroughput ? Tier2Decoder.HT_CODE_BLOCK_STYLE : 0,
         Transform = 1,
         QuantizationStyle = 0,
@@ -102,9 +120,12 @@ public static class Jpeg2000Writer {
         QuantMantissas = new int[3 * levels + 1],
       };
       styles[c].UseDefaultPrecincts();
+      if (imfProfile != null)
+        for (var r = 0; r <= levels; ++r)
+          styles[c].PrecinctWidthExp[r] = styles[c].PrecinctHeightExp[r] = r == 0 ? _IMF_LOWEST_PRECINCT_EXPONENT : _IMF_PRECINCT_EXPONENT;
     }
 
-    var tile = Jp2StructureBuilder.Build(image, 0, styles, 1, 0, useMct, false, false, allocateCoefficients: true);
+    var tile = Jp2StructureBuilder.Build(image, 0, styles, 1, imfProfile == null ? _LRCP : _CPRL, useMct, false, false, allocateCoefficients: true);
     load(tile);
 
     if (useMct)
@@ -118,18 +139,31 @@ public static class Jpeg2000Writer {
       foreach (var style in styles)
         style.GuardBits = guardBits;
 
-    var tileData = Tier2Encoder.AssemblePackets(image, tile);
+    // The IMF profiles want one tile-part for each component, which the component-first progression makes whole runs of packets.
+    byte[][] tileParts;
+    if (imfProfile == null)
+      tileParts = [Tier2Encoder.AssemblePackets(image, tile)];
+    else {
+      tileParts = new byte[image.Components.Length][];
+      for (var c = 0; c < tileParts.Length; ++c)
+        tileParts[c] = Tier2Encoder.AssemblePackets(image, tile, c);
+    }
 
     using var output = new MemoryStream();
     _WriteMarker(output, _SOC);
-    _WriteSiz(output, image, highThroughput);
+    _WriteSiz(output, image, imfProfile ?? (ushort)(highThroughput ? _RSIZ_PART_15 : 0));
     if (highThroughput)
       _WriteCap(output, _MaxMagnitudeBits(tile));
-    _WriteCod(output, levels, useMct, highThroughput);
+    _WriteCod(output, styles[0], useMct, imfProfile != null);
     _WriteQcd(output, styles[0]);
-    _WriteSot(output, tileData.Length);
-    _WriteMarker(output, _SOD);
-    output.Write(tileData);
+    if (imfProfile != null)
+      _WriteTlm(output, tileParts);
+    for (var i = 0; i < tileParts.Length; ++i) {
+      _WriteSot(output, tileParts[i].Length, i, tileParts.Length);
+      _WriteMarker(output, _SOD);
+      output.Write(tileParts[i]);
+    }
+
     _WriteMarker(output, _EOC);
 
     return output.ToArray();
@@ -365,14 +399,13 @@ public static class Jpeg2000Writer {
     output.Write(data);
   }
 
-  private static void _WriteSiz(Stream output, Jp2Image image, bool highThroughput) {
+  private static void _WriteSiz(Stream output, Jp2Image image, ushort capabilities) {
     _WriteMarker(output, _SIZ);
 
     var count = image.Components.Length;
     var data = new byte[38 + 3 * count];
     BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(0), (ushort)data.Length);
-    // Rsiz bit 14 announces a CAP marker with Part 15 capabilities (T.814 A.2).
-    BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(2), (ushort)(highThroughput ? 0x4000 : 0));
+    BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(2), capabilities);
     BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(4), (uint)image.X1);
     BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(8), (uint)image.Y1);
     BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(12), (uint)image.X0);
@@ -392,20 +425,36 @@ public static class Jpeg2000Writer {
     output.Write(data);
   }
 
-  private static void _WriteCod(Stream output, int levels, bool useMct, bool highThroughput) {
+  private static void _WriteCod(Stream output, Jp2CodingStyle style, bool useMct, bool imf) {
     _WriteMarker(output, _COD);
 
-    var data = new byte[12];
+    var levels = style.DecompositionLevels;
+    var data = new byte[imf ? 12 + levels + 1 : 12];
     BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(0), (ushort)data.Length);
-    data[2] = 0; // Scod: default precincts, no SOP, no EPH
-    data[3] = 0; // LRCP
+    data[2] = (byte)(imf ? 1 : 0); // Scod: whether precincts are stated; no SOP, no EPH
+    data[3] = (byte)(imf ? _CPRL : _LRCP);
     BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(4), 1);
     data[6] = (byte)(useMct ? 1 : 0);
     data[7] = (byte)levels;
-    data[8] = _CODE_BLOCK_EXPONENT - 2;
-    data[9] = _CODE_BLOCK_EXPONENT - 2;
-    data[10] = (byte)(highThroughput ? Tier2Decoder.HT_CODE_BLOCK_STYLE : 0); // HT code-blocks, or no switches
-    data[11] = 1; // reversible 5/3
+    data[8] = (byte)(style.CodeBlockWidthExp - 2);
+    data[9] = (byte)(style.CodeBlockHeightExp - 2);
+    data[10] = (byte)style.CodeBlockStyle; // HT code-blocks, or no switches
+    data[11] = (byte)style.Transform; // reversible 5/3
+    if (imf)
+      for (var r = 0; r <= levels; ++r)
+        data[12 + r] = (byte)(style.PrecinctHeightExp[r] << 4 | style.PrecinctWidthExp[r]);
+    output.Write(data);
+  }
+
+  /// <summary>A.7.1: the length of every tile-part of tile zero, with one byte for the tile and four for the length.</summary>
+  private static void _WriteTlm(Stream output, byte[][] tileParts) {
+    _WriteMarker(output, _TLM);
+
+    var data = new byte[4 + 5 * tileParts.Length];
+    BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(0), (ushort)data.Length);
+    data[3] = 0x50; // Stlm: ST = 1, SP = 1
+    for (var i = 0; i < tileParts.Length; ++i)
+      BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(5 + 5 * i), (uint)(_TILE_PART_HEADER + tileParts[i].Length));
     output.Write(data);
   }
 
@@ -422,15 +471,15 @@ public static class Jpeg2000Writer {
     output.Write(data);
   }
 
-  private static void _WriteSot(Stream output, int tileDataLength) {
+  private static void _WriteSot(Stream output, int tileDataLength, int part, int parts) {
     _WriteMarker(output, _SOT);
 
     var data = new byte[10];
     BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(0), 10);
     BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(2), 0); // tile zero
-    BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(4), (uint)(2 + 10 + 2 + tileDataLength));
-    data[8] = 0; // first tile-part
-    data[9] = 1; // and the only one
+    BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(4), (uint)(_TILE_PART_HEADER + tileDataLength));
+    data[8] = (byte)part;
+    data[9] = (byte)parts;
     output.Write(data);
   }
 }
