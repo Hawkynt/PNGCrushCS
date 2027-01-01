@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using FileFormat.Codecs.DolbyVision;
 using FileFormat.Codecs.H265;
 using FileFormat.Core;
 
@@ -61,6 +62,12 @@ public sealed class H265VideoDecoder : IVideoCodecDecoder<H265VideoDecoder> {
   public static bool Accepts(MediaStreamInfo stream) {
     ArgumentNullException.ThrowIfNull(stream);
 
+    // Without its Dolby Vision metadata such a stream has wrong colours; DolbyVisionVideoDecoder takes it.
+    return IsHevc(stream) && DolbyVisionConfiguration.Find(stream) is not { NeedsComposition: true };
+  }
+
+  /// <summary>Whether a stream is H.265, whatever its pictures need beside that.</summary>
+  internal static bool IsHevc(MediaStreamInfo stream) {
     if (stream.Kind != MediaStreamKind.Video)
       return false;
 

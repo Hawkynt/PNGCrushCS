@@ -169,6 +169,13 @@
     </None>
   </ItemGroup>
 
+  <!-- Dolby Vision films with the pictures libplacebo composes of them, and metadata with what FFmpeg reads of it. -->
+  <ItemGroup>
+    <None Include="Fixtures\DolbyVision\*" Exclude="Fixtures\DolbyVision\*.sh;Fixtures\DolbyVision\*.py;Fixtures\DolbyVision\*.c">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- H.265 streams of several layers with the MD5 of what SHM and FFmpeg decode them to. -->
   <ItemGroup>
     <None Include="Fixtures\Shvc\*" Exclude="Fixtures\Shvc\*.sh">
