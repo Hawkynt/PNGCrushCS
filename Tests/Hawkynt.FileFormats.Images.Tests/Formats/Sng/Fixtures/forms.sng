@@ -1,0 +1,10 @@
+#SNG
+IHDR {width 0x2 height 01 bitdepth 010 using color,palette}
+gAMA {0.5}
+cHRM{white(0.3127,0.329)red(0.64,0.33)green(0.3,0.6)blue(0.15,0.06)}
+PLTE{"red" "DarkSlateGray1" "gray50" "gray90" "violet red" "web green" (0x10 010 10)}
+tRNS{1 2 3}hIST{1 2 3 4 5 6 7}
+private "abCd" {"a\"b\\" "c}d;#" ; }
+private vpAg { hex 01 # c }
+ 02 }
+IMAGE{pixels base64 06}

@@ -291,6 +291,10 @@ Source: https://github.com/LJMUAstroecology/flirpy
 
 `Formats/TexFont` takes the layout of GF and PK fonts and the unpacking of PK fonts from `gftype.web` by David Fuchs and `pktype.web` by Tomas Rokicki, which are free of copyright. The notice is in `Formats/TexFont/THIRD-PARTY-NOTICE.TeX.txt`. The font `cmr10` of the tests is Computer Modern by Donald E. Knuth.
 
+## SNG (sng)
+
+`Formats/Sng` converts the syntax, the chunks and the forms of pixel data from `sng` 1.1.2 (licence of libpng and zlib, Copyright (C) 1999 by Eric S. Raymond). The notice is in `Formats/Sng/THIRD-PARTY-NOTICE.Sng.txt`.
+
 ## AV2 (AV2 specification)
 
 `Codecs/Av2` converts the pseudo code and copies the tables of the AV2 Bitstream & Decoding Process Specification 1.0.0 (Copyright 2026, Alliance for Open Media). The notice is in `Codecs/Av2/THIRD-PARTY-NOTICE.AOM.txt`.
