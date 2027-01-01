@@ -43,6 +43,14 @@
     </None>
   </ItemGroup>
 
+  <!-- Fonts of GNU Unifont and GRUB. -->
+  <ItemGroup>
+    <None Include="Formats\UnifontHex\Fixtures\*.*;Formats\GrubFont\Fixtures\*.*">
+      <Link>BootFontFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- TeX fonts Metafont drew and gftopk packed. -->
   <ItemGroup>
     <None Include="Formats\TexFont\Fixtures\*.*">

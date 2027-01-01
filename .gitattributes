@@ -230,3 +230,7 @@ Tests/Hawkynt.FileFormats.Images.Tests/Formats/TextScreens/Fixtures/*.toilet.txt
 # TeX fonts; the tests compare them byte for byte.
 *.600gf binary
 *.600pk binary
+
+# Fonts of GNU Unifont and GRUB; the tests compare them byte for byte.
+*.hex -text
+*.pf2 binary

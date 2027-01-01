@@ -291,6 +291,10 @@ Source: https://github.com/LJMUAstroecology/flirpy
 
 `Formats/TexFont` takes the layout of GF and PK fonts and the unpacking of PK fonts from `gftype.web` by David Fuchs and `pktype.web` by Tomas Rokicki, which are free of copyright. The notice is in `Formats/TexFont/THIRD-PARTY-NOTICE.TeX.txt`. The font `cmr10` of the tests is Computer Modern by Donald E. Knuth.
 
+## GNU Unifont HEX and GRUB fonts (Deark, monobit)
+
+`Formats/UnifontHex` and `Formats/GrubFont` follow the readers of [Deark](https://github.com/jsummers/deark) (`modules/unifont.c`, `modules/pff2.c`; MIT, Copyright (C) 2016-2026 Jason Summers) and [monobit](https://github.com/robhagemans/monobit) (`text/hex.py`, `unix/pff2.py`; MIT, Copyright (c) 2019-2023 Rob Hagemans). The notices are in `THIRD-PARTY-NOTICE.Deark-monobit.txt` beside the code. The fonts of the tests are excerpts of GNU Unifont and Terminus, both under the SIL Open Font License 1.1.
+
 ## AV2 (AV2 specification)
 
 `Codecs/Av2` converts the pseudo code and copies the tables of the AV2 Bitstream & Decoding Process Specification 1.0.0 (Copyright 2026, Alliance for Open Media). The notice is in `Codecs/Av2/THIRD-PARTY-NOTICE.AOM.txt`.

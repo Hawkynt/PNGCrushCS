@@ -29,6 +29,13 @@
     </None>
   </ItemGroup>
 
+  <!-- Fonts of GNU Unifont and GRUB, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\UnifontHex\Fixtures\excerpt.hex;..\Hawkynt.FileFormats.Images.Tests\Formats\GrubFont\Fixtures\terminus-12.pf2" Link="Fixtures\%(Filename)%(Extension)">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- TeX fonts, shared from the format tests. -->
   <ItemGroup>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\TexFont\Fixtures\cmr10.600*" Link="Fixtures\%(Filename)%(Extension)">

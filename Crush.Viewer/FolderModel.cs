@@ -19,10 +19,14 @@ internal enum WalkMode {
 /// <summary>The readable pictures in one folder, in the order a person expects to see them.</summary>
 internal sealed class FolderModel {
 
-  private static readonly Lazy<HashSet<string>> _readableExtensions = new(() =>
+  private static readonly Lazy<HashSet<string>> _claimedExtensions = new(() =>
     FormatRegistry.SupportedReadFormats.SelectMany(e => e.AllExtensions)
       .Concat(VideoService.Extensions)
       .ToHashSet(StringComparer.OrdinalIgnoreCase));
+
+  /// <summary>The extensions that are enough to list a file. <c>.hex</c> is mostly the contents of a memory chip, so its bytes decide.</summary>
+  private static readonly Lazy<HashSet<string>> _readableExtensions = new(() =>
+    _claimedExtensions.Value.Where(static extension => !extension.Equals(".hex", StringComparison.OrdinalIgnoreCase)).ToHashSet(StringComparer.OrdinalIgnoreCase));
 
   private FileInfo[] _files = [];
 
@@ -42,7 +46,7 @@ internal sealed class FolderModel {
   internal FileInfo? Current => (uint)this.Index < (uint)this._files.Length ? this._files[this.Index] : null;
 
   /// <summary>Every extension any registered picture reader or video container claims.</summary>
-  internal static IReadOnlySet<string> ReadableExtensions => _readableExtensions.Value;
+  internal static IReadOnlySet<string> ReadableExtensions => _claimedExtensions.Value;
 
   /// <summary>Whether a registered reader could open this file.</summary>
   /// <remarks>
