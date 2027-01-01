@@ -39,6 +39,9 @@ internal readonly struct IsoBmffBox {
 
   /// <summary>The AVC decoder configuration an AVCI item is coded against.</summary>
   internal const string AvcC = "avcC";
+
+  /// <summary>The H.266 decoder configuration of a vvc1 item or track.</summary>
+  internal const string VvcC = "vvcC";
   internal const string Mdat = "mdat";
 
   private const int _HEADER_SIZE = 8;

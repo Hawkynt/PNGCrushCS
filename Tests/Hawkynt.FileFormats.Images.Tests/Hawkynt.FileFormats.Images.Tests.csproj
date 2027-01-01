@@ -243,6 +243,14 @@
     </None>
   </ItemGroup>
 
+  <!-- ECW files from GDAL's and ecw2tiff's tests. -->
+  <ItemGroup>
+    <None Include="Formats\Ecw\Fixtures\*.ecw">
+      <Link>EcwFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- NITF files from GDAL's tests and JITC, written by GDAL, cjpeg and this package, with what GDAL or djpeg reads of each. -->
   <ItemGroup>
     <None Include="Formats\Nitf\Fixtures\*.*" Exclude="Formats\Nitf\Fixtures\*.py">

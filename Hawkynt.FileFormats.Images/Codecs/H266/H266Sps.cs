@@ -88,6 +88,9 @@ internal sealed class H266Sps {
   internal bool IsFieldSequence;
   internal byte ColourPrimaries = 2, Transfer = 2, Matrix = 2;
   internal bool IsFullRange;
+
+  /// <summary>Whether the stream says what its colours mean; otherwise the four fields above hold what it implies (unspecified).</summary>
+  internal bool HasColourDescription;
   internal int ChromaLocation = -1;
   internal bool HasExtendedPrecision, HasTsRiceInSlice, HasRiceExtension, HasPersistentRice, HasReverseLast;
 
@@ -430,7 +433,8 @@ internal sealed class H266Sps {
     if (reader.Flag())
       reader.Skip(1);
 
-    if (reader.Flag()) {
+    this.HasColourDescription = reader.Flag();
+    if (this.HasColourDescription) {
       this.ColourPrimaries = (byte)reader.Int(8);
       this.Transfer = (byte)reader.Int(8);
       this.Matrix = (byte)reader.Int(8);

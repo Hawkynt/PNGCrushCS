@@ -231,6 +231,10 @@ Exiftool is provided under the terms of its license, derived from Perl:
 
 Source: https://github.com/LJMUAstroecology/flirpy
 
+## ECW (ecw2tiff)
+
+`Formats/Ecw` converts the decoder of [ecw2tiff](https://github.com/itamarwe/ecw2tiff) (commit `20aab5c`, `src/codec` and `docs/SPEC.md`, MIT, Copyright (c) 2026 Itamar Weiss). The writer is original. The licence text is in `Formats/Ecw/THIRD-PARTY-NOTICE.Ecw2tiff.txt`.
+
 ## KOLOR Raw (GDAL)
 
 `Formats/Kro` converts the header layout, the accepted sample depths and the size check of GDAL's KRO driver, `frmts/raw/krodataset.cpp` (MIT, Copyright (c) 2014 Even Rouault). The licence text is in `Formats/Kro/THIRD-PARTY-NOTICE.Kro.txt`.

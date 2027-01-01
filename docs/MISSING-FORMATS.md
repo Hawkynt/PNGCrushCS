@@ -35,9 +35,9 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 
 | Category | Tracking issue | Images | Codecs | Containers | Encoders | Total |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| [Modern & standard still-image codecs](#modern--standard-still-image-codecs) | [#513](https://github.com/Hawkynt/PNGCrushCS/issues/513) | 30 | 0 | 0 | 0 | 30 |
+| [Modern & standard still-image codecs](#modern--standard-still-image-codecs) | [#513](https://github.com/Hawkynt/PNGCrushCS/issues/513) | 29 | 0 | 0 | 0 | 29 |
 | [Camera RAW & sensor data](#camera-raw--sensor-data) | [#514](https://github.com/Hawkynt/PNGCrushCS/issues/514) | 4 | 0 | 0 | 0 | 4 |
-| [Geospatial & remote sensing](#geospatial--remote-sensing) | [#515](https://github.com/Hawkynt/PNGCrushCS/issues/515) | 72 | 0 | 0 | 0 | 72 |
+| [Geospatial & remote sensing](#geospatial--remote-sensing) | [#515](https://github.com/Hawkynt/PNGCrushCS/issues/515) | 71 | 0 | 0 | 0 | 71 |
 | [Medical & scientific imaging](#medical--scientific-imaging) | [#516](https://github.com/Hawkynt/PNGCrushCS/issues/516) | 20 | 0 | 0 | 0 | 20 |
 | [GPU textures & game assets](#gpu-textures--game-assets) | [#517](https://github.com/Hawkynt/PNGCrushCS/issues/517) | 0 | 0 | 0 | 0 | 0 |
 | [Retro computer & legacy platforms](#retro-computer--legacy-platforms) | [#518](https://github.com/Hawkynt/PNGCrushCS/issues/518) | 82 | 0 | 0 | 0 | 82 |
@@ -52,7 +52,7 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 2 | 0 | 0 | 2 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 4 | 5 | 0 | 9 |
 | [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 0 | 0 | 0 |
-| **All** | | **389** | **64** | **182** | **0** | **635** |
+| **All** | | **387** | **64** | **182** | **0** | **633** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -62,6 +62,7 @@ JPEG/JPEG 2000/HEIF variants, wavelet, HDR and research still-image codecs. Trac
 
 JPEG XS ([#536](https://github.com/Hawkynt/PNGCrushCS/issues/536), films [#1120](https://github.com/Hawkynt/PNGCrushCS/issues/1120)) is read only and stays so: no writer or encoder, because its coding is covered by patents of a licensing pool.
 AV1 films ([#1110](https://github.com/Hawkynt/PNGCrushCS/issues/1110)), AV2 films ([#1109](https://github.com/Hawkynt/PNGCrushCS/issues/1109)) and H.266 films ([#1111](https://github.com/Hawkynt/PNGCrushCS/issues/1111)) are decoded and not encoded for the same reason; AVIF pictures are written.
+H.266 pictures in HEIF ([#588](https://github.com/Hawkynt/PNGCrushCS/issues/588)) are read and not written for that reason too.
 The layers of SHVC and MV-HEVC films ([#1128](https://github.com/Hawkynt/PNGCrushCS/issues/1128)) are decoded and not encoded for that reason too.
 So is Dolby Vision ([#1117](https://github.com/Hawkynt/PNGCrushCS/issues/1117)); its profiles over H.264 and profile 4 are refused, for want of a sample and of a description.
 
@@ -95,7 +96,6 @@ So is Dolby Vision ([#1117](https://github.com/Hawkynt/PNGCrushCS/issues/1117));
 | Tencent TAP | Image | `.tap` | read + write | missing | low | [#582](https://github.com/Hawkynt/PNGCrushCS/issues/582) |
 | UHIC | Image | `.uhi` | read + write | missing | low | [#585](https://github.com/Hawkynt/PNGCrushCS/issues/585) |
 | V-Ray image (.vrimg) | Image | `.vrimg` | read + write | missing | low | [#587](https://github.com/Hawkynt/PNGCrushCS/issues/587) |
-| VVC (H.266) in HEIF | Image | `.heif`, `.vvic` | read + write | missing | low | [#588](https://github.com/Hawkynt/PNGCrushCS/issues/588) |
 | WebP 2 (experimental) | Image | `.wp2` | read + write | missing | low | [#590](https://github.com/Hawkynt/PNGCrushCS/issues/590) |
 
 ## Camera RAW & sensor data
@@ -115,7 +115,6 @@ GIS rasters, elevation models, SAR and planetary imagery. Tracked in [#515](http
 
 | Format | Kind | Extensions / ids | Needs | Status | Priority | Issue |
 | --- | --- | --- | --- | --- | --- | --- |
-| ECW (ER Mapper/ERDAS Enhanced Compression Wavelet, real codec) | Image | `.ecw` | read + write | missing | medium | [#622](https://github.com/Hawkynt/PNGCrushCS/issues/622) |
 | MrSID (Multi-resolution Seamless Image Database). MG2 greyscale, RGB and CMYK; MG3 greyscale and RGB; checked MG4 8-bit and 16-bit band layouts. [Authoring profiles](../Hawkynt.FileFormats.Images/Formats/MrSid/SPEC.md#raster-authoring-and-metadata-rewrites) cover seven fresh raw-plane MG3/MG4 rasters, native MG3 plane cuts and metadata rewrites in all three generations. Native fresh-raster acceptance, MG2 coding and other layouts remain open. | Image | `.sid` | read + write | partial | medium | [#626](https://github.com/Hawkynt/PNGCrushCS/issues/626) |
 | ACE2 global DEM | Image | `.ace2` | read + write | missing | low | [#632](https://github.com/Hawkynt/PNGCrushCS/issues/632) |
 | ADRG (ARC Digitized Raster Graphics) | Image | `.gen`, `.thf`, `.img` | read + write | missing | low | [#633](https://github.com/Hawkynt/PNGCrushCS/issues/633) |

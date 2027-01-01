@@ -85,6 +85,13 @@
     </None>
   </ItemGroup>
 
+  <!-- An H.266 picture in HEIF, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Heif\Fixtures\vvc_rgb.heif" Link="Fixtures\vvc.vvic">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- Coloured brushes that GIMP wrote, shared from the format tests. -->
   <ItemGroup>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\GimpBrushPipe\Fixtures\gimp-color.gih" Link="Fixtures\gimp-color.gih">
@@ -171,6 +178,16 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Minc\Fixtures\v2-vector.mnc" Link="Fixtures\v2-vector.mnc">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- ECW files with colours and with opacity, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Ecw\Fixtures\jrc.ecw" Link="Fixtures\jrc.ecw">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Ecw\Fixtures\stefan_full_rgba_ecwv3_meta.ecw" Link="Fixtures\stefan_full_rgba_ecwv3_meta.ecw">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>

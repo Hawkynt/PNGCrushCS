@@ -16642,19 +16642,69 @@ Implements `IEquatable<EclipseTileFile>`, `IImageFormatMetadata<EclipseTileFile>
 
 ### Namespace `FileFormat.Ecw`
 
-[`EcwFile`](#ecwfile) · [`EcwReader`](#ecwreader) · [`EcwWriter`](#ecwwriter)
+[`EcwCellUnit`](#ecwcellunit) · [`EcwColourModel`](#ecwcolourmodel) · [`EcwFile`](#ecwfile) · [`EcwPlace`](#ecwplace) · [`EcwReader`](#ecwreader) · [`EcwWriter`](#ecwwriter)
+
+#### `EcwCellUnit`
+
+| Value | Numeric | Summary |
+| --- | --- | --- |
+| `None` | `0` |  |
+| `Metres` | `1` |  |
+| `Degrees` | `2` |  |
+| `Feet` | `3` |  |
+| `Unknown` | `4` |  |
+
+#### `EcwColourModel`
+
+| Value | Numeric | Summary |
+| --- | --- | --- |
+| `Unspecified` | `0` |  |
+| `Greyscale` | `1` |  |
+| `YCbCr` | `2` |  |
+| `Multiband` | `3` |  |
+| `Rgb` | `4` |  |
 
 #### `EcwFile`
 
-Implements `IEquatable<EcwFile>`, `IImageFormatMetadata<EcwFile>`, `IImageFormatReader<EcwFile>`, `IImageFormatWriter<EcwFile>`, `IImageFromRawImage<EcwFile>`, `IImageToRawImage<EcwFile>`.
+Implements `IEquatable<EcwFile>`, `IImageFormatMetadata<EcwFile>`, `IImageFormatReader<EcwFile>`, `IImageFormatWriter<EcwFile>`, `IImageFromRawImage<EcwFile>`, `IImageInfoReader<EcwFile>`, `IImageToRawImage<EcwFile>`, `IMultiImageFileFormat<EcwFile>`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
-| `Height` | `int Height { get; init; }` |  |
-| `PixelData` | `byte[] PixelData { get; init; }` |  |
-| `Width` | `int Width { get; init; }` |  |
+| `ActualRatio` | `float? ActualRatio { get; init; }` |  |
+| `AlphaBand` | `int? AlphaBand { get; }` |  |
+| `BandCount` | `int BandCount { get; }` |  |
+| `ColourModel` | `EcwColourModel ColourModel { get; }` |  |
+| `Company` | `string Company { get; init; }` |  |
+| `CompressionDate` | `string CompressionDate { get; init; }` |  |
+| `Height` | `int Height { get; }` |  |
+| `MetadataXml` | `string MetadataXml { get; init; }` |  |
+| `Place` | `EcwPlace Place { get; init; }` |  |
+| `TargetRatio` | `int TargetRatio { get; }` |  |
+| `Version` | `int Version { get; }` |  |
+| `Width` | `int Width { get; }` |  |
 | `FromRawImage` | `static EcwFile FromRawImage(RawImage image)` |  |
+| `FromRawImage` | `static EcwFile FromRawImage(RawImage image, int step, EcwPlace place = null)` |  |
+| `ImageCount` | `static int ImageCount(EcwFile file)` |  |
+| `ReadImageInfo` | `static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header)` |  |
 | `ToRawImage` | `static RawImage ToRawImage(EcwFile file)` |  |
+| `ToRawImage` | `static RawImage ToRawImage(EcwFile file, int index)` |  |
+
+#### `EcwPlace`
+
+Implements `IEquatable<EcwPlace>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `EcwPlace` | `EcwPlace(double OriginX, double OriginY, double CellWidth, double CellHeight, EcwCellUnit Unit, string Datum, string Projection)` |  |
+| `CellHeight` | `double CellHeight { get; init; }` |  |
+| `CellWidth` | `double CellWidth { get; init; }` |  |
+| `Datum` | `string Datum { get; init; }` |  |
+| `Epsg` | `int? Epsg { get; init; }` |  |
+| `None` | `static EcwPlace None { get; }` |  |
+| `OriginX` | `double OriginX { get; init; }` |  |
+| `OriginY` | `double OriginY { get; init; }` |  |
+| `Projection` | `string Projection { get; init; }` |  |
+| `Unit` | `EcwCellUnit Unit { get; init; }` |  |
 
 #### `EcwReader`
 
@@ -23939,6 +23989,7 @@ Implements `IEquatable<HdrFile>`, `IImageFormatMetadata<HdrFile>`, `IImageFormat
 | `Avc` | `1` |  |
 | `Uncompressed` | `2` |  |
 | `Jpeg2000` | `3` |  |
+| `Vvc` | `4` |  |
 
 #### `HeifFile`
 

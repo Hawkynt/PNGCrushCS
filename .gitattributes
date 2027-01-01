@@ -10,6 +10,7 @@ Hawkynt.FileFormats.Images/README.md text eol=crlf
 *.pbm binary
 *.pnm binary
 *.pam binary
+*.rgb binary
 
 # The PE resource oracle: a DLL rc.exe and link.exe built, and the cursor and icon it was built
 # from. Their whole value is that the bytes are Microsoft's rather than ours, so nothing may be
@@ -222,3 +223,6 @@ Tests/Hawkynt.FileFormats.Images.Tests/Formats/JpegXs/Fixtures/*.tsv text eol=lf
 *.tlf -text
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/TextScreens/Fixtures/*.figlet.txt -text
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/TextScreens/Fixtures/*.toilet.txt -text
+
+# ECW pictures.
+*.ecw binary

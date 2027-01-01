@@ -1,3 +1,4 @@
+using System.IO;
 using Hawkynt.FileFormats.Images;
 
 namespace FileFormat.Heif.Tests;
@@ -18,6 +19,16 @@ public sealed class HeifFormatRegistrationTests {
     Assert.Multiple(() => {
       Assert.That(FormatRegistry.PrimaryMimeType(ImageFormat.Heif), Is.EqualTo("image/heic"));
       Assert.That(FormatRegistry.AllMimeTypes(ImageFormat.Heif), Does.Contain("image/heif"));
+    });
+  }
+
+  [TestCase("vvc_corpus.heif")]
+  [TestCase("vvc_seq.heif")]
+  public void AnH266File_IsDetectedByItsBrandAndExtension(string name) {
+    var bytes = File.ReadAllBytes(Path.Combine(TestContext.CurrentContext.TestDirectory, "Fixtures", "Heif", name));
+    Assert.Multiple(() => {
+      Assert.That(FormatRegistry.DetectFromBytes(bytes), Is.EqualTo(ImageFormat.Heif));
+      Assert.That(FormatRegistry.DetectFromExtension(".vvic"), Is.EqualTo(ImageFormat.Heif));
     });
   }
 }
