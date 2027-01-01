@@ -245,6 +245,10 @@ Tests/Hawkynt.FileFormats.Images.Tests/Formats/TextScreens/Fixtures/*.toilet.txt
 # Pixel enumerations of ImageMagick; the tests compare them byte for byte.
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/MagickText/Fixtures/*.txt -text
 
+# Datum shift grids; the tests compare them byte for byte.
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/DatumShiftGrid/Fixtures/*.gsb binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/DatumShiftGrid/Fixtures/*.gtx binary
+
 # Surfer grids; the tests compare them byte for byte.
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/SurferGrid/Fixtures/*.grd binary
 
