@@ -4372,6 +4372,17 @@ public sealed class VideoServiceTests {
   }
 
   [Test]
+  public void PlaysADolbyVisionFilm() {
+    var source = new FileInfo(Path.Combine(TestContext.CurrentContext.TestDirectory, "Fixtures", "dolby-vision.mp4"));
+
+    var opened = VideoService.Open(source);
+
+    Assert.That(opened, Is.Not.Null);
+    Assert.That(opened!.FrameCount, Is.EqualTo(10));
+    Assert.That(opened.Frame(0)!.Width, Is.EqualTo(1920));
+  }
+
+  [Test]
   public void OpensAnH266FilmAndConvertsIt() {
     using var scratch = new ScratchFolder("video-vvc");
     var source = new FileInfo(Path.Combine(TestContext.CurrentContext.TestDirectory, "Fixtures", "vvc.mp4"));

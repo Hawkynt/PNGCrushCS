@@ -18,7 +18,7 @@ namespace FileFormat.Codecs;
 /// </remarks>
 internal sealed class H265PacketReader {
 
-  private static readonly string[] _SampleEntries = ["hvc1", "hev1", "hvc2", "hev2"];
+  private static readonly string[] _SampleEntries = ["hvc1", "hev1", "hvc2", "hev2", "dvh1", "dvhe"];
 
   private readonly H265DecoderConfiguration? _configuration;
 

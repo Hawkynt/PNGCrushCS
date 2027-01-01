@@ -215,6 +215,9 @@ internal sealed class H265SequenceParameterSet {
   /// </remarks>
   internal RawImageColorInfo? ColorInfo { get; private init; }
 
+  /// <summary>Where the chroma samples of the top field or the frame lie: <c>chroma_sample_loc_type_top_field</c>, left by default.</summary>
+  internal RawChromaLocation ChromaLocation { get; private init; } = RawChromaLocation.Left;
+
   /// <summary>Whether two sequence parameter sets describe pictures of the same shape.</summary>
   internal bool SameGeometryAs(H265SequenceParameterSet other)
     => this.Width == other.Width
@@ -387,8 +390,9 @@ internal sealed class H265SequenceParameterSet {
     var strongIntraSmoothing = reader.ReadFlag();
 
     RawImageColorInfo? colorInfo = null;
+    var chromaLocation = RawChromaLocation.Left;
     if (reader.ReadFlag())
-      colorInfo = _ReadVideoUsabilityInformation(ref reader, maxSubLayersMinus1);
+      colorInfo = _ReadVideoUsabilityInformation(ref reader, maxSubLayersMinus1, out chromaLocation);
 
     var rangeExtension = H265RangeExtension.None;
     var screenContent = H265ScreenContentExtension.None;
@@ -435,6 +439,7 @@ internal sealed class H265SequenceParameterSet {
       TemporalMvpEnabled = temporalMvpEnabled,
       StrongIntraSmoothingEnabled = strongIntraSmoothing,
       ColorInfo = colorInfo,
+      ChromaLocation = chromaLocation,
       RangeExtension = rangeExtension,
       ScreenContent = screenContent,
     };
@@ -554,7 +559,7 @@ internal sealed class H265SequenceParameterSet {
   /// reaches the caller alongside the samples.
   /// </remarks>
   private static RawImageColorInfo? _ReadVideoUsabilityInformation(
-    ref H265BitReader reader, int maxSubLayersMinus1) {
+    ref H265BitReader reader, int maxSubLayersMinus1, out RawChromaLocation chromaLocation) {
     if (reader.ReadFlag() && reader.ReadBits(8) == 255)
       reader.Skip(32); // sar_width, sar_height
 
@@ -577,14 +582,21 @@ internal sealed class H265SequenceParameterSet {
         matrix = reader.ReadBits(8);
       }
 
-      // Left siting, because H.265 codes 4:2:0 chroma level with the even luma column unless a
-      // chroma sample location SEI message says otherwise, and nothing sends that.
+      // Left siting, the default of H.265. What the stream states instead is in ChromaLocation.
       colorInfo = RawImageColorInfo.FromCodePoints(primaries, transfer, matrix, fullRange, RawChromaLocation.Left);
     }
 
+    chromaLocation = RawChromaLocation.Left;
     if (reader.ReadFlag()) {
-      reader.ReadUnsignedExpGolomb();
-      reader.ReadUnsignedExpGolomb();
+      chromaLocation = reader.ReadUnsignedExpGolomb() switch {
+        1 => RawChromaLocation.Center,
+        2 => RawChromaLocation.TopLeft,
+        3 => RawChromaLocation.Top,
+        4 => RawChromaLocation.BottomLeft,
+        5 => RawChromaLocation.Bottom,
+        _ => RawChromaLocation.Left,
+      };
+      reader.ReadUnsignedExpGolomb(); // the bottom field
     }
 
     reader.Skip(3); // neutral_chroma_indication_flag, field_seq_flag, frame_field_info_present_flag

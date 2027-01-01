@@ -178,6 +178,9 @@ public static class H265VideoReader {
         continue;
       }
 
+      if (sawSlice && _EndsAnAccessUnit(type))
+        continue;
+
       // A unit that introduces whatever comes after it. It opens the next packet if a slice has
       // already been read into this one, and that is only known once the next slice is reached.
       if (sawSlice) {
@@ -193,6 +196,13 @@ public static class H265VideoReader {
     if (sawSlice)
       yield return _Packet(data, packetStart, data.Length, ordinal, openable);
   }
+
+  /// <summary>
+  /// Whether a unit that is no slice belongs to the picture before it: the end of a sequence or stream, filler, suffix
+  /// information and the types clause 7.4.2.4.4 does not let open an access unit. Dolby Vision keeps its metadata (62)
+  /// and its enhancement layer (63) in those.
+  /// </summary>
+  private static bool _EndsAnAccessUnit(int type) => type is >= 36 and <= 38 or 40 or >= 45 and <= 47 or >= 56;
 
   private static CodedPacket _Packet(ReadOnlyMemory<byte> data, int from, int to, long ordinal, bool refreshes)
     => new(0, data[from..to], PresentationTimestamp: null, DecodeTimestamp: ordinal, IsKeyFrame: refreshes);
