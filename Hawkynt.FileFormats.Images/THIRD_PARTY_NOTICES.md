@@ -311,6 +311,10 @@ Source: https://github.com/LJMUAstroecology/flirpy
 
 `Formats/DosCodePageFont` follows the readers of [Deark](https://github.com/jsummers/deark) (`modules/misc-font.c`; MIT, Copyright (C) 2016-2026 Jason Summers) and [monobit](https://github.com/robhagemans/monobit) (`microsoft/cpi.py`; MIT, Copyright (c) 2019-2023 Rob Hagemans). The notices are in `THIRD-PARTY-NOTICE.Deark-monobit.txt` beside the code. The fonts of the tests are from monobit and derive from a font of the X11 misc-fixed family in the public domain.
 
+## Amiga bitmap fonts (monobit)
+
+`Formats/AmigaFont` follows the reader of [monobit](https://github.com/robhagemans/monobit) (`storage/fontformats/amiga.py`; MIT, Copyright (c) 2019-2026 Rob Hagemans). The notice is in `THIRD-PARTY-NOTICE.monobit.txt` beside the code. The fonts of the tests are from [amiga-bitmap-font-tools](https://github.com/smugpie/amiga-bitmap-font-tools) under the SIL Open Font License 1.1, whose text is beside them.
+
 ## AV2 (AV2 specification)
 
 `Codecs/Av2` converts the pseudo code and copies the tables of the AV2 Bitstream & Decoding Process Specification 1.0.0 (Copyright 2026, Alliance for Open Media). The notice is in `Codecs/Av2/THIRD-PARTY-NOTICE.AOM.txt`.

@@ -51,6 +51,14 @@
     </None>
   </ItemGroup>
 
+  <!-- A font of AmigaOS with its folder, and a colour font that monobit wrote. -->
+  <ItemGroup>
+    <None Include="Formats\AmigaFont\Fixtures\**">
+      <Link>AmigaFontFixtures\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- Pixel enumerations ImageMagick wrote, and what it makes of their colour spaces. -->
   <ItemGroup>
     <None Include="Formats\MagickText\Fixtures\*.*">
