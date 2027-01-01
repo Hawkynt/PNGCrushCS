@@ -60,15 +60,15 @@ public static partial class HeifReader {
         $"HEIF: the image sequence has {track.Samples.Count} samples but decoded to {pictures.Count} pictures.");
 
     CleanAperture? aperture = track.SampleEntryChildren.TryGetValue(IsoBmffBox.Clap, out var clap) && clap.Length >= 32
-      ? _ReadCleanAperture(clap)
+      ? CleanAperture.Read(clap)
       : null;
 
     var frames = new HeifFrame[pictures.Count];
     for (var i = 0; i < pictures.Count; ++i) {
       var rgb = pictures[i].Format == PixelFormat.Rgb24 ? pictures[i] : FastRawImageConverter.Convert(pictures[i], PixelFormat.Rgb24);
       var (pixels, width, height) = (rgb.PixelData, rgb.Width, rgb.Height);
-      if (aperture != null && _TryResolveCleanAperture(aperture.Value, width, height, out var x, out var y, out var w, out var h)) {
-        pixels = _CropRgb24(pixels, width, x, y, w, h);
+      if (aperture != null && IsoBmffTransforms.TryResolveCleanAperture(aperture.Value, width, height, out var x, out var y, out var w, out var h)) {
+        pixels = IsoBmffTransforms.Crop(pixels, width, x, y, w, h, 3);
         width = w;
         height = h;
       }
@@ -78,7 +78,7 @@ public static partial class HeifReader {
       if (width > track.Width || height > track.Height) {
         var w2 = Math.Min(width, track.Width);
         var h2 = Math.Min(height, track.Height);
-        pixels = _CropRgb24(pixels, width, 0, 0, w2, h2);
+        pixels = IsoBmffTransforms.Crop(pixels, width, 0, 0, w2, h2, 3);
         width = w2;
         height = h2;
       }

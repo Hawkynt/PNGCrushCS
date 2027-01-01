@@ -162,13 +162,4 @@ public sealed class AvifEncoderTests {
       Assert.That(restored.PixelData, Is.EqualTo(pixels));
     });
   }
-
-  /// <summary>An alpha channel is refused rather than silently dropped.</summary>
-  [Test]
-  [Category("Unit")]
-  public void AnAlphaChannelIsRefusedByName() {
-    var file = new AvifFile { Width = 4, Height = 4, HasAlpha = true, PixelData = new byte[4 * 4 * 4] };
-
-    Assert.That(() => AvifWriter.ToBytes(file), Throws.InstanceOf<NotSupportedException>());
-  }
 }

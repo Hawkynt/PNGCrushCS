@@ -40,6 +40,12 @@ internal sealed class IsoBmffBox {
   internal static readonly uint AuxC = FourCC("auxC");
   internal static readonly uint Colr = FourCC("colr");
   internal static readonly uint Auxl = FourCC("auxl");
+  internal static readonly uint Prem = FourCC("prem");
+  internal static readonly uint Cdsc = FourCC("cdsc");
+  internal static readonly uint Clap = FourCC("clap");
+  internal static readonly uint Irot = FourCC("irot");
+  internal static readonly uint Imir = FourCC("imir");
+  internal static readonly uint Moov = FourCC("moov");
 
   /// <summary>Converts a 4-character ASCII string to a big-endian uint.</summary>
   internal static uint FourCC(string s) {

@@ -4674,20 +4674,25 @@ Implements `IEquatable<AvhrrImageFile>`, `IImageFormatMetadata<AvhrrImageFile>`,
 
 #### `AvifFile`
 
-Implements `IEquatable<AvifFile>`, `IImageFormatMetadata<AvifFile>`, `IImageFormatReader<AvifFile>`, `IImageFormatWriter<AvifFile>`, `IImageFromRawImage<AvifFile>`, `IImageToRawImage<AvifFile>`, `IMultiImageFileFormat<AvifFile>`.
+Implements `IEquatable<AvifFile>`, `IImageFormatMetadata<AvifFile>`, `IImageFormatReader<AvifFile>`, `IImageFormatWriter<AvifFile>`, `IImageFromRawImage<AvifFile>`, `IImageInfoReader<AvifFile>`, `IImageToRawImage<AvifFile>`, `IMultiImageFileFormat<AvifFile>`.
 
 | Member | Signature | Summary |
 | --- | --- | --- |
 | `Brand` | `string Brand { get; init; }` |  |
+| `Exif` | `byte[] Exif { get; init; }` |  |
 | `Frames` | `IReadOnlyList<AvifFrame> Frames { get; init; }` |  |
 | `HasAlpha` | `bool HasAlpha { get; init; }` |  |
 | `Height` | `int Height { get; init; }` |  |
+| `IccProfile` | `byte[] IccProfile { get; init; }` |  |
 | `PixelData` | `byte[] PixelData { get; init; }` |  |
+| `PlayCount` | `int? PlayCount { get; init; }` |  |
 | `RawImageData` | `byte[] RawImageData { get; init; }` |  |
 | `SequenceRefusal` | `string SequenceRefusal { get; init; }` |  |
 | `Width` | `int Width { get; init; }` |  |
+| `Xmp` | `byte[] Xmp { get; init; }` |  |
 | `FromRawImage` | `static AvifFile FromRawImage(RawImage image)` |  |
 | `ImageCount` | `static int ImageCount(AvifFile file)` |  |
+| `ReadImageInfo` | `static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> data)` |  |
 | `ToRawImage` | `static RawImage ToRawImage(AvifFile file)` |  |
 | `ToRawImage` | `static RawImage ToRawImage(AvifFile file, int index)` |  |
 | `ToRawImages` | `static IReadOnlyList<RawImage> ToRawImages(AvifFile file)` |  |

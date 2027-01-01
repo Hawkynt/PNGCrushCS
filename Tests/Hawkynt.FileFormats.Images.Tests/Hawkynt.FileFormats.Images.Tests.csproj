@@ -480,7 +480,7 @@
       <Link>Fixtures\Avif\av1\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
-    <None Include="Formats\Avif\Fixtures\*">
+    <None Include="Formats\Avif\Fixtures\*" Exclude="Formats\Avif\Fixtures\*.sh">
       <Link>Fixtures\Avif\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
