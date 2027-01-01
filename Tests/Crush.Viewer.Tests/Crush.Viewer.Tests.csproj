@@ -29,6 +29,13 @@
     </None>
   </ItemGroup>
 
+  <!-- A text of sng, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Sng\Fixtures\basn3p08-trns.sng" Link="Fixtures\basn3p08-trns.sng">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- TeX fonts, shared from the format tests. -->
   <ItemGroup>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\TexFont\Fixtures\cmr10.600*" Link="Fixtures\%(Filename)%(Extension)">

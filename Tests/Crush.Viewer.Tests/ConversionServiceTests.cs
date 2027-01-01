@@ -495,6 +495,38 @@ public sealed class ConversionServiceTests {
     }
   }
 
+  [Test]
+  public void ConvertBatch_SngToAndFromPngTiffAndJpeg() {
+    using var scratch = new ScratchFolder("batch-sng");
+    var entry = FormatRegistry.GetEntry(ImageFormat.Sng)!;
+    Assert.That(FormatRegistry.SupportedWriteFormats, Does.Contain(entry));
+
+    // Given a picture with a palette and transparency, decompiled by sng.
+    var file = new FileInfo(Path.Combine(AppContext.BaseDirectory, "Fixtures", "basn3p08-trns.sng"));
+    Assert.That(FolderModel.IsReadable(file), Is.True);
+    var expected = FormatRegistry.Read(file)!;
+    Assert.That((expected.Width, expected.Height), Is.EqualTo((32, 32)));
+
+    foreach (var format in new[] { ImageFormat.Png, ImageFormat.Tiff, ImageFormat.Jpeg }) {
+      // When it is converted to another format, then the picture is the same.
+      var target = scratch.Sub("to-" + format);
+      var results = ConversionService.ConvertBatch([file], FormatRegistry.GetEntry(format)!, target, overwrite: true);
+      Assert.That(results.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var picture = target.GetFiles().Single();
+      var converted = FormatRegistry.Read(picture)!;
+      if (format == ImageFormat.Png)
+        Assert.That(converted.ToRgba32(), Is.EqualTo(expected.ToRgba32()));
+
+      // And when that is converted to SNG, then it is still that picture.
+      var texts = scratch.Sub("from-" + format);
+      var back = ConversionService.ConvertBatch([picture], entry, texts, overwrite: true);
+      Assert.That(back.Where(r => !r.Succeeded).Select(r => r.Message), Is.Empty, format.ToString());
+      var written = texts.GetFiles("*.sng").Single();
+      Assert.That(FormatRegistry.DetectFromFile(written), Is.EqualTo(ImageFormat.Sng));
+      Assert.That(FormatRegistry.Read(written)!.ToRgba32(), Is.EqualTo(converted.ToRgba32()), format.ToString());
+    }
+  }
+
   [TestCase(ImageFormat.TexPackedFont, "cmr10.600pk")]
   [TestCase(ImageFormat.TexGenericFont, "cmr10.600gf")]
   public void ConvertBatch_TexFontToAndFromPngTiffAndJpeg(ImageFormat kind, string name) {
