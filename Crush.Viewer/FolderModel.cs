@@ -56,9 +56,10 @@ internal sealed class FolderModel {
     => (!_SaysNothing(file.Extension) && _readableExtensions.Value.Contains(file.Extension))
        || _HasReadableHeader(file);
 
-  /// <summary>Whether a name is one a reader claims but that nearly always means something else.</summary>
+  /// <summary>Whether a name is one a reader claims but that nearly always means something else: <c>.hex</c>, say, the contents of a memory chip.</summary>
   private static bool _SaysNothing(string extension)
-    => extension.Equals(".dat", StringComparison.OrdinalIgnoreCase) || extension.Equals(".txt", StringComparison.OrdinalIgnoreCase);
+    => extension.Equals(".dat", StringComparison.OrdinalIgnoreCase) || extension.Equals(".txt", StringComparison.OrdinalIgnoreCase)
+       || extension.Equals(".hex", StringComparison.OrdinalIgnoreCase);
 
   /// <summary>Lists a folder and selects <paramref name="select"/> in it if it is there.</summary>
   internal void Open(DirectoryInfo folder, FileInfo? select = null) {

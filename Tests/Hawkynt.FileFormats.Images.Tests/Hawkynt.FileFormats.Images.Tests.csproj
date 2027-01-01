@@ -43,6 +43,14 @@
     </None>
   </ItemGroup>
 
+  <!-- Fonts of GNU Unifont and GRUB. -->
+  <ItemGroup>
+    <None Include="Formats\UnifontHex\Fixtures\*.*;Formats\GrubFont\Fixtures\*.*">
+      <Link>BootFontFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- Pixel enumerations ImageMagick wrote, and what it makes of their colour spaces. -->
   <ItemGroup>
     <None Include="Formats\MagickText\Fixtures\*.*">

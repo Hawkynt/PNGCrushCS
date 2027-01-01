@@ -235,6 +235,10 @@ Tests/Hawkynt.FileFormats.Images.Tests/Formats/XFace/Fixtures/*.hex -text
 *.600gf binary
 *.600pk binary
 
+# Fonts of GNU Unifont and GRUB; the tests compare them byte for byte.
+*.hex -text
+*.pf2 binary
+
 # Pixel enumerations of ImageMagick; the tests compare them byte for byte.
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/MagickText/Fixtures/*.txt -text
 
