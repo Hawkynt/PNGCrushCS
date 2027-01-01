@@ -43,6 +43,14 @@
     </None>
   </ItemGroup>
 
+  <!-- NTv2 and VDatum shift grids, and what GDAL reads from them. -->
+  <ItemGroup>
+    <None Include="Formats\DatumShiftGrid\Fixtures\*.*" Exclude="Formats\DatumShiftGrid\Fixtures\*.py">
+      <Link>DatumShiftGridFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- Surfer grids, and what GDAL reads from them. -->
   <ItemGroup>
     <None Include="Formats\SurferGrid\Fixtures\*.*" Exclude="Formats\SurferGrid\Fixtures\*.py">

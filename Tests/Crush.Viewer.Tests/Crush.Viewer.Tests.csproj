@@ -363,6 +363,13 @@
     </None>
   </ItemGroup>
 
+  <!-- NTv2 and VDatum shift grids, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\DatumShiftGrid\Fixtures\pvhpgn.gsb;..\Hawkynt.FileFormats.Images.Tests\Formats\DatumShiftGrid\Fixtures\hydroc1.gtx" Link="Fixtures\%(Filename)%(Extension)">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- Surfer grids from GDAL's tests, shared from the format tests. -->
   <ItemGroup>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\SurferGrid\Fixtures\gsg_*.grd" Link="Fixtures\%(Filename)%(Extension)">

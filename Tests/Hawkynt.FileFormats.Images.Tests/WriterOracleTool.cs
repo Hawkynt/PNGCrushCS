@@ -842,6 +842,9 @@ internal static class WriterOracleTool {
       "-f", input,
     ],
     // GDAL_PAM_ENABLED=NO keeps it from leaving an .aux.xml beside either file.
+    // NTv2 has four numbers for each node, which GDAL would take for red, green, blue and opacity.
+    ConformanceOracle.Gdal when Path.GetExtension(input).Equals(".gsb", StringComparison.OrdinalIgnoreCase)
+      => ["-q", "--config", "GDAL_PAM_ENABLED", "NO", "-b", "1", "-of", "PNG", input, output],
     ConformanceOracle.Gdal => ["-q", "--config", "GDAL_PAM_ENABLED", "NO", "-of", "PNG", input, output],
     _ => throw new NotSupportedException($"{oracle} has no runner here."),
   };

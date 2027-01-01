@@ -303,6 +303,10 @@ Source: https://github.com/LJMUAstroecology/flirpy
 
 `Formats/UnifontHex` and `Formats/GrubFont` follow the readers of [Deark](https://github.com/jsummers/deark) (`modules/unifont.c`, `modules/pff2.c`; MIT, Copyright (C) 2016-2026 Jason Summers) and [monobit](https://github.com/robhagemans/monobit) (`text/hex.py`, `unix/pff2.py`; MIT, Copyright (c) 2019-2023 Rob Hagemans). The notices are in `THIRD-PARTY-NOTICE.Deark-monobit.txt` beside the code. The fonts of the tests are excerpts of GNU Unifont and Terminus, both under the SIL Open Font License 1.1.
 
+## Datum shift grids (GDAL)
+
+`Formats/DatumShiftGrid` follows GDAL's NTv2 and GTX drivers (`frmts/raw`; MIT, Copyright (c) 2010 Frank Warmerdam, 2010-2013 Even Rouault). The notice is in `Formats/DatumShiftGrid/THIRD-PARTY-NOTICE.GDAL.txt`. Grids of the tests come from the test suites of GDAL and PROJ (MIT) and from NOAA (public domain).
+
 ## Golden Software Surfer grids (GDAL)
 
 `Formats/SurferGrid` follows GDAL's GSAG, GSBG and GS7BG drivers (`frmts/gsg`; MIT, Copyright (c) 2006 Kevin Locke, 2007 Adam Guernsey, 2008-2012 Even Rouault). The notice is in `Formats/SurferGrid/THIRD-PARTY-NOTICE.GDAL.txt`. Three grids of the tests come from GDAL's test suite.
