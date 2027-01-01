@@ -28,6 +28,7 @@ Hawkynt.FileFormats.Images/README.md text eol=crlf
 # H.265 elementary streams the range extension tests decode. They begin with a start code and so
 # with a NUL, but a conformance bitstream is evidence and nothing may rewrite it in a checkout.
 *.bit binary
+*.hevc binary
 
 # Metafiles, from LibreOffice's tests and made by hand.
 *.emf binary

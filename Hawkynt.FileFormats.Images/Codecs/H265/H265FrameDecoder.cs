@@ -15,6 +15,7 @@ internal sealed partial class H265FrameDecoder : IH265MotionContext {
 
   private readonly H265SequenceParameterSet _sps;
   private readonly H265PictureParameterSet _pps;
+  private readonly H265ScalingList? _scalingList;
   private readonly H265Picture _picture;
   private readonly H265TileLayout _tiles;
 
@@ -121,10 +122,14 @@ internal sealed partial class H265FrameDecoder : IH265MotionContext {
   private readonly int[] _prediction = new int[32 * 32];
   private readonly int[] _coefficients = new int[32 * 32];
 
-  internal H265FrameDecoder(H265SequenceParameterSet sps, H265PictureParameterSet pps) {
+  internal H265FrameDecoder(
+    H265SequenceParameterSet sps, H265PictureParameterSet pps, H265ScalingList? borrowedScalingList = null, int layerId = 0) {
     this._sps = sps;
     this._pps = pps;
-    this._picture = new(sps.Width, sps.Height, _LOG2_MIN_BLOCK, sps.ChromaArrayType);
+    this._scalingList = sps.ScalingListEnabled ? borrowedScalingList ?? pps.ScalingList ?? sps.ScalingList : null;
+    this._picture = new(sps.Width, sps.Height, _LOG2_MIN_BLOCK, sps.ChromaArrayType) {
+      LayerId = layerId, Sequence = sps,
+    };
     this._tiles = new(sps, pps);
 
     this._chromaArrayType = sps.ChromaArrayType;
@@ -1577,11 +1582,7 @@ internal sealed partial class H265FrameDecoder : IH265MotionContext {
       return;
     }
 
-    var scalingList = this._sps.ScalingListEnabled
-      ? this._pps.ScalingList ?? this._sps.ScalingList
-      : null;
-    if (form.TransformSkip && log2Size > 2)
-      scalingList = null;
+    var scalingList = form.TransformSkip && log2Size > 2 ? null : this._scalingList;
 
     var log2Range = component == 0 ? this._log2TransformRangeLuma : this._log2TransformRangeChroma;
     var matrixId = component + (this._cuPredictionMode == H265PredictionMode.Intra ? 0 : 3);
@@ -1796,7 +1797,10 @@ internal sealed partial class H265FrameDecoder : IH265MotionContext {
       if (!this._header.TemporalMvpEnabled)
         return null;
       var list = this._referenceLists[this._header.CollocatedFromL0 ? 0 : 1];
-      return this._header.CollocatedRefIdx < list.Count ? list[this._header.CollocatedRefIdx] : null;
+      // A lower layer may lend its samples without its motion; such a picture has nothing to read.
+      return this._header.CollocatedRefIdx < list.Count && list[this._header.CollocatedRefIdx] is { HasMotion: true } picture
+        ? picture
+        : null;
     }
   }
 

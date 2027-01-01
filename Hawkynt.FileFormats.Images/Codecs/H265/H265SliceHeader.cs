@@ -95,6 +95,21 @@ internal sealed class H265SliceHeader {
 
   internal int SliceActQpOffsetCr { get; private init; }
 
+  /// <summary><c>discardable_flag</c>: no other picture refers to this one.</summary>
+  internal bool IsDiscardable { get; private init; }
+
+  /// <summary><c>cross_layer_bla_flag</c>: an IDR picture that opens the layers above it anew as well.</summary>
+  internal bool OpensHigherLayers { get; private init; }
+
+  /// <summary>
+  /// <c>RefPicLayerId</c>: the <c>nuh_layer_id</c> of each picture of the access unit the slice may predict from,
+  /// in the order the reference lists take them.
+  /// </summary>
+  internal int[] InterLayerReferences { get; private init; } = [];
+
+  /// <summary>How the order count starts anew, or stays as it is.</summary>
+  internal H265OrderCountReset OrderCountReset { get; private init; }
+
   internal bool IsIntra => this.SliceType == H265SliceType.I;
 
   /// <summary>Reads one header, leaving the reader at the byte the slice segment data starts on.</summary>
@@ -121,6 +136,40 @@ internal sealed class H265SliceHeader {
         $"An H.265 picture parameter set {ppsId} names sequence parameter set {pps.SequenceParameterSetId}, which "
         + "this stream has not carried.");
 
+    return _Parse(ref reader, nal, sps, pps, firstSegment, precedingIndependent, null);
+  }
+
+  /// <summary>Reads only which picture parameter set a slice names, for a caller that has to prepare it.</summary>
+  internal static int ReadPictureParameterSetId(H265NalUnit nal) {
+    var reader = new H265BitReader(nal.Payload);
+    reader.Skip(nal.IsRandomAccessPoint ? 2 : 1); // first_slice_segment_in_pic_flag, no_output_of_prior_pics_flag
+    return reader.ReadUnsignedExpGolomb();
+  }
+
+  /// <summary>Reads the header of a slice in a stream of several layers — clause F.7.3.6.1.</summary>
+  /// <param name="nal">The slice segment.</param>
+  /// <param name="sps">The sequence parameter set as it applies to the layer.</param>
+  /// <param name="pps">The picture parameter set the slice names.</param>
+  /// <param name="precedingIndependent">The header a dependent segment inherits from.</param>
+  /// <param name="videoParameterSet">The set that describes the layers.</param>
+  internal static H265SliceHeader Parse(
+    H265NalUnit nal, H265SequenceParameterSet sps, H265PictureParameterSet pps, H265SliceHeader? precedingIndependent,
+    H265VideoParameterSet videoParameterSet) {
+    var reader = new H265BitReader(nal.Payload);
+    var firstSegment = reader.ReadFlag();
+    if (nal.IsRandomAccessPoint)
+      reader.Skip(1); // no_output_of_prior_pics_flag
+
+    reader.ReadUnsignedExpGolomb(); // slice_pic_parameter_set_id
+    return _Parse(ref reader, nal, sps, pps, firstSegment, precedingIndependent, videoParameterSet);
+  }
+
+  private static H265SliceHeader _Parse(
+    ref H265BitReader reader, H265NalUnit nal, H265SequenceParameterSet sps, H265PictureParameterSet pps,
+    bool firstSegment, H265SliceHeader? precedingIndependent, H265VideoParameterSet? videoParameterSet) {
+    pps.RefuseIfUnusableWith(sps);
+    var layer = videoParameterSet != null && nal.LayerId > 0 ? videoParameterSet.Layers[videoParameterSet.IndexOf(nal.LayerId)] : null;
+
     var dependent = false;
     var segmentAddress = 0;
     if (!firstSegment) {
@@ -138,7 +187,9 @@ internal sealed class H265SliceHeader {
       return _ParseDependent(
         nal, sps, pps, segmentAddress, precedingIndependent, ref reader);
 
-    reader.Skip(pps.ExtraSliceHeaderBits);
+    var isDiscardable = pps.ExtraSliceHeaderBits > 0 && reader.ReadFlag();
+    var opensHigherLayers = pps.ExtraSliceHeaderBits > 1 && reader.ReadFlag();
+    reader.Skip(Math.Max(0, pps.ExtraSliceHeaderBits - 2));
 
     var sliceTypeValue = reader.ReadUnsignedExpGolomb();
     if (sliceTypeValue > 2)
@@ -148,7 +199,9 @@ internal sealed class H265SliceHeader {
     var sliceType = (H265SliceType)sliceTypeValue;
     // A picture that may predict from itself is allowed to be a random access point and still have
     // predicted slices: they can only name the picture itself, which a decoder entering here has.
-    if (nal.IsRandomAccessPoint && sliceType != H265SliceType.I && !pps.CurrentPictureReferenceEnabled)
+    // So may one of an enhancement layer: it predicts from the layers below it.
+    if (nal.IsRandomAccessPoint && sliceType != H265SliceType.I && !pps.CurrentPictureReferenceEnabled
+        && layer is not { DirectReferences.Length: > 0 })
       throw new InvalidDataException(
         $"An H.265 intra random access point picture (NAL unit type {(int)nal.Type}) carries a "
         + $"{sliceType} slice. Clause 7.4.7.1 requires every slice of such a picture to be intra.");
@@ -163,9 +216,10 @@ internal sealed class H265SliceHeader {
     var longTermMsbCycle = Array.Empty<int>();
     var temporalMvp = false;
 
-    if (!nal.IsInstantaneousRefresh) {
+    if (!nal.IsInstantaneousRefresh || layer is { IdrHasNoOrderCount: false })
       picOrderCntLsb = reader.ReadBits(sps.Log2MaxPicOrderCntLsb);
 
+    if (!nal.IsInstantaneousRefresh) {
       if (reader.ReadFlag()) {
         var count = sps.ShortTermReferencePictureSets.Length - 1;
         var index = count > 1 ? reader.ReadBits(_CeilLog2(count)) : 0;
@@ -215,6 +269,8 @@ internal sealed class H265SliceHeader {
         temporalMvp = reader.ReadFlag();
     }
 
+    var interLayer = layer == null ? [] : _ReadInterLayerReferences(ref reader, videoParameterSet!, layer, nal.TemporalId);
+
     var saoLuma = false;
     var saoChroma = false;
     if (sps.SampleAdaptiveOffsetEnabled) {
@@ -235,7 +291,8 @@ internal sealed class H265SliceHeader {
     var maxNumMergeCand = 5;
 
     var picTotalCurr = _CountPicturesUsedByCurrentPicture(shortTermSet, longTermUsed)
-                       + (pps.CurrentPictureReferenceEnabled ? 1 : 0);
+                       + (pps.CurrentPictureReferenceEnabled ? 1 : 0)
+                       + interLayer.Length;
     var useIntegerMv = sps.ScreenContent.MotionVectorResolutionControlIdc == 1;
 
     if (sliceType != H265SliceType.I) {
@@ -284,8 +341,8 @@ internal sealed class H265SliceHeader {
           || (pps.WeightedBipred && sliceType == H265SliceType.B))
         weights = H265PredictionWeights.Parse(
           ref reader, sps, sliceType, numRefIdxL0, numRefIdxL1,
-          _CurrentPictureEntries(0, shortTermSet, longTermUsed, pps, numRefIdxL0, listEntryL0),
-          _CurrentPictureEntries(1, shortTermSet, longTermUsed, pps, numRefIdxL1, listEntryL1));
+          _CurrentPictureEntries(0, shortTermSet, longTermUsed, interLayer.Length, pps, numRefIdxL0, listEntryL0),
+          _CurrentPictureEntries(1, shortTermSet, longTermUsed, interLayer.Length, pps, numRefIdxL1, listEntryL1));
 
       maxNumMergeCand = 5 - reader.ReadUnsignedExpGolomb();
       if (maxNumMergeCand is < 1 or > 5)
@@ -339,12 +396,16 @@ internal sealed class H265SliceHeader {
     if (pps.LoopFilterAcrossSlicesEnabled && (saoLuma || saoChroma || !deblockingDisabled))
       loopFilterAcrossSlices = reader.ReadFlag();
 
-    _FinishHeader(ref reader, nal, pps, out var substreams, out var dataOffset);
+    var reset = _FinishHeader(ref reader, nal, sps, pps, videoParameterSet, layer, out var substreams, out var dataOffset);
 
     return new() {
       Sps = sps,
       Pps = pps,
       Nal = nal,
+      IsDiscardable = isDiscardable,
+      OpensHigherLayers = opensHigherLayers,
+      InterLayerReferences = interLayer,
+      OrderCountReset = reset,
       FirstSliceSegmentInPicture = firstSegment,
       DependentSliceSegment = false,
       SegmentAddress = segmentAddress,
@@ -404,12 +465,16 @@ internal sealed class H265SliceHeader {
         $"An H.265 dependent slice segment names PPS {pps.Id}, but the independent segment it follows used PPS "
         + $"{inherited.Pps.Id}. A dependent segment cannot change the syntax it inherits.");
 
-    _FinishHeader(ref reader, nal, pps, out var substreams, out var dataOffset);
+    _FinishHeader(ref reader, nal, sps, pps, null, null, out var substreams, out var dataOffset);
 
     return new() {
       Sps = sps,
       Pps = pps,
       Nal = nal,
+      IsDiscardable = inherited.IsDiscardable,
+      OpensHigherLayers = inherited.OpensHigherLayers,
+      InterLayerReferences = inherited.InterLayerReferences,
+      OrderCountReset = inherited.OrderCountReset,
       FirstSliceSegmentInPicture = false,
       DependentSliceSegment = true,
       SegmentAddress = segmentAddress,
@@ -452,18 +517,88 @@ internal sealed class H265SliceHeader {
     };
   }
 
-  private static void _FinishHeader(
+  /// <summary>Which pictures of the access unit the slice may predict from — clause F.7.4.7.1, equations F-52 to F-54.</summary>
+  private static int[] _ReadInterLayerReferences(
+    ref H265BitReader reader, H265VideoParameterSet videoParameterSet, H265Layer layer, int temporalId) {
+    var direct = layer.DirectReferences;
+    var usable = new List<int>(direct.Length);
+    for (var i = 0; i < direct.Length; ++i)
+      if (videoParameterSet.Layers[direct[i]].MaxSubLayersMinus1 >= temporalId
+          && (temporalId == 0 || layer.MaxTemporalIdPlus1[direct[i]] > temporalId))
+        usable.Add(i);
+
+    var chosen = usable;
+    if (!videoParameterSet.AllReferenceLayersActive && direct.Length > 0) {
+      if (!reader.ReadFlag())
+        return [];
+
+      var bits = _CeilLog2(direct.Length);
+      var count = 1;
+      if (direct.Length > 1) {
+        if (!videoParameterSet.OnlyOneActiveReferenceLayer)
+          count = reader.ReadBits(bits) + 1;
+
+        // The count that decides whether the layers are listed is zero where none of them is usable.
+        if (usable.Count == 0)
+          count = 0;
+        if (count > direct.Length)
+          throw new InvalidDataException($"An H.265 slice predicts from {count} layers; its own has {direct.Length} below it.");
+
+        if (count != direct.Length) {
+          chosen = new(count);
+          for (var i = 0; i < count; ++i)
+            chosen.Add(reader.ReadBits(bits));
+        }
+      }
+
+      if (usable.Count == 0)
+        return [];
+      if (chosen.Count < count)
+        throw new InvalidDataException($"An H.265 slice predicts from {count} layers, {chosen.Count} of which it may use.");
+
+      chosen = chosen[..count];
+    }
+
+    var result = new int[chosen.Count];
+    for (var i = 0; i < result.Length; ++i)
+      result[i] = chosen[i] < direct.Length && (i == 0 || chosen[i] > chosen[i - 1])
+        ? videoParameterSet.Layers[direct[chosen[i]]].Id
+        : throw new InvalidDataException("An H.265 slice lists the layers it predicts from out of order.");
+
+    return result;
+  }
+
+  private static H265OrderCountReset _FinishHeader(
     ref H265BitReader reader,
     H265NalUnit nal,
+    H265SequenceParameterSet sps,
     H265PictureParameterSet pps,
+    H265VideoParameterSet? videoParameterSet,
+    H265Layer? layer,
     out int[] substreams,
     out int dataOffset) {
     substreams = Array.Empty<int>();
     if (pps.TilesEnabled || pps.EntropyCodingSyncEnabled)
       substreams = _ReadEntryPoints(ref reader, nal);
 
-    if (pps.SliceSegmentHeaderExtensionPresent)
-      reader.Skip(reader.ReadUnsignedExpGolomb() << 3);
+    var reset = default(H265OrderCountReset);
+    if (pps.SliceSegmentHeaderExtensionPresent) {
+      var length = reader.ReadUnsignedExpGolomb();
+      if (length > 256)
+        throw new InvalidDataException($"An H.265 slice segment header extends by {length} bytes; clause 7.4.7.1 bounds it at 256.");
+
+      var end = reader.BitPosition + (length << 3);
+      if (videoParameterSet != null && length > 0)
+        reset = H265OrderCountReset.Parse(
+          ref reader, pps.Multilayer.HasOrderCountResets, sps.Log2MaxPicOrderCntLsb, videoParameterSet.OrderCountsAligned,
+          (nal.IsBrokenLinkAccess || nal.Type == H265NalUnitType.CleanRandomAccess)
+          && (!videoParameterSet.OrderCountsAligned || layer is not { DirectReferences.Length: > 0 }));
+
+      if (reader.BitPosition > end)
+        throw new InvalidDataException("An H.265 slice segment header extension is shorter than what it holds.");
+
+      reader.Skip(end - reader.BitPosition);
+    }
 
     // byte_alignment(): alignment_bit_equal_to_one followed by zero bits.
     reader.Skip(1);
@@ -474,6 +609,8 @@ internal sealed class H265SliceHeader {
     // unescaped RBSP, so translate every cumulative offset once, after the data origin is known.
     for (var i = 0; i < substreams.Length; ++i)
       substreams[i] = nal.UnescapedOffsetOf(nal.EscapedOffsetOf(dataOffset) + substreams[i]);
+
+    return reset;
   }
 
   private static int[] _ReadEntryPoints(ref H265BitReader reader, H265NalUnit nal) {
@@ -513,26 +650,13 @@ internal sealed class H265SliceHeader {
   /// builds the lists themselves by the same rule.
   /// </remarks>
   private static bool[] _CurrentPictureEntries(
-    int list, H265ShortTermReferencePictureSet shortTerm, bool[] longTermUsed, H265PictureParameterSet pps,
+    int list, H265ShortTermReferencePictureSet shortTerm, bool[] longTermUsed, int interLayer, H265PictureParameterSet pps,
     int active, int[]? entries) {
     var flags = new bool[Math.Max(active, 1)];
     if (!pps.CurrentPictureReferenceEnabled || active == 0)
       return flags;
 
-    var before = 0;
-    foreach (var used in shortTerm.UsedByCurrPicS0)
-      if (used)
-        ++before;
-    var after = 0;
-    foreach (var used in shortTerm.UsedByCurrPicS1)
-      if (used)
-        ++after;
-    var longTerm = 0;
-    foreach (var used in longTermUsed)
-      if (used)
-        ++longTerm;
-
-    var others = before + after + longTerm;
+    var others = _CountPicturesUsedByCurrentPicture(shortTerm, longTermUsed) + interLayer;
     var temporary = H265ReferencePictures.CurrentPictureSlots(others, active);
     for (var i = 0; i < active; ++i) {
       var index = entries != null ? entries[i] : i;

@@ -36,6 +36,8 @@ public static class H265VideoReader {
   /// <summary>The first type that introduces a picture rather than being part of one.</summary>
   private const int _VIDEO_PARAMETER_SET_TYPE = 32;
 
+  private const int _ACCESS_UNIT_DELIMITER_TYPE = 35;
+
   /// <summary>Types 16 to 23 are the intra random access points, which decoding may begin at.</summary>
   private const int _FIRST_RANDOM_ACCESS_TYPE = 16;
 
@@ -136,6 +138,9 @@ public static class H265VideoReader {
   /// So the boundary is not "at every slice". It is at the first of the run of non-slice units that
   /// leads up to a slice, which is why the position of that run is remembered as the walk passes it
   /// rather than searched for backwards afterwards.
+  /// <para/>
+  /// The pictures of several layers that belong to one instant stay together in one packet: they follow each other with
+  /// rising layer numbers (clause F.7.4.2.4.4), so a picture whose layer is no higher than the last opens the next.
   /// </remarks>
   internal static IEnumerable<CodedPacket> Split(ReadOnlyMemory<byte> data) {
     var packetStart = 0;
@@ -147,12 +152,15 @@ public static class H265VideoReader {
     var openable = false;
     var nextOpenable = false;
     var ordinal = 0L;
+    var lastLayer = 0;
+    var sawDelimiter = false;
 
     foreach (var (position, payload, type) in NalUnits(data)) {
+      var layer = _LayerOf(data, payload);
       if (type <= _LAST_SLICE_TYPE) {
         // A segment that does not begin a picture is more of the picture already open, and cannot
         // start a packet of its own.
-        if (sawSlice && _StartsAPicture(data, payload)) {
+        if (sawSlice && _StartsAPicture(data, payload) && (layer <= lastLayer || sawDelimiter)) {
           var boundary = pendingBoundary >= 0 ? pendingBoundary : position;
           yield return _Packet(data, packetStart, boundary, ordinal, openable);
           ++ordinal;
@@ -162,8 +170,11 @@ public static class H265VideoReader {
         }
 
         sawSlice = true;
+        sawDelimiter = false;
+        lastLayer = layer;
         pendingBoundary = -1;
-        openable |= type is >= _FIRST_RANDOM_ACCESS_TYPE and <= _LAST_RANDOM_ACCESS_TYPE;
+        nextOpenable = false;
+        openable |= layer == 0 && type is >= _FIRST_RANDOM_ACCESS_TYPE and <= _LAST_RANDOM_ACCESS_TYPE;
         continue;
       }
 
@@ -173,6 +184,7 @@ public static class H265VideoReader {
         if (pendingBoundary < 0)
           pendingBoundary = position;
 
+        sawDelimiter |= type == _ACCESS_UNIT_DELIMITER_TYPE && layer == 0;
         nextOpenable |= type == _VIDEO_PARAMETER_SET_TYPE;
       } else
         openable |= type == _VIDEO_PARAMETER_SET_TYPE;
@@ -195,6 +207,10 @@ public static class H265VideoReader {
   /// </remarks>
   private static bool _StartsAPicture(ReadOnlyMemory<byte> data, int payload)
     => payload < data.Length && (data.Span[payload] & 0x80) != 0;
+
+  /// <summary><c>nuh_layer_id</c>, the six bits that end at the fifth last of the NAL unit header.</summary>
+  private static int _LayerOf(ReadOnlyMemory<byte> data, int payload)
+    => ((data.Span[payload - 2] & 1) << 5) | (data.Span[payload - 1] >> 3);
 
   /// <summary>
   /// Walks every NAL unit: the offset of the start code, the offset of its payload, and its type.
