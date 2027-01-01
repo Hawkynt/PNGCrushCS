@@ -109,11 +109,11 @@ public sealed class DolbyVisionVideoDecoderTests {
   [Category("Conformance")]
   public void TheMetadataOfEveryKind_IsReadLikeFFmpegReadsIt() {
     var expected = new List<List<string>>();
-    foreach (var line in System.Text.Encoding.ASCII.GetString(_File("fields.txt")).Split('\n', StringSplitOptions.RemoveEmptyEntries))
+    foreach (var line in System.Text.Encoding.ASCII.GetString(_File("fields.txt")).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
       if (line == "rpu")
         expected.Add([]);
       else if (line != "L3 0 0 0") // a block of the first version, which FFmpeg passes over
-        expected[^1].Add(line.Trim());
+        expected[^1].Add(line);
 
     var units = _Metadata();
     Assert.That(units, Has.Count.EqualTo(expected.Count).And.Count.GreaterThan(30));
