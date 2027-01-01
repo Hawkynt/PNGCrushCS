@@ -46886,6 +46886,122 @@ Implements `IEquatable<Tex0File>`, `IImageFormatMetadata<Tex0File>`, `IImageForm
 | --- | --- | --- |
 | `ToBytes` | `static byte[] ToBytes(Tex0File file)` |  |
 
+### Namespace `FileFormat.TexFont`
+
+[`TexBitmapFont`](#texbitmapfont) · [`TexFontGlyph`](#texfontglyph) · [`TexFontMeasures`](#texfontmeasures) · [`TexFontSpecial`](#texfontspecial) · [`TexGenericFontFile`](#texgenericfontfile) · [`TexGenericFontReader`](#texgenericfontreader) · [`TexGenericFontWriter`](#texgenericfontwriter) · [`TexPackedFontFile`](#texpackedfontfile) · [`TexPackedFontReader`](#texpackedfontreader) · [`TexPackedFontWriter`](#texpackedfontwriter)
+
+#### `TexBitmapFont`
+
+Implements `IEquatable<TexBitmapFont>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `TexBitmapFont` | `TexBitmapFont()` |  |
+| `Cell` | `BdfFontBox Cell { get; }` |  |
+| `Checksum` | `int Checksum { get; init; }` |  |
+| `Comment` | `string Comment { get; init; }` |  |
+| `DesignSize` | `int DesignSize { get; init; }` |  |
+| `Glyphs` | `IReadOnlyList<TexFontGlyph> Glyphs { get; init; }` |  |
+| `HorizontalPixelsPerPoint` | `int HorizontalPixelsPerPoint { get; init; }` |  |
+| `Specials` | `IReadOnlyList<TexFontSpecial> Specials { get; init; }` |  |
+| `VerticalPixelsPerPoint` | `int VerticalPixelsPerPoint { get; init; }` |  |
+
+#### `TexFontGlyph`
+
+Implements `IEquatable<TexFontGlyph>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `TexFontGlyph` | `TexFontGlyph()` |  |
+| `AdvanceX` | `int AdvanceX { get; init; }` |  |
+| `AdvanceY` | `int AdvanceY { get; init; }` |  |
+| `Bitmap` | `byte[] Bitmap { get; init; }` |  |
+| `Box` | `BdfFontBox Box { get; init; }` |  |
+| `Code` | `int Code { get; init; }` |  |
+| `Specials` | `IReadOnlyList<TexFontSpecial> Specials { get; init; }` |  |
+| `TfmWidth` | `int TfmWidth { get; init; }` |  |
+
+#### `TexFontMeasures`
+
+Implements `IEquatable<TexFontMeasures>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `TexFontMeasures` | `TexFontMeasures(byte Residue, int TfmWidth, int AdvanceX, int AdvanceY)` |  |
+| `AdvanceX` | `int AdvanceX { get; init; }` |  |
+| `AdvanceY` | `int AdvanceY { get; init; }` |  |
+| `Residue` | `byte Residue { get; init; }` |  |
+| `TfmWidth` | `int TfmWidth { get; init; }` |  |
+
+#### `TexFontSpecial`
+
+Implements `IEquatable<TexFontSpecial>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `TexFontSpecial` | `TexFontSpecial(string Text, int Number = 0)` |  |
+| `Number` | `int Number { get; init; }` |  |
+| `Text` | `string Text { get; init; }` |  |
+
+#### `TexGenericFontFile`
+
+Implements `IEquatable<TexGenericFontFile>`, `IImageFormatMetadata<TexGenericFontFile>`, `IImageFormatReader<TexGenericFontFile>`, `IImageFormatWriter<TexGenericFontFile>`, `IImageFromRawImage<TexGenericFontFile>`, `IImageInfoReader<TexGenericFontFile>`, `IImageToRawImage<TexGenericFontFile>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `TexGenericFontFile` | `TexGenericFontFile()` |  |
+| `Font` | `TexBitmapFont Font { get; init; }` |  |
+| `MeasuresOnly` | `IReadOnlyList<TexFontMeasures> MeasuresOnly { get; init; }` |  |
+| `FromPackedFont` | `static TexGenericFontFile FromPackedFont(TexPackedFontFile file)` |  |
+| `FromRawImage` | `static TexGenericFontFile FromRawImage(RawImage image)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
+| `ReadImageInfo` | `static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header)` |  |
+| `ToRawImage` | `static RawImage ToRawImage(TexGenericFontFile file)` |  |
+
+#### `TexGenericFontReader`
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FromBytes` | `static TexGenericFontFile FromBytes(byte[] data)` |  |
+| `FromFile` | `static TexGenericFontFile FromFile(FileInfo file)` |  |
+| `FromSpan` | `static TexGenericFontFile FromSpan(ReadOnlySpan<byte> data)` |  |
+| `FromStream` | `static TexGenericFontFile FromStream(Stream stream)` |  |
+
+#### `TexGenericFontWriter`
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `ToBytes` | `static byte[] ToBytes(TexGenericFontFile file)` |  |
+
+#### `TexPackedFontFile`
+
+Implements `IEquatable<TexPackedFontFile>`, `IImageFormatMetadata<TexPackedFontFile>`, `IImageFormatReader<TexPackedFontFile>`, `IImageFormatWriter<TexPackedFontFile>`, `IImageFromRawImage<TexPackedFontFile>`, `IImageInfoReader<TexPackedFontFile>`, `IImageToRawImage<TexPackedFontFile>`.
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `TexPackedFontFile` | `TexPackedFontFile()` |  |
+| `Font` | `TexBitmapFont Font { get; init; }` |  |
+| `FromGenericFont` | `static TexPackedFontFile FromGenericFont(TexGenericFontFile file)` |  |
+| `FromRawImage` | `static TexPackedFontFile FromRawImage(RawImage image)` |  |
+| `MatchesSignature` | `static bool? MatchesSignature(ReadOnlySpan<byte> header)` |  |
+| `ReadImageInfo` | `static ImageInfo? ReadImageInfo(ReadOnlySpan<byte> header)` |  |
+| `ToRawImage` | `static RawImage ToRawImage(TexPackedFontFile file)` |  |
+
+#### `TexPackedFontReader`
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `FromBytes` | `static TexPackedFontFile FromBytes(byte[] data)` |  |
+| `FromFile` | `static TexPackedFontFile FromFile(FileInfo file)` |  |
+| `FromSpan` | `static TexPackedFontFile FromSpan(ReadOnlySpan<byte> data)` |  |
+| `FromStream` | `static TexPackedFontFile FromStream(Stream stream)` |  |
+
+#### `TexPackedFontWriter`
+
+| Member | Signature | Summary |
+| --- | --- | --- |
+| `ToBytes` | `static byte[] ToBytes(TexPackedFontFile file)` |  |
+
 ### Namespace `FileFormat.TextMode`
 
 [`BitmapFont`](#bitmapfont) · [`BitmapFontEmbedded`](#bitmapfontembedded) · [`CellColor`](#cellcolor) · [`Cp437`](#cp437) · [`EraFontGenerator`](#erafontgenerator) · [`ProceduralVgaFont`](#proceduralvgafont) · [`SauceFlags`](#sauceflags) · [`SauceRecord`](#saucerecord) · [`TextCell`](#textcell) · [`TextPalette`](#textpalette) · [`TextScreen`](#textscreen) · [`TextScreenQuantizer`](#textscreenquantizer) · [`TextScreenRenderer`](#textscreenrenderer) · [`TextScreenRenderer.Rgb24Image`](#textscreenrendererrgb24image) · [`TrueColorCell`](#truecolorcell)
@@ -56008,172 +56124,174 @@ Implements `IEquatable<FormatEntry>`.
 | `TechnicolorDream` | `944` |  |
 | `TeliFax` | `945` |  |
 | `Tex0` | `946` |  |
-| `TextureEditorMikey` | `947` |  |
-| `TextureMaker0` | `948` |  |
-| `Tg4` | `949` |  |
-| `Tga` | `950` |  |
-| `TheDrawFont` | `951` |  |
-| `Thomson` | `952` |  |
-| `Ti92Picture` | `953` |  |
-| `TiBitmap` | `954` |  |
-| `TiPicture` | `955` |  |
-| `TiaSeries` | `956` |  |
-| `Tiff` | `957` |  |
-| `TilePic` | `958` |  |
-| `TilezTexture` | `959` |  |
-| `Tim` | `960` |  |
-| `Tim2` | `961` |  |
-| `TimexGigascreen` | `962` |  |
-| `Tiny` | `963` |  |
-| `TitleMaker` | `964` |  |
-| `TkImgRaw` | `965` |  |
-| `TmSat` | `966` |  |
-| `TobiasRichterSlideshow` | `967` |  |
-| `Toyota100` | `968` |  |
-| `Toyota10o` | `969` |  |
-| `Tpl` | `970` |  |
-| `TriPaint` | `971` |  |
-| `Trs80` | `972` |  |
-| `TrsPix` | `973` |  |
-| `TrueColorImg` | `974` |  |
-| `TruePaint` | `975` |  |
-| `TrueType` | `976` |  |
-| `TrzmielCompressed` | `977` |  |
-| `Tundra` | `978` |  |
-| `TurboRascal` | `979` |  |
-| `TurboView` | `980` |  |
-| `Txd` | `981` |  |
-| `Type1Font` | `982` |  |
-| `U01` | `983` |  |
-| `UfliEditor` | `984` |  |
-| `Uhdr` | `985` |  |
-| `UifliEditor` | `986` |  |
-| `Uimg` | `987` |  |
-| `UleadAlbumTemplate` | `988` |  |
-| `UleadImageLibrary` | `989` |  |
-| `UtahRle` | `990` |  |
-| `Utx` | `991` |  |
-| `UyvyRaw` | `992` |  |
-| `VFlashPtx` | `993` |  |
-| `VbxeSlideShow` | `994` |  |
-| `VdcBitmap` | `995` |  |
-| `Vector06c` | `996` |  |
-| `VentaFax` | `997` |  |
-| `VertiZontalInterlacing` | `998` |  |
-| `VerticalHiresInterlace` | `999` |  |
-| `Vic20` | `1000` |  |
-| `Vicar` | `1001` |  |
-| `Vidcom64` | `1002` |  |
-| `VidiChrome` | `1003` |  |
-| `VidigPaint` | `1004` |  |
-| `Viff` | `1005` |  |
-| `Vip` | `1006` |  |
-| `Vips` | `1007` |  |
-| `VirtualBoyTile` | `1008` |  |
-| `Visio` | `1009` |  |
-| `Vista` | `1010` |  |
-| `Vitec` | `1011` |  |
-| `Vivid` | `1012` |  |
-| `Vp3` | `1013` |  |
-| `Vp4` | `1014` |  |
-| `Vp8` | `1015` |  |
-| `Vp8L` | `1016` |  |
-| `Vrml` | `1017` |  |
-| `Vtf` | `1018` |  |
-| `VtkImage` | `1019` |  |
-| `Vue` | `1020` |  |
-| `Wad2` | `1021` |  |
-| `Wad3` | `1022` |  |
-| `Wal` | `1023` |  |
-| `Wbmp` | `1024` |  |
-| `WebP` | `1025` |  |
-| `WebShots` | `1026` |  |
-| `WestwoodShp` | `1027` |  |
-| `WhyPic` | `1028` |  |
-| `Wic` | `1029` |  |
-| `WigmoreArtist` | `1030` |  |
-| `WilcomEmb` | `1031` |  |
-| `WinFax` | `1032` |  |
-| `WinMips` | `1033` |  |
-| `WindowsFont` | `1034` |  |
-| `WizSolitaireDeck` | `1035` |  |
-| `Wmf` | `1036` |  |
-| `Woff` | `1037` |  |
-| `Woff2` | `1038` |  |
-| `WonderSwanTile` | `1039` |  |
-| `Word` | `1040` |  |
-| `WorldportFax` | `1041` |  |
-| `Wpg` | `1042` |  |
-| `Wsq` | `1043` |  |
-| `Wzl` | `1044` |  |
-| `X11Puzzle` | `1045` |  |
-| `X3f` | `1046` |  |
-| `XBin` | `1047` |  |
-| `XFliEditor` | `1048` |  |
-| `Xar` | `1049` |  |
-| `Xbm` | `1050` |  |
-| `XbmColor` | `1051` |  |
-| `XboxXpr` | `1052` |  |
-| `Xcf` | `1053` |  |
-| `Xcursor` | `1054` |  |
-| `XeroxDoodleBrush` | `1055` |  |
-| `Ximage` | `1056` |  |
-| `XionicsSmp` | `1057` |  |
-| `Xisf` | `1058` |  |
-| `XlPaint` | `1059` |  |
-| `Xld4` | `1060` |  |
-| `Xnb` | `1061` |  |
-| `Xpm` | `1062` |  |
-| `XvThumbnail` | `1063` |  |
-| `Xwd` | `1064` |  |
-| `Xxx` | `1065` |  |
-| `Xyz` | `1066` |  |
-| `YanagisawaPic` | `1067` |  |
-| `Ybm` | `1068` |  |
-| `YoungPicasso` | `1069` |  |
-| `YuvRaw` | `1070` |  |
-| `ZeissBivas` | `1071` |  |
-| `ZeissCzi` | `1072` |  |
-| `ZeissLsm` | `1073` |  |
-| `ZengHsingZhs` | `1074` |  |
-| `Zinc` | `1075` |  |
-| `ZonerBrush` | `1076` |  |
-| `Zoom4` | `1077` |  |
-| `Zoomatic` | `1078` |  |
-| `Zpng` | `1079` |  |
-| `ZsStaffKid98` | `1080` |  |
-| `ZskDsb` | `1081` |  |
-| `ZskDsz` | `1082` |  |
-| `ZskZxy` | `1083` |  |
-| `Zx81` | `1084` |  |
-| `ZxArtStudio` | `1085` |  |
-| `ZxAttributes` | `1086` |  |
-| `ZxAttributesGigascreen` | `1087` |  |
-| `ZxBigFont` | `1088` |  |
-| `ZxBorderMulticolor` | `1089` |  |
-| `ZxBorderScreen` | `1090` |  |
-| `ZxChrd` | `1091` |  |
-| `ZxFlash` | `1092` |  |
-| `ZxFont` | `1093` |  |
-| `ZxGigascreen` | `1094` |  |
-| `ZxMlg` | `1095` |  |
-| `ZxMultiArtist` | `1096` |  |
-| `ZxMulticolor` | `1097` |  |
-| `ZxNext` | `1098` |  |
-| `ZxNextImage` | `1099` |  |
-| `ZxPaintbrush` | `1100` |  |
-| `ZxPaintyOne` | `1101` |  |
-| `ZxPaintyOneRaw` | `1102` |  |
-| `ZxRgb3` | `1103` |  |
-| `ZxSnapshot` | `1104` |  |
-| `ZxSpectrum` | `1105` |  |
-| `ZxTimex` | `1106` |  |
-| `ZxTimexUlaPlus` | `1107` |  |
-| `ZxTrefiBorderScreen` | `1108` |  |
-| `ZxTricolor` | `1109` |  |
-| `ZxUlaPlus` | `1110` |  |
-| `ZxUnoRadastan` | `1111` |  |
-| `ZzRough` | `1112` |  |
+| `TexGenericFont` | `947` |  |
+| `TexPackedFont` | `948` |  |
+| `TextureEditorMikey` | `949` |  |
+| `TextureMaker0` | `950` |  |
+| `Tg4` | `951` |  |
+| `Tga` | `952` |  |
+| `TheDrawFont` | `953` |  |
+| `Thomson` | `954` |  |
+| `Ti92Picture` | `955` |  |
+| `TiBitmap` | `956` |  |
+| `TiPicture` | `957` |  |
+| `TiaSeries` | `958` |  |
+| `Tiff` | `959` |  |
+| `TilePic` | `960` |  |
+| `TilezTexture` | `961` |  |
+| `Tim` | `962` |  |
+| `Tim2` | `963` |  |
+| `TimexGigascreen` | `964` |  |
+| `Tiny` | `965` |  |
+| `TitleMaker` | `966` |  |
+| `TkImgRaw` | `967` |  |
+| `TmSat` | `968` |  |
+| `TobiasRichterSlideshow` | `969` |  |
+| `Toyota100` | `970` |  |
+| `Toyota10o` | `971` |  |
+| `Tpl` | `972` |  |
+| `TriPaint` | `973` |  |
+| `Trs80` | `974` |  |
+| `TrsPix` | `975` |  |
+| `TrueColorImg` | `976` |  |
+| `TruePaint` | `977` |  |
+| `TrueType` | `978` |  |
+| `TrzmielCompressed` | `979` |  |
+| `Tundra` | `980` |  |
+| `TurboRascal` | `981` |  |
+| `TurboView` | `982` |  |
+| `Txd` | `983` |  |
+| `Type1Font` | `984` |  |
+| `U01` | `985` |  |
+| `UfliEditor` | `986` |  |
+| `Uhdr` | `987` |  |
+| `UifliEditor` | `988` |  |
+| `Uimg` | `989` |  |
+| `UleadAlbumTemplate` | `990` |  |
+| `UleadImageLibrary` | `991` |  |
+| `UtahRle` | `992` |  |
+| `Utx` | `993` |  |
+| `UyvyRaw` | `994` |  |
+| `VFlashPtx` | `995` |  |
+| `VbxeSlideShow` | `996` |  |
+| `VdcBitmap` | `997` |  |
+| `Vector06c` | `998` |  |
+| `VentaFax` | `999` |  |
+| `VertiZontalInterlacing` | `1000` |  |
+| `VerticalHiresInterlace` | `1001` |  |
+| `Vic20` | `1002` |  |
+| `Vicar` | `1003` |  |
+| `Vidcom64` | `1004` |  |
+| `VidiChrome` | `1005` |  |
+| `VidigPaint` | `1006` |  |
+| `Viff` | `1007` |  |
+| `Vip` | `1008` |  |
+| `Vips` | `1009` |  |
+| `VirtualBoyTile` | `1010` |  |
+| `Visio` | `1011` |  |
+| `Vista` | `1012` |  |
+| `Vitec` | `1013` |  |
+| `Vivid` | `1014` |  |
+| `Vp3` | `1015` |  |
+| `Vp4` | `1016` |  |
+| `Vp8` | `1017` |  |
+| `Vp8L` | `1018` |  |
+| `Vrml` | `1019` |  |
+| `Vtf` | `1020` |  |
+| `VtkImage` | `1021` |  |
+| `Vue` | `1022` |  |
+| `Wad2` | `1023` |  |
+| `Wad3` | `1024` |  |
+| `Wal` | `1025` |  |
+| `Wbmp` | `1026` |  |
+| `WebP` | `1027` |  |
+| `WebShots` | `1028` |  |
+| `WestwoodShp` | `1029` |  |
+| `WhyPic` | `1030` |  |
+| `Wic` | `1031` |  |
+| `WigmoreArtist` | `1032` |  |
+| `WilcomEmb` | `1033` |  |
+| `WinFax` | `1034` |  |
+| `WinMips` | `1035` |  |
+| `WindowsFont` | `1036` |  |
+| `WizSolitaireDeck` | `1037` |  |
+| `Wmf` | `1038` |  |
+| `Woff` | `1039` |  |
+| `Woff2` | `1040` |  |
+| `WonderSwanTile` | `1041` |  |
+| `Word` | `1042` |  |
+| `WorldportFax` | `1043` |  |
+| `Wpg` | `1044` |  |
+| `Wsq` | `1045` |  |
+| `Wzl` | `1046` |  |
+| `X11Puzzle` | `1047` |  |
+| `X3f` | `1048` |  |
+| `XBin` | `1049` |  |
+| `XFliEditor` | `1050` |  |
+| `Xar` | `1051` |  |
+| `Xbm` | `1052` |  |
+| `XbmColor` | `1053` |  |
+| `XboxXpr` | `1054` |  |
+| `Xcf` | `1055` |  |
+| `Xcursor` | `1056` |  |
+| `XeroxDoodleBrush` | `1057` |  |
+| `Ximage` | `1058` |  |
+| `XionicsSmp` | `1059` |  |
+| `Xisf` | `1060` |  |
+| `XlPaint` | `1061` |  |
+| `Xld4` | `1062` |  |
+| `Xnb` | `1063` |  |
+| `Xpm` | `1064` |  |
+| `XvThumbnail` | `1065` |  |
+| `Xwd` | `1066` |  |
+| `Xxx` | `1067` |  |
+| `Xyz` | `1068` |  |
+| `YanagisawaPic` | `1069` |  |
+| `Ybm` | `1070` |  |
+| `YoungPicasso` | `1071` |  |
+| `YuvRaw` | `1072` |  |
+| `ZeissBivas` | `1073` |  |
+| `ZeissCzi` | `1074` |  |
+| `ZeissLsm` | `1075` |  |
+| `ZengHsingZhs` | `1076` |  |
+| `Zinc` | `1077` |  |
+| `ZonerBrush` | `1078` |  |
+| `Zoom4` | `1079` |  |
+| `Zoomatic` | `1080` |  |
+| `Zpng` | `1081` |  |
+| `ZsStaffKid98` | `1082` |  |
+| `ZskDsb` | `1083` |  |
+| `ZskDsz` | `1084` |  |
+| `ZskZxy` | `1085` |  |
+| `Zx81` | `1086` |  |
+| `ZxArtStudio` | `1087` |  |
+| `ZxAttributes` | `1088` |  |
+| `ZxAttributesGigascreen` | `1089` |  |
+| `ZxBigFont` | `1090` |  |
+| `ZxBorderMulticolor` | `1091` |  |
+| `ZxBorderScreen` | `1092` |  |
+| `ZxChrd` | `1093` |  |
+| `ZxFlash` | `1094` |  |
+| `ZxFont` | `1095` |  |
+| `ZxGigascreen` | `1096` |  |
+| `ZxMlg` | `1097` |  |
+| `ZxMultiArtist` | `1098` |  |
+| `ZxMulticolor` | `1099` |  |
+| `ZxNext` | `1100` |  |
+| `ZxNextImage` | `1101` |  |
+| `ZxPaintbrush` | `1102` |  |
+| `ZxPaintyOne` | `1103` |  |
+| `ZxPaintyOneRaw` | `1104` |  |
+| `ZxRgb3` | `1105` |  |
+| `ZxSnapshot` | `1106` |  |
+| `ZxSpectrum` | `1107` |  |
+| `ZxTimex` | `1108` |  |
+| `ZxTimexUlaPlus` | `1109` |  |
+| `ZxTrefiBorderScreen` | `1110` |  |
+| `ZxTricolor` | `1111` |  |
+| `ZxUlaPlus` | `1112` |  |
+| `ZxUnoRadastan` | `1113` |  |
+| `ZzRough` | `1114` |  |
 
 #### `MagicSignature`
 
