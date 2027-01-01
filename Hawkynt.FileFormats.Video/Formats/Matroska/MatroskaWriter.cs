@@ -2,6 +2,7 @@ using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
+using System.Text;
 using FileFormat.Core;
 using Hawkynt.FileFormats.Video;
 
@@ -135,6 +136,12 @@ public sealed class MatroskaWriter : IVideoContainerWriter<MatroskaWriter> {
           var codecPrivate = _CodecPrivate(stream);
           if (!codecPrivate.IsEmpty)
             ContainerWriterTools.WriteEbml(entry, MatroskaElementId.CODEC_PRIVATE, codecPrivate.Span);
+          foreach (var (name, data) in stream.CodecPrivateAdditions)
+            ContainerWriterTools.WriteEbml(entry, MatroskaElementId.BLOCK_ADDITION_MAPPING, mapping => {
+              ContainerWriterTools.WriteEbmlUnsigned(
+                mapping, MatroskaElementId.BLOCK_ADD_ID_TYPE, BinaryPrimitives.ReadUInt32BigEndian(Encoding.Latin1.GetBytes(name)));
+              ContainerWriterTools.WriteEbml(mapping, MatroskaElementId.BLOCK_ADD_ID_EXTRA_DATA, data.Span);
+            });
           if (!string.IsNullOrEmpty(stream.Language)) {
             ContainerWriterTools.WriteEbmlText(entry, MatroskaElementId.LANGUAGE_BCP47, stream.Language);
             var legacy = stream.Language.Split('-')[0];

@@ -10838,6 +10838,7 @@ Everything a demuxer can say about one stream of a container without decoding an
 | `BitsPerSample` | `int BitsPerSample { get; init; }` | Bits per audio sample as the container stated it, or zero when unstated. |
 | `Channels` | `int Channels { get; init; }` | Number of audio channels the container stated, or zero when unstated. |
 | `CodecId` | `string CodecId { get; init; }` | The container's own name for the codec, where it names codecs with text rather than with a four-character code. |
+| `CodecPrivateAdditions` | `IReadOnlyDictionary<string, ReadOnlyMemory<byte>> CodecPrivateAdditions { get; init; }` | Further descriptions of the codec that a container keeps beside `CodecPrivateData`, verbatim, by the four-character name of their kind. Empty for most streams. |
 | `CodecPrivateData` | `ReadOnlyMemory<byte> CodecPrivateData { get; init; }` | The codec's own description of the stream, verbatim — an AVI's `strf`, an MP4 sample entry's codec configuration, a Matroska track's private data. |
 | `Codec` | `CodecTag Codec { get; init; }` | The code naming the codec the packets of this stream are coded with. |
 | `ContainerPrivateData` | `ReadOnlyMemory<byte> ContainerPrivateData { get; init; }` | Stream-level bytes owned by the container rather than by the codec, retained verbatim for lossless remuxing where the destination knows the same container-level representation. |

@@ -3,6 +3,7 @@ using System.Buffers.Binary;
 using System.IO;
 using System.Runtime.InteropServices;
 using FileFormat.Avif.Codec;
+using FileFormat.Codecs.DolbyVision;
 using FileFormat.Core;
 using FileFormat.Mj2;
 
@@ -26,12 +27,18 @@ public sealed class Av1VideoDecoder : IVideoCodecDecoder<Av1VideoDecoder> {
   private readonly Av1Decoder _decoder = new();
 
   private Av1VideoDecoder(MediaStreamInfo stream) {
+    OpenWith(this._decoder, stream);
+  }
+
+  /// <summary>Hands a decoder the sequence header a container keeps beside the packets.</summary>
+  internal static void OpenWith(Av1Decoder decoder, MediaStreamInfo stream) {
     // An MP4 file hands over its sample entry, Matroska the content of the av1C box alone.
     var entry = stream.CodecPrivateData.Span;
     var configuration = Mj2Container.SampleEntryBox(entry, "av1C", "av01")
+      ?? Mj2Container.SampleEntryBox(entry, "av1C", "dav1")
       ?? (entry is [0x81, _, _, _, ..] ? entry.ToArray() : null);
     if (configuration is { Length: > 4 })
-      this._decoder.Decode(configuration, 4, configuration.Length - 4);
+      decoder.Decode(configuration, 4, configuration.Length - 4);
   }
 
   public static string CodecName => "AV1";
@@ -39,7 +46,9 @@ public sealed class Av1VideoDecoder : IVideoCodecDecoder<Av1VideoDecoder> {
   public static bool Accepts(MediaStreamInfo stream) {
     ArgumentNullException.ThrowIfNull(stream);
     return stream.Kind == MediaStreamKind.Video
-      && (stream.Codec.EqualsIgnoringCase(_TAG) || stream.CodecId is "av1" or "V_AV1");
+      && (stream.Codec.EqualsIgnoringCase(_TAG) || stream.CodecId is "av1" or "V_AV1")
+      // Without its Dolby Vision metadata such a stream has wrong colours; DolbyVisionVideoDecoder takes it.
+      && DolbyVisionConfiguration.Find(stream) is not { NeedsComposition: true };
   }
 
   public static Av1VideoDecoder Create(MediaStreamInfo stream) {
