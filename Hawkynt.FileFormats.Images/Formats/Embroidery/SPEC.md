@@ -434,6 +434,74 @@ terminate with `00 00 04`. The zero-header export uses
 stationary `00 00 91` color change. FXY trim positions in the
 two named files use a stationary sew like the STC profiles.
 
+### Tarz Studio export profiles
+
+[Tarz Studio 2.2.1](https://tarz.online/formats) writes the following
+distinct variants. Coordinate units and X and Y directions match the
+earlier profiles. The three formats carry geometry and thread changes
+or needle selections. The checked files contain no thread palette.
+Tarz can export its color worksheet as separate HTML and PNG.
+
+**Ameco NEW.** Write a little-endian u16 counting all records, including
+the single `00 00 11` end. Choose the splitting and trim representation
+before counting so the encoded length is exactly `2 + 3 * count`.
+Retain X and Y sign bits `40` and `20`, but leave `80` clear.
+The low five bits are `00` for sew, `01` for jump, `02` for a
+stationary color change and `11` for end. Represent a trim with three
+consecutive jumps `02 02 21 04 04 41 02 02 21`, giving the deltas
+(+2,+2), (−4,−4), and (+2,+2) in 0.1 mm. Both readers expose these as
+jumps and keep the path after the trim at the original position.
+
+**Gunold STC.** Write the following alternate 40-byte ASCII header.
+It uses spaces throughout, including after the decimal count.
+
+| Offset | Size | Tarz STC field |
+| ---: | ---: | --- |
+| 0 | 8 | ASCII `DESIGN: `, including its final space. |
+| 8 | 8 | Name, left-justified and padded with spaces. Tarz keeps the first eight ASCII characters of a longer name. |
+| 16 | 11 | ASCII ` STITCHES: `, including the surrounding spaces. |
+| 27 | 13 | Left-justified ASCII decimal count of sew and jump records, padded with spaces. |
+
+Count the three jump records generated for each trim. Exclude needle
+selection and the terminal from the count. Emit signed two's-complement
+X and negative displayed Y for movement. Use control `01` for sew
+and `00` for jump. The trim sequence is `02 FE 00 FC 04 00 02 FE 00`.
+Write a zero-motion needle selection before the first movement of each
+thread block. The checked file selecting needles 1 through 15 uses the
+control `needle + 2` and both readers recover the same needle values.
+The terminal is one `00 00 19`. The selection rule is verified through
+needle 15. Larger values need producer evidence, especially where the
+arithmetic would reach the reserved terminal byte.
+
+**Inbro INB.** The 8,192-byte header is all zero. Use the same axis
+magnitudes and sign bits `40` and `20` as Tarz NEW. Leave both
+complementary bits `80` and `10` clear. Use a low nibble of `00`
+for sew, `01` for stationary color change, `02` for jump and `04`
+for end. The trim sequence is `02 02 22 04 04 42 02 02 22`.
+Write one terminal `00 00 04`.
+
+The one-thread and fifteen-thread exports have the following physical
+record counts. Each profile was rebuilt byte for byte from the header
+fields and events. Pyembroidery 1.5.1 and the managed readers recovered
+the same movements and event types in all eight files. The three formats
+and the FXY companions agree on all four and all sixty sew points in the
+two patterns. The patterns end at (37,−51) and (−19,−58). The one-thread
+file carries two three-jump trim sequences, and the fifteen-thread file
+carries thirty.
+
+| Format | One thread | Fifteen thread blocks | Count field |
+| --- | ---: | ---: | --- |
+| NEW | 14 records | 210 records | 14 or 210 |
+| STC | 15 records | 211 records | 13 or 195 |
+| INB | 14 records | 210 records | Blank header |
+
+Two further STC exports used names `A` and `Abcdefghijklmnopqrstuvwxyz`.
+They store respectively `A` plus seven spaces and `Abcdefgh` at
+offset 8, with byte-identical movement, needle, and terminal records.
+The original counted, named, and zero-filled profiles above remain
+distinct choices. Machine acceptance and the wider producer limits
+need separate evidence.
+
 ### Authoring vectors
 
 - The [Embroidermodder sample corpus](https://github.com/Embroidermodder/website/tree/main/manual/samples)

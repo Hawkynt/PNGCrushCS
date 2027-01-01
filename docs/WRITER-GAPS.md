@@ -78,7 +78,7 @@ which export revision the authoring application actually emits.
 
 | Registry key | Fields and cases to settle for writing |
 | --- | --- |
-| `AmecoNew` | [NEW authoring](../Hawkynt.FileFormats.Images/Formats/Embroidery/SPEC.md#ameco-new-gunold-stc-and-inbro-inb-authoring) covers the pre-terminal count, repeated end and movement records. Native trim and color semantics remain open. |
+| `AmecoNew` | [NEW authoring](../Hawkynt.FileFormats.Images/Formats/Embroidery/SPEC.md#ameco-new-gunold-stc-and-inbro-inb-authoring) covers the original repeated terminator and the Tarz count including its single end, jump-triplet trims and stationary color changes. Machine acceptance remains open. |
 | `BitsVoltsBro` | [BRO authoring](../Hawkynt.FileFormats.Images/Formats/BitsVoltsBro/SPEC.md) covers named and blank headers, signed moves, 15 needle codes, three terminal profiles and Wilcom split positioning. Native acceptance remains open. |
 | `BrotherPmv` | Brother sewing-pattern point spacing, bounds and control sections. Start with Pyembroidery's PMV writer. |
 | `Csd` | Distinct CSD header/record dialects, stitch encoding and color/needle tables. Use supported vendor import/export for any protected variant. |
@@ -87,8 +87,8 @@ which export revision the authoring application actually emits.
 | `EltacExy` | [EXY authoring](../Hawkynt.FileFormats.Images/Formats/Embroidery/SPEC.md#eltac-exy-and-fortron-fxy-authoring) covers the common header and Tajima stream, verified by pairs and translated files. Standalone count and native split jobs remain open. |
 | `EmbroideryDat` | [DAT authoring](../Hawkynt.FileFormats.Images/Formats/EmbroideryDat/SPEC.md) covers headerless Barudan, the counted Sunstar profile, and the Star stream verified against Toyota 10O. Sunstar header options, additional Star controls and machine acceptance remain open. |
 | `FortronFxy` | [FXY authoring](../Hawkynt.FileFormats.Images/Formats/Embroidery/SPEC.md#eltac-exy-and-fortron-fxy-authoring) covers signed bounds, counts, stitch controls and format-specific termination. Native split jobs and other controls remain open. |
-| `GunoldStc` | [STC authoring](../Hawkynt.FileFormats.Images/Formats/Embroidery/SPEC.md#ameco-new-gunold-stc-and-inbro-inb-authoring) covers name and count fields, signed moves and terminal repetition. Native needle selection remains open. |
-| `InbroInb` | [INB authoring](../Hawkynt.FileFormats.Images/Formats/Embroidery/SPEC.md#ameco-new-gunold-stc-and-inbro-inb-authoring) covers both headers, complementary sign bits, terminators and moving color changes. Native acceptance remains open. |
+| `GunoldStc` | [STC authoring](../Hawkynt.FileFormats.Images/Formats/Embroidery/SPEC.md#ameco-new-gunold-stc-and-inbro-inb-authoring) covers both header layouts, eight-character Tarz name, both count rules, trims, and fifteen observed needle values. Physical machine limits remain open. |
+| `InbroInb` | [INB authoring](../Hawkynt.FileFormats.Images/Formats/Embroidery/SPEC.md#ameco-new-gunold-stc-and-inbro-inb-authoring) covers named and blank headers, both sign-bit profiles, terminators, and moving or stationary color changes. Physical machine acceptance remains open. |
 | `JanomeJpx` | Thread indices, record offsets, thumbnail/metadata records and color-change moves. |
 | `Ksm` | [KSM authoring](../Hawkynt.FileFormats.Images/Formats/Ksm/SPEC.md) covers both observed headers, needle and travel controls, native template replay, and a checked reader vector. Physical motion limits and machine acceptance remain open. |
 | `MitsubishiMit` | [MIT authoring](../Hawkynt.FileFormats.Images/Formats/MitsubishiMit/SPEC.md) covers the 0.2 mm grid, section sequences and trim boundaries checked against paired FXY exports. Other controls and native machine acceptance remain open. |
