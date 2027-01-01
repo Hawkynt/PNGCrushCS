@@ -14,7 +14,7 @@ public sealed class XFaceTests {
 
   /// <summary>The pixels in the text uncompface writes: words of 16 pixels in hexadecimal.</summary>
   private static byte[] _Pixels(string name)
-    => [.. Encoding.ASCII.GetString(_Fixture(name)).Split([',', '\n'], StringSplitOptions.RemoveEmptyEntries)
+    => [.. Encoding.ASCII.GetString(_Fixture(name)).Split([',', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
       .Select(static word => Convert.ToInt32(word, 16))
       .SelectMany(static word => Enumerable.Range(0, 16).Select(bit => (byte)(word >> (15 - bit) & 1)))];
 
