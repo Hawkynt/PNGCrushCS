@@ -245,5 +245,8 @@ Tests/Hawkynt.FileFormats.Images.Tests/Formats/TextScreens/Fixtures/*.toilet.txt
 # Pixel enumerations of ImageMagick; the tests compare them byte for byte.
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/MagickText/Fixtures/*.txt -text
 
+# Surfer grids; the tests compare them byte for byte.
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/SurferGrid/Fixtures/*.grd binary
+
 # Texts of sng.
 *.sng -text
