@@ -149,7 +149,7 @@ and packet metadata. A native render or full-object writer is a distinct profile
 | `Mpls` | [MPLS](../Hawkynt.FileFormats.Video/Formats/Mpls/SPEC.md) | Playitems, subpaths, multi-angle playlists, marks, per-stream attributes, extensions and CLPI dependencies. Test playback ordering and timestamps. |
 | `MsnwcTcp` | [MSN webcam](../Hawkynt.FileFormats.Video/Formats/MsnwcTcp/SPEC.md) | SwitchBoard preamble, two geometries, raw flags, per-packet timestamp and opaque word. FFmpeg verifies framing and timestamps. Native Mimic packet and session compatibility remain open. |
 | `Mvr` | [MVR](../Hawkynt.FileFormats.Video/Formats/Mvr/SPEC.md) | DVR payload types, clocks, stream changes and vendor recording metadata fields. |
-| `Mxg` | [MxPEG clip](../Hawkynt.FileFormats.Video/Formats/Mxg/SPEC.md) | JPEG app markers, camera timestamps and audio records, plus MxPEG codec metadata and reference tiles. |
+| `Mxg` | [MxPEG clip](../Hawkynt.FileFormats.Video/Formats/Mxg/SPEC.md) | Both demuxers verify full and sparse MxPEG, audio and timestamps. Native MXF and MXM lengths, audio placement and FFmpeg short-tail behavior are documented. Extended camera fields remain open. |
 | `Rt4` | [RT4](../Hawkynt.FileFormats.Video/Formats/Rt4/SPEC.md) | Panasonic DVR revisions, clocks, channel and payload changes, index/termination rules. Retain recovery and canonical writing as separate paths. |
 | `Sma` | [SMA](../Hawkynt.FileFormats.Video/Formats/Sma/SPEC.md) | Version-1 record framing and timing, original sequence flags and ancillary data. |
 | `Ty` | [TiVo TY](../Hawkynt.FileFormats.Video/Formats/Ty/SPEC.md) | Segment/header choices, PES and timing, discontinuities, stream metadata and record alignment. Cover capture generation differences with authorized media. |
