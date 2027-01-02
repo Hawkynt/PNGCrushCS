@@ -140,6 +140,49 @@ public sealed class CameraRawReaderTests {
   }
 
   /// <summary>Builds a minimal TIFF-based raw file with RGB24 pixel data (LE).</summary>
+  /// <summary>Counts whose size in bytes wraps around in 32 bits, which had gigabytes made ready for a few kilobytes.</summary>
+  [TestCase((ushort)273, (ushort)4, 0x40000001u)]
+  [TestCase((ushort)273, (ushort)3, 0x80000001u)]
+  [TestCase((ushort)273, (ushort)4, 0x10000001u)]
+  [TestCase((ushort)278, (ushort)5, 0x20000001u)]
+  [Category("Unit")]
+  public void FromBytes_ATagCountLargerThanTheFile_MakesNoRoomForIt(ushort tag, ushort type, uint count) {
+    var data = _BuildMinimalTiffRaw(8, 6);
+    for (var at = 10; at < 10 + 9 * 12; at += 12)
+      if (BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(at)) == tag) {
+        // The rows of a strip are not read; the black level in their place is, as fractions.
+        if (tag == 278)
+          BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(at), 0xC61A);
+
+        BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(at + 2), type);
+        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(at + 4), count);
+      }
+
+    Assert.That(_AllocatedBy(data), Is.LessThan(16L << 20));
+  }
+
+  [TestCase(16384, 16384)]
+  [TestCase(1 << 20, 64)]
+  [Category("Unit")]
+  public void FromBytes_AnUncompressedPictureFarLargerThanTheFile_IsRefused(int width, int height) {
+    var data = _BuildMinimalTiffRaw(8, 6);
+    BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(18), width);
+    BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(30), height);
+    Assert.That(() => CameraRawReader.FromBytes(data), Throws.TypeOf<InvalidDataException>());
+    Assert.That(_AllocatedBy(data), Is.LessThan(16L << 20));
+  }
+
+  private static long _AllocatedBy(byte[] data) {
+    var before = GC.GetAllocatedBytesForCurrentThread();
+    try {
+      _ = CameraRawReader.FromBytes(data);
+    } catch (InvalidDataException) {
+      // Refusing the file is as good as reading the rest of it.
+    }
+
+    return GC.GetAllocatedBytesForCurrentThread() - before;
+  }
+
   private static byte[] _BuildMinimalTiffRaw(int width, int height) {
     var pixelData = new byte[width * height * 3];
     return _BuildMinimalTiffRawWithPixels(width, height, pixelData);
