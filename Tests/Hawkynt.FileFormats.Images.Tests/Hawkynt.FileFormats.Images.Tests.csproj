@@ -43,6 +43,14 @@
     </None>
   </ItemGroup>
 
+  <!-- Surfer grids, and what GDAL reads from them. -->
+  <ItemGroup>
+    <None Include="Formats\SurferGrid\Fixtures\*.*" Exclude="Formats\SurferGrid\Fixtures\*.py">
+      <Link>SurferGridFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- Fonts of GNU Unifont, GRUB and DOS. -->
   <ItemGroup>
     <None Include="Formats\UnifontHex\Fixtures\*.*;Formats\GrubFont\Fixtures\*.*;Formats\DosCodePageFont\Fixtures\*.*">
