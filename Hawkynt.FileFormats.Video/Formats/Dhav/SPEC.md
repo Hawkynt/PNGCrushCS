@@ -61,8 +61,8 @@ one geometry extension. PCM16LE uses codec 0C and, at 8 kHz, rate index
 for this profile. A writer can emit the test profile with or without the
 1,024-byte prefix. Retain the supplied prefix and all uninterpreted
 record fields on a structured remux. A newly authored FFmpeg-compatible
-record can set the checksum byte to zero. A DVR-specific checksum and
-other prefix contents require native capture evidence.
+record can set the checksum byte to zero for the two historical vectors
+below. Use the native header sum for new recorder-compatible profiles.
 
 Generate the three 32 × 24 JPEGs described in the
 [Ingenient verification recipe](../Ingenient/SPEC.md#writing-jpeg-frame-records).
@@ -90,3 +90,63 @@ comparing decoded pictures across the timestamp gap. The three video
 frames match the original JPEG sequence. Independent verification of
 other codec identifiers, multiple simultaneous channels, encoder option
 changes, private extensions and native DVR acceptance remains open.
+
+
+## Native header sum and AVC with G.711 A-law
+
+The checked native recordings use an additive checksum at fixed-header
+byte 23. Sum the unsigned bytes at offsets 0 through 22 and write the
+sum modulo 256. The extension byte count participates in the sum.
+The extension data, coded payload and footer are outside its span.
+Compute the sum after setting the type, subtype, channel, subnumber,
+frame number, total length, calendar, counter and extension length.
+For a remux with changed packet sizes, regenerate the repeated footer
+length and the header checksum from the changed record.
+
+For example, the fixed header
+`44 48 41 56 F0 00 00 00 0C E1 00 00 70 01 00 00 3B 36 65 46 56 44 10 37`
+describes a 368-byte A-law record with 16 extension bytes. Its first
+23 bytes sum to `37` modulo 256. Its footer is `64 68 61 76 70 01 00 00`.
+The `83 01 0E 02` extension names 8 kHz mono A-law. The audio payload
+uses one encoded byte per sample.
+
+The first 32 records of each of two DHAV recordings match this rule,
+and their 64 footer sizes match the header sizes. Both samples start
+with `DHAV` at byte zero. They use channel zero and codec `08` for
+AVC. The table gives extension order and the geometry from their
+video declarations. [FFmpeg ticket 6144 sample archive](https://samples.ffmpeg.org/ffmpeg-bugs/trac/ticket6144/).
+
+| Sample | Record type | Records checked | Extension order | Media |
+| --- | --- | ---: | --- | --- |
+| `19.25.00-19.25.50[R].dav` | `FC` | 12 | `82 81 88` | AVC, 2592 × 1520, 15 fps |
+| `19.25.00-19.25.50[R].dav` | `F0` | 20 | `83 88 96` | 8 kHz mono A-law |
+| `85aa0-amphi-salle-2_salle-2_main_20161105110831_20161105111959.dav` | `FD` | 1 | `80 81 88 94` | AVC, 1920 × 1080, 25 fps |
+| Same sample | `FC` | 20 | `80 81 94` | AVC, 1920 × 1080, 25 fps |
+| Same sample | `F0` | 11 | `83 96` | 8 kHz mono A-law |
+
+Keep the opaque extension values and order for the selected template.
+In particular, `88` occurs with both media kinds. The `94` and `96`
+fields are four bytes. Their non-type byte meanings require further
+native captures. `81` carries the observed codec ID and integer frame
+rate, and its second byte varies between the two native profiles.
+
+Four generated transport vectors use AVC Annex B frames and A-law
+silence to exercise the two extension families. Use four video access
+units at each geometry, with keyframes at ordinals zero and two. The
+first profile uses `82` geometry at 128 × 96 and 15 fps. The second
+uses `80` geometry at 160 × 120 and 25 fps. Use one mono `F0` after
+each video record and the matching `83` extension above. The audio
+payloads use `D5` bytes. Sizes of 320 and 640 bytes are exercised.
+Use the native extension order from the table, with a matching `FD`
+for the first profile's synthetic keyframes. This fixture verifies
+transport and does not establish a native first-profile `FD` layout.
+
+The two single-channel vectors each give four video and four audio
+packets with exact payload hashes in FFmpeg 9.1 and the managed reader.
+The managed reader also verifies combined two-channel copies with and
+without a 1,024-byte `DAHUA` preamble. It gives four streams in
+first-appearance order and keeps all 16 packet payloads and key flags.
+FFmpeg 9.1 maps the combined vectors to one video and one audio stream,
+merging records across channels. The single-channel profile is the
+checked choice for FFmpeg playback. Physical recorder acceptance,
+other private extensions and native preamble metadata remain open.
