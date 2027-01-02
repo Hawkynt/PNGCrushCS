@@ -315,6 +315,10 @@ Source: https://github.com/LJMUAstroecology/flirpy
 
 `Formats/Heightfield` follows GDAL's Terragen, Leveller and HF2 drivers (`frmts/terragen`, `frmts/leveller`, `frmts/hf2`; MIT, Copyright (c) 2005-2007 Daylon Graphics Ltd., 2007-2013 Even Rouault), Planetside's `tgter` (MIT, Copyright (c) 2020 Matt Fairclough) and LibHFZ (LGPL-2.1 or later, Copyright (c) 2007-2009 Aaron Torpy). The notice is in `Formats/Heightfield/THIRD-PARTY-NOTICE.Heightfields.txt`. Heightfields of the tests come from GDAL's test suite (MIT) and from assimp (BSD-3-Clause).
 
+## Meta Raster Format, LERC 1 and QB3 (GDAL, Esri)
+
+`Formats/MetaRaster` follows GDAL's MRF driver (`frmts/mrf`; BSD-3-Clause, Copyright (c) 2002-2012 California Institute of Technology; Apache-2.0, Copyright (c) 2014-2021 Esri; MIT for GDAL as a whole). `Codecs/Lerc/Lerc1Decoder.cs` follows Esri's LERC 1 decoder (Apache-2.0, Copyright 2015-2024 Esri), which carries a grant for United States patent 9,002,126. `Codecs/Qb3` follows Esri's QB3 library 2.1.2 (Apache-2.0, Copyright 2020-2026 Esri). The notices are in `THIRD-PARTY-NOTICE.GDAL.txt`, `THIRD-PARTY-NOTICE.LERC.txt` and `THIRD-PARTY-NOTICE.QB3.txt` beside the code. Rasters of the tests come from GDAL's test suite (MIT), alibabacloud-analyticdb-spark and OnEarth (both Apache-2.0).
+
 ## Golden Software Surfer grids (GDAL)
 
 `Formats/SurferGrid` follows GDAL's GSAG, GSBG and GS7BG drivers (`frmts/gsg`; MIT, Copyright (c) 2006 Kevin Locke, 2007 Adam Guernsey, 2008-2012 Even Rouault). The notice is in `Formats/SurferGrid/THIRD-PARTY-NOTICE.GDAL.txt`. Three grids of the tests come from GDAL's test suite.
