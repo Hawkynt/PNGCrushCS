@@ -17,15 +17,18 @@ public static class ArcInfoAsciiGridReader {
       throw new FileNotFoundException("Arc/Info ASCII grid not found.", file.FullName);
 
     var grid = FromSpan(File.ReadAllBytes(file.FullName));
+    return ReadProjection(file) is { } projection ? _WithCells(grid, grid.Values, grid.IsFloatingPoint, projection) : grid;
+  }
+
+  /// <summary>The text of the <c>.prj</c> file beside a grid, or <c>null</c>.</summary>
+  internal static string? ReadProjection(FileInfo file) {
     foreach (var extension in new[] { ".prj", ".PRJ" }) {
       var companion = new FileInfo(Path.ChangeExtension(file.FullName, extension));
-      if (!companion.Exists || companion.Length > _LARGEST_PROJECTION)
-        continue;
-
-      return _WithCells(grid, grid.Values, grid.IsFloatingPoint, File.ReadAllText(companion.FullName, Encoding.UTF8));
+      if (companion.Exists && companion.Length <= _LARGEST_PROJECTION)
+        return File.ReadAllText(companion.FullName, Encoding.UTF8);
     }
 
-    return grid;
+    return null;
   }
 
   /// <summary>Reads a grid from bytes.</summary>

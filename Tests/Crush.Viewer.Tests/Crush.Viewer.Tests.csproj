@@ -370,6 +370,13 @@
     </None>
   </ItemGroup>
 
+  <!-- Binary Terrain and ZMap Plus grids, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\TerrainGrid\Fixtures\crater-excerpt.bt;..\Hawkynt.FileFormats.Images.Tests\Formats\TerrainGrid\Fixtures\NStopo-excerpt.dat;..\Hawkynt.FileFormats.Images.Tests\Formats\TerrainGrid\Fixtures\rms-gaps.dat" Link="Fixtures\%(Filename)%(Extension)">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- Surfer grids from GDAL's tests, shared from the format tests. -->
   <ItemGroup>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\ComicArchive\Fixtures\science.cb*" Link="Fixtures\%(Filename)%(Extension)">

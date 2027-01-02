@@ -270,7 +270,7 @@ public static class CameraRawReader {
     // Try CFA demosaicing path: look for an IFD with CFA pattern data and strip data
     // Support both uncompressed (1) and compressed CFA data
     var cfaImage = images
-      .Where(img => img.HasCfa && _SUPPORTED_CFA_COMPRESSIONS.Contains(img.Compression) && img.StripOffsets is { Length: > 0 } && img.StripByteCounts is { Length: > 0 })
+      .Where(img => img.FitsInto(data.Length) && img.HasCfa && _SUPPORTED_CFA_COMPRESSIONS.Contains(img.Compression) && img.StripOffsets is { Length: > 0 } && img.StripByteCounts is { Length: > 0 })
       .OrderByDescending(img => (long)img.Width * img.Height)
       .FirstOrDefault();
 
@@ -288,7 +288,7 @@ public static class CameraRawReader {
 
     // Fall back to finding the largest uncompressed preview image (compression == 1) with strip data
     var bestImage = images
-      .Where(img => img.Compression == 1 && img.StripOffsets is { Length: > 0 } && img.StripByteCounts is { Length: > 0 })
+      .Where(img => img.FitsInto(data.Length) && img.Compression == 1 && img.StripOffsets is { Length: > 0 } && img.StripByteCounts is { Length: > 0 })
       .OrderByDescending(img => (long)img.Width * img.Height)
       .FirstOrDefault();
 

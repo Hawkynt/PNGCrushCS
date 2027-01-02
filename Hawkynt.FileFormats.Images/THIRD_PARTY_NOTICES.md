@@ -320,6 +320,10 @@ Source: https://github.com/LJMUAstroecology/flirpy
 
 Books of the tests come from [comicbox](https://github.com/ajslater/comicbox) (LGPL-3.0); their pages are from a comic book of 1950 in the public domain.
 
+## Terrain grids (GDAL)
+
+`Formats/TerrainGrid` follows GDAL's BT and ZMap drivers (`frmts/raw`, `frmts/zmap`; MIT, Copyright (c) 2003 Frank Warmerdam, 2007-2012 Even Rouault). The notice is in `Formats/TerrainGrid/THIRD-PARTY-NOTICE.GDAL.txt`. Grids of the tests come from the U.S. Geological Survey (public domain), resqpy (MIT, Copyright (c) BP) and xtgeo-testdata (LGPL-3.0, Equinor).
+
 ## Golden Software Surfer grids (GDAL)
 
 `Formats/SurferGrid` follows GDAL's GSAG, GSBG and GS7BG drivers (`frmts/gsg`; MIT, Copyright (c) 2006 Kevin Locke, 2007 Adam Guernsey, 2008-2012 Even Rouault). The notice is in `Formats/SurferGrid/THIRD-PARTY-NOTICE.GDAL.txt`. Three grids of the tests come from GDAL's test suite.

@@ -51,6 +51,14 @@
     </None>
   </ItemGroup>
 
+  <!-- Binary Terrain and ZMap Plus grids, and what GDAL reads from them. -->
+  <ItemGroup>
+    <None Include="Formats\TerrainGrid\Fixtures\*.*" Exclude="Formats\TerrainGrid\Fixtures\*.py">
+      <Link>TerrainGridFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- Surfer grids, and what GDAL reads from them. -->
   <ItemGroup>
     <None Include="Formats\ComicArchive\Fixtures\*.*" Exclude="Formats\ComicArchive\Fixtures\*.py">
