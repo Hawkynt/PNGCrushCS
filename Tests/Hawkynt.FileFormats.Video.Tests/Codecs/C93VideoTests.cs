@@ -118,4 +118,87 @@ public sealed class C93VideoTests {
       Assert.That(decoded.ToRgb24(), Is.EqualTo(pixels));
     }
   }
+
+  private static RawImage _Indexed(byte[] pixels) {
+    var palette = new byte[768];
+    for (var i = 0; i < palette.Length; ++i)
+      palette[i] = (byte)(i * 7);
+    return new() { Width = 320, Height = 192, Format = PixelFormat.Indexed8, PixelData = pixels, Palette = palette, PaletteCount = 256 };
+  }
+
+  private static byte[] _Noise(int seed) {
+    var pixels = new byte[320 * 192];
+    new Random(seed).NextBytes(pixels);
+    return pixels;
+  }
+
+  /// <summary>A noise picture whose top left tile is drawn by the given rule.</summary>
+  private static byte[] _WithTile(byte[] pixels, Func<int, int, int> colour) {
+    var result = (byte[])pixels.Clone();
+    for (var y = 0; y < 8; ++y)
+      for (var x = 0; x < 8; ++x)
+        result[y * 320 + x] = (byte)colour(x, y);
+    return result;
+  }
+
+  private static IEnumerable<TestCaseData> _Tiles() {
+    byte[] noise = _Noise(1), other = _Noise(2);
+    yield return new TestCaseData(new[] { noise, other, noise }, 0xE, 1).SetName("{m}(the picture before the last)");
+    yield return new TestCaseData(new[] { noise, _WithTile(noise, (x, y) => noise[(y + 50) * 320 + x + 33]) }, 0x2, 3).SetName("{m}(moved from the last picture)");
+    yield return new TestCaseData(new[] { noise, _WithTile(noise, (x, y) => noise[(y + 90 - (x & 4)) * 320 + x + 33]) }, 0x6, 9).SetName("{m}(quarters of the last picture)");
+    yield return new TestCaseData(new[] { _WithTile(noise, static (x, y) => x * y % 3 == 0 ? 9 : 200) }, 0x8, 11).SetName("{m}(two colours)");
+    yield return new TestCaseData(new[] { _WithTile(noise, static (x, y) => (x & y & 1) + (x >> 2) * 2 + (y >> 2) * 4) }, 0xA, 17).SetName("{m}(two colours a quarter)");
+    yield return new TestCaseData(new[] { _WithTile(noise, static (x, y) => ((x ^ y) & 1) == 0 ? 3 * (y >> 1 & 1) : 1 + (x >> 1 & 1)) }, 0xB, 25).SetName("{m}(grouped colours)");
+    yield return new TestCaseData(new[] { _WithTile(noise, static (x, y) => (x * 3 + y * y) & 3) }, 0xD, 33).SetName("{m}(four colours a quarter)");
+    yield return new TestCaseData(new[] { noise }, 0xF, 65).SetName("{m}(anything)");
+  }
+
+  /// <summary>The first tile of the last picture gets the cheapest coding that is exact, and its data is that long.</summary>
+  [TestCaseSource(nameof(_Tiles))]
+  public void EveryTileTakesTheCheapestExactCoding(byte[][] pictures, int mode, int length) {
+    var encoder = C93VideoEncoder.Create(_Stream());
+    var decoder = C93VideoDecoder.Create(_Stream());
+    var data = Array.Empty<byte>();
+    foreach (var picture in pictures) {
+      Assert.That(encoder.TryEncode(_Indexed(picture), 0, out var packet), Is.True);
+      Assert.That(decoder.TryDecode(packet, out var decoded), Is.True);
+      Assert.That(decoded.PixelData.AsSpan().SequenceEqual(picture), Is.True);
+      data = packet.Data.ToArray();
+    }
+    Assert.That(data[1] & 15, Is.EqualTo(mode));
+    if (pictures.Length == 1)
+      Assert.That(data.AsSpan(1 + length, 64).SequenceEqual(_Tile(pictures[0], 8)), Is.True, "the next tile's 64 pixels follow");
+  }
+
+  private static byte[] _Tile(byte[] pixels, int x) => [.. Enumerable.Range(0, 8).SelectMany(y => pixels.AsSpan(y * 320 + x, 8).ToArray())];
+
+  [Test]
+  public void ATileRepeatedFurtherDownIsCopiedFromTheSamePicture() {
+    var pixels = _Noise(3);
+    for (var y = 0; y < 8; ++y)
+      pixels.AsSpan(y * 320, 8).CopyTo(pixels.AsSpan((y + 8) * 320, 8));
+    var encoder = C93VideoEncoder.Create(_Stream());
+    Assert.That(encoder.TryEncode(_Indexed(pixels), 0, out var packet), Is.True);
+    Assert.That(packet.Data.Span[1 + 20 * 129] & 15, Is.EqualTo(7));
+    Assert.That(C93VideoDecoder.Create(_Stream()).TryDecode(packet, out var decoded) && decoded.PixelData.AsSpan().SequenceEqual(pixels), Is.True);
+  }
+
+  [Test]
+  public void OnlyTheFirstPictureIsAKeyAndOnlyANewPaletteIsStored() {
+    var encoder = C93VideoEncoder.Create(_Stream());
+    Assert.That(encoder.TryEncode(_Indexed(_Noise(4)), 0, out var first), Is.True);
+    Assert.That(encoder.TryEncode(_Indexed(_Noise(4)), 1, out var second), Is.True);
+    Assert.That((first.IsKeyFrame, first.Data.Span[0], first.Data.Length), Is.EqualTo((true, (byte)3, 1 + 480 * 129 + 768)));
+    Assert.That((second.IsKeyFrame, second.Data.Span[0], second.Data.Length), Is.EqualTo((false, (byte)0, 1 + 480 * 5)));
+  }
+
+  /// <summary>A palette stands after the coded pictures as the film delimits them, not after their last tile.</summary>
+  [Test]
+  public void BytesLeftOverBehindTheTilesAreNotThePalette() {
+    var palette = new byte[768];
+    palette[6] = 77;
+    byte[] packet = [.. _Packet(15, [.. Enumerable.Repeat((byte)2, 64)], 3), 1, 2, 3, .. palette];
+    Assert.That(C93VideoDecoder.Create(_Stream()).TryDecode(new(0, packet), out var frame), Is.True);
+    Assert.That(frame.ToRgb24()[0], Is.EqualTo(77));
+  }
 }

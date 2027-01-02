@@ -59,9 +59,9 @@ public sealed class M95VideoEncoder : IVideoCodecEncoder<M95VideoEncoder> {
 
   public bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet) {
     var (target, palette, changed) = this._indexer.Index(frame);
-    var previousBlocks = new _BlockIndex(this._previous, 8);
-    var previousQuads = new _BlockIndex(this._previous, 4);
-    var currentQuads = new _BlockIndex(target, 4);
+    var previousBlocks = new CyberiaTiles.BlockIndex(this._previous, 8);
+    var previousQuads = new CyberiaTiles.BlockIndex(this._previous, 4);
+    var currentQuads = new CyberiaTiles.BlockIndex(target, 4);
 
     var literal = new List<byte[]>();
     for (var y = 0; y < _HEIGHT; y += 8)
@@ -98,7 +98,7 @@ public sealed class M95VideoEncoder : IVideoCodecEncoder<M95VideoEncoder> {
 
   // Codes the picture: the dictionary offset, the mode bytes interleaved with each tile's data,
   // then the dictionary. Tile choices are deterministic, so they are made again here in order.
-  private byte[] _Assemble(byte[] target, byte[]? dictionary, _BlockIndex previousBlocks, _BlockIndex previousQuads, _BlockIndex currentQuads) {
+  private byte[] _Assemble(byte[] target, byte[]? dictionary, CyberiaTiles.BlockIndex previousBlocks, CyberiaTiles.BlockIndex previousQuads, CyberiaTiles.BlockIndex currentQuads) {
     using var output = new MemoryStream();
     output.Write([0, 0]);
     var tile = 0;
@@ -127,11 +127,11 @@ public sealed class M95VideoEncoder : IVideoCodecEncoder<M95VideoEncoder> {
     return combined;
   }
 
-  private (int Mode, byte[] Payload) _Tile(byte[] target, int x, int y, _BlockIndex previousBlocks, _BlockIndex previousQuads, _BlockIndex currentQuads) {
+  private (int Mode, byte[] Payload) _Tile(byte[] target, int x, int y, CyberiaTiles.BlockIndex previousBlocks, CyberiaTiles.BlockIndex previousQuads, CyberiaTiles.BlockIndex currentQuads) {
     var at = y * _WIDTH + x;
-    if (_Same(target, at, this._older, at, 8))
+    if (CyberiaTiles.Same(target, at, this._older, at, 8))
       return (14, []);
-    if (_Same(target, at, this._previous, at, 8))
+    if (CyberiaTiles.Same(target, at, this._previous, at, 8))
       return (3, []);
     if (previousBlocks.Find(target, at, static (_, _) => true) is { } block) {
       var payload = new byte[2];
@@ -139,25 +139,25 @@ public sealed class M95VideoEncoder : IVideoCodecEncoder<M95VideoEncoder> {
       return (2, payload);
     }
 
-    var colours = _Colours(target, x, y, 8);
+    var colours = CyberiaTiles.Colours(target, x, y, 8);
 
     // Four relative 4x4 vectors (C), then absolute 4x4 copies from the previous (6) or this picture (7).
     if (this._Relative(target, x, y, 4) is { } relative)
       return (12, relative);
-    if (_Quads(target, x, y, previousQuads, static (_, _) => true) is { } previous)
+    if (CyberiaTiles.Quads(target, x, y, previousQuads, static (_, _) => true) is { } previous)
       return (6, previous);
-    if (_Quads(target, x, y, currentQuads, (source, destination) => _Decoded(source, destination, x, y)) is { } current)
+    if (CyberiaTiles.Quads(target, x, y, currentQuads, (source, destination) => CyberiaTiles.Decoded(source, destination, x, y)) is { } current)
       return (7, current);
 
     if (colours.Count <= 2)
-      return (8, _TwoColour(target, x, y, colours));
-    if (_PerQuad(target, x, y, 2) is { } twoColour)
+      return (8, CyberiaTiles.TwoColour(target, x, y, colours));
+    if (CyberiaTiles.PerQuad(target, x, y, 2) is { } twoColour)
       return (10, twoColour);
     if (this._Relative(target, x, y, 2) is { } small)
       return (9, small);
-    if (_Split(target, x, y) is { } split)
+    if (CyberiaTiles.Split(target, x, y) is { } split)
       return (11, split);
-    if (_PerQuad(target, x, y, 4) is { } fourColour)
+    if (CyberiaTiles.PerQuad(target, x, y, 4) is { } fourColour)
       return (13, fourColour);
     if (colours.Count <= 8)
       return (1, _EightColour(target, x, y, colours));
@@ -166,46 +166,6 @@ public sealed class M95VideoEncoder : IVideoCodecEncoder<M95VideoEncoder> {
     for (var row = 0; row < 8; ++row)
       target.AsSpan(at + row * _WIDTH, 8).CopyTo(raw.AsSpan(row * 8));
     return (15, raw);
-  }
-
-  private static bool _Same(byte[] a, int at, byte[] b, int from, int size) {
-    for (var row = 0; row < size; ++row)
-      if (!a.AsSpan(at + row * _WIDTH, size).SequenceEqual(b.AsSpan(from + row * _WIDTH, size)))
-        return false;
-    return true;
-  }
-
-  private static List<byte> _Colours(byte[] target, int x, int y, int size) {
-    var colours = new List<byte>(8);
-    for (var row = 0; row < size; ++row)
-      for (var col = 0; col < size; ++col) {
-        var value = target[(y + row) * _WIDTH + x + col];
-        if (!colours.Contains(value)) {
-          colours.Add(value);
-          if (colours.Count > 8)
-            return colours;
-        }
-      }
-    return colours;
-  }
-
-  // A 4x4 copy from this picture is safe only from pixels both decoders have already written:
-  // whole tile rows above, or tiles to the left in this tile row.
-  private static bool _Decoded(int source, int destination, int tileX, int tileY) {
-    var sy = source / _WIDTH;
-    var sx = source % _WIDTH;
-    return sy + 4 <= tileY || (sy >= tileY && sy + 4 <= tileY + 8 && sx + 4 <= tileX);
-  }
-
-  private static byte[]? _Quads(byte[] target, int x, int y, _BlockIndex index, Func<int, int, bool> allowed) {
-    var payload = new byte[8];
-    for (var q = 0; q < 4; ++q) {
-      var at = (y + (q >> 1) * 4) * _WIDTH + x + (q & 1) * 4;
-      if (index.Find(target, at, allowed) is not { } source)
-        return null;
-      BinaryPrimitives.WriteUInt16LittleEndian(payload.AsSpan(q * 2), (ushort)source);
-    }
-    return payload;
   }
 
   // One signed-nibble vector per sub-block, within the picture as both decoders bound it.
@@ -227,27 +187,13 @@ public sealed class M95VideoEncoder : IVideoCodecEncoder<M95VideoEncoder> {
             var sy = by + dy;
             if (sx < 0 || sx > _WIDTH - size || sy < 0 || sy > _HEIGHT - size)
               continue;
-            if (!_Same(target, at, this._previous, sy * _WIDTH + sx, size))
+            if (!CyberiaTiles.Same(target, at, this._previous, sy * _WIDTH + sx, size))
               continue;
             payload[s] = (byte)((dx & 15) | (dy & 15) << 4);
             found = true;
           }
       if (!found)
         return null;
-    }
-    return payload;
-  }
-
-  private static byte[] _TwoColour(byte[] target, int x, int y, List<byte> colours) {
-    var payload = new byte[10];
-    payload[0] = colours[0];
-    payload[1] = colours.Count > 1 ? colours[1] : colours[0];
-    for (var row = 0; row < 8; ++row) {
-      var mask = 0;
-      for (var col = 0; col < 8; ++col)
-        if (target[(y + row) * _WIDTH + x + col] != payload[0])
-          mask |= 1 << col;
-      payload[2 + row] = (byte)mask;
     }
     return payload;
   }
@@ -265,85 +211,6 @@ public sealed class M95VideoEncoder : IVideoCodecEncoder<M95VideoEncoder> {
       payload[10 + row * 3] = (byte)(mask >> 16);
     }
     return payload;
-  }
-
-  // Modes A and D: every 4x4 sub-block with at most two (one-bit mask) or four (two-bit) colours.
-  private static byte[]? _PerQuad(byte[] target, int x, int y, int colours) {
-    var bits = colours == 2 ? 1 : 2;
-    var size = colours + 2 * bits;
-    var payload = new byte[4 * size];
-    for (var q = 0; q < 4; ++q) {
-      var qx = x + (q & 1) * 4;
-      var qy = y + (q >> 1) * 4;
-      var palette = _Colours(target, qx, qy, 4);
-      if (palette.Count > colours)
-        return null;
-      var block = payload.AsSpan(q * size, size);
-      for (var i = 0; i < colours; ++i)
-        block[i] = palette[Math.Min(i, palette.Count - 1)];
-      var mask = 0u;
-      for (var row = 0; row < 4; ++row)
-        for (var col = 0; col < 4; ++col)
-          mask |= (uint)palette.IndexOf(target[(qy + row) * _WIDTH + qx + col]) << ((row * 4 + col) * bits);
-      if (bits == 1)
-        BinaryPrimitives.WriteUInt16LittleEndian(block[colours..], (ushort)mask);
-      else
-        BinaryPrimitives.WriteUInt32LittleEndian(block[colours..], mask);
-    }
-    return payload;
-  }
-
-  // Mode B: per 4x4 sub-block, colours 0/3 for the upper/lower half where a mask bit is clear and
-  // colours 1/2 for the left/right half where it is set.
-  private static byte[]? _Split(byte[] target, int x, int y) {
-    var payload = new byte[24];
-    Span<byte> pixels = stackalloc byte[16];
-    for (var q = 0; q < 4; ++q) {
-      var qx = x + (q & 1) * 4;
-      var qy = y + (q >> 1) * 4;
-      for (var row = 0; row < 4; ++row)
-        target.AsSpan((qy + row) * _WIDTH + qx, 4).CopyTo(pixels[(row * 4)..]);
-      if (!_SplitQuad(pixels, payload.AsSpan(q * 6, 6)))
-        return null;
-    }
-    return payload;
-  }
-
-  private static bool _SplitQuad(ReadOnlySpan<byte> pixels, Span<byte> block) {
-    // Each 2x2 quadrant draws from its row colour (0 above, 3 below) and its column colour
-    // (1 left, 2 right). Try the quadrants' own colours for the four roles.
-    Span<byte> candidates = stackalloc byte[16];
-    var count = 0;
-    foreach (var value in pixels)
-      if (candidates[..count].IndexOf(value) < 0)
-        candidates[count++] = value;
-    if (count > 4)
-      return false;
-    for (var c0 = 0; c0 < count; ++c0)
-      for (var c1 = 0; c1 < count; ++c1)
-        for (var c2 = 0; c2 < count; ++c2)
-          for (var c3 = 0; c3 < count; ++c3) {
-            var mask = 0;
-            var fits = true;
-            for (var i = 0; i < 16 && fits; ++i) {
-              var row = i >> 2;
-              var col = i & 3;
-              var clear = row < 2 ? candidates[c0] : candidates[c3];
-              var set = col < 2 ? candidates[c1] : candidates[c2];
-              if (pixels[i] == clear)
-                continue;
-              if (pixels[i] == set)
-                mask |= 1 << i;
-              else
-                fits = false;
-            }
-            if (!fits)
-              continue;
-            (block[0], block[1], block[2], block[3]) = (candidates[c0], candidates[c1], candidates[c2], candidates[c3]);
-            BinaryPrimitives.WriteUInt16LittleEndian(block[4..], (ushort)mask);
-            return true;
-          }
-    return false;
   }
 
   // The dictionary packing: 16-bit tags read low bit first, a set bit a literal byte, a clear bit
@@ -418,45 +285,5 @@ public sealed class M95VideoEncoder : IVideoCodecEncoder<M95VideoEncoder> {
     output.WriteByte((byte)tag);
     output.WriteByte((byte)(tag >> 8));
     output.Position = end;
-  }
-
-  /// <summary>Every in-bounds block position of a picture, found by content.</summary>
-  /// <remarks>Only positions whose block does not wrap past the row end are indexed, which is where
-  /// the decoders agree on what an absolute offset copies.</remarks>
-  private sealed class _BlockIndex {
-    private readonly byte[] _picture;
-    private readonly int _size;
-    private readonly Dictionary<ulong, List<int>> _positions = [];
-
-    public _BlockIndex(byte[] picture, int size) {
-      this._picture = picture;
-      this._size = size;
-      for (var y = 0; y <= _HEIGHT - size; ++y)
-        for (var x = 0; x <= _WIDTH - size; ++x) {
-          var at = y * _WIDTH + x;
-          var key = this._Key(picture, at);
-          if (!this._positions.TryGetValue(key, out var list))
-            this._positions.Add(key, list = []);
-          if (list.Count < 64)
-            list.Add(at);
-        }
-    }
-
-    public int? Find(byte[] target, int at, Func<int, int, bool> allowed) {
-      if (!this._positions.TryGetValue(this._Key(target, at), out var list))
-        return null;
-      foreach (var candidate in list)
-        if (allowed(candidate, at) && _Same(target, at, this._picture, candidate, this._size))
-          return candidate;
-      return null;
-    }
-
-    private ulong _Key(byte[] picture, int at) {
-      var hash = 14695981039346656037ul;
-      for (var row = 0; row < this._size; ++row)
-        for (var col = 0; col < this._size; ++col)
-          hash = (hash ^ picture[at + row * _WIDTH + col]) * 1099511628211ul;
-      return hash;
-    }
   }
 }

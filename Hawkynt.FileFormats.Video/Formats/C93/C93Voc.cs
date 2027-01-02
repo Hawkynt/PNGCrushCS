@@ -1,5 +1,6 @@
 using System;
 using System.Buffers.Binary;
+using System.Collections.Generic;
 using System.IO;
 using FileFormat.Core;
 
@@ -26,82 +27,147 @@ internal readonly record struct C93Pcm(int Rate, int Channels, int Bits) {
   }
 }
 
-/// <summary>Recognises the PCM subset without interpreting or discarding other VOC block types.</summary>
+/// <summary>Reads and writes the uncompressed sound of a Creative Voice file, as every sound field of a C93 film holds one.</summary>
+/// <remarks>
+/// Sound, continuation, marker, text and extended blocks are read. Silence, repeat loops and
+/// compressed sound are not: such a field stays the opaque file it is.
+/// </remarks>
 internal static class C93Voc {
 
-  internal static bool TryPcm(ReadOnlySpan<byte> voc, out C93Pcm format, out int offset, out int length) {
-    format = default;
-    offset = length = 0;
-    if (voc.Length < 26 || !voc[..19].SequenceEqual("Creative Voice File"u8) || voc[19] != 0x1A)
-      return false;
-    var at = (int)BinaryPrimitives.ReadUInt16LittleEndian(voc[20..]);
-    if (at < 26 || at > voc.Length - 4)
-      return false;
-    var extendedRate = 0;
-    var channels = 1;
-    if (voc[at] == 8) {
-      if (at > voc.Length - 8 || _Length(voc[(at + 1)..]) != 4 || voc[at + 6] != 0)
-        return false;
-      channels = voc[at + 7] + 1;
-      extendedRate = 256000000 / (channels * (65536 - BinaryPrimitives.ReadUInt16LittleEndian(voc[(at + 4)..])));
-      at += 8;
-    }
+  private const int _HEADER = 26;
+  private const int _MAX_RATE = 1000000;
+  private const int _CLOCK = 1000000;
+  private const int _EXTENDED_CLOCK = 256000000;
 
-    if (at > voc.Length - 4)
-      return false;
-    var type = voc[at];
-    var size = _Length(voc[(at + 1)..]);
-    at += 4;
-    if (size > voc.Length - at)
-      return false;
-    var end = at + size;
-    if (type == 1 && size > 2 && voc[at + 1] == 0) {
-      format = new(extendedRate == 0 ? 1000000 / (256 - voc[at]) : extendedRate, channels, 8);
-      at += 2;
-    } else if (type == 9 && extendedRate == 0 && size > 12) {
-      var rate = BinaryPrimitives.ReadUInt32LittleEndian(voc[at..]);
-      var bits = voc[at + 4];
-      channels = voc[at + 5];
-      var codec = BinaryPrimitives.ReadUInt16LittleEndian(voc[(at + 6)..]);
-      if (rate is 0 or > 1000000 || channels == 0 || !((codec == 0 && bits == 8) || (codec == 4 && bits == 16)))
-        return false;
-      format = new((int)rate, channels, bits);
-      at += 12;
-    } else
-      return false;
+  /// <summary>The bytes that <see cref="Wrap"/> puts around the samples, at most.</summary>
+  internal const int MaxOverhead = _HEADER + 4 + 12 + 1;
 
-    // A terminator (or EOF) ends the self-contained block; other data stays opaque.
-    for (var i = end; i < voc.Length; ++i)
-      if (voc[i] != 0)
-        return false;
-    if (format.Rate is <= 0 or > 1000000 || format.Channels is <= 0 or > 255 || (end - at) % format.Alignment != 0)
-      return false;
-    offset = at;
-    length = end - at;
-    return true;
+  private enum BlockType : byte {
+    Terminator = 0,
+    Sound = 1,
+    Continuation = 2,
+    Marker = 4,
+    Text = 5,
+    Extended = 8,
+    NewSound = 9,
   }
 
-  private static int _Length(ReadOnlySpan<byte> bytes) => bytes[0] | (bytes[1] << 8) | (bytes[2] << 16);
+  internal static bool IsVoc(ReadOnlySpan<byte> voc)
+    => voc.Length >= _HEADER && voc[..19].SequenceEqual("Creative Voice File"u8) && voc[19] == 0x1A;
 
+  /// <summary>Reads the samples of a complete file whose sound has one format throughout.</summary>
+  internal static bool TryPcm(ReadOnlyMemory<byte> file, out C93Pcm format, out ReadOnlyMemory<byte> samples) {
+    format = default;
+    samples = default;
+    if (_Runs(file, out format) is not { } runs)
+      return false;
+
+    if (runs is [var only])
+      samples = only;
+    else {
+      using var joined = new MemoryStream();
+      foreach (var run in runs)
+        joined.Write(run.Span);
+      samples = joined.ToArray();
+    }
+
+    return !samples.IsEmpty && samples.Length % format.Alignment == 0;
+  }
+
+  private static List<ReadOnlyMemory<byte>>? _Runs(ReadOnlyMemory<byte> file, out C93Pcm format) {
+    format = default;
+    var voc = file.Span;
+    if (!IsVoc(voc))
+      return null;
+
+    var at = (int)BinaryPrimitives.ReadUInt16LittleEndian(voc[20..]);
+    if (at < _HEADER)
+      return null;
+
+    var runs = new List<ReadOnlyMemory<byte>>();
+    C93Pcm? known = null;
+    (int Rate, int Channels)? extended = null;
+    while (at < voc.Length && voc[at] != (byte)BlockType.Terminator) {
+      if (at > voc.Length - 4)
+        return null;
+      var type = (BlockType)voc[at];
+      var size = voc[at + 1] | voc[at + 2] << 8 | voc[at + 3] << 16;
+      at += 4;
+      if (size > voc.Length - at)
+        return null;
+      var body = file.Slice(at, size);
+      at += size;
+      var bytes = body.Span;
+
+      C93Pcm? stated = null;
+      switch (type) {
+        case BlockType.Extended when size == 4 && bytes[2] == 0:
+          var channels = bytes[3] + 1;
+          extended = (_EXTENDED_CLOCK / (channels * (65536 - BinaryPrimitives.ReadUInt16LittleEndian(bytes))), channels);
+          continue;
+        case BlockType.Sound when size > 2 && bytes[1] == 0:
+          stated = new(extended?.Rate ?? _CLOCK / (256 - bytes[0]), extended?.Channels ?? 1, 8);
+          extended = null;
+          body = body[2..];
+          break;
+        case BlockType.NewSound when size > 12:
+          var rate = BinaryPrimitives.ReadUInt32LittleEndian(bytes);
+          var codec = BinaryPrimitives.ReadUInt16LittleEndian(bytes[6..]);
+          if (rate > _MAX_RATE || (bytes[4], codec) is not ((8, 0) or (16, 4)))
+            return null;
+          stated = new((int)rate, bytes[5], bytes[4]);
+          body = body[12..];
+          break;
+        case BlockType.Continuation when known != null:
+          stated = known;
+          break;
+        case BlockType.Marker or BlockType.Text:
+          continue;
+        default:
+          return null;
+      }
+
+      if (stated is not { Rate: > 0 and <= _MAX_RATE, Channels: > 0 } || (known ?? stated) != stated)
+        return null;
+      known = stated;
+      if (!body.IsEmpty)
+        runs.Add(body);
+    }
+
+    if (known is not { } pcm)
+      return null;
+    format = pcm;
+    return runs;
+  }
+
+  /// <summary>Writes one sound block: the kind the films have where it can state the format, else the newer one.</summary>
   internal static byte[] Wrap(ReadOnlySpan<byte> samples, C93Pcm format) {
-    if (samples.IsEmpty || samples.Length > ushort.MaxValue - 43 || samples.Length % format.Alignment != 0)
+    if (samples.IsEmpty || samples.Length > ushort.MaxValue - MaxOverhead || samples.Length % format.Alignment != 0)
       throw new InvalidDataException("C93 PCM samples do not fit a complete VOC field.");
-    var voc = new byte[43 + samples.Length];
+
+    var divisor = format is { Channels: 1, Bits: 8 } && format.Rate >= _CLOCK / 256 ? _CLOCK / format.Rate : 0;
+    var isPlain = divisor is > 0 and <= 256 && _CLOCK / divisor == format.Rate;
+    var fields = isPlain ? 2 : 12;
+    var voc = new byte[_HEADER + 4 + fields + samples.Length + 1];
     "Creative Voice File"u8.CopyTo(voc);
     voc[19] = 0x1A;
-    voc[20] = 26;
-    BinaryPrimitives.WriteUInt16LittleEndian(voc.AsSpan(22), 0x0114);
-    BinaryPrimitives.WriteUInt16LittleEndian(voc.AsSpan(24), 0x111F);
-    voc[26] = 9;
-    var size = samples.Length + 12;
-    voc[27] = (byte)size;
-    voc[28] = (byte)(size >> 8);
-    voc[29] = (byte)(size >> 16);
-    BinaryPrimitives.WriteUInt32LittleEndian(voc.AsSpan(30), (uint)format.Rate);
-    voc[34] = (byte)format.Bits;
-    voc[35] = (byte)format.Channels;
-    voc[36] = (byte)(format.Bits == 8 ? 0 : 4);
-    samples.CopyTo(voc.AsSpan(42));
+    voc[20] = _HEADER;
+    var version = isPlain ? 0x010A : 0x0114;
+    BinaryPrimitives.WriteUInt16LittleEndian(voc.AsSpan(22), (ushort)version);
+    BinaryPrimitives.WriteUInt16LittleEndian(voc.AsSpan(24), (ushort)(~version + 0x1234));
+    var size = samples.Length + fields;
+    BinaryPrimitives.WriteUInt32LittleEndian(voc.AsSpan(_HEADER), (uint)size << 8 | (uint)(isPlain ? BlockType.Sound : BlockType.NewSound));
+    var body = voc.AsSpan(_HEADER + 4);
+    if (isPlain)
+      body[0] = (byte)(256 - divisor);
+    else {
+      BinaryPrimitives.WriteUInt32LittleEndian(body, (uint)format.Rate);
+      body[4] = (byte)format.Bits;
+      body[5] = (byte)format.Channels;
+      body[6] = (byte)(format.Bits == 8 ? 0 : 4);
+    }
+
+    samples.CopyTo(body[fields..]);
     return voc;
   }
 }

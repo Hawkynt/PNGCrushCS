@@ -1,13 +1,56 @@
 # Interplay C93 container
 
-Sources: [FFmpeg demuxer](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/c93.c) (LGPL-2.1-or-later, Anssi Hannula, 2007; sourcing rung 1) and [MultimediaWiki](https://wiki.multimedia.cx/index.php/C93); [Creative Voice](https://wiki.multimedia.cx/index.php/Creative_Voice) and [FFmpeg VOC packet reader](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/voc_packet.c). Codec implementation is separate (#1292).
+Films of *Cyberia* (Interplay, 1994). Sources: [FFmpeg demuxer](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/c93.c) and
+[VOC packet reader](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/voc_packet.c) (LGPL-2.1-or-later), MultimediaWiki on
+[C93](https://wiki.multimedia.cx/index.php/C93) and [Creative Voice](https://wiki.multimedia.cx/index.php/Creative_Voice).
+The coding of the pictures is in [C93.md](../../Codecs/C93.md).
 
-All integers are little endian. The first 2048 bytes contain 512 four-byte records: sector (u16), sector count (u8), frame count (u8). A zero sector count terminates the active records; active records start at sector 1, are contiguous and have 1–32 frames. Each sector is 2048 bytes. Each block begins with 32 u32 frame offsets relative to the block start. Active offsets are increasing, at least 128, and within the block. Each frame has three u16-length-prefixed fields: compressed video, palette (zero or 768 bytes, unchanged palette triplets (FFmpeg interprets them as full RGB8; MultimediaWiki labels them BGR)), and complete Creative VOC chunk (zero or more bytes). Padding is not media. A block can contain at most 255 sectors.
+## Layout
 
-Video is 320×192 indexed pixels, at 25/2 frames/s. The packet tag is `C93 `; FFmpeg's decoder-facing packet layout is a flag byte (bit 0 = palette present, bit 1 = first frame), compressed video, then optional palette. Only the first frame is guaranteed independent. Timestamps are zero-based frame numbers in time base 2/25. For a film whose nonempty VOC fields each contain one self-contained PCM sound block (type 1 unsigned 8-bit, type 9 unsigned 8-bit or signed 16-bit, or type 8 extended header followed by type 1 unsigned 8-bit), with constant sample format, expose WAVE PCM tag 1, sample rate, channels and depth. Packets contain only sample bytes; timestamps and duration count sample frames, starting at zero. The complete original VOC field is retained as packet container-private data for exact packet-copy remux. If any field uses another layout (including continuation, multiple sound blocks, ADPCM, silence, markers, loops or changing format), expose the entire audio stream losslessly as opaque `VOC ` chunks instead, with corresponding video frame timestamps. No audio is silently dropped. No title or arbitrary metadata fields are defined.
+```mermaid
+flowchart LR
+  I["Index<br/>512 records, 2,048 bytes"] --> B1["Block 1"] --> B2["Block 2"] --> Bn["..."]
+  B1 --- T["32 offsets"] --> P["Pictures"]
+  P --- F["video · palette · sound"]
+```
 
-Given a valid index and frame, reading yields video then any VOC packet. Given a later palette, it is attached to that frame, never the preceding frame. Given a truncated field or invalid offset, enumeration throws InvalidDataException; completed preceding frames remain readable. Stream inspection scans framing to establish a consistent audio representation and sample offsets; a damaged frame is still reported by the packet walk. The signature probe checks the index sequence and first offset table when available, rather than a nonexistent magic string.
+All integers are little endian. A sector is 2,048 bytes.
 
-Given C93 packets in frame order, the writer reproduces the fields and constructs a new sector index, grouping up to 32 frames per block. It accepts only the native geometry, timing, tags and video-then-optional-VOC ordering; incompatible streams and timestamps are refused. For PCM, accept native packets with matching original VOC framing or synthesize a type 9 VOC file with a valid header and terminator; validate sample alignment and consecutive sample timestamps. Packet bytes are copied, not re-encoded. Padding and original block partition need not be identical. Direct indexed frame access is provided; decoding a predicted frame still requires preceding codec state.
+| Part | Field | Type | Meaning |
+| --- | --- | --- | --- |
+| Index record | sector | u16 | where the block begins; the first is 1, and each follows the one before |
+| | sectors | u8 | length of the block; 0 ends the index |
+| | pictures | u8 | 1 to 32 |
+| Block | offsets | 32 × u32 | start of each picture, from the start of the block; increasing, 128 or more; unused ones have no meaning |
+| Picture | video | u16 length, bytes | coded tiles; bytes may be left over behind the last tile |
+| | palette | u16 length, bytes | nothing, or 768 bytes, 256 RGB colours of 8 bits |
+| | sound | u16 length, bytes | nothing, or a complete Creative Voice file |
 
-Real Cyberia samples, FFmpeg packet/frame/audio comparisons and viewer playback are validation requirements not yet established by this specification.
+The rest of a block's last sector has no meaning. Pictures are 320×192 indexed pixels at 25/2 a second.
+The palette belongs to its own picture and stays until the next one.
+
+## Packets
+
+- Video packets are a flag byte (1: has a palette, 2: first picture), the video field, and the palette. Only the first picture stands alone.
+- Sound is 8 or 16-bit PCM where every sound field holds one and the same format. The Voice blocks for sound (1), continuation (2),
+  marker (4), text (5), extended (8) and new sound (9) are read, and the samples of one field are joined. The packet keeps the whole
+  field as container-private data.
+- If any field holds something else (silence, repeat loops, compressed sound, a change of format), the whole stream is given as `VOC ` files.
+
+## Behaviour
+
+- Given a cut or damaged film, pictures before the damage are read, and then `InvalidDataException` is thrown.
+- Given packets of a C93 film, the writer keeps every field. A block holds eleven pictures and ends early before a picture with sound
+  if it has eight. This gives the blocks of the game's films again. Longer blocks are used only if the film needs more than 512.
+- Given other PCM, the writer cuts it to the blocks and stores it with the first picture of each. If that exceeds 65,535 bytes, every picture
+  carries its own. Voice block 1 is used where it can state the format (8 bits, mono, 1,000,000 / n Hz), else block 9.
+- Given sound that lasts over 0.88 s longer or shorter than the pictures, or a film over 512 blocks or 65,535 sectors, the writer refuses.
+
+## Checked
+
+- 12 real films with 8,574 pictures, two of them variants of `finmus.c93`: pictures and sound as FFmpeg n9.1 decodes them.
+- In `finmus.c93` and its variants 208 pictures have left-over bytes behind the last tile, three of them with a palette. FFmpeg reads those palettes from the
+  left-over bytes, so 208 pictures get wrong colours there. Without the bytes FFmpeg shows all pictures as this reader does.
+- 11 films have the same index when written again; `map7d.c93` has one unused sector, which is not written.
+- FFmpeg recognises a film only from four blocks on. Shorter ones need `-f c93`.
+- Not known: whether the game plays films written here.

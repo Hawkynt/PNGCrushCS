@@ -1,3 +1,8 @@
 # Interplay C93 container
 
-Sourcing rung 1: FFmpeg `libavformat/c93.c` (Anssi Hannula, LGPL-2.1-or-later); wire layout cross-checked against [MultimediaWiki](https://wiki.multimedia.cx/index.php/C93). Native video flags and original palette bytes are preserved; Constant-format single-block VOC PCM is exposed with sample timing; other VOC layouts remain opaque. VOC block layout is based on FFmpeg `libavformat/voc_packet.c` (Aurelien Jacobs, LGPL-2.1-or-later) and [Creative Voice](https://wiki.multimedia.cx/index.php/Creative_Voice). Synthetic packet-copy and raw-intra FFmpeg tests are included, but no external run or real sample comparison has been verified. See the [container contract](https://github.com/Hawkynt/PNGCrushCS/blob/main/Hawkynt.FileFormats.Video/Formats/C93/SPEC.md).
+Rung 1: FFmpeg `libavformat/c93.c` (Anssi Hannula) and `libavformat/voc_packet.c` (Aurelien Jacobs), both LGPL-2.1-or-later. The writer is new; no other exists. Layout and limits are in the [specification](../Formats/C93/SPEC.md).
+
+Real films: four from [samples.ffmpeg.org](https://samples.ffmpeg.org/game-formats/cyberia-c93/), ten from [sembiance.com](https://sembiance.com/fileFormatSamples/video/c93Video/), 12 different ones. Set `C93_SAMPLES` to their directory to run the comparison.
+
+- Sound is the same everywhere: one block of 14,184 samples, 8 bits, mono, 16,129 Hz, in the first picture of a block. Four films are silent.
+- Sound of several Voice blocks occurs in no known film. It is checked against FFmpeg's reader of `.voc` files. FFmpeg drops silence blocks and SoX misreads the blocks after the first, so silence has no judge and stays opaque.

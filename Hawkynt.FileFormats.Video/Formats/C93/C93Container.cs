@@ -140,13 +140,13 @@ public sealed class C93Container : IVideoContainerReader<C93Container> {
           if (sound.IsEmpty)
             continue;
           present = true;
-          if (!C93Voc.TryPcm(sound.Span, out var format, out _, out var length) || (pcm.HasValue && pcm.Value != format)) {
+          if (!C93Voc.TryPcm(sound, out var format, out var pcmSamples) || (pcm.HasValue && pcm.Value != format)) {
             native = false;
             continue;
           }
 
           pcm = format;
-          samples += length / format.Alignment;
+          samples += pcmSamples.Length / format.Alignment;
         }
     } catch (InvalidDataException) {
       // The packet walk reports damage at the affected frame.
@@ -179,9 +179,9 @@ public sealed class C93Container : IVideoContainerReader<C93Container> {
     if (frame.Sound.IsEmpty)
       yield break;
     var audio = this._audio.Value;
-    if (audio.Pcm is { } pcm && C93Voc.TryPcm(frame.Sound.Span, out _, out var offset, out var length)) {
+    if (audio.Pcm is { } pcm && C93Voc.TryPcm(frame.Sound, out _, out var samples)) {
       var sample = audio.SampleOffsets[number];
-      yield return new(1, frame.Sound.Slice(offset, length), sample, sample, length / pcm.Alignment, true,
+      yield return new(1, samples, sample, sample, samples.Length / pcm.Alignment, true,
         ContainerPrivateData: frame.Sound);
     } else
       yield return new(1, frame.Sound, number, number, IsKeyFrame: true);

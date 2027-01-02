@@ -1553,6 +1553,61 @@ public sealed class VideoServiceTests {
     Assert.That(_Frames(target), Is.EqualTo(new[] { last, last }));
   }
 
+  /// <summary>A film with sound saved as C93, opened, stepped through, copied unchanged and converted back.</summary>
+  /// <param name="isSoundCarried">C93 has one picture rate: sound made for another does not last as long as the pictures and is left out.</param>
+  [TestCase(25, 2, true)]
+  [TestCase(25, 1, false)]
+  public void CyberiaFilmsSaveOpenStepAndConvertBack(int rate, int per, bool isSoundCarried) {
+    using var scratch = new ScratchFolder("video-c93");
+    const int pictures = 40, soundRate = 8000;
+    var encoder = VideoFormatRegistry.CreateEncoder(new MediaStreamInfo {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("ZMBV"), Handler = CodecTag.FromCharacters("ZMBV"),
+      Width = 320, Height = 192, TimeBase = new(per, rate), FrameRate = new(rate, per),
+    });
+    var shown = Enumerable.Range(0, pictures).Select(static i => ViewerTestPictures.Flat(320, 192, (byte)(i * 6), (byte)(255 - i * 5), (byte)i)).ToList();
+    var samples = new byte[pictures * soundRate * per / rate];
+    new Random(93).NextBytes(samples);
+    var packets = new List<CodedPacket> { new(1, samples, 0, 0) };
+    for (var i = 0; i < pictures; ++i) {
+      Assert.That(encoder.TryEncode(shown[i], i, out var packet), Is.True);
+      packets.Add(packet);
+    }
+
+    var wave = new byte[16];
+    BinaryPrimitives.WriteUInt16LittleEndian(wave, 1);
+    BinaryPrimitives.WriteUInt16LittleEndian(wave.AsSpan(2), 1);
+    BinaryPrimitives.WriteUInt32LittleEndian(wave.AsSpan(4), soundRate);
+    BinaryPrimitives.WriteUInt32LittleEndian(wave.AsSpan(8), soundRate);
+    BinaryPrimitives.WriteUInt16LittleEndian(wave.AsSpan(12), 1);
+    BinaryPrimitives.WriteUInt16LittleEndian(wave.AsSpan(14), 8);
+    FileInfo File(string name) => new(Path.Combine(scratch.Directory.FullName, name));
+    var (source, film, copy, back) = (File("source.avi"), File("film.c93"), File("copy.c93"), File("back.avi"));
+    System.IO.File.WriteAllBytes(source.FullName, VideoFormatRegistry.Mux(VideoFormat.Avi, [encoder.DescribeStream(), new() {
+      Index = 1, Kind = MediaStreamKind.Audio, Codec = new(1), SampleRate = soundRate, Channels = 1, BitsPerSample = 8,
+      TimeBase = new(1, soundRate), CodecPrivateData = wave,
+    }], packets));
+
+    var saved = VideoService.Convert(source, VideoFormat.C93, CodecTag.FromCharacters("C93 "), film, overwrite: false);
+    Assert.That(saved.Succeeded, Is.True, saved.Message);
+    var remuxed = VideoService.Convert(film, VideoFormat.C93, null, copy, overwrite: false);
+    Assert.That(remuxed.Succeeded, Is.True, remuxed.Message);
+    Assert.That(System.IO.File.ReadAllBytes(copy.FullName), Is.EqualTo(System.IO.File.ReadAllBytes(film.FullName)));
+    var converted = VideoService.Convert(film, VideoFormat.Avi, CodecTag.FromCharacters("HFYU"), back, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+
+    var video = VideoService.Open(film);
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video!.FrameCount, Is.EqualTo(pictures));
+    Assert.That(video.EffectiveFrameRate.ToDouble(), Is.EqualTo(12.5).Within(1e-9));
+    Assert.That(video.Frame(pictures - 1)!.ToRgb24(), Is.EqualTo(shown[^1].ToRgb24()));
+    Assert.That(video.Frame(0)!.ToRgb24(), Is.EqualTo(shown[0].ToRgb24()));
+    Assert.That(_Frames(film), Is.EqualTo(shown.Select(static p => p.ToRgb24())));
+    Assert.That(_Frames(back), Is.EqualTo(shown.Select(static p => p.ToRgb24())));
+
+    var sound = VideoFormatRegistry.ReadPackets(System.IO.File.ReadAllBytes(film.FullName)).Where(static p => p.StreamIndex == 1).SelectMany(static p => p.Data.ToArray());
+    Assert.That(sound, Is.EqualTo(isSoundCarried ? samples : []), saved.Message);
+  }
+
   [Test]
   public void JamOpensStepsRemuxesAndConvertsInViewer() {
     using var scratch = new ScratchFolder("jam-video");

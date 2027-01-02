@@ -1,5 +1,6 @@
 using System;
 using System.Buffers.Binary;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using FileFormat.Core;
@@ -83,15 +84,14 @@ public sealed class C93ContainerTests {
 
   [Test]
   [Category("Unit")]
-  public void GivenMoreThan32Frames_WhenMuxed_ThenIndexSpansMultipleBlocks() {
+  public void GivenManyPictures_WhenMuxed_ThenBlocksHoldElevenEachAsInTheGame() {
     var stream = C93Container.Streams(C93Container.FromBytes(_Fixture()))[0];
     var packets = Enumerable.Range(0, 33)
       .Select(i => new CodedPacket(0, new byte[] { (byte)(i == 0 ? 2 : 0), 0xEE }, i, i, 1, i == 0));
     var file = VideoIO.Mux<C93Writer>([stream], packets);
     var container = C93Container.FromBytes(file);
     Assert.Multiple(() => {
-      Assert.That(file[3], Is.EqualTo(32));
-      Assert.That(file[7], Is.EqualTo(1));
+      Assert.That(new[] { file[3], file[7], file[11], file[15] }, Is.EqualTo(new byte[] { 11, 11, 11, 0 }));
       Assert.That(BinaryPrimitives.ReadUInt16LittleEndian(file.AsSpan(4)), Is.EqualTo(2));
       Assert.That(C93Container.ReadFrame(container, 32).Single().PresentationTimestamp, Is.EqualTo(32));
       Assert.That(C93Container.ReadPackets(container).Count(), Is.EqualTo(33));
@@ -175,5 +175,143 @@ public sealed class C93ContainerTests {
     file[0] ^= 1;
     Assert.That(C93Container.MatchesSignature(file), Is.Not.True);
     Assert.Throws<InvalidDataException>(() => C93Container.FromBytes(file));
+  }
+
+  private static MediaStreamInfo _Video() => C93Container.Streams(C93Container.FromBytes(_Fixture()))[0];
+
+  private static IEnumerable<CodedPacket> _Pictures(int count)
+    => Enumerable.Range(0, count).Select(static i => new CodedPacket(0, new byte[] { (byte)(i == 0 ? 2 : 0), 0xEE }, i, i, 1, i == 0));
+
+  private static MediaStreamInfo _Pcm(int rate, int channels, int bits) => new() {
+    Index = 1, Kind = MediaStreamKind.Audio, Codec = new(1), SampleRate = rate, Channels = channels, BitsPerSample = bits, TimeBase = new(1, rate),
+  };
+
+  /// <summary>One field of sound per picture, in a film of one picture.</summary>
+  private static byte[] _FilmWithSound(byte[] voc)
+    => VideoIO.Mux<C93Writer>([_Video(), new() {
+      Index = 1, Kind = MediaStreamKind.Audio, Codec = CodecTag.FromCharacters("VOC "), TimeBase = new(2, 25),
+    }], [.. _Pictures(1), new CodedPacket(1, voc, 0, 0)]);
+
+  private static byte[] _Voc(params (byte Type, byte[] Body)[] blocks)
+    => [.. "Creative Voice File"u8, 0x1A, 26, 0, 0x0A, 0x01, 0x29, 0x11,
+      .. blocks.SelectMany(static b => new[] { b.Type, (byte)b.Body.Length, (byte)(b.Body.Length >> 8), (byte)0 }.Concat(b.Body)), 0];
+
+  private static byte[] _Ramp(int from, int count) => [.. Enumerable.Range(from, count).Select(static i => (byte)i)];
+
+  private static byte[] _NewBlock(int rate, byte bits, byte channels, byte codec, byte[] samples)
+    => [(byte)rate, (byte)(rate >> 8), 0, 0, bits, channels, codec, 0, 0, 0, 0, 0, .. samples];
+
+  private static IEnumerable<TestCaseData> _SoundOfSeveralBlocks() {
+    byte[] first = _Ramp(100, 40), second = _Ramp(140, 28);
+    byte[] both = [.. first, .. second];
+    yield return new TestCaseData(_Voc((1, [156, 0, .. first]), (4, [1, 0]), (2, second), (5, [104, 105, 0])), 10000, 1, 8, both).SetName("{m}(continued past a marker)");
+    yield return new TestCaseData(_Voc((8, [0, 206, 0, 1]), (1, [156, 0, .. first])), 10000, 2, 8, first).SetName("{m}(stereo by an extended block)");
+    yield return new TestCaseData(_Voc((9, _NewBlock(22050, 16, 2, 4, first)), (9, _NewBlock(22050, 16, 2, 4, second))), 22050, 2, 16, both).SetName("{m}(two blocks of 16 bits)");
+  }
+
+  [TestCaseSource(nameof(_SoundOfSeveralBlocks))]
+  [Category("Unit")]
+  public void GivenSoundOfSeveralBlocks_WhenDemuxed_ThenItsSamplesAreJoined(byte[] voc, int rate, int channels, int bits, byte[] expected) {
+    var film = C93Container.FromBytes(_FilmWithSound(voc));
+    var stream = C93Container.Streams(film)[1];
+    var sound = C93Container.ReadPackets(film).Last();
+    Assert.That((stream.Codec, stream.SampleRate, stream.Channels, stream.BitsPerSample), Is.EqualTo((new CodecTag(1), rate, channels, bits)));
+    Assert.That(sound.Data.ToArray(), Is.EqualTo(expected));
+    Assert.That(sound.ContainerPrivateData.ToArray(), Is.EqualTo(voc));
+  }
+
+  [TestCaseSource(nameof(_SoundOfSeveralBlocks))]
+  [Category("ExternalTool")]
+  public void GivenSoundOfSeveralBlocks_WhenFFmpegReadsTheSameVocFile_ThenItHearsTheSame(byte[] voc, int rate, int channels, int bits, byte[] expected) {
+    FFmpegOracle.RequireAvailable();
+    var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".voc");
+    try {
+      File.WriteAllBytes(path, voc);
+      Assert.That(C93RealContainerOracleTests._DecodeAudio(path, bits == 8 ? "u8" : "s16le", "voc"), Is.EqualTo(expected));
+    } finally {
+      File.Delete(path);
+    }
+  }
+
+  private static IEnumerable<TestCaseData> _SoundThatStaysOpaque() {
+    byte[] sound = [156, 0, 1, 2, 3, 4];
+    yield return new TestCaseData(_Voc((1, sound), (3, [24, 0, 156]))).SetName("{m}(silence)");
+    yield return new TestCaseData(_Voc((6, [1, 0]), (1, sound), (7, []))).SetName("{m}(repeat loop)");
+    yield return new TestCaseData(_Voc((1, [156, 1, 1, 2, 3, 4]))).SetName("{m}(ADPCM)");
+    yield return new TestCaseData(_Voc((1, sound), (1, [200, 0, 5, 6]))).SetName("{m}(two rates)");
+    yield return new TestCaseData(_Voc((2, [5, 6]))).SetName("{m}(continuation of nothing)");
+    yield return new TestCaseData(_Voc((1, sound))[..30]).SetName("{m}(cut short)");
+  }
+
+  [TestCaseSource(nameof(_SoundThatStaysOpaque))]
+  [Category("Unit")]
+  public void GivenSoundThatIsNotPlainPcm_WhenDemuxed_ThenItsFileIsKeptWhole(byte[] voc) {
+    var film = C93Container.FromBytes(_FilmWithSound(voc));
+    Assert.That(C93Container.Streams(film)[1].Codec, Is.EqualTo(CodecTag.FromCharacters("VOC ")));
+    Assert.That(C93Container.ReadPackets(film).Last().Data.ToArray(), Is.EqualTo(voc));
+  }
+
+  /// <summary>Sound that does not come from a C93 film is cut to the blocks and carried by the first picture of each.</summary>
+  [TestCase(16129, 1, 8, 1, ExpectedResult = 3)]
+  [TestCase(11025, 1, 8, 9, ExpectedResult = 3)]
+  [TestCase(22050, 2, 8, 9, ExpectedResult = 3)]
+  // 0.88 s of it are more than the 65,535 bytes of a field: every picture carries its own.
+  [TestCase(44100, 2, 16, 9, ExpectedResult = 30)]
+  [Category("ExternalTool")]
+  public int GivenOtherPcm_WhenMuxed_ThenFFmpegHearsEverySample(int rate, int channels, int bits, int blockType) {
+    FFmpegOracle.RequireAvailable();
+    const int pictures = 30;
+    var samples = new byte[rate * pictures * 2 / 25 * channels * (bits / 8)];
+    new Random(rate).NextBytes(samples);
+    var half = samples.Length / 2 / 4 * 4;
+    var alignment = channels * (bits / 8);
+    // Nothing but the order within a stream counts: the sound may come before the pictures.
+    var file = VideoIO.Mux<C93Writer>([_Video(), _Pcm(rate, channels, bits)], [
+      new CodedPacket(1, samples.AsMemory(0, half), 0, 0), .. _Pictures(pictures), new CodedPacket(1, samples.AsMemory(half), half / alignment),
+    ]);
+
+    var film = C93Container.FromBytes(file);
+    var sound = C93Container.ReadPackets(film).Where(static p => p.StreamIndex == 1).ToArray();
+    Assert.That(sound.SelectMany(static p => p.Data.ToArray()), Is.EqualTo(samples));
+    Assert.That(sound.Select(static p => (int)p.ContainerPrivateData.Span[26]), Is.All.EqualTo(blockType));
+    Assert.That(C93Container.ReadFrame(film, 11).Count(), Is.EqualTo(2), "the second block begins with sound");
+
+    var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".c93");
+    try {
+      File.WriteAllBytes(path, file);
+      Assert.That(C93RealContainerOracleTests._DecodeAudio(path, bits == 8 ? "u8" : "s16le"), Is.EqualTo(samples));
+    } finally {
+      File.Delete(path);
+    }
+    return sound.Length;
+  }
+
+  [TestCase(100, 4)]
+  [TestCase(30, 5)]
+  [Category("Unit")]
+  public void GivenSoundOfAnotherLength_WhenMuxed_ThenRefused(int pictures, int seconds)
+    => Assert.Throws<NotSupportedException>(() => VideoIO.Mux<C93Writer>([_Video(), _Pcm(8000, 1, 8)],
+      [.. _Pictures(pictures), new CodedPacket(1, new byte[8000 * seconds], 0)]));
+
+  [Test]
+  [Category("Unit")]
+  public void GivenALongFilm_WhenMuxed_ThenItsBlocksGrowUntilTheIndexHoldsThem() {
+    var file = VideoIO.Mux<C93Writer>([_Video()], _Pictures(512 * 12));
+    Assert.That(file[3], Is.EqualTo(12));
+    Assert.That(C93Container.ReadPackets(C93Container.FromBytes(file)).Count(), Is.EqualTo(512 * 12));
+    Assert.Throws<NotSupportedException>(() => VideoIO.Mux<C93Writer>([_Video()], _Pictures(512 * 32 + 1)));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void GivenSoundInTheTenthPicture_WhenMuxed_ThenABlockBeginsThere() {
+    var voc = _Voc((1, [156, 0, 1, 2, 3, 4]));
+    var packets = _Pictures(12).ToList();
+    packets.Insert(10, new(1, voc, 9, 9));
+    packets.Insert(1, new(1, voc, 0, 0));
+    var file = VideoIO.Mux<C93Writer>([_Video(), new() {
+      Index = 1, Kind = MediaStreamKind.Audio, Codec = CodecTag.FromCharacters("VOC "), TimeBase = new(2, 25),
+    }], packets);
+    Assert.That(new[] { file[3], file[7] }, Is.EqualTo(new byte[] { 9, 3 }));
   }
 }

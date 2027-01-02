@@ -1,14 +1,29 @@
 using System;
-using System.Collections.Generic;
+using System.Buffers.Binary;
 using System.IO;
 using FileFormat.Core;
 
 namespace FileFormat.Codecs;
 
-/// <summary>Writes C93 literal blocks and an exact RGB palette for every frame.</summary>
+/// <summary>Encodes 320x192 palette pictures as Interplay C93 (Cyberia) tile pictures.</summary>
+/// <remarks>
+/// Every 8x8 tile takes the cheapest exact mode: keeping the picture of two frames back (E), an
+/// 8x8 or four 4x4 copies from the previous picture (2, 6) or from tiles of this one that are
+/// already decoded (7), two colours for the tile (8) or for each quarter (A), the grouped (B) and
+/// the free four-colour quarters (D), and otherwise its 64 indices (F). Copies never wrap around a
+/// row. Indexed input keeps its indices and palette exactly; other input is exact up to 256 colours
+/// and median-cut beyond. A palette is written only where it changes.
+/// </remarks>
+[VerifiedBy(ConformanceOracle.FFmpeg)]
 public sealed class C93VideoEncoder : IVideoCodecEncoder<C93VideoEncoder> {
+
+  private const byte _HAS_PALETTE = 1;
+  private const byte _FIRST_PICTURE = 2;
+
   private readonly MediaStreamInfo _stream;
-  private bool _written;
+  private readonly StablePaletteIndexer _indexer = new(C93VideoDecoder.Width, C93VideoDecoder.Height, C93VideoDecoder.CodecName);
+  private byte[]? _previous;
+  private byte[]? _older;
 
   private C93VideoEncoder(MediaStreamInfo stream) => this._stream = new() {
     Index = stream.Index, Kind = MediaStreamKind.Video, Codec = Codec, Handler = Codec,
@@ -19,48 +34,77 @@ public sealed class C93VideoEncoder : IVideoCodecEncoder<C93VideoEncoder> {
 
   public static string CodecName => C93VideoDecoder.CodecName;
   public static CodecTag Codec => C93VideoDecoder.Tag;
+
   public static C93VideoEncoder Create(MediaStreamInfo stream) {
     C93VideoDecoder.Validate(stream);
     return new(stream);
   }
+
+  /// <summary>The format has one rate, twelve and a half pictures a second, whatever the source had.</summary>
   public MediaStreamInfo DescribeStream() => this._stream;
 
   public bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet) {
-    const int width = C93VideoDecoder.Width, height = C93VideoDecoder.Height;
-    var picture = LosslessEncoderInput.Prepare(frame, PixelFormat.Rgb24, width, height, CodecName);
-    var rgb = picture.PixelData;
-    var indices = new byte[width * height];
-    var palette = new byte[768];
-    var colors = new Dictionary<int, byte>(256);
-    for (var i = 0; i < indices.Length; ++i) {
-      var at = i * 3;
-      var key = rgb[at] << 16 | rgb[at + 1] << 8 | rgb[at + 2];
-      if (!colors.TryGetValue(key, out var index)) {
-        if (colors.Count == 256)
-          throw new NotSupportedException("C93 PAL8 cannot represent more than 256 distinct RGB colors per picture losslessly.");
-        index = (byte)colors.Count;
-        colors.Add(key, index);
-        rgb.AsSpan(at, 3).CopyTo(palette.AsSpan(index * 3, 3));
+    var (target, palette, paletteChanged) = this._indexer.Index(frame);
+    var isFirst = this._previous == null;
+
+    using var output = new MemoryStream();
+    output.WriteByte((byte)((isFirst ? _FIRST_PICTURE : 0) | (paletteChanged ? _HAS_PALETTE : 0)));
+    this._WriteTiles(output, target);
+    if (paletteChanged)
+      output.Write(palette);
+
+    this._older = this._previous;
+    this._previous = target;
+    packet = new(this._stream.Index, output.ToArray(), presentationTimestamp, presentationTimestamp, 1, isFirst);
+    return true;
+  }
+
+  private void _WriteTiles(MemoryStream output, byte[] target) {
+    var previousTiles = this._previous == null ? null : new CyberiaTiles.BlockIndex(this._previous, 8);
+    var previousQuarters = this._previous == null ? null : new CyberiaTiles.BlockIndex(this._previous, 4);
+    var currentQuarters = new CyberiaTiles.BlockIndex(target, 4);
+
+    for (var y = 0; y < C93VideoDecoder.Height; y += 8)
+      for (var x = 0; x < C93VideoDecoder.Width; x += 16) {
+        var left = this._Tile(target, x, y, previousTiles, previousQuarters, currentQuarters);
+        var right = this._Tile(target, x + 8, y, previousTiles, previousQuarters, currentQuarters);
+        output.WriteByte((byte)(left.Mode | right.Mode << 4));
+        output.Write(left.Payload);
+        output.Write(right.Payload);
       }
-      indices[i] = index;
+  }
+
+  private (int Mode, byte[] Payload) _Tile(
+    byte[] target, int x, int y,
+    CyberiaTiles.BlockIndex? previousTiles, CyberiaTiles.BlockIndex? previousQuarters, CyberiaTiles.BlockIndex currentQuarters) {
+    var at = y * C93VideoDecoder.Width + x;
+    if (this._older != null && CyberiaTiles.Same(target, at, this._older, at, 8))
+      return (14, []);
+
+    if (previousTiles?.Find(target, at, static (_, _) => true) is { } source) {
+      var offset = new byte[2];
+      BinaryPrimitives.WriteUInt16LittleEndian(offset, (ushort)source);
+      return (2, offset);
     }
 
-    var data = new byte[1 + 480 + indices.Length + palette.Length];
-    data[0] = (byte)(this._written ? 1 : 3);
-    var pos = 1;
-    for (var block = 0; block < 960; ++block) {
-      if ((block & 1) == 0)
-        data[pos++] = 0xFF;
-      var x = block % 40 * 8;
-      var y = block / 40 * 8;
-      for (var row = 0; row < 8; ++row) {
-        indices.AsSpan((y + row) * width + x, 8).CopyTo(data.AsSpan(pos, 8));
-        pos += 8;
-      }
-    }
-    palette.CopyTo(data, pos);
-    this._written = true;
-    packet = new(this._stream.Index, data, presentationTimestamp, presentationTimestamp, IsKeyFrame: true);
-    return true;
+    if (previousQuarters != null && CyberiaTiles.Quads(target, x, y, previousQuarters, static (_, _) => true) is { } moved)
+      return (6, moved);
+    if (CyberiaTiles.Quads(target, x, y, currentQuarters, (from, to) => CyberiaTiles.Decoded(from, to, x, y)) is { } repeated)
+      return (7, repeated);
+
+    var colours = CyberiaTiles.Colours(target, x, y, 8);
+    if (colours.Count <= 2)
+      return (8, CyberiaTiles.TwoColour(target, x, y, colours));
+    if (CyberiaTiles.PerQuad(target, x, y, 2) is { } twoColours)
+      return (10, twoColours);
+    if (CyberiaTiles.Split(target, x, y) is { } grouped)
+      return (11, grouped);
+    if (CyberiaTiles.PerQuad(target, x, y, 4) is { } fourColours)
+      return (13, fourColours);
+
+    var literal = new byte[64];
+    for (var row = 0; row < 8; ++row)
+      target.AsSpan(at + row * C93VideoDecoder.Width, 8).CopyTo(literal.AsSpan(row * 8));
+    return (15, literal);
   }
 }
