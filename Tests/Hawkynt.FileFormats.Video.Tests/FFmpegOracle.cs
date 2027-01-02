@@ -491,6 +491,7 @@ internal static class FFmpegOracle {
                  || _IsR3dReachingTheEndOfItsFile(line)
                  || (_IsFromDemuxer(line, "dsicin") && _IsDemuxerGivingUpAtTheEnd(line))
                  || _IsJvReachingTheEndOfItsFile(line)
+                 || _IsWingCommanderReachingTheEndOfItsFile(line)
                  || (isFilmstrip && _IsFilmstripTrailerReadAsPacket(line));
       lastDropped = drop;
       if (!drop)
@@ -653,6 +654,14 @@ internal static class FFmpegOracle {
   /// </summary>
   private static bool _IsJvReachingTheEndOfItsFile(string line)
     => _IsFromDemuxer(line, "jv") && _IsDemuxerGivingUpAtTheEnd(line);
+
+  /// <summary>
+  /// The EOF line FFmpeg's Wing Commander III demuxer prints on every film, those of the game
+  /// included: <c>wc3_read_packet</c> finds <c>avio_feof</c> set where the next chunk would begin and
+  /// answers <c>AVERROR_INVALIDDATA</c> instead of <c>AVERROR_EOF</c>.
+  /// </summary>
+  private static bool _IsWingCommanderReachingTheEndOfItsFile(string line)
+    => _IsFromDemuxer(line, "wc3movie") && _IsDemuxerGivingUpAtTheEnd(line);
 
   /// <summary>Whether a line was logged by the named demuxer, in either FFmpeg's 8 or 9 spelling.</summary>
   /// <remarks>

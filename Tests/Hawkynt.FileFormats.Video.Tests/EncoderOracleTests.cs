@@ -5807,6 +5807,7 @@ public sealed class EncoderOracleTests {
     ("Str", ".str", static (streams, packets) => VideoIO.Mux<FileFormat.Str.StrWriter>(streams, packets)),
     ("Thp", ".thp", static (streams, packets) => VideoIO.Mux<FileFormat.Thp.ThpWriter>(streams, packets)),
     ("Rl2", ".rl2", static (streams, packets) => VideoIO.Mux<FileFormat.Rl2.Rl2Writer>(streams, packets)),
+    ("Wc3Mve", ".mve", static (streams, packets) => VideoIO.Mux<FileFormat.Wc3Mve.Wc3MveWriter>(streams, packets)),
     ("Yop", ".yop", static (streams, packets) => VideoIO.Mux<FileFormat.Yop.YopWriter>(streams, packets)),
     ("Vqa", ".vqa", static (streams, packets) => VideoIO.Mux<VqaWriter>(streams, packets)),
     ("Rpl", ".rpl", static (streams, packets) => VideoIO.Mux<RplWriter>(streams, packets)),
@@ -5856,6 +5857,7 @@ public sealed class EncoderOracleTests {
   /// <summary>Containers whose muxer refuses a stream without its codec's configuration, and the codec to try first.</summary>
   private static readonly Dictionary<string, string> _ContainerOwnCodecs = new(StringComparer.Ordinal) {
     ["Rl2"] = "RL2 Video",
+    ["Wc3Mve"] = "Wing Commander III Xan Video",
     ["Yop"] = "Psygnosis YOP Video",
   };
 
@@ -6123,6 +6125,8 @@ public sealed class EncoderOracleTests {
   private static (MediaStreamInfo? Described, List<CodedPacket> Packets)? _Encode(
     VideoCodecEncoderEntry entry, int width, int height, RawImage picture) {
     try {
+      // Films of Wing Commander III know no other rate.
+      var rate = entry.CodecName == "Wing Commander III Xan Video" ? 15 : 25;
       var requested = new MediaStreamInfo {
         Index = 0,
         Kind = MediaStreamKind.Video,
@@ -6130,8 +6134,8 @@ public sealed class EncoderOracleTests {
         Handler = entry.Codec,
         Width = width,
         Height = height,
-        TimeBase = new Rational(1, 25),
-        FrameRate = new Rational(25, 1),
+        TimeBase = new Rational(1, rate),
+        FrameRate = new Rational(rate, 1),
       };
 
       var encoder = entry.CreateEncoder(requested);

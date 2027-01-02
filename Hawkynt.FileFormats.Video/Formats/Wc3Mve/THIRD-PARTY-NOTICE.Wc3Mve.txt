@@ -1,0 +1,10 @@
+Wing Commander III films (Wc3MveContainer.cs) and their pictures (../../Codecs/Xan, ../../Codecs/XanWc3VideoDecoder.cs) are
+converted from FFmpeg (https://github.com/FFmpeg/FFmpeg):
+
+  libavformat/wc3movie.c  Copyright (c) 2003 The FFmpeg project
+  libavcodec/xan.c        Copyright (c) 2003 The FFmpeg project
+                          by Mario Brito (mbrito@student.dei.uc.pt) and Mike Melanson (melanson@pcisys.net)
+
+FFmpeg distributes them under the GNU Lesser General Public License, version 2.1 or (at your option) any
+later version. This work is distributed under the GNU Lesser General Public License version 3 or later,
+which the "or later" clause permits; the licence text is in LICENSE at the root of this repository.

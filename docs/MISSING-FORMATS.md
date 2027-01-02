@@ -46,13 +46,13 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 | [Editor & application native](#editor--application-native) | [#521](https://github.com/Hawkynt/PNGCrushCS/issues/521) | 38 | 0 | 0 | 0 | 38 |
 | [Embroidery & industrial](#embroidery--industrial) | [#522](https://github.com/Hawkynt/PNGCrushCS/issues/522) | 10 | 0 | 0 | 0 | 10 |
 | [Standard & broadcast video](#standard--broadcast-video) | [#523](https://github.com/Hawkynt/PNGCrushCS/issues/523) | 0 | 12 | 5 | 0 | 17 |
-| [Game & multimedia-title video](#game--multimedia-title-video) | [#524](https://github.com/Hawkynt/PNGCrushCS/issues/524) | 0 | 25 | 166 | 0 | 191 |
+| [Game & multimedia-title video](#game--multimedia-title-video) | [#524](https://github.com/Hawkynt/PNGCrushCS/issues/524) | 0 | 24 | 165 | 0 | 189 |
 | [Legacy PC & capture-card video](#legacy-pc--capture-card-video) | [#525](https://github.com/Hawkynt/PNGCrushCS/issues/525) | 0 | 16 | 4 | 0 | 20 |
 | [Screen-capture video](#screen-capture-video) | [#526](https://github.com/Hawkynt/PNGCrushCS/issues/526) | 0 | 2 | 0 | 0 | 2 |
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 2 | 0 | 0 | 2 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 4 | 5 | 0 | 9 |
 | [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 0 | 0 | 0 |
-| **All** | | **356** | **61** | **180** | **0** | **597** |
+| **All** | | **356** | **60** | **179** | **0** | **595** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -540,7 +540,6 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | PlayStation 2 IPU video | Codec | `.ipu` | decode + encode | missing | low | [#1347](https://github.com/Hawkynt/PNGCrushCS/issues/1347) |
 | Simbiosis Interactive IMX Video | Codec | `.imx` | decode + encode | missing | low | [#1375](https://github.com/Hawkynt/PNGCrushCS/issues/1375) |
 | Tiertex Limited SEQ Video | Codec | `.seq` | decode + encode | missing | low | [#1395](https://github.com/Hawkynt/PNGCrushCS/issues/1395) |
-| Wing Commander III Xan Video | Codec | `.mve` | decode + encode | missing | low | [#1407](https://github.com/Hawkynt/PNGCrushCS/issues/1407) |
 | Wing Commander IV Xxan Video | Codec | `.avi` | decode + encode | missing | low | [#1408](https://github.com/Hawkynt/PNGCrushCS/issues/1408) |
 | 3DO STR stream | Container | `.str` | demux + mux | missing | low | [#1167](https://github.com/Hawkynt/PNGCrushCS/issues/1167) |
 | 4X Technologies 4XM movie | Container | `.4xm` | demux + mux | missing | low | [#1169](https://github.com/Hawkynt/PNGCrushCS/issues/1169) |
@@ -646,7 +645,6 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Ninell Animation File (NAF) | Container | `naf` | demux + mux | missing | low | [#1334](https://github.com/Hawkynt/PNGCrushCS/issues/1334) |
 | Nova Logic KDV | Container | `.kdv` | demux + mux | missing | low | [#1337](https://github.com/Hawkynt/PNGCrushCS/issues/1337) |
 | Optonica Videostream VAXL | Container | `.vaxl` | demux + mux | missing | low | [#1338](https://github.com/Hawkynt/PNGCrushCS/issues/1338) |
-| Origin Wing Commander III MVE | Container | `.mve` | demux + mux | missing | low | [#1340](https://github.com/Hawkynt/PNGCrushCS/issues/1340) |
 | PACo video (Iron Helix, Hell Cab) | Container | `paco` | demux + mux | missing | low | [#1341](https://github.com/Hawkynt/PNGCrushCS/issues/1341) |
 | PC Animate Plus | Container | `.ani` | demux + mux | missing | low | [#1342](https://github.com/Hawkynt/PNGCrushCS/issues/1342) |
 | PC-Animation (Hugo) | Container | `pc-anim` | demux + mux | missing | low | [#1343](https://github.com/Hawkynt/PNGCrushCS/issues/1343) |
