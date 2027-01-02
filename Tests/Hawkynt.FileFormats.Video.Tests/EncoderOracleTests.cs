@@ -5808,6 +5808,7 @@ public sealed class EncoderOracleTests {
     ("Thp", ".thp", static (streams, packets) => VideoIO.Mux<FileFormat.Thp.ThpWriter>(streams, packets)),
     ("Rl2", ".rl2", static (streams, packets) => VideoIO.Mux<FileFormat.Rl2.Rl2Writer>(streams, packets)),
     ("Yop", ".yop", static (streams, packets) => VideoIO.Mux<FileFormat.Yop.YopWriter>(streams, packets)),
+    ("PhotoMotion", ".mm", static (streams, packets) => VideoIO.Mux<FileFormat.PhotoMotion.PhotoMotionWriter>(streams, packets)),
     ("Vqa", ".vqa", static (streams, packets) => VideoIO.Mux<VqaWriter>(streams, packets)),
     ("Rpl", ".rpl", static (streams, packets) => VideoIO.Mux<RplWriter>(streams, packets)),
     ("Mve", ".mve", static (streams, packets) => VideoIO.Mux<MveWriter>(streams, packets)),
@@ -5857,6 +5858,7 @@ public sealed class EncoderOracleTests {
   private static readonly Dictionary<string, string> _ContainerOwnCodecs = new(StringComparer.Ordinal) {
     ["Rl2"] = "RL2 Video",
     ["Yop"] = "Psygnosis YOP Video",
+    ["PhotoMotion"] = "IBM PhotoMotion Video",
   };
 
   /// <summary>

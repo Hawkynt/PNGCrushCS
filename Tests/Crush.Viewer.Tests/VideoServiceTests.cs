@@ -3801,6 +3801,36 @@ public sealed class VideoServiceTests {
     }
   }
 
+  /// <summary>A film saved as PhotoMotion, opened, stepped through, copied unchanged, and converted back.</summary>
+  [Test]
+  public void PhotoMotionFilmsSaveOpenStepAndConvertBack() {
+    using var scratch = new ScratchFolder("video-photomotion");
+    var (source, pictures) = _Film(scratch.Directory, "source.avi");
+    var film = new FileInfo(Path.Combine(scratch.Directory.FullName, "film.mm"));
+    var copy = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.mm"));
+    var back = new FileInfo(Path.Combine(scratch.Directory.FullName, "back.avi"));
+    var saved = VideoService.Convert(source, VideoFormat.PhotoMotion, CodecTag.FromCharacters("IBMM"), film, overwrite: false);
+    Assert.That(saved.Succeeded, Is.True, saved.Message);
+    var remuxed = VideoService.Convert(film, VideoFormat.PhotoMotion, null, copy, overwrite: false);
+    Assert.That(remuxed.Succeeded, Is.True, remuxed.Message);
+    Assert.That(File.ReadAllBytes(copy.FullName), Is.EqualTo(File.ReadAllBytes(film.FullName)));
+    var converted = VideoService.Convert(film, VideoFormat.Avi, CodecTag.FromCharacters("HFYU"), back, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+
+    var video = VideoService.Open(film);
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video!.FrameCount, Is.EqualTo(_FRAMES));
+    Assert.That(video.EffectiveFrameRate.ToDouble(), Is.EqualTo(VideoService.Open(source)!.EffectiveFrameRate.ToDouble()).Within(1e-9));
+    var shown = _Frames(film);
+    Assert.That(video.Frame(_FRAMES - 1)!.ToRgb24(), Is.EqualTo(shown[^1]));
+    Assert.That(video.Frame(0)!.ToRgb24(), Is.EqualTo(shown[0]));
+    Assert.That(_Frames(back), Is.EqualTo(shown));
+    for (var i = 0; i < _FRAMES; ++i) {
+      var expected = pictures[i].ToRgb24();
+      Assert.That(shown[i].Zip(expected, static (a, b) => Math.Abs(a - b)).Average(), Is.LessThanOrEqualTo(4), $"picture {i}");
+    }
+  }
+
   /// <summary>A PlayStation film saved, opened, stepped through and converted back, on disc sectors and in EA's chunks.</summary>
   [TestCase(VideoFormat.Str, ".str", 10)]
   [TestCase(VideoFormat.Ea, ".dct", 15)]
