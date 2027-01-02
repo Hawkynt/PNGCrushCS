@@ -13,7 +13,7 @@ A DOS MZ executable stub is followed immediately by four complete standalone GIF
 | 2 | CGA | 640 × 200 | 2 |
 | 3 | EGA monochrome / Hercules | 640 × 350 | 2 |
 
-The documented DEMO.EXE is 73,626 bytes with offsets 31,521, 48,114, 60,842 and 65,667. The stub length is variable; do not identify only the evaluation version. The four images are alternative hardware displays, not animation. Each must contain precisely one full-screen raster with a valid active GIF color table, LZW data and trailer. GIF87a is the observed version; GIF89a extension blocks can be preserved as opaque metadata, but their behavior in the DOS stub is unverified. The canvas and image descriptor must both match the mode dimensions. Zero-sized, odd-sized, oversized or offset images and multiple GIF frames are not Title-Maker displays.
+The documented DEMO.EXE is 73,626 bytes with offsets 31,521, 48,114, 60,842 and 65,667. The stub length is variable; do not identify only the evaluation version. The four images are alternative hardware displays, not animation. Each must contain precisely one full-screen raster with a valid active GIF color table, LZW data and trailer. The 1991 evaluation stub requires GIF87a for playback. The structured reader and writer can preserve original GIF89a bytes on archival rewrites. The canvas and image descriptor must both match the mode dimensions. Zero-sized, odd-sized, oversized or offset images and multiple GIF frames are not Title-Maker displays.
 
 ## Behavior
 
@@ -27,4 +27,70 @@ The documented DEMO.EXE is 73,626 bytes with offsets 31,521, 48,114, 60,842 and 
 
 ## Validation
 
-Synthetic fixtures independently concatenate a non-executable MZ-shaped test prefix, GIF streams (known raster data), and explicit offsets. Test detection and refusal, all four pages, byte-identical read/write, metadata preservation, palette/geometry restrictions, invalid offsets and truncated/corrupt streams, and viewer page extraction. The prefix is not a distributable DOS display program. The fixture displays are encoded by Pillow, independently of this repository's GIF writer (`Fixtures/make_fixtures.py`). No external executable is run. DEMO.EXE cannot be committed; `TitleMakerDemoTests` reads it from `TITLEMAKER_DEMO` and holds every display to the geometry, palette and index hash Pillow decodes (`Tools/parity/titlemaker_oracle.py`), and to a byte-identical write-back. DOSBox-X display and authoring compatibility remain unverified; no external writer oracle is claimed.
+Synthetic fixtures independently concatenate a non-executable MZ-shaped test prefix, GIF streams (known raster data), and explicit offsets. Test detection and refusal, all four pages, byte-identical read/write, metadata preservation, palette/geometry restrictions, invalid offsets and truncated/corrupt streams, and viewer page extraction. The prefix is not a distributable DOS display program. The fixture displays are encoded by Pillow, independently of this repository's GIF writer (`Fixtures/make_fixtures.py`). No external executable is run. DEMO.EXE cannot be committed; `TitleMakerDemoTests` reads it from `TITLEMAKER_DEMO` and holds every display to the geometry, palette and index hash Pillow decodes (`Tools/parity/titlemaker_oracle.py`), and to a byte-identical write-back. The independent DOS authoring and display checks below also cover fresh encoded data.
+
+
+## Native 1991 authoring and display checks
+
+The evaluation stub is 31,521 bytes with SHA-256
+`173cfdbe2e22347b36f571958ca12a2efeaded03d5c5bb604c5c2d157664479d`.
+The original `MAKETITL.BAT`, `GETSIZE.EXE` and `MAKEIDX.EXE` ran in an
+offline DOSBox 0.74-3 guest. With fresh input GIFs, the DOS tools produced
+exactly the same 68,299 bytes as independent concatenation and the
+managed `TitleMakerWriter.Create(stub, gifs)` overload. The output
+SHA-256 is `cdba62246fe2bb68947b97cba87c03001ab525176ab9d81eeac15a9206aa2877`.
+The index is `[31521, 46047, 56565, 61015]`. The batch measures the
+stub and first three GIF lengths to compute these four start offsets.
+[Original SimTel archive](https://ftpmirror2.infania.net/sites/ftp.simtel.net/pub/simtelnet/msdos/gif/titlemak.zip).
+
+For files intended for the 1991 stub, write a single GIF87a image with
+a global color table and no local table. Set the canvas and image
+rectangle to the exact size listed above. Use one opaque raster at
+origin zero. Encode the index values, including their original order,
+through GIF LZW. GIF LZW minimum code size 8 worked in the authored
+profiles. The original demonstration uses minimum 4 for VGA and EGA
+and minimum 2 for both monochrome streams. Its four images are
+interlaced. EGA fixtures also verified both interlaced and sequential
+rows, and global tables with 2, 4, 8 and 16 entries.
+
+The 1991 player refused a well-formed GIF89a carrying just one image and
+no extension. It gave the same type error for GIF89a comment, graphic
+control and application extension cases. GIF87a fixtures with a local
+table only, or with both global and local tables, also failed to display
+the expected EGA raster. The managed structural API can retain bytes
+that the original executable cannot display. Expose native playback
+compatibility separately from archival preservation.
+
+The original evaluation prompt is acknowledged by pressing Return. On
+EGA, the stub renders the index using a fixed palette in which index `i`
+has `R=170*((i>>2)&1)`, `G=170*((i>>1)&1)` and
+`B=170*(i&1)+85*((i>>3)&1)`. A fixture with sixteen different embedded
+RGB triples produced the same EGA framebuffer. For CGA and Hercules,
+index 0 is dark and index 1 lit. Reversing the GIF's two palette RGB
+triples produced the same framebuffers as the standard black/white
+table. The arrangement of the indices therefore determines monochrome
+polarity on these adapters.
+
+DOSBox 0.74-3 captured EGA at 640 × 350 and CGA at 640 × 400 with
+each 200-line source row doubled. The Hercules framebuffer is 720 × 348.
+It displays source columns 0–639 and rows 0–347 at the upper left and
+leaves the rightmost 80 columns dark. All visible pixels matched the
+expected adapter projection. This also held for a fresh executable
+created with the managed raster overload, SHA-256
+`69782f5e973b6aa1510fa47138aa19e5b7ce8afecf36c2b9933b0244e2187d7d`.
+DOSBox Staging 0.83.1 entered VGA mode 12h at 640 × 480. Its captures did
+not reliably distinguish deliberately different input executables, so
+VGA pixel parity needs an independent reference capture.
+
+For the standard fixture, use `i=(floor(x/36)+3*floor(y/22)+modeIndex)%N`,
+with the mode indices and exact raster geometry from the
+format table and `N=[16,16,2,2]`. Use the 16-color IBM RGBI palette
+for the two color inputs and black then white for monochrome. The
+following SHA-256 hashes cover top-to-bottom RGB framebuffer bytes,
+including the DOSBox row doubling and right margin where applicable.
+
+| Verified framebuffer | Bytes from the emulator |
+| --- | --- |
+| EGA 640 × 350 | `2d839907c83e3763ab537fc26f786fd1bb1f64fbe728e89c406ee61c6a27d70b` |
+| CGA 640 × 400 | `932521eb7dd56d34b69f7cd468e5308971dd417c8a08dca3da4ec8428eddd10a` |
+| Hercules 720 × 348 | `5a3b373cc83c4849b71d3e1a0123577a3c74e8ad3067c427dcd05fbe7f80fcfe` |
