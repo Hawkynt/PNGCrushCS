@@ -37,7 +37,7 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | [Modern & standard still-image codecs](#modern--standard-still-image-codecs) | [#513](https://github.com/Hawkynt/PNGCrushCS/issues/513) | 29 | 0 | 0 | 0 | 29 |
 | [Camera RAW & sensor data](#camera-raw--sensor-data) | [#514](https://github.com/Hawkynt/PNGCrushCS/issues/514) | 4 | 0 | 0 | 0 | 4 |
-| [Geospatial & remote sensing](#geospatial--remote-sensing) | [#515](https://github.com/Hawkynt/PNGCrushCS/issues/515) | 60 | 0 | 0 | 0 | 60 |
+| [Geospatial & remote sensing](#geospatial--remote-sensing) | [#515](https://github.com/Hawkynt/PNGCrushCS/issues/515) | 57 | 0 | 0 | 0 | 57 |
 | [Medical & scientific imaging](#medical--scientific-imaging) | [#516](https://github.com/Hawkynt/PNGCrushCS/issues/516) | 20 | 0 | 0 | 0 | 20 |
 | [GPU textures & game assets](#gpu-textures--game-assets) | [#517](https://github.com/Hawkynt/PNGCrushCS/issues/517) | 0 | 0 | 0 | 0 | 0 |
 | [Retro computer & legacy platforms](#retro-computer--legacy-platforms) | [#518](https://github.com/Hawkynt/PNGCrushCS/issues/518) | 82 | 0 | 0 | 0 | 82 |
@@ -52,7 +52,7 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 2 | 0 | 0 | 2 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 4 | 5 | 0 | 9 |
 | [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 0 | 0 | 0 |
-| **All** | | **366** | **64** | **182** | **0** | **612** |
+| **All** | | **363** | **64** | **182** | **0** | **609** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -124,7 +124,6 @@ GIS rasters, elevation models, SAR and planetary imagery. Tracked in [#515](http
 | BAG (Bathymetry Attributed Grid) | Image | `.bag` | read + write | missing | low | [#637](https://github.com/Hawkynt/PNGCrushCS/issues/637) |
 | CEOS image (optical/SAR leader+imagery files) | Image | `.dat`, `.img`, `.ldr`, `.trl`, `.vol` | read + write | missing | low | [#639](https://github.com/Hawkynt/PNGCrushCS/issues/639) |
 | Convair PolGASP (CPG) | Image | `.img`, `.hdr` | read + write | missing | low | [#640](https://github.com/Hawkynt/PNGCrushCS/issues/640) |
-| Daylon Leveller heightfield | Image | `.ter` | read + write | missing | low | [#641](https://github.com/Hawkynt/PNGCrushCS/issues/641) |
 | DRDC COASP SAR | Image | `.hdr` | read + write | missing | low | [#642](https://github.com/Hawkynt/PNGCrushCS/issues/642) |
 | ENVISAT image product (.N1) | Image | `.n1` | read + write | missing | low | [#643](https://github.com/Hawkynt/PNGCrushCS/issues/643) |
 | EOSAT FAST format (Landsat TM/IRS) | Image | `.fst`, `.dat` | read + write | missing | low | [#644](https://github.com/Hawkynt/PNGCrushCS/issues/644) |
@@ -138,7 +137,6 @@ GIS rasters, elevation models, SAR and planetary imagery. Tracked in [#515](http
 | GSC Geogrid | Image | `.gsc` | read + write | missing | low | [#655](https://github.com/Hawkynt/PNGCrushCS/issues/655) |
 | GXF (Grid eXchange File) | Image | `.gxf` | read + write | missing | low | [#656](https://github.com/Hawkynt/PNGCrushCS/issues/656) |
 | HDF4 raster (SDS / GR / RIS8/RIS24) | Image | `.hdf`, `.h4`, `.hdf4` | read + write | missing | low | [#657](https://github.com/Hawkynt/PNGCrushCS/issues/657) |
-| HF2 / HFZ heightfield | Image | `.hf2`, `.hfz`, `.hf2.gz` | read + write | missing | low | [#658](https://github.com/Hawkynt/PNGCrushCS/issues/658) |
 | IDRISI raster (RST/RDC) | Image | `.rst`, `.rdc` | read + write | missing | low | [#659](https://github.com/Hawkynt/PNGCrushCS/issues/659) |
 | ILWIS raster map (.mpr / .mpl) | Image | `.mpr`, `.mpl`, `.mp#` | read + write | missing | low | [#660](https://github.com/Hawkynt/PNGCrushCS/issues/660) |
 | ISCE raster | Image | `.xml` | read + write | missing | low | [#661](https://github.com/Hawkynt/PNGCrushCS/issues/661) |
@@ -165,7 +163,6 @@ GIS rasters, elevation models, SAR and planetary imagery. Tracked in [#515](http
 | SIGDEM (Scaled Integer Gridded DEM) | Image | `.sigdem` | read + write | missing | low | [#687](https://github.com/Hawkynt/PNGCrushCS/issues/687) |
 | SNODAS | Image | `.hdr`, `.dat` | read + write | missing | low | [#688](https://github.com/Hawkynt/PNGCrushCS/issues/688) |
 | SRP (ASRP / USRP Standard Raster Product) | Image | `.gen`, `.img`, `.thf` | read + write | missing | low | [#689](https://github.com/Hawkynt/PNGCrushCS/issues/689) |
-| Terragen terrain (TER) | Image | `.ter` | read + write | missing | low | [#690](https://github.com/Hawkynt/PNGCrushCS/issues/690) |
 | TerraSAR-X COSAR | Image | `.cos` | read + write | missing | low | [#691](https://github.com/Hawkynt/PNGCrushCS/issues/691) |
 | USGS ASCII DEM (and CDED) | Image | `.dem` | read + write | missing | low | [#692](https://github.com/Hawkynt/PNGCrushCS/issues/692) |
 | USGS DOQ (first generation) | Image | `.doq` | read + write | missing | low | [#693](https://github.com/Hawkynt/PNGCrushCS/issues/693) |

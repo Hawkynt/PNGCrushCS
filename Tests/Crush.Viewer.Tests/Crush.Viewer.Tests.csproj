@@ -377,6 +377,13 @@
     </None>
   </ItemGroup>
 
+  <!-- Terragen, Leveller and HF2 heightfields, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\Heightfield\Fixtures\terragen-float32.ter;..\Hawkynt.FileFormats.Images.Tests\Formats\Heightfield\Fixtures\leveller-ter6test.ter;..\Hawkynt.FileFormats.Images.Tests\Formats\Heightfield\Fixtures\gdal-degrees.hfz" Link="Fixtures\%(Filename)%(Extension)">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- Surfer grids from GDAL's tests, shared from the format tests. -->
   <ItemGroup>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\ComicArchive\Fixtures\science.cb*" Link="Fixtures\%(Filename)%(Extension)">

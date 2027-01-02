@@ -59,6 +59,14 @@
     </None>
   </ItemGroup>
 
+  <!-- Terragen, Leveller and HF2 heightfields, and what GDAL reads from them. -->
+  <ItemGroup>
+    <None Include="Formats\Heightfield\Fixtures\*.*" Exclude="Formats\Heightfield\Fixtures\*.py">
+      <Link>HeightfieldFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- Surfer grids, and what GDAL reads from them. -->
   <ItemGroup>
     <None Include="Formats\ComicArchive\Fixtures\*.*" Exclude="Formats\ComicArchive\Fixtures\*.py">
