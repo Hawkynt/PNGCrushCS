@@ -263,6 +263,11 @@ Tests/Hawkynt.FileFormats.Images.Tests/Formats/DatumShiftGrid/Fixtures/*.byn bin
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/DatumShiftGrid/Fixtures/*.err binary
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/DatumShiftGrid/Fixtures/*.isg binary
 
+# Binary Terrain and ZMap Plus grids with what GDAL reads from them; the tests compare them byte for byte.
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/TerrainGrid/Fixtures/*.bt binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/TerrainGrid/Fixtures/*.dat binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/TerrainGrid/Fixtures/*.zmap binary
+
 # Surfer grids; the tests compare them byte for byte.
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/SurferGrid/Fixtures/*.grd binary
 
