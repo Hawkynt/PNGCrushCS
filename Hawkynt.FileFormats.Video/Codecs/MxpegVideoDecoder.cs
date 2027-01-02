@@ -84,15 +84,10 @@ public sealed class MxpegVideoDecoder : IVideoCodecDecoder<MxpegVideoDecoder> {
           hasSof = true;
           break;
         case 0xC4:
-          _ReadHuffman(payload, dc, ac);
+          BaselineYuvScan.ReadHuffmanTables("MxPEG", payload, dc, ac);
           break;
         case 0xDB:
-          _Require(payload.Length > 0 && payload.Length % 65 == 0, "invalid eight-bit DQT");
-          for (var i = 0; i < payload.Length; i += 65) {
-            _Require(payload[i] < 4 && !payload.Slice(i + 1, 64).Contains((byte)0), "invalid quantisation table");
-          }
-          foreach (var table in JpegMarkerParser.ParseDqt(data, start, payload.Length))
-            quant[table.TableId] = table;
+          BaselineYuvScan.ReadQuantTables("MxPEG", data, start, payload.Length, quant);
           break;
         case 0xDD:
           _Require(payload.Length == 2, "invalid restart interval");
@@ -169,25 +164,6 @@ public sealed class MxpegVideoDecoder : IVideoCodecDecoder<MxpegVideoDecoder> {
     _Require(header.Width > 0 && header.Height > 0 && (long)header.Width * header.Height <= 64 * 1024 * 1024,
       "invalid or excessive picture dimensions");
     _Require(c[0].Id != c[1].Id && c[0].Id != c[2].Id && c[1].Id != c[2].Id, "duplicate components");
-  }
-
-  private static void _ReadHuffman(ReadOnlySpan<byte> payload, JpegHuffmanTable[] dc, JpegHuffmanTable[] ac) {
-    while (!payload.IsEmpty) {
-      _Require(payload.Length >= 17, "truncated Huffman table");
-      var id = payload[0];
-      _Require((id >> 4) <= 1 && (id & 15) < 4, "invalid Huffman table id");
-      var bits = payload.Slice(1, 16).ToArray();
-      var count = 0;
-      var available = 1;
-      foreach (var n in bits) {
-        available = available * 2 - n;
-        _Require(available >= 0, "oversubscribed Huffman table");
-        count += n;
-      }
-      _Require(count is > 0 and <= 256 && count <= payload.Length - 17, "invalid Huffman symbols");
-      (id < 16 ? dc : ac)[id & 15] = _MakeTable(bits, payload.Slice(17, count).ToArray());
-      payload = payload[(17 + count)..];
-    }
   }
 
   private static RawImage _Picture(JpegFrameHeader header, byte[][] planes) {
