@@ -5,6 +5,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Text;
+using FileFormat.Sqlite;
 
 namespace FileFormat.ClipStudio.Tests;
 

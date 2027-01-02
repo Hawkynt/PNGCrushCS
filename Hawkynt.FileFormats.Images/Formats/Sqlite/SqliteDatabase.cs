@@ -5,13 +5,19 @@ using System.IO;
 using System.Linq;
 using System.Text;
 
-namespace FileFormat.ClipStudio;
+namespace FileFormat.Sqlite;
 
 /// <summary>One row of a table: whole numbers as <see cref="long"/>, others as <see cref="double"/>, text, bytes or null.</summary>
-internal readonly struct SqliteRow(IReadOnlyDictionary<string, int> columns, object?[] values) {
+internal readonly struct SqliteRow(IReadOnlyDictionary<string, int>? columns, object?[] values, long number) {
+
+  /// <summary>The number of the row, or 0 in a table or view that has none.</summary>
+  public long Number => number;
 
   /// <summary>The value of a column, or null where it is empty or the table or the row has no such column.</summary>
-  public object? this[string column] => columns.TryGetValue(column, out var index) && index < values.Length ? values[index] : null;
+  public object? this[string column] => columns == null ? null
+    : columns.TryGetValue(column, out var index) ? index < values.Length ? values[index] : null
+    : column.Equals("rowid", StringComparison.OrdinalIgnoreCase) ? number
+    : null;
 
   public long Integer(string column, long otherwise = 0) => this[column] switch {
     long whole => whole,
@@ -49,21 +55,29 @@ internal readonly struct SqliteRow(IReadOnlyDictionary<string, int> columns, obj
 }
 
 /// <summary>Reads the tables of an SQLite 3 database that is held in memory: https://www.sqlite.org/fileformat2.html</summary>
-/// <remarks>Only whole tables, in the order of their row numbers. There are no queries, no indexes and no journals.</remarks>
+/// <remarks>Only whole tables, in the order of their row numbers. Views are read where they are as plain as <see cref="SqliteView"/>
+/// asks for. There are no queries, no indexes and no journals.</remarks>
 internal sealed class SqliteDatabase {
 
   private const int _HeaderSize = 100;
+  private const int _MaximumViewDepth = 4;
+  private const byte _IndexInterior = 2;
   private const byte _TableInterior = 5;
+  private const byte _IndexLeaf = 10;
   private const byte _TableLeaf = 13;
   private const int _MaximumColumns = 32767;
 
-  private sealed record Table(int Root, IReadOnlyDictionary<string, int> Columns, int RowNumberColumn);
+  private sealed record Table(int Root, IReadOnlyDictionary<string, int> Columns, int RowNumberColumn, bool HasRowNumbers = true);
 
   private readonly ReadOnlyMemory<byte> _data;
   private readonly int _pageSize;
   private readonly int _usableSize;
   private readonly Encoding _encoding;
   private readonly Dictionary<string, Table> _tables = new(StringComparer.OrdinalIgnoreCase);
+  private readonly Dictionary<string, string> _views = new(StringComparer.OrdinalIgnoreCase);
+
+  /// <summary>The number by which an application marks the databases that are its documents.</summary>
+  public uint ApplicationId { get; }
 
   public SqliteDatabase(ReadOnlyMemory<byte> data) {
     var header = data.Span;
@@ -77,6 +91,7 @@ internal sealed class SqliteDatabase {
       throw new InvalidDataException($"The database has pages of {this._pageSize} bytes, {this._usableSize} of them in use.");
 
     this._data = data;
+    this.ApplicationId = BinaryPrimitives.ReadUInt32BigEndian(header[68..]);
     this._encoding = BinaryPrimitives.ReadUInt32BigEndian(header[56..]) switch {
       2 => Encoding.Unicode,
       3 => Encoding.BigEndianUnicode,
@@ -85,22 +100,58 @@ internal sealed class SqliteDatabase {
 
     // The list of all tables has its root on the first page.
     Dictionary<string, int> columns = new() { ["type"] = 0, ["name"] = 1, ["tbl_name"] = 2, ["rootpage"] = 3, ["sql"] = 4 };
-    foreach (var row in this._Read(new(1, columns, -1)))
-      if (row.Text("type") == "table" && row.Text("name") is { } name && row.Text("sql") is { } sql && row.Integer("rootpage") is > 0 and <= int.MaxValue and var root) {
-        var (names, rowNumber) = _ParseColumns(sql);
-        this._tables[name] = new((int)root, names, rowNumber);
+    foreach (var row in this._Read(new(1, columns, -1))) {
+      if (row.Text("name") is not { } name || row.Text("sql") is not { } sql)
+        continue;
+
+      switch (row.Text("type")) {
+        case "table" when row.Integer("rootpage") is > 0 and <= int.MaxValue and var root:
+          this._tables[name] = _Describe((int)root, sql);
+          break;
+        case "view":
+          this._views[name] = sql;
+          break;
       }
+    }
   }
 
-  public bool HasTable(string name) => this._tables.ContainsKey(name);
+  private static Table _Describe(int root, string sql) {
+    var schema = new SqliteSchema(sql);
 
-  /// <summary>All rows of a table; none where there is no such table.</summary>
-  public IReadOnlyList<SqliteRow> Read(string name) => this._tables.TryGetValue(name, out var table) ? this._Read(table) : [];
+    // Without row numbers, the columns of the key come first in every row.
+    var order = schema.HasNoRowNumbers
+      ? schema.PrimaryKey.Distinct().Concat(Enumerable.Range(0, schema.Columns.Count).Except(schema.PrimaryKey))
+      : Enumerable.Range(0, schema.Columns.Count);
+    Dictionary<string, int> columns = new(StringComparer.OrdinalIgnoreCase);
+    var place = 0;
+    foreach (var column in order)
+      columns.TryAdd(schema.Columns[column], place++);
+
+    return new(root, columns, schema.RowNumberColumn, !schema.HasNoRowNumbers);
+  }
+
+  public bool HasTable(string name) => this._tables.ContainsKey(name) || this._views.ContainsKey(name);
+
+  /// <summary>All rows of a table or view; none where there is no such table.</summary>
+  public IReadOnlyList<SqliteRow> Read(string name) => this._Read(name, 0);
+
+  private IReadOnlyList<SqliteRow> _Read(string name, int depth) {
+    if (this._tables.TryGetValue(name, out var table))
+      return this._Read(table);
+    if (!this._views.TryGetValue(name, out var sql))
+      return [];
+    if (depth >= _MaximumViewDepth)
+      throw new InvalidDataException("The views of the database refer to each other too deeply.");
+
+    return new SqliteView(sql, (other, column) => this._tables.TryGetValue(other, out var t) && t.Columns.ContainsKey(column))
+      .Read(other => this._Read(other, depth + 1), this._data.Length);
+  }
 
   private List<SqliteRow> _Read(Table table) {
     List<SqliteRow> result = [];
     var pages = new Stack<int>([table.Root]);
     HashSet<int> seen = [table.Root];
+    var (interior, leaf) = table.HasRowNumbers ? (_TableInterior, _TableLeaf) : (_IndexInterior, _IndexLeaf);
 
     // Damaged pages may name the same bytes over and over; sound ones never hold more than the file does.
     long total = 0;
@@ -108,22 +159,19 @@ internal sealed class SqliteDatabase {
       var page = this._Page(number);
       var start = number == 1 ? _HeaderSize : 0;
       var kind = page[start];
-      if (kind is not (_TableInterior or _TableLeaf))
+      if (kind != interior && kind != leaf)
         throw new InvalidDataException($"Page {number} of the database is no part of a table.");
 
       var count = BinaryPrimitives.ReadUInt16BigEndian(page[(start + 3)..]);
-      var pointers = start + (kind == _TableLeaf ? 8 : 12);
+      var pointers = start + (kind == leaf ? 8 : 12);
       if (pointers + 2 * count > this._usableSize)
         throw new InvalidDataException($"Page {number} of the database has more cells than fit on it.");
 
-      if (kind == _TableLeaf) {
-        for (var i = 0; i < count; ++i) {
-          var (row, payload) = this._ReadCell(page, BinaryPrimitives.ReadUInt16BigEndian(page[(pointers + 2 * i)..]), seen);
-          if ((total += payload.Length) > this._data.Length)
-            throw new InvalidDataException("A table of the database holds more than the whole file.");
+      int _CellAt(ReadOnlySpan<byte> cells, int index) => BinaryPrimitives.ReadUInt16BigEndian(cells[(pointers + 2 * index)..]);
 
-          result.Add(new(table.Columns, this._ReadRecord(payload, table.RowNumberColumn, row)));
-        }
+      if (kind == leaf) {
+        for (var i = 0; i < count; ++i)
+          _Take(this._ReadCell(page, _CellAt(page, i), seen, table.HasRowNumbers));
 
         continue;
       }
@@ -131,10 +179,21 @@ internal sealed class SqliteDatabase {
       // The children go on the stack from the last to the first, so that the first comes off it next.
       _Push(BinaryPrimitives.ReadUInt32BigEndian(page[(start + 8)..]));
       for (var i = count - 1; i >= 0; --i)
-        _Push(BinaryPrimitives.ReadUInt32BigEndian(_Slice(page, BinaryPrimitives.ReadUInt16BigEndian(page[(pointers + 2 * i)..]), 4)));
+        _Push(BinaryPrimitives.ReadUInt32BigEndian(_Slice(page, _CellAt(page, i), 4)));
+
+      // Without row numbers, a page above others holds rows itself, those between what its children hold.
+      for (var i = 0; i < count && !table.HasRowNumbers; ++i)
+        _Take(this._ReadCell(page, _CellAt(page, i) + 4, seen, false));
     }
 
     return result;
+
+    void _Take((long Row, byte[] Payload) cell) {
+      if ((total += cell.Payload.Length) > this._data.Length)
+        throw new InvalidDataException("A table of the database holds more than the whole file.");
+
+      result.Add(new(table.Columns, this._ReadRecord(cell.Payload, table.RowNumberColumn, cell.Row), cell.Row));
+    }
 
     void _Push(uint child) {
       if (child > int.MaxValue || !seen.Add((int)child))
@@ -153,14 +212,14 @@ internal sealed class SqliteDatabase {
   private static ReadOnlySpan<byte> _Slice(ReadOnlySpan<byte> data, int offset, int length)
     => offset >= 0 && length >= 0 && (long)offset + length <= data.Length ? data.Slice(offset, length) : throw new InvalidDataException("The database points outside of a page.");
 
-  private (long Row, byte[] Payload) _ReadCell(ReadOnlySpan<byte> page, int offset, HashSet<int> seen) {
+  private (long Row, byte[] Payload) _ReadCell(ReadOnlySpan<byte> page, int offset, HashSet<int> seen, bool hasRowNumber) {
     var size = _ReadVarint(page, ref offset);
-    var row = _ReadVarint(page, ref offset);
+    var row = hasRowNumber ? _ReadVarint(page, ref offset) : 0;
     if (size < 0 || size > this._data.Length)
       throw new InvalidDataException($"A row of the database has {size} bytes.");
 
     // What does not fit goes to a chain of pages, and the page keeps an amount that fills the last of them.
-    var most = this._usableSize - 35;
+    var most = hasRowNumber ? this._usableSize - 35 : (this._usableSize - 12) * 64 / 255 - 23;
     var local = (int)size;
     if (size > most) {
       var least = (this._usableSize - 12) * 32 / 255 - 23;
@@ -257,65 +316,5 @@ internal sealed class SqliteDatabase {
     }
 
     return (long)result;
-  }
-
-  /// <summary>Takes the names of the columns out of a CREATE TABLE statement.</summary>
-  private static (IReadOnlyDictionary<string, int> Columns, int RowNumberColumn) _ParseColumns(string sql) {
-    Dictionary<string, int> result = new(StringComparer.OrdinalIgnoreCase);
-    var rowNumberColumn = -1;
-    var count = 0;
-    foreach (var definition in _SplitDefinitions(sql)) {
-      var text = definition.Trim();
-      if (text.Length == 0)
-        continue;
-
-      var close = text[0] switch { '"' => '"', '`' => '`', '\'' => '\'', '[' => ']', _ => '\0' };
-      var end = close == '\0' ? text.IndexOfAny([' ', '\t', '\r', '\n', '(']) : text.IndexOf(close, 1);
-      var name = close == '\0' ? end < 0 ? text : text[..end] : end < 0 ? text[1..] : text[1..end];
-
-      // Conditions on the whole table follow the columns.
-      if (close == '\0' && name.ToUpperInvariant() is "CONSTRAINT" or "PRIMARY" or "UNIQUE" or "CHECK" or "FOREIGN")
-        break;
-
-      var rest = end < 0 ? [] : text[(end + (close == '\0' ? 0 : 1))..].Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-      if (rest is [var type, var primary, var key, ..] && type.Equals("INTEGER", StringComparison.OrdinalIgnoreCase) && primary.Equals("PRIMARY", StringComparison.OrdinalIgnoreCase) && key.Equals("KEY", StringComparison.OrdinalIgnoreCase))
-        rowNumberColumn = count;
-      result.TryAdd(name, count++);
-    }
-
-    return (result, rowNumberColumn);
-  }
-
-  private static IEnumerable<string> _SplitDefinitions(string sql) {
-    var depth = 0;
-    var quote = '\0';
-    var start = -1;
-    for (var i = 0; i < sql.Length; ++i) {
-      var c = sql[i];
-      if (quote != '\0') {
-        if (c == quote)
-          quote = '\0';
-        continue;
-      }
-
-      switch (c) {
-        case '"' or '\'' or '`':
-          quote = c;
-          break;
-        case '[':
-          quote = ']';
-          break;
-        case '(' when depth++ == 0:
-          start = i + 1;
-          break;
-        case ')' when --depth == 0:
-          yield return sql[start..i];
-          yield break;
-        case ',' when depth == 1:
-          yield return sql[start..i];
-          start = i + 1;
-          break;
-      }
-    }
   }
 }

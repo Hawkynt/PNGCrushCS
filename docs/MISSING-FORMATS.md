@@ -43,7 +43,7 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 | [Retro computer & legacy platforms](#retro-computer--legacy-platforms) | [#518](https://github.com/Hawkynt/PNGCrushCS/issues/518) | 82 | 0 | 0 | 0 | 82 |
 | [Vector, document & print](#vector-document--print) | [#519](https://github.com/Hawkynt/PNGCrushCS/issues/519) | 83 | 0 | 0 | 0 | 83 |
 | [Fonts, text-mode & teletext](#fonts-text-mode--teletext) | [#520](https://github.com/Hawkynt/PNGCrushCS/issues/520) | 37 | 0 | 0 | 0 | 37 |
-| [Editor & application native](#editor--application-native) | [#521](https://github.com/Hawkynt/PNGCrushCS/issues/521) | 41 | 0 | 0 | 0 | 41 |
+| [Editor & application native](#editor--application-native) | [#521](https://github.com/Hawkynt/PNGCrushCS/issues/521) | 39 | 0 | 0 | 0 | 39 |
 | [Embroidery & industrial](#embroidery--industrial) | [#522](https://github.com/Hawkynt/PNGCrushCS/issues/522) | 10 | 0 | 0 | 0 | 10 |
 | [Standard & broadcast video](#standard--broadcast-video) | [#523](https://github.com/Hawkynt/PNGCrushCS/issues/523) | 0 | 12 | 5 | 0 | 17 |
 | [Game & multimedia-title video](#game--multimedia-title-video) | [#524](https://github.com/Hawkynt/PNGCrushCS/issues/524) | 0 | 28 | 168 | 0 | 196 |
@@ -52,7 +52,7 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 2 | 0 | 0 | 2 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 4 | 5 | 0 | 9 |
 | [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 0 | 0 | 0 |
-| **All** | | **359** | **64** | **182** | **0** | **605** |
+| **All** | | **357** | **64** | **182** | **0** | **603** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -445,11 +445,9 @@ Paint/photo editor project files, brushes, albums, thumbnails, OS/UI resources. 
 | Doré Raster | Image | `.dore`, `.img` | read + write | missing | low | [#1057](https://github.com/Hawkynt/PNGCrushCS/issues/1057) |
 | Esri Compact Cache (bundle) | Image | `.bundle`, `.bundlx` | read + write | missing | low | [#1058](https://github.com/Hawkynt/PNGCrushCS/issues/1058) |
 | GEM resource file (RSC) icons and images | Image | `.rsc` | read + write | missing | low | [#1059](https://github.com/Hawkynt/PNGCrushCS/issues/1059) |
-| GeoPackage raster tiles | Image | `.gpkg` | read + write | missing | low | [#1060](https://github.com/Hawkynt/PNGCrushCS/issues/1060) |
 | Graphic Workshop thumbnail (.thn) | Image | `.thn` | read + write | missing | low | [#1061](https://github.com/Hawkynt/PNGCrushCS/issues/1061) |
 | HP Photo Album (ALBM) | Image | `.albm` | read + write | missing | low | [#1062](https://github.com/Hawkynt/PNGCrushCS/issues/1062) |
 | LazPaint image (LZP) | Image | `.lzp` | read + write | missing | low | [#1063](https://github.com/Hawkynt/PNGCrushCS/issues/1063) |
-| MBTiles (raster tiles in SQLite) | Image | `.mbtiles` | read + write | missing | low | [#1064](https://github.com/Hawkynt/PNGCrushCS/issues/1064) |
 | MediBang Paint / FireAlpaca document (MDP) | Image | `.mdp` | read + write | missing | low | [#1065](https://github.com/Hawkynt/PNGCrushCS/issues/1065) |
 | Microsoft Image Composer (MIC) | Image | `.mic` | read + write | missing | low | [#1066](https://github.com/Hawkynt/PNGCrushCS/issues/1066) |
 | openCanvas document (WPB, OCI) | Image | `.wpb`, `.oci` | read + write | missing | low | [#1067](https://github.com/Hawkynt/PNGCrushCS/issues/1067) |
