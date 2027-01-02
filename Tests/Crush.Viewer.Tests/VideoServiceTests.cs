@@ -3771,6 +3771,41 @@ public sealed class VideoServiceTests {
     }
   }
 
+  /// <summary>A film of 15 pictures a second saved as one of Wing Commander III, opened, stepped through, copied unchanged, and converted back; another rate is refused by name.</summary>
+  [Test]
+  public void WingCommanderFilmsSaveOpenStepAndConvertBack() {
+    using var scratch = new ScratchFolder("video-wc3-mve");
+    FileInfo Named(string name) => new(Path.Combine(scratch.Directory.FullName, name));
+    var (source, film, copy, back) = (Named("source.avi"), Named("film.mve"), Named("copy.mve"), Named("back.avi"));
+    var pictures = Enumerable.Range(0, _FRAMES).Select(static i => ViewerTestPictures.Flat(_WIDTH, _HEIGHT, (byte)(i * 40), (byte)(250 - i * 30), (byte)(i * 7))).ToArray();
+    var encoder = VideoFormatRegistry.CreateEncoder(new() {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("ZMBV"), Width = _WIDTH, Height = _HEIGHT, TimeBase = new(1, 15), FrameRate = new(15, 1),
+    });
+    var packets = pictures.Select((p, i) => encoder.TryEncode(p, i, out var packet) ? packet : throw new AssertionException("no packet")).ToArray();
+    File.WriteAllBytes(source.FullName, VideoFormatRegistry.Mux(VideoFormat.Avi, [encoder.DescribeStream()], packets));
+
+    var saved = VideoService.Convert(source, VideoFormat.Wc3Mve, CodecTag.FromCharacters("XAN3"), film, overwrite: false);
+    Assert.That(saved.Succeeded, Is.True, saved.Message);
+    var remuxed = VideoService.Convert(film, VideoFormat.Wc3Mve, null, copy, overwrite: false);
+    Assert.That(remuxed.Succeeded, Is.True, remuxed.Message);
+    Assert.That(File.ReadAllBytes(copy.FullName), Is.EqualTo(File.ReadAllBytes(film.FullName)));
+    var converted = VideoService.Convert(film, VideoFormat.Avi, CodecTag.FromCharacters("HFYU"), back, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+
+    var video = VideoService.Open(film);
+    Assert.That(video, Is.Not.Null);
+    Assert.That((video!.FrameCount, video.EffectiveFrameRate.ToDouble()), Is.EqualTo((_FRAMES, 15.0)));
+    var shown = _Frames(film);
+    Assert.That(video.Frame(_FRAMES - 1)!.ToRgb24(), Is.EqualTo(shown[^1]));
+    Assert.That(video.Frame(0)!.ToRgb24(), Is.EqualTo(shown[0]));
+    Assert.That(_Frames(back), Is.EqualTo(shown));
+    for (var i = 0; i < _FRAMES; ++i)
+      Assert.That(shown[i].Zip(pictures[i].ToRgb24(), static (a, b) => Math.Abs(a - b)).Max(), Is.LessThanOrEqualTo(2), $"picture {i}");
+
+    var refused = VideoService.Convert(_Film(scratch.Directory, "slow.avi").File, VideoFormat.Wc3Mve, CodecTag.FromCharacters("XAN3"), Named("slow.mve"), overwrite: false);
+    Assert.That((refused.Succeeded, refused.Message), Is.EqualTo((false, "Films of Wing Commander III have 15 pictures a second, not 10/1.")));
+  }
+
   /// <summary>A film saved as YOP, opened, stepped through, copied unchanged, and converted back.</summary>
   [Test]
   public void PsygnosisFilmsSaveOpenStepAndConvertBack() {

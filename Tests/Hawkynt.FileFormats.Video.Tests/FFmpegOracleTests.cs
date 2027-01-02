@@ -29,6 +29,18 @@ public sealed class FFmpegOracleTests {
   public void DelphineCinDecodeErrorsStillCount(string line)
     => Assert.That(FFmpegOracle.SignificantDiagnostics(line), Is.EqualTo(line));
 
+  // FFmpeg's wc3movie demuxer ends the films of the game itself this way.
+  [TestCase("[in#0/wc3movie @ 0x1] Error during demuxing: Invalid data found when processing input")]
+  [TestCase("[wc3movie @ 0x1] Error during demuxing: Input/output error")]
+  public void WingCommanderEndOfFileDoesNotCount(string line)
+    => Assert.That(FFmpegOracle.SignificantDiagnostics(line), Is.Empty);
+
+  [TestCase("[wc3movie @ 0x1] unrecognized WC3 chunk: XXXX (0x58585858)")]
+  [TestCase("[xan_wc3 @ 0x1] Invalid data found when processing input")]
+  [TestCase("[vist#0:0/xan_wc3 @ 0x1] [dec:xan_wc3 @ 0x2] Error submitting packet to decoder: Invalid data found when processing input")]
+  public void WingCommanderErrorsStillCount(string line)
+    => Assert.That(FFmpegOracle.SignificantDiagnostics(line), Is.EqualTo(line));
+
   [Test]
   public void SilenceStaysSilence() => Assert.That(FFmpegOracle.SignificantDiagnostics(string.Empty), Is.Empty);
 
