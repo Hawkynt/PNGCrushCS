@@ -384,6 +384,13 @@
     </None>
   </ItemGroup>
 
+  <!-- MBTiles and GeoPackages, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\TileSet\Fixtures\gdal-byte.mbtiles;..\Hawkynt.FileFormats.Images.Tests\Formats\TileSet\Fixtures\made-colours.gpkg;..\Hawkynt.FileFormats.Images.Tests\Formats\TileSet\Fixtures\written-alpha16.gpkg" Link="Fixtures\%(Filename)%(Extension)">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- GXF, GRASS ASCII and SIGDEM grids, shared from the format tests. -->
   <ItemGroup>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\ExchangeGrid\Fixtures\gdal-small2.gxf;..\Hawkynt.FileFormats.Images.Tests\Formats\ExchangeGrid\Fixtures\written-alpha.asc;..\Hawkynt.FileFormats.Images.Tests\Formats\ExchangeGrid\Fixtures\written-gray16.sigdem" Link="Fixtures\%(Filename)%(Extension)">

@@ -311,6 +311,10 @@ Source: https://github.com/LJMUAstroecology/flirpy
 
 `Formats/TerrainGrid` follows GDAL's BT and ZMap drivers (`frmts/raw`, `frmts/zmap`; MIT, Copyright (c) 2003 Frank Warmerdam, 2007-2012 Even Rouault). The notice is in `Formats/TerrainGrid/THIRD-PARTY-NOTICE.GDAL.txt`. Grids of the tests come from the U.S. Geological Survey (public domain), resqpy (MIT, Copyright (c) BP) and xtgeo-testdata (LGPL-3.0, Equinor).
 
+## Tile sets (GDAL)
+
+`Formats/TileSet` follows GDAL's MBTiles and GeoPackage drivers (`frmts/mbtiles`, `ogr/ogrsf_frmts/gpkg`; MIT, Copyright (c) 2013 Paul Ramsey, 2012-2016 Even Rouault). The notice is in `Formats/TileSet/THIRD-PARTY-NOTICE.GDAL.txt`. Three maps of the tests come from GDAL's test suite (MIT).
+
 ## Exchange grids (GDAL)
 
 `Formats/ExchangeGrid` follows GDAL's GXF, GRASS ASCII and SIGDEM drivers (`frmts/gxf`, `frmts/aaigrid`, `frmts/sigdem`; MIT, Copyright (c) 1998 Global Geomatics, 1998-2001 Frank Warmerdam, 2007-2012 Even Rouault, 2014 Kyle Shannon, 2018 Paul Austin). The notice is in `Formats/ExchangeGrid/THIRD-PARTY-NOTICE.GDAL.txt`. Two grids of the tests come from GDAL's test suite (MIT).
