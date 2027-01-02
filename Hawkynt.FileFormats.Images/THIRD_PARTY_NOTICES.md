@@ -307,6 +307,10 @@ Source: https://github.com/LJMUAstroecology/flirpy
 
 `Formats/DatumShiftGrid` follows GDAL's NTv2, GTX, LOSLAS, NOAA_B, BYN and ISG drivers (`frmts/raw`, `frmts/aaigrid`; MIT, Copyright (c) 2010 Frank Warmerdam, 2010-2013, 2018 and 2022 Even Rouault, 2018 Ivan Lucena). The notice is in `Formats/DatumShiftGrid/THIRD-PARTY-NOTICE.GDAL.txt`. Grids of the tests come from the test suites of GDAL and PROJ (MIT) from NOAA (public domain) and from the International Service for the Geoid (CC BY 4.0, authors named in the files).
 
+## Terrain grids (GDAL)
+
+`Formats/TerrainGrid` follows GDAL's BT and ZMap drivers (`frmts/raw`, `frmts/zmap`; MIT, Copyright (c) 2003 Frank Warmerdam, 2007-2012 Even Rouault). The notice is in `Formats/TerrainGrid/THIRD-PARTY-NOTICE.GDAL.txt`. Grids of the tests come from the U.S. Geological Survey (public domain), resqpy (MIT, Copyright (c) BP) and xtgeo-testdata (LGPL-3.0, Equinor).
+
 ## Golden Software Surfer grids (GDAL)
 
 `Formats/SurferGrid` follows GDAL's GSAG, GSBG and GS7BG drivers (`frmts/gsg`; MIT, Copyright (c) 2006 Kevin Locke, 2007 Adam Guernsey, 2008-2012 Even Rouault). The notice is in `Formats/SurferGrid/THIRD-PARTY-NOTICE.GDAL.txt`. Three grids of the tests come from GDAL's test suite.

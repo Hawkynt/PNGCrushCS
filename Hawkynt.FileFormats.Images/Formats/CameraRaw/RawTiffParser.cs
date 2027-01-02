@@ -77,8 +77,17 @@ internal static class RawTiffParser {
     /// <summary>Its length.</summary>
     public uint JpegLength;
 
+    /// <summary>Whether a file of this length can hold the picture, as far as its compression tells.</summary>
+    /// <remarks>An uncompressed picture takes its size in bytes; much of it may be missing from a file that was cut.</remarks>
+    public bool FitsInto(int fileLength)
+      => this.Compression != 1
+         || (double)this.Width * this.Height * Math.Max(1, this.SamplesPerPixel) * Math.Max(1, (this.BitsPerSample + 7) / 8) <= Math.Min(Math.Max(fileLength * 16L, _SMALL_PICTURE), int.MaxValue);
+
     public bool HasCfa => CfaPattern is { Length: >= 4 } && CfaRepeatCols == 2 && CfaRepeatRows == 2;
   }
+
+  /// <summary>A size, in pixels or bytes, that is small enough to be read whatever the length of the file.</summary>
+  private const long _SMALL_PICTURE = 1L << 25;
 
   /// <summary>Detects byte order from the TIFF header.</summary>
   internal static bool DetectByteOrder(byte[] data) {
@@ -233,7 +242,7 @@ internal static class RawTiffParser {
 
       // An image stating far more pixels than any compression could have packed into the file is
       // a broken directory; reading it had gigabytes allocated for a file of a few kilobytes.
-      if (hasImageWidth && ifd.Width > 0 && ifd.Height > 0 && (long)ifd.Width * ifd.Height <= Math.Max((long)data.Length * 2048, 1L << 28))
+      if (hasImageWidth && ifd.Width > 0 && ifd.Height > 0 && (long)ifd.Width * ifd.Height <= Math.Max((long)data.Length * 2048, _SMALL_PICTURE))
         images.Add(ifd);
 
       // Read next IFD offset
@@ -338,7 +347,7 @@ internal static class RawTiffParser {
 
   internal static uint[] ReadTagArray(byte[] data, ushort type, uint count, int valueOffset, bool isLittleEndian) {
     var elementSize = type == TYPE_SHORT ? 2 : 4;
-    var totalBytes = count * (uint)elementSize;
+    var totalBytes = (long)count * elementSize;
 
     int dataOffset;
     if (totalBytes <= 4)
@@ -349,11 +358,10 @@ internal static class RawTiffParser {
     if (dataOffset < 0 || dataOffset >= data.Length)
       return [];
 
-    var result = new uint[count];
-    for (var i = 0; i < count; ++i) {
+    // Only what the file still holds: a damaged count may be anything.
+    var result = new uint[(int)Math.Min(count, (data.Length - dataOffset) / elementSize)];
+    for (var i = 0; i < result.Length; ++i) {
       var off = dataOffset + i * elementSize;
-      if (off + elementSize > data.Length)
-        break;
       result[i] = type == TYPE_SHORT
         ? ReadUInt16(data, off, isLittleEndian)
         : ReadUInt32(data, off, isLittleEndian);
@@ -426,7 +434,7 @@ internal static class RawTiffParser {
     if (count == 0)
       return null;
 
-    var totalBytes = count * 8u; // each RATIONAL is 8 bytes (2 x uint32)
+    var totalBytes = count * 8L; // each RATIONAL is 8 bytes (2 x uint32)
     int dataOffset;
     if (totalBytes <= 4)
       dataOffset = valueOffset;
@@ -452,7 +460,7 @@ internal static class RawTiffParser {
     if (count == 0)
       return null;
 
-    var totalBytes = count * 8u;
+    var totalBytes = count * 8L;
     int dataOffset;
     if (totalBytes <= 4)
       dataOffset = valueOffset;
