@@ -129,11 +129,13 @@ public sealed class VipTests {
     });
   }
 
-  [Test]
+  /// <summary>The second count times four is 12 in 32 bits, which the key would seem to cover.</summary>
+  [TestCase(500)]
+  [TestCase(0x40000003)]
   [Category("Unit")]
-  public void AColourCountBeyondTheKeyIsRefused() {
+  public void AColourCountBeyondTheKeyIsRefused(int colours) {
     var bytes = DstModelFixtures.Bytes(_Folder, "random1-me.vip");
-    BitConverter.GetBytes(500).CopyTo(bytes, 8);
+    BitConverter.GetBytes(colours).CopyTo(bytes, 8);
     Assert.Throws<InvalidDataException>(() => VipReader.FromBytes(bytes));
   }
 }

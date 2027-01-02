@@ -1,0 +1,7 @@
+<MRF_META>
+  <Raster>
+    <Size x="56" y="40" c="1" />
+    <Compression>JPEG</Compression>
+    <DataType>UInt16</DataType>
+  </Raster>
+</MRF_META>

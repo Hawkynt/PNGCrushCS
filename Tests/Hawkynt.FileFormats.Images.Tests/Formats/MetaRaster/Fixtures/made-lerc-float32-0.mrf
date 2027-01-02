@@ -1,0 +1,14 @@
+<MRF_META>
+  <Raster>
+    <Size x="1" y="106" c="1" />
+    <PageSize x="64" y="64" c="1" />
+    <Compression>LERC</Compression>
+    <DataType>Float32</DataType>
+    <DataValues NoData="7" />
+  </Raster>
+  <GeoTags>
+    <BoundingBox minx="10" miny="-3" maxx="10.5" maxy="50" />
+  </GeoTags>
+  <Options>V1:ON</Options>
+  <Rsets model="uniform" scale="2" />
+</MRF_META>
