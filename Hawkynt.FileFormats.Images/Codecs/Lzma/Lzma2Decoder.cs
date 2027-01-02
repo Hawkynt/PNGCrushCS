@@ -35,6 +35,9 @@ internal sealed class Lzma2Decoder {
   private readonly ushort[] _align = new ushort[1 << _AlignBits];
   private readonly LengthModel _lengths = new(), _repLengths = new();
 
+  /// <summary>Whether this is a bare LZMA stream, which may end with a marker and use any lc and lp.</summary>
+  private bool _isLzma1;
+
   /// <summary>Where the current dictionary starts in the output; a match may not reach before it.</summary>
   private int _dictionaryStart;
 
@@ -123,6 +126,17 @@ internal sealed class Lzma2Decoder {
     return (decoder._position, at);
   }
 
+  /// <summary>Decodes a bare LZMA stream, as 7z and ZIP hold it behind five bytes of properties, until <paramref name="output"/> is full.</summary>
+  /// <param name="properties">The byte of lc, lp and pb; the dictionary size after it is not needed here.</param>
+  public static void DecodeLzma(byte properties, byte[] input, int start, int length, byte[] output) {
+    var decoder = new Lzma2Decoder(output) { _isLzma1 = true };
+    decoder._SetProperties(properties);
+    decoder._ResetState();
+    decoder._DecodeChunk(new(input, start, length), output.Length);
+    if (decoder._position < output.Length)
+      throw new InvalidDataException($"LZMA data unpacks to {decoder._position} bytes where {output.Length} were expected.");
+  }
+
   /// <summary>The LZMA2 dictionary size an XZ filter's one property byte states, or −1 if it states none.</summary>
   public static long DictionarySize(byte property) {
     if (property > 40)
@@ -137,7 +151,7 @@ internal sealed class Lzma2Decoder {
     var lc = value % 9;
     var lp = value / 9 % 5;
     var pb = value / 45;
-    if (lc + lp > 4)
+    if (lc + lp > 4 && !this._isLzma1)
       throw new InvalidDataException("An LZMA2 chunk states lc + lp above 4, which LZMA2 does not allow.");
 
     if (this._literals.Length != 0x300 << (lc + lp))
@@ -247,6 +261,8 @@ internal sealed class Lzma2Decoder {
           this._rep0 = distance;
         }
 
+        if (this._rep0 == uint.MaxValue && this._isLzma1)
+          return;
         if (this._rep0 == uint.MaxValue)
           throw new InvalidDataException("An LZMA2 chunk holds an end marker, which LZMA2 does not use.");
       }

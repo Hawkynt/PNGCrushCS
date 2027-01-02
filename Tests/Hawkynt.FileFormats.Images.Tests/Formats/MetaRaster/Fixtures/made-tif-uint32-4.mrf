@@ -1,0 +1,12 @@
+<MRF_META>
+  <Raster>
+    <Size x="37" y="3" c="5" />
+    <PageSize x="64" y="64" c="5" />
+    <Compression>TIF</Compression>
+    <DataType>UInt32</DataType>
+  </Raster>
+  <GeoTags>
+    <BoundingBox minx="10" miny="48.5" maxx="28.5" maxy="50" />
+  </GeoTags>
+  <Options>ZSTD:ON</Options>
+</MRF_META>

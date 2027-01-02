@@ -45,7 +45,7 @@ public static class VipReader {
     var yOffset = BinaryPrimitives.ReadInt32LittleEndian(data[28..]);
 
     var table = VipFile.ScrambleTable;
-    if (colorCount < 0 || colorCount * 4 > table.Length)
+    if (colorCount < 0 || colorCount > table.Length / 4)
       throw new InvalidDataException($"VIP states {colorCount} colours; the scrambling key covers {table.Length / 4}.");
 
     var colorsEnd = VipFile.ColorsOffset + colorCount * 4;

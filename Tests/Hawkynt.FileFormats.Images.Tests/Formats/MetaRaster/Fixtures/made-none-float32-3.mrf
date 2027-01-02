@@ -1,0 +1,14 @@
+<MRF_META>
+  <Raster>
+    <Size x="208" y="153" c="2" />
+    <PageSize x="64" y="64" c="1" />
+    <Compression>NONE</Compression>
+    <DataType>Float32</DataType>
+    <DataValues NoData="7" />
+    <NetByteOrder>FALSE</NetByteOrder>
+  </Raster>
+  <GeoTags>
+    <BoundingBox minx="10" miny="-26.5" maxx="114" maxy="50" />
+  </GeoTags>
+  <Options>DEFLATE:ON</Options>
+</MRF_META>
