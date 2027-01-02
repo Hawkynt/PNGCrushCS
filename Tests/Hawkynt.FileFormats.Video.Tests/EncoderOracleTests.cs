@@ -4700,6 +4700,10 @@ public sealed class EncoderOracleTests {
         new FileFormat.Codecs.Tests.ProResRawVideoEncoderTests().FFmpegDecodesEveryFrameAsThisPackagesDecoderDoes();
         return;
 
+      case ConformanceOracle.FFmpeg when codecName == C93VideoEncoder.CodecName:
+        Formats.C93.C93RealContainerOracleTests.VerifyWithFFmpeg();
+        return;
+
       case ConformanceOracle.FFmpeg:
         FFmpegOracle.RequireAvailable();
         if (_RecentFFmpegDecoders.TryGetValue(codecName, out var decoderName))
@@ -5594,6 +5598,11 @@ public sealed class EncoderOracleTests {
       // FFmpeg has no NSV muxer to compare against, only its demuxer: the writer test checks that
       // FFmpeg demuxes the very packets this package's demuxer returns, and decodes the pictures.
       Formats.Nsv.NsvContainerTests.VerifyWriterWithFFmpeg();
+      return;
+    }
+
+    if (container == "C93") {
+      Formats.C93.C93RealContainerOracleTests.VerifyWithFFmpeg();
       return;
     }
 

@@ -1030,7 +1030,7 @@ Implements `IVideoContainerReader<C93Container>`, `IVideoFormatMetadata<C93Conta
 
 #### `C93Writer`
 
-Packet-copy muxer for Cyberia's sector-indexed video.
+Writes Cyberia's sector-indexed films.
 
 Implements `IVideoContainerWriter<C93Writer>`, `IVideoFormatMetadata<C93Writer>`.
 
@@ -2460,7 +2460,7 @@ Implements `IVideoCodecDecoder<C93VideoDecoder>`, `IVideoFrameDecoder`.
 
 #### `C93VideoEncoder`
 
-Writes C93 literal blocks and an exact RGB palette for every frame.
+Encodes 320x192 palette pictures as Interplay C93 (Cyberia) tile pictures.
 
 Implements `IVideoCodecEncoder<C93VideoEncoder>`, `IVideoPacketEncoder`.
 
@@ -2469,7 +2469,7 @@ Implements `IVideoCodecEncoder<C93VideoEncoder>`, `IVideoPacketEncoder`.
 | `CodecName` | `static string CodecName { get; }` |  |
 | `Codec` | `static CodecTag Codec { get; }` |  |
 | `Create` | `static C93VideoEncoder Create(MediaStreamInfo stream)` |  |
-| `DescribeStream` | `MediaStreamInfo DescribeStream()` |  |
+| `DescribeStream` | `MediaStreamInfo DescribeStream()` | The format has one rate, twelve and a half pictures a second, whatever the source had. |
 | `TryEncode` | `bool TryEncode(RawImage frame, long? presentationTimestamp, out CodedPacket packet)` |  |
 
 #### `CDToonsVideoDecoder`

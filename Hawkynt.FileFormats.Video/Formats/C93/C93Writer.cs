@@ -2,25 +2,46 @@ using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using FileFormat.Core;
 
 namespace FileFormat.C93;
 
-/// <summary>Packet-copy muxer for Cyberia's sector-indexed video.</summary>
+/// <summary>Writes Cyberia's sector-indexed films.</summary>
+/// <remarks>
+/// Pictures go into blocks of eleven, as in the films of the game, and into larger ones only where
+/// a long film would otherwise need more blocks than the index holds. Sound read from a C93 film
+/// stays with its picture as it was framed; other PCM sound is cut to the blocks and stored with
+/// the first picture of each, or with all of them where it is too much for one sound field.
+/// </remarks>
+[VerifiedBy(ConformanceOracle.FFmpeg)]
 public sealed class C93Writer : IVideoContainerWriter<C93Writer> {
 
-  private readonly MemoryStream _output = new();
-  private readonly MemoryStream _block = new();
-  private readonly byte[] _index = new byte[C93Container.SectorSize];
+  private const int _MAX_BLOCKS = 512;
+  private const int _MAX_BLOCK_BYTES = byte.MaxValue * C93Container.SectorSize;
+  private const int _USUAL_BLOCK_PICTURES = 11;
+  private const int _MAX_BLOCK_PICTURES = 32;
+
+  /// <summary>The fewest pictures after which a picture with sound begins a block of its own.</summary>
+  private const int _PICTURES_BEFORE_SOUND = 8;
+  private const int _FIELD_LENGTHS = 3 * sizeof(ushort);
+  private const int _PALETTE_BYTES = 768;
+
+  private readonly record struct Picture(byte[] Packet, byte[] Sound) {
+    internal int PaletteLength => (this.Packet[0] & 1) == 0 ? 0 : _PALETTE_BYTES;
+    internal ReadOnlySpan<byte> Video => this.Packet.AsSpan(1, this.Packet.Length - 1 - this.PaletteLength);
+    internal ReadOnlySpan<byte> Palette => this.Packet.AsSpan(this.Packet.Length - this.PaletteLength);
+    internal int Length => _FIELD_LENGTHS + this.Packet.Length - 1 + this.Sound.Length;
+  }
+
+  private readonly List<Picture> _pictures = [];
+  private readonly MemoryStream _loose = new();
   private readonly bool _hasAudio;
   private readonly C93Pcm? _pcm;
+  private bool? _keepsFraming;
+  private bool _takesSound;
   private long _samples;
-  private byte[]? _pending;
-  private int _frames;
-  private int _blockFrames;
-  private int _blocks;
   private bool _finished;
-  private bool _wroteAudio;
 
   private C93Writer(IReadOnlyList<MediaStreamInfo> streams) {
     ArgumentNullException.ThrowIfNull(streams);
@@ -31,21 +52,18 @@ public sealed class C93Writer : IVideoContainerWriter<C93Writer> {
         || video.Width != 320 || video.Height != 192 || video.TimeBase != C93Container.FrameTime)
       throw new NotSupportedException("C93 needs native 320×192 C93 video at 25/2 fps.");
     this._hasAudio = streams.Count == 2;
-    if (this._hasAudio) {
-      var audio = streams[1];
-      if (audio.Index != 1 || audio.Kind != MediaStreamKind.Audio)
-        throw new NotSupportedException("C93 audio must be stream 1.");
-      if (audio.Codec == new CodecTag(1) && audio.SampleRate is > 0 and <= 1000000
-          && audio.Channels is > 0 and <= 255 && audio.BitsPerSample is 8 or 16
-          && audio.TimeBase == new Rational(1, audio.SampleRate))
-        this._pcm = new C93Pcm(audio.SampleRate, audio.Channels, audio.BitsPerSample);
-      else if (!audio.Codec.EqualsIgnoringCase(C93Container.AudioTag) || audio.TimeBase != C93Container.FrameTime)
-        throw new NotSupportedException("C93 audio must be native PCM or opaque VOC chunks.");
-    }
+    if (!this._hasAudio)
+      return;
 
-    this._output.SetLength(C93Container.SectorSize);
-    this._output.Position = C93Container.SectorSize;
-    this._ResetBlock();
+    var audio = streams[1];
+    if (audio.Index != 1 || audio.Kind != MediaStreamKind.Audio)
+      throw new NotSupportedException("C93 audio must be stream 1.");
+    if (audio.Codec == new CodecTag(1) && audio.SampleRate is > 0 and <= 1000000
+        && audio.Channels is > 0 and <= 255 && audio.BitsPerSample is 8 or 16
+        && audio.TimeBase == new Rational(1, audio.SampleRate))
+      this._pcm = new C93Pcm(audio.SampleRate, audio.Channels, audio.BitsPerSample);
+    else if (!audio.Codec.EqualsIgnoringCase(C93Container.AudioTag) || audio.TimeBase != C93Container.FrameTime)
+      throw new NotSupportedException("C93 audio must be native PCM or opaque VOC chunks.");
   }
 
   public static string PrimaryExtension => ".c93";
@@ -59,112 +77,195 @@ public sealed class C93Writer : IVideoContainerWriter<C93Writer> {
   public void WritePacket(CodedPacket packet) {
     if (this._finished)
       throw new InvalidOperationException("The C93 writer has finished.");
-    if (packet.StreamIndex == 0) {
-      if (this._pending != null)
-        this._WriteFrame(default);
-      _CheckTime(packet, this._frames);
-      var data = packet.Data.Span;
-      if (data.IsEmpty || (data[0] & ~3) != 0 || ((data[0] & 2) != 0) != (this._frames == 0))
-        throw new InvalidDataException("C93 video packet has invalid flags.");
-      var paletteLength = (data[0] & 1) != 0 ? 768 : 0;
-      var videoLength = data.Length - 1 - paletteLength;
-      if (videoLength < 0 || videoLength > ushort.MaxValue)
-        throw new InvalidDataException("C93 video or palette length is invalid.");
-      this._pending = packet.Data.ToArray();
-      return;
-    }
 
-    if (packet.StreamIndex != 1 || !this._hasAudio || this._pending == null)
-      throw new InvalidDataException("C93 VOC packet must immediately follow its video frame.");
-    if (this._pcm is { } pcm) {
-      _CheckTime(packet, this._samples);
-      if (packet.Data.IsEmpty || packet.Data.Length % pcm.Alignment != 0)
-        throw new InvalidDataException("C93 PCM packet is not sample aligned.");
-      var duration = packet.Data.Length / pcm.Alignment;
-      if (packet.Duration is { } stated && stated != duration)
-        throw new InvalidDataException("C93 PCM duration does not match its sample count.");
-      var original = packet.ContainerPrivateData;
-      if (original.IsEmpty)
-        original = C93Voc.Wrap(packet.Data.Span, pcm);
-      if (original.Length > ushort.MaxValue
-          || !C93Voc.TryPcm(original.Span, out var actual, out var offset, out var length)
-          || actual != pcm || !original.Span.Slice(offset, length).SequenceEqual(packet.Data.Span))
+    switch (packet.StreamIndex) {
+      case 0:
+        this._AddPicture(packet);
+        break;
+      case 1 when this._pcm is { } pcm:
+        this._AddPcm(packet, pcm);
+        break;
+      case 1 when this._hasAudio:
+        _CheckTime(packet, this._pictures.Count - 1);
+        this._AttachSound(packet.Data.ToArray());
+        break;
+      default:
+        throw new InvalidDataException($"C93 film has no stream {packet.StreamIndex}.");
+    }
+  }
+
+  private void _AddPicture(CodedPacket packet) {
+    _CheckTime(packet, this._pictures.Count);
+    var picture = new Picture(packet.Data.ToArray(), []);
+    if (picture.Packet.Length == 0 || (picture.Packet[0] & ~3) != 0 || ((picture.Packet[0] & 2) != 0) != (this._pictures.Count == 0))
+      throw new InvalidDataException("C93 video packet has invalid flags.");
+    if (picture.Packet.Length - 1 - picture.PaletteLength is < 0 or > ushort.MaxValue)
+      throw new InvalidDataException("C93 video or palette length is invalid.");
+    this._pictures.Add(picture);
+    this._takesSound = true;
+  }
+
+  private void _AddPcm(CodedPacket packet, C93Pcm pcm) {
+    _CheckTime(packet, this._samples);
+    if (packet.Data.IsEmpty || packet.Data.Length % pcm.Alignment != 0)
+      throw new InvalidDataException("C93 PCM packet is not sample aligned.");
+    var duration = packet.Data.Length / pcm.Alignment;
+    if (packet.Duration is { } stated && stated != duration)
+      throw new InvalidDataException("C93 PCM duration does not match its sample count.");
+
+    var framing = packet.ContainerPrivateData;
+    var isFramed = C93Voc.IsVoc(framing.Span);
+    if ((this._keepsFraming ??= isFramed) != isFramed)
+      throw new InvalidDataException("C93 PCM packets with and without their VOC framing cannot be mixed.");
+
+    if (isFramed) {
+      if (!C93Voc.TryPcm(framing, out var actual, out var samples) || actual != pcm || !samples.Span.SequenceEqual(packet.Data.Span))
         throw new InvalidDataException("C93 PCM packet and original VOC framing disagree.");
-      this._WriteFrame(original.Span);
-      this._samples += duration;
-    } else {
-      _CheckTime(packet, this._frames);
-      if (packet.Data.IsEmpty || packet.Data.Length > ushort.MaxValue)
-        throw new InvalidDataException("C93 VOC chunk length is invalid.");
-      this._WriteFrame(packet.Data.Span);
-    }
-
-    this._wroteAudio = true;
+      this._AttachSound(framing.ToArray());
+    } else
+      this._loose.Write(packet.Data.Span);
+    this._samples += duration;
   }
 
-  private static void _CheckTime(CodedPacket packet, long frame) {
-    if ((packet.PresentationTimestamp is { } pts && pts != frame)
-        || (packet.DecodeTimestamp is { } dts && dts != frame))
+  private void _AttachSound(byte[] voc) {
+    if (!this._takesSound)
+      throw new InvalidDataException("C93 VOC packet must immediately follow its video frame.");
+    if (voc.Length is 0 or > ushort.MaxValue)
+      throw new InvalidDataException("C93 VOC chunk length is invalid.");
+    this._pictures[^1] = this._pictures[^1] with { Sound = voc };
+    this._takesSound = false;
+  }
+
+  private static void _CheckTime(CodedPacket packet, long expected) {
+    if ((packet.PresentationTimestamp is { } pts && pts != expected)
+        || (packet.DecodeTimestamp is { } dts && dts != expected))
       throw new InvalidDataException("C93 only supports consecutive native timestamps.");
-  }
-
-  private void _WriteFrame(ReadOnlySpan<byte> sound) {
-    var data = this._pending!.AsSpan();
-    var paletteLength = (data[0] & 1) != 0 ? 768 : 0;
-    var videoLength = data.Length - 1 - paletteLength;
-    var length = 6 + videoLength + paletteLength + sound.Length;
-    if (this._blockFrames == 32 || this._block.Length + length > 255 * C93Container.SectorSize)
-      this._FlushBlock();
-    BinaryPrimitives.WriteUInt32LittleEndian(this._block.GetBuffer().AsSpan(this._blockFrames * 4), (uint)this._block.Position);
-    this._WriteField(data.Slice(1, videoLength));
-    this._WriteField(data.Slice(1 + videoLength, paletteLength));
-    this._WriteField(sound);
-    ++this._blockFrames;
-    ++this._frames;
-    this._pending = null;
-  }
-
-  private void _WriteField(ReadOnlySpan<byte> value) {
-    Span<byte> length = stackalloc byte[2];
-    BinaryPrimitives.WriteUInt16LittleEndian(length, (ushort)value.Length);
-    this._block.Write(length);
-    this._block.Write(value);
-  }
-
-  private void _ResetBlock() {
-    this._block.SetLength(0);
-    this._block.SetLength(C93Container.OffsetTableSize);
-    this._block.Position = C93Container.OffsetTableSize;
-    this._blockFrames = 0;
-  }
-
-  private void _FlushBlock() {
-    if (this._blockFrames == 0)
-      return;
-    var sector = this._output.Position / C93Container.SectorSize;
-    if (this._blocks == 512 || sector > ushort.MaxValue)
-      throw new InvalidDataException("C93 sector index capacity exceeded.");
-    var sectors = (int)((this._block.Length + C93Container.SectorSize - 1) / C93Container.SectorSize);
-    var entry = this._index.AsSpan(this._blocks * 4, 4);
-    BinaryPrimitives.WriteUInt16LittleEndian(entry, (ushort)sector);
-    entry[2] = (byte)sectors;
-    entry[3] = (byte)this._blockFrames;
-    this._block.SetLength(sectors * C93Container.SectorSize);
-    this._output.Write(this._block.GetBuffer().AsSpan(0, (int)this._block.Length));
-    ++this._blocks;
-    this._ResetBlock();
   }
 
   public byte[] Finish() {
     if (this._finished)
       throw new InvalidOperationException("The C93 writer has finished.");
-    if (this._pending != null)
-      this._WriteFrame(default);
-    if (this._frames == 0 || (this._hasAudio && !this._wroteAudio))
+    if (this._pictures.Count == 0 || (this._hasAudio && this._loose.Length == 0 && this._pictures.All(static p => p.Sound.Length == 0)))
       throw new InvalidDataException("C93 requires video frames and cannot declare an empty audio stream.");
-    this._FlushBlock();
     this._finished = true;
-    this._index.CopyTo(this._output.GetBuffer(), 0);
-    return this._output.ToArray();
+
+    var blocks = this._Partition();
+    if (this._loose.Length != 0)
+      this._SpreadSound(blocks);
+    return this._Assemble(blocks);
+  }
+
+  /// <summary>Cuts the film into blocks, each given by its number of pictures.</summary>
+  private List<int> _Partition() {
+    for (var target = _USUAL_BLOCK_PICTURES; target <= _MAX_BLOCK_PICTURES; ++target)
+      if (this._Partition(target) is { Count: <= _MAX_BLOCKS } blocks)
+        return blocks;
+    throw new NotSupportedException($"A C93 film has {_MAX_BLOCKS} blocks at most; these {this._pictures.Count} pictures need more.");
+  }
+
+  private List<int> _Partition(int target) {
+    var blocks = new List<int>();
+    var (count, length) = (0, C93Container.OffsetTableSize);
+    for (var i = 0; i < this._pictures.Count; ++i) {
+      var added = this._pictures[i].Length + this._LooseShare(i);
+      if (added > _MAX_BLOCK_BYTES - C93Container.OffsetTableSize)
+        throw new NotSupportedException("The sound of one picture does not fit a C93 block.");
+      if (count == target || length + added > _MAX_BLOCK_BYTES || (count >= _PICTURES_BEFORE_SOUND && this._pictures[i].Sound.Length != 0)) {
+        blocks.Add(count);
+        (count, length) = (0, C93Container.OffsetTableSize);
+      }
+      ++count;
+      length += added;
+    }
+    blocks.Add(count);
+    return blocks;
+  }
+
+  // ------------------------------------------------------------------ sound that came without VOC framing
+
+  /// <summary>The sample that plays when a picture appears; all that remains belongs to the last picture.</summary>
+  private long _SampleAt(int picture) => picture == this._pictures.Count
+    ? this._samples
+    : Math.Min(this._samples, (long)picture * this._pcm!.Value.Rate * C93Container.FrameTime.Numerator / C93Container.FrameTime.Denominator);
+
+  private int _LooseShare(int picture) => this._loose.Length == 0
+    ? 0
+    : checked((int)((this._SampleAt(picture + 1) - this._SampleAt(picture)) * this._pcm!.Value.Alignment) + C93Voc.MaxOverhead);
+
+  private void _SpreadSound(List<int> blocks) {
+    var pcm = this._pcm!.Value;
+    var tolerated = (long)_USUAL_BLOCK_PICTURES * pcm.Rate * C93Container.FrameTime.Numerator / C93Container.FrameTime.Denominator;
+    var played = (long)this._pictures.Count * pcm.Rate * C93Container.FrameTime.Numerator / C93Container.FrameTime.Denominator;
+    if (Math.Abs(this._samples - played) > tolerated)
+      throw new NotSupportedException(
+        $"C93 plays {this._pictures.Count} pictures in {this._pictures.Count * 0.08:0.##} s, but their sound lasts {(double)this._samples / pcm.Rate:0.##} s.");
+
+    var first = 0;
+    foreach (var count in blocks) {
+      if (!this._TryWrap(first, count, pcm))
+        for (var i = first; i < first + count; ++i)
+          if (!this._TryWrap(i, 1, pcm))
+            throw new NotSupportedException("The sound of one picture does not fit a C93 sound field.");
+      first += count;
+    }
+  }
+
+  private bool _TryWrap(int picture, int count, C93Pcm pcm) {
+    var from = this._SampleAt(picture) * pcm.Alignment;
+    var length = this._SampleAt(picture + count) * pcm.Alignment - from;
+    if (length > ushort.MaxValue - C93Voc.MaxOverhead)
+      return false;
+    if (length != 0)
+      this._pictures[picture] = this._pictures[picture] with { Sound = C93Voc.Wrap(this._loose.GetBuffer().AsSpan((int)from, (int)length), pcm) };
+    return true;
+  }
+
+  // ------------------------------------------------------------------ the file
+
+  private byte[] _Assemble(List<int> blocks) {
+    using var output = new MemoryStream();
+    output.SetLength(C93Container.SectorSize);
+    output.Position = C93Container.SectorSize;
+    var index = new byte[C93Container.SectorSize];
+    var picture = 0;
+    for (var number = 0; number < blocks.Count; ++number) {
+      var start = output.Position;
+      var sector = start / C93Container.SectorSize;
+      if (sector > ushort.MaxValue)
+        throw new NotSupportedException($"A C93 film reaches {(long)ushort.MaxValue * C93Container.SectorSize} bytes at most; this one is larger.");
+
+      var offsets = new byte[C93Container.OffsetTableSize];
+      output.Write(offsets);
+      for (var i = 0; i < blocks[number]; ++i) {
+        BinaryPrimitives.WriteUInt32LittleEndian(offsets.AsSpan(i * 4), (uint)(output.Position - start));
+        var current = this._pictures[picture++];
+        _WriteField(output, current.Video);
+        _WriteField(output, current.Palette);
+        _WriteField(output, current.Sound);
+      }
+
+      var sectors = (int)((output.Position - start + C93Container.SectorSize - 1) / C93Container.SectorSize);
+      var end = start + sectors * C93Container.SectorSize;
+      output.SetLength(end);
+      output.Position = start;
+      output.Write(offsets);
+      output.Position = end;
+
+      var entry = index.AsSpan(number * 4, 4);
+      BinaryPrimitives.WriteUInt16LittleEndian(entry, (ushort)sector);
+      entry[2] = (byte)sectors;
+      entry[3] = (byte)blocks[number];
+    }
+
+    output.Position = 0;
+    output.Write(index);
+    return output.ToArray();
+  }
+
+  private static void _WriteField(Stream output, ReadOnlySpan<byte> value) {
+    Span<byte> length = stackalloc byte[2];
+    BinaryPrimitives.WriteUInt16LittleEndian(length, (ushort)value.Length);
+    output.Write(length);
+    output.Write(value);
   }
 }
