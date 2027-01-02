@@ -241,9 +241,8 @@ little-endian RawData profile, encode a Gray16 PNG whose numeric samples
 are byte-reversed counts. PNG stores its own samples in network order.
 These two operations are both necessary for the independent reader to
 recover the caller's counts. Exact PNG chunk choices and compression level
-may vary. Subtype 4 JPEG-LS has read-side evidence from the original CSQ
-samples listed above. External authoring checks for subtype 4, every
-sequence producer dialect, and edited proprietary metadata remain open.
+may vary. Subtype 4 JPEG-LS and the checked sequence layouts are specified
+below.
 
 To attach a complete FFF frame to a JPEG, choose fragments up to 65,525
 bytes each, at most 256 fragments. Prepend the six bytes
@@ -277,3 +276,105 @@ For both directory byte orders, ExifTool 13.70 extracted every count from
 both subtype 2 and subtype 3 as standalone FFF and again from multipart JPEG.
 Camera model metadata survived all eight cases. The JPEGs used seven APP1
 segments for subtype 2, and three for subtype 3.
+
+### JPEG-LS RawData and sequence timing
+
+Use subtype 4 in the RawData directory entry. After the 32-byte RawData
+header, write a complete one-component 16-bit JPEG-LS codestream with
+the same width and height as the record. Feed numeric counts directly
+to the JPEG-LS encoder. The byte reversal used for the FLIR PNG profile
+does not apply. Both directory byte orders are verified with
+little-endian RawData and CameraInfo records. The segment lengths and
+JPEG-LS header fields follow the codestream's big-endian syntax.
+
+For lossless encoding write `NEAR=0` in the SOS segment. In the native
+[SampleCSQ recording](https://github.com/gtatters/Thermimage/blob/master/inst/extdata/SampleCSQ.csq)
+the eight SOS values are `5,5,20,20,16,17,14,15`. All pictures are
+1024 × 768. They use `ILV=0`, point transform 0, and a type-1 LSE
+carrying `MAXVAL=65535`, `T1=33`, `T2=92`, `T3=311` and `RESET=64`.
+A compatible encoder can choose its JPEG-LS parameters within the
+codec's constraints. To reproduce this producer profile keep the
+observed tuple and choose the intended per-pixel error bound explicitly.
+The encoder's NEAR value bounds the absolute error relative to its input
+counts, not the temperature difference after calibration.
+
+The first seven native records append `5,2,7,0,2,5,3` zero bytes
+after JPEG-LS EOI. Their RawData entry lengths account for those bytes.
+The final entry in that archive declares four bytes beyond EOF, with
+EOI already present at the actual end. Preserve this distinction in a
+byte-exact copy. Construct new records with lengths that account for
+all emitted bytes. The decoder needs a complete JPEG-LS picture even
+in the checked legacy terminal case.
+
+For `.csq`, concatenate complete FFF frames using subtype 4 data.
+For the checked `.seq` profile, concatenate frames with subtype 2
+data. Set every record offset relative to its frame. Calculate the
+next frame offset as the maximum of the directory end and all record
+ends, including coded-record padding. The CSQ archive uses a fixed
+3,804-byte prefix before RawData. In the
+[SampleSEQ recording](https://github.com/gtatters/Thermimage/blob/master/inst/extdata/SampleSEQ.seq),
+the first two RawData offsets are 2,748 and 2,620 respectively. Preserve
+each frame's directory shape when copying it. Frame boundaries depend
+on the offsets and lengths, rather than a fixed prefix.
+
+The following CameraInfo fields were compared with
+[ExifTool's FLIR tag reader](https://github.com/exiftool/exiftool/blob/master/lib/Image/ExifTool/FLIR.pm)
+on all ten original frames and on the seven authored FFF files. Values
+use the CameraInfo record's own byte order.
+
+| Offset | Size | Field |
+| --- | ---: | --- |
+| `0x384` | 4 | Unsigned Unix seconds in UTC |
+| `0x388` | 2 | Unsigned milliseconds within the second, 0 to 999 |
+| `0x38A` | 2 | Preserve as opaque data. ExifTool does not use this high half of the 32-bit subsecond word. |
+| `0x38C` | 2 | Signed minutes west of UTC. For example, 420 represents UTC−07:00 and −330 represents UTC+05:30. |
+| `0x464` | 2 | Unsigned nominal frame rate in frames per second, when the record includes this field |
+
+The absolute capture instant is the Unix time plus milliseconds. Apply
+the signed offset when displaying local time with its timezone. The CSQ
+timestamps advance by 33 or 34 ms at a nominal 30 frames per second. The
+two exported SEQ frames are 3,967 ms apart and both carry a nominal rate
+of 30. A writer must preserve individual timestamps and avoid inferring
+elapsed time from the nominal rate.
+
+#### JPEG-LS and sequence acceptance data
+
+The two original sequences above split and reassemble exactly, including
+the final CSQ record shorter than its declaration. Their digests are
+`7c8505a40790615bb67bc264c45366bb9e8b3e94bd74b217e4b06c6ea8146151`
+(CSQ) and
+`abbcc3070b158d630fd737c2be2a7129dba89540284173b569f7ab1876a05de9`
+(SEQ). The managed reader and FFmpeg n9.1 give identical reconstructed
+counts for all eight native JPEG-LS pictures. The managed reader also
+matches every uncompressed count in the two native SEQ pictures.
+
+For seven fresh 320 × 240 files, use the T420 header and calibration
+record in the earlier authoring check. Supply counts
+`(1000 + 31*x + 79*y + 3*x*y + 201*i) mod 65536` for zero-based frame
+number `i` and coordinates `x,y`. Encode frame 0 losslessly with FFmpeg
+n9.1 and the other frames with
+[CharLS](https://github.com/team-charls/charls/tree/fb2f8b49697a2b79ecbff2758f0582a04c10eb07)
+using the native LSE tuple. The first frame starts at Unix time
+1,700,000,000.990 and each next frame is 20 ms later. Set nominal rate
+50 and signed zones 420 for the first three frames, −330 for the next
+three, and 0 for the final frame. The test edits the 32-byte model field
+at `0xD4` to `Synthetic thermal test` with NUL padding and the float32
+emissivity at `0x20` to 0.875. The managed reader and ExifTool confirm
+these edits.
+
+| Frame | Directory order | NEAR | JPEG-LS bytes | Decoded little-endian count SHA-256 |
+| ---: | --- | ---: | ---: | --- |
+| 0 | Little | 0 | 84,867 | `017ae114aa494aec1946bb16d162bd2ac1e7b503c984bfb589d52787998cd5d1` |
+| 1 | Big | 5 | 55,297 | `daafbedff4b53ee48a292048a05c691c1ee7c1011e2a643ae9cf0823e8897f66` |
+| 2 | Little | 14 | 44,484 | `8d5d2c145cf1e43f7bd277c7761370b2c92884198c1352e02b1e543a3fcea296` |
+| 3 | Big | 15 | 43,674 | `562da6553402fd416fe258feaef75a417154741f99c3ccd77105331ace29b7dc` |
+| 4 | Little | 16 | 42,974 | `e21142ab8643d4245bd7cfc1bdad801317d6aad0240193f4dc1fd41a9066352f` |
+| 5 | Big | 17 | 42,238 | `97ff8d22481c04680f6743ac7e1dbe6b0cd75070d32d4be69b993ab62b12c2d6` |
+| 6 | Little | 20 | 40,629 | `595a73a65c4003b55323341b1bb24b481a7895c302b970301b1d02b1953a5740` |
+
+ExifTool extracted every authored codestream byte from the standalone
+frames. FFmpeg and the managed reader agreed on all counts. The maximum
+absolute sample error equalled the chosen NEAR for every frame. The
+managed reader recovered every frame and its calibration when the seven
+FFFs were concatenated into a CSQ. Native FLIR application acceptance,
+AFF sequence variants and other metadata record authoring remain open.

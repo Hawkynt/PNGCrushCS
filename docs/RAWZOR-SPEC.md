@@ -46,6 +46,74 @@ version 48 returned 2, and a different signature returned 1. Header recognition
 is independent of successful decoding and does not verify the declared file
 extent. A complete reader must validate sections against the actual input.
 
+## Compatibility with the 0.41 decoder
+
+The [RawTherapee 2.4.1 release](https://rawtherapee.com/downloads/2.4.1/) from
+2009-09-03 bundles older vendor Rawzor decoders as `RawTherapee241/rwz_sdk.so`
+in both Linux archives. The x86-64 library's `rwz_sdk_get_max_version` returns
+41. The version export of the x86 library also returns 41 in static analysis.
+The runtime results below use the x86-64 library.
+
+| Linux release | Archive SHA-256 | Bundled SDK SHA-256 |
+| --- | --- | --- |
+| x86-64 | `a658deb1f8132f16ceb11a16e439043e5c6ad2e8c616a3655a30ea56d1f333ba` | `53bf0205cfe8158bbe675704f8fb343b5a62e66a708aa33bf06f3edf92940d21` |
+| x86 | `801538f01dd1fdf3cc541a7d4f1813af2190b714dc6f48b7ac0a44d179af09c5` | `662a83d59bb4679da8246f4550e4f852af44b59ce14dd1fb148c554bf70b65ba` |
+
+For each possible 16-bit required version, pass the first 62 bytes of the
+authored D30 archive to `m_rwz_check`. Keep the creator field at 47. The 0.41
+decoder returns 0 and reports 3,120,810 bytes for values 0 through 41, and
+returns 2 for values 42 through 65,535. The 0.47 decoder recognizes values
+0 through 47 and returns 2 for values 48 through 65,535. REA with Ghidra
+confirmed that the 0.41 header parser called from `m_rwz_check` compares
+the required version as an unsigned 16-bit value against 42, its first
+rejected value (Ghidra address `0x156520`). Historic release values and their
+payloads require separate evidence.
+
+For each complete vector below, start with the authored archive whose creator
+and required fields both contain 47. Change only bytes 6–7 to `29 00` and
+call the 0.41 decoder with a destination buffer the size of the original
+RAW. All three public reconstruction calls must return 0. Compare the
+metadata-only and metadata-plus-thumbnail buffers to the 0.47 decoder on
+the unmodified archive. Compare full decompression to the original RAW
+bytes, including metadata, previews and padding.
+
+| Camera data | Vectors | Covered inputs |
+| --- | ---: | --- |
+| Canon CIFF | 21 | EOS D30, D60, 10D, 300D and Digital Rebel; PowerShot G1 through G6 where CIFF exists (G1, G2, G3, G5, G6), Pro1, Pro70, three Pro90 IS files, and S30, S40, S45, S50, S60 and S70 |
+| Nikon D700 NEF | 12 | 12-bit and 14-bit uncompressed, lossless compressed and lossy compressed, plus six split-row vectors with splits at row 1 or 1422 and two explicit padding cases |
+| Canon CR2 | 6 | [EOS 350D RAW, EOS 40D RAW and EOS 40D sRAW](RAWZOR-CR2.md#native-verification), each with both physical section orders |
+
+All 39 archives gave identical partial reconstructions and restored the
+complete input bytes. A subset of 11 archives from all three rows also
+gave the same results with required versions 0 and 30. A writer may
+advertise 41 for a verified profile. Preserve the actual creator version
+and treat additional camera geometries and repacking rules as separate
+extensions. The input archives were authored for these checks. Original
+0.41 compressor output, other camera families and complete DNG
+reconstruction remain unverified.
+
+### Windows SDK comparison
+
+The [Zoner Photo Studio 12 installer](https://download2.zoner.com/binary/zps12_en.exe)
+build 12.0.1.12 includes `app/Program/rwz_sdk_s.dll`, a 32-bit Windows
+decoder with a maximum required version of 41. The installer SHA-256 is
+`6f9fb32630e2a3bad0115af8d9e1dfd68c819dbbd4a512169f76bc131d2646b2`.
+The DLL SHA-256 is
+`c4456ad865e1304c2a3188b52249337c144b31daa14754261dfe40acbd9115d8`.
+Its version export returns 41 at RVA `0x34180`.
+
+In offline Wine, run the public SDK example executable with this DLL and
+the released Windows 0.47 DLL. Use the same three `m`, `t` and `d` modes
+and version-field change as above. EOS D30 and PowerShot Pro70 CIFF, EOS
+40D sRAW, and the 14-bit D700 NEF with a padded split at row 1422 give the
+same metadata and thumbnail buffers in both DLLs and restore the complete
+original RAW bytes. For an authored Leica M8 DNG envelope both Windows DLLs
+can extract metadata and thumbnail but the example reports full
+decompression failure. The Linux SDKs also return status 3 for full
+decompression of this example, a Pentax K10D envelope and two synthetic
+64 × 64 DNG envelopes. The result limits these particular envelopes. A
+camera-specific DNG payload requires its own reference material.
+
 ## Metadata section
 
 The metadata section begins with a 44-byte header followed immediately by a

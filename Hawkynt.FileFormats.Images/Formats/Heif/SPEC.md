@@ -88,6 +88,101 @@ levels (10 bits: 9), which is its plainer spreading of halved chroma; monochrome
 equal. Nokia's photo of 2048x1368 agrees with VVdeC's planes, converted by FFmpeg, within 4 levels.
 Sequences of 5 and 12 pictures agree with `heif-dec -S` within 4 levels.
 
+### Authoring a still item from existing H.266 data
+
+This profile takes one already-coded H.266 access unit and its decoder
+configuration. Keep the NAL bytes intact, including their two-byte
+headers and emulation prevention bytes. Follow ISO/IEC 14496-15
+clause 11.2.4.2 for the configuration record. Use the existing
+`vvic` primary brand and `mif1`, `vvic`, and `miaf` compatible
+brands for the verified still layouts.
+
+- Write a version-0 `vvcC` full box. Its decoder configuration starts
+  with five one bits, then two bits giving the sample NAL length width
+  minus one, then the PTL presence flag. Use a width of 1, 2, or 4 bytes
+  according to the largest picture NAL in the item. These widths put
+  `F9`, `FB`, or `FF` in the first record byte when PTL is present.
+  Store picture lengths as unsigned big-endian integers and remove
+  Annex B start codes.
+- When remuxing an existing configuration, change only its length-width
+  selector and preserve its PTL fields and NAL arrays. In a newly built
+  configuration, copy the actual selected output-layer set and profile,
+  tier, level, chroma and sample-depth values from the coded stream or
+  encoder. For each array, the header has the completeness bit at 7
+  and NAL type in its low five bits. Follow it with a big-endian u16
+  count and per-NAL u16 lengths and bytes. DCI and OPI arrays omit the
+  count and carry one NAL. These lengths remain two bytes when the
+  picture's length width changes.
+- Declare the primary item with `infe` version 2 and type `vvc1`.
+  Associate its existing `vvcC`, `ispe`, `pixi`, `colr` and
+  transformation properties in `ipma`. Keep `vvcC` essential as in
+  the verified fixtures. Associate transforms in the MIAF order
+  `clap`, `irot`, `imir`. Use the clean aperture before rotating and
+  mirroring. An `irot` body byte of 1 gives 90 degrees counterclockwise.
+  An `imir` byte of 1 reverses column order after rotation. Keep
+  unmodified transform properties and their associations in a remux.
+- A `colr` with subtype `nclx` contains the numeric colour declarations.
+  An additional `colr` subtype `rICC` or `prof` carries complete ICC
+  profile bytes immediately after the subtype. Keep both properties when
+  supplied. Libheif exposes both independently in the verified files.
+  The managed RGB decoder continues to use the numeric declaration.
+- A version-1 `iloc` can place the access unit in either `mdat` or
+  `idat`. Use construction method 0 with absolute offsets to bytes
+  inside `mdat`, or method 1 with offsets from the beginning of the
+  `idat` body. Four-byte offsets and lengths, zero base offset, zero
+  data-reference index and one extent per item work in both readers.
+  Recalculate offsets when metadata or properties change.
+- Exif TIFF and XMP can be separate items. Declare type `Exif` or
+  type `mime` with content type `application/rdf+xml` and an empty
+  content encoding. Give each its own `iloc` extent. A version-0
+  `iref` can carry two `cdsc` references, one from each metadata item
+  to the primary picture, using 16-bit item IDs. Store four bytes
+  before the Exif TIFF, with the big-endian offset to the TIFF from
+  immediately after that field. Use zero for TIFF bytes placed
+  immediately after the offset. Store uncompressed XMP XML as its
+  item bytes.
+
+For compatibility with libheif 1.23.7 keep the profile-tier-level
+fields present. This version refuses to open a `vvcC` without PTL.
+The managed reader reconstructs the same picture from the checked
+PTL-free file with otherwise identical configuration arrays and
+coded picture.
+
+#### Verified carrier combinations
+
+Four source fixtures from the HEIF suite were repacked with fresh
+metadata items and offsets. The matrix uses every fitting NAL width
+in both `mdat` and `idat`. One vector adds a 90 degree
+counterclockwise rotation. Another removes the optional PTL fields
+while retaining the parameter sets. The managed reader gives the
+expected RGB24 pixels in all 29 cases, including the transformed
+vectors. Libheif 1.23.7 opens all 28 PTL-bearing cases and exposes the
+expected geometry and both metadata items byte for byte. FFmpeg n9.1
+decodes the reconstructed Annex B bitstream in each source profile.
+
+| Source fixture | Picture | Largest picture NAL | Valid widths in these vectors | Managed RGB24 SHA-256 without rotation |
+| --- | --- | ---: | --- | --- |
+| `vvc_deep` | 50 × 38, 10-bit 4:2:0 | 52 | 1, 2, 4 | `01f90011ea00e0ebb7eec07decb2fe44c9d16af0112af8dc85c014ecdfcf0e72` |
+| `vvc_444` | 48 × 32, 10-bit 4:4:4 | 48 | 1, 2, 4 | `dbb97e1aee41e7f3ef4396ca7fb4f86f2b8737e936eb8805e785e573a4e721de` |
+| `vvc_grey` | 50 × 38, monochrome | 232 | 1, 2, 4 | `8d577d8bccffd6ec74d2d414336a88e1b79e163a321af443b8f10cb95eb14401` |
+| `vvc_rgb` | 32 × 24, lossless RGB | 817 | 2, 4 | `3a2205e3e2adb1803cf8e8b8a3a8d48c97321fceb865a6f95b3bf9ef58f18547` |
+
+The metadata fixtures use a minimal little-endian TIFF under item ID 2
+and an XMP description under item ID 3, both referencing primary
+item 1. Four colour variants attach a 588-byte sRGB profile via
+`rICC` or `prof`, each in both extent layouts. Use Exif offset 6
+and write the six bytes `45 78 69 66 00 00` before the TIFF.
+Libheif retrieves both the ICC bytes and the original `nclx`
+values without changing the 24-byte Exif blob or XMP item.
+The combined transform vector crops `vvc_deep` to 48 × 36, one
+pixel in from each edge, rotates by 90 degrees counterclockwise
+and mirrors left to right. The 36 × 48 output RGB24 SHA-256 is
+`0084bf4242c8314578a1cf337e5f0516e1d91a417a4c55c10f54ccfcec2fef0a`.
+
+These checks cover one primary still. Extend the item graph and validate
+additional properties separately for layers, auxiliaries, grids and
+sequences.
+
 ## Image sequences (ISO/IEC 23008-12 clause 7)
 
 Sources: ISO/IEC 14496-12 clause 8 (moov/trak/tkhd/tref/edts/mdia/mdhd/hdlr/minf/stbl/stsd/stts/
@@ -114,6 +209,58 @@ from the sample entry's `colr`, else from the coded sequence's VUI, as FFmpeg do
 files are read by FFmpeg 9.1 and by `heif-dec -S`; neither applies the sample entry's `clap`, so
 both show odd-sized frames padded to the even coded size, and their decodes agree within 4 levels.
 The loss against the source is the 4:2:0 chroma of the PCM pictures.
+
+### Authoring a sequence from existing H.266 samples
+
+Keep the primary still item separate from the timed track. The
+verified libheif `vvc_seq.heif` layout has an `ftyp` major brand
+`vvis`, a `moov` with a `pict` handler and `vvc1` sample entry,
+a top-level `meta` with the cover, and two `mdat` boxes. Each
+media-data box carries one kind of payload, first the cover item
+and then the video samples. Keep the cover's item `vvcC`
+separate from the track's sample-entry `vvcC`.
+
+Given already-coded samples with no presentation reordering, keep
+them in their original coded order, preserve their sync-sample
+markers and use `stts` for their durations. Choose the `mdhd`
+timescale and the per-sample delta before writing the table.
+Consecutive samples with the same delta form one count-and-delta
+entry. The sum of sample deltas in media time units gives the
+`mdhd` duration. Convert it to movie time units for the `tkhd`
+and `mvhd` durations of a single-track sequence. A matching
+timescale in `mdhd` and `mvhd` avoids rounding. If the source
+already has a separate composition-time map or edits, preserve that
+metadata for a structural rewrite and validate its timing profile
+separately.
+
+Use the actual byte sizes for `stsz`. An `stz2` version-0 full box
+can instead use three reserved zero bytes, the field width byte, a
+u32 sample count and the packed sizes. The tested 8- and 16-bit
+variants store each size in a byte or a big-endian u16
+respectively. Require that every sample fits the selected field
+width. Choose one `stco` or `co64` file-offset entry per physical
+chunk. Write matching `stsc` runs with a one-based first chunk
+number, samples per chunk and sample description index. Keep
+the sample sizes and chunk ranges within their respective
+media-data box. Relocate the cover item's `iloc` extent as well
+when refreshed movie tables shift either media-data box.
+
+The checked five-frame fixture uses 48 × 32 pictures and 1,000
+media and movie ticks per second. Its `stts` entries are (2,70),
+(1,130), (1,210) and (1,120). The PTS values are 0, 70, 140,
+270 and 480 ms, and the total duration is 600 ms. Its sample
+sizes are 159, 57, 47, 52 and 48 bytes. Keep sample 1 as the
+sync sample. Store the samples across chunks of 2, 2 and 1,
+with `stsc` entries (1,2,1) and (3,1,1). The cover stays in
+the first `mdat` and uses its original single extent.
+
+All six combinations of `stco` or `co64` with `stsz`,
+8-bit `stz2` or 16-bit `stz2` retain the five coded packet
+hashes and the five picture hashes in FFmpeg n9.1. The
+managed reader matches every original decoded pixel, the
+cover image and each new frame duration. Native profile
+changes within a track and sequence auxiliary or edit
+layouts remain separate verification cases.
 
 ## Not verified
 
