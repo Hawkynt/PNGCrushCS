@@ -5807,6 +5807,7 @@ public sealed class EncoderOracleTests {
     ("Str", ".str", static (streams, packets) => VideoIO.Mux<FileFormat.Str.StrWriter>(streams, packets)),
     ("Thp", ".thp", static (streams, packets) => VideoIO.Mux<FileFormat.Thp.ThpWriter>(streams, packets)),
     ("Rl2", ".rl2", static (streams, packets) => VideoIO.Mux<FileFormat.Rl2.Rl2Writer>(streams, packets)),
+    ("TiertexSeq", ".seq", static (streams, packets) => VideoIO.Mux<FileFormat.TiertexSeq.TiertexSeqWriter>(streams, packets)),
     ("Yop", ".yop", static (streams, packets) => VideoIO.Mux<FileFormat.Yop.YopWriter>(streams, packets)),
     ("Vqa", ".vqa", static (streams, packets) => VideoIO.Mux<VqaWriter>(streams, packets)),
     ("Rpl", ".rpl", static (streams, packets) => VideoIO.Mux<RplWriter>(streams, packets)),
@@ -5850,12 +5851,14 @@ public sealed class EncoderOracleTests {
     ["DvVideo"] = (720, 576),
     ["Hnm4"] = (320, 200),
     ["Rl2"] = (320, 200),
+    ["TiertexSeq"] = (256, 128),
     ["Vivo"] = (176, 144),
   };
 
   /// <summary>Containers whose muxer refuses a stream without its codec's configuration, and the codec to try first.</summary>
   private static readonly Dictionary<string, string> _ContainerOwnCodecs = new(StringComparer.Ordinal) {
     ["Rl2"] = "RL2 Video",
+    ["TiertexSeq"] = "Tiertex SEQ Video",
     ["Yop"] = "Psygnosis YOP Video",
   };
 
@@ -5940,6 +5943,7 @@ public sealed class EncoderOracleTests {
         // HNM4's readers agree on 256 to 320 or 640 across and 150 to 480 down, none of the usual sizes.
         "Cryo HNM4 video" => [(320, 200)],
         "RL2 Video" => [(320, 200)],
+        "Tiertex SEQ Video" => [(256, 128)],
         _ => _Sizes,
       })
       foreach (var picture in _Pictures(width, height)) {

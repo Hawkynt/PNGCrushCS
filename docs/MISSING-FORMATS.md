@@ -46,13 +46,13 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 | [Editor & application native](#editor--application-native) | [#521](https://github.com/Hawkynt/PNGCrushCS/issues/521) | 38 | 0 | 0 | 0 | 38 |
 | [Embroidery & industrial](#embroidery--industrial) | [#522](https://github.com/Hawkynt/PNGCrushCS/issues/522) | 10 | 0 | 0 | 0 | 10 |
 | [Standard & broadcast video](#standard--broadcast-video) | [#523](https://github.com/Hawkynt/PNGCrushCS/issues/523) | 0 | 12 | 5 | 0 | 17 |
-| [Game & multimedia-title video](#game--multimedia-title-video) | [#524](https://github.com/Hawkynt/PNGCrushCS/issues/524) | 0 | 25 | 166 | 0 | 191 |
+| [Game & multimedia-title video](#game--multimedia-title-video) | [#524](https://github.com/Hawkynt/PNGCrushCS/issues/524) | 0 | 25 | 164 | 0 | 189 |
 | [Legacy PC & capture-card video](#legacy-pc--capture-card-video) | [#525](https://github.com/Hawkynt/PNGCrushCS/issues/525) | 0 | 16 | 4 | 0 | 20 |
 | [Screen-capture video](#screen-capture-video) | [#526](https://github.com/Hawkynt/PNGCrushCS/issues/526) | 0 | 2 | 0 | 0 | 2 |
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 2 | 0 | 0 | 2 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 4 | 5 | 0 | 9 |
 | [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 0 | 0 | 0 |
-| **All** | | **356** | **61** | **180** | **0** | **597** |
+| **All** | | **356** | **61** | **178** | **0** | **595** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -539,7 +539,6 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Playdate Video (PDV) | Codec | `.pdv` | decode + encode | missing | low | [#1346](https://github.com/Hawkynt/PNGCrushCS/issues/1346) |
 | PlayStation 2 IPU video | Codec | `.ipu` | decode + encode | missing | low | [#1347](https://github.com/Hawkynt/PNGCrushCS/issues/1347) |
 | Simbiosis Interactive IMX Video | Codec | `.imx` | decode + encode | missing | low | [#1375](https://github.com/Hawkynt/PNGCrushCS/issues/1375) |
-| Tiertex Limited SEQ Video | Codec | `.seq` | decode + encode | missing | low | [#1395](https://github.com/Hawkynt/PNGCrushCS/issues/1395) |
 | Wing Commander III Xan Video | Codec | `.mve` | decode + encode | missing | low | [#1407](https://github.com/Hawkynt/PNGCrushCS/issues/1407) |
 | Wing Commander IV Xxan Video | Codec | `.avi` | decode + encode | missing | low | [#1408](https://github.com/Hawkynt/PNGCrushCS/issues/1408) |
 | 3DO STR stream | Container | `.str` | demux + mux | missing | low | [#1167](https://github.com/Hawkynt/PNGCrushCS/issues/1167) |
@@ -689,7 +688,6 @@ Codecs/containers from games, consoles, CD-ROM titles and animation tools. Track
 | Theatrix WMO (Big Science Comics) | Container | `.wmo` | demux + mux | missing | low | [#1391](https://github.com/Hawkynt/PNGCrushCS/issues/1391) |
 | Thunder in Paradise DRL | Container | `.drl` | demux + mux | missing | low | [#1392](https://github.com/Hawkynt/PNGCrushCS/issues/1392) |
 | Tie Break Tennis 98 intro | Container | `.anm` | demux + mux | missing | low | [#1393](https://github.com/Hawkynt/PNGCrushCS/issues/1393) |
-| Tiertex Limited SEQ | Container | `.seq` | demux + mux | missing | low | [#1394](https://github.com/Hawkynt/PNGCrushCS/issues/1394) |
 | TMM fractal video | Container | `tmm-frac` | demux + mux | missing | low | [#1396](https://github.com/Hawkynt/PNGCrushCS/issues/1396) |
 | Total Multimedia PH video | Container | `.ph` | demux + mux | missing | low | [#1397](https://github.com/Hawkynt/PNGCrushCS/issues/1397) |
 | Traveller's Tales FMV | Container | `.fmv` | demux + mux | missing | low | [#1398](https://github.com/Hawkynt/PNGCrushCS/issues/1398) |
