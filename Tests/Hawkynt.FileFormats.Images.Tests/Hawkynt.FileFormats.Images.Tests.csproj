@@ -77,6 +77,10 @@
 
   <!-- Surfer grids, and what GDAL reads from them. -->
   <ItemGroup>
+    <None Include="Formats\ComicArchive\Fixtures\*.*" Exclude="Formats\ComicArchive\Fixtures\*.py">
+      <Link>ComicArchiveFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
     <None Include="Formats\SurferGrid\Fixtures\*.*" Exclude="Formats\SurferGrid\Fixtures\*.py">
       <Link>SurferGridFixtures\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>

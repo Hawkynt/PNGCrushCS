@@ -278,6 +278,9 @@ public enum ConformanceOracle {
 
   /// <summary>liffile, the Python library for the image files of Leica's microscopes.</summary>
   LifFile,
+
+  /// <summary>MuPDF, through its Python bindings PyMuPDF.</summary>
+  MuPdf,
 }
 
 /// <summary>Display names and home pages for <see cref="ConformanceOracle"/>.</summary>
@@ -378,6 +381,7 @@ public static class ConformanceOracles {
     ConformanceOracle.MrTrix => "MRtrix3",
     ConformanceOracle.LibCups => "libcups",
     ConformanceOracle.LifFile => "liffile",
+    ConformanceOracle.MuPdf => "MuPDF",
     _ => oracle.ToString(),
   };
 
@@ -472,6 +476,7 @@ public static class ConformanceOracles {
     ConformanceOracle.MrTrix => "https://www.mrtrix.org/",
     ConformanceOracle.LibCups => "https://openprinting.github.io/cups/",
     ConformanceOracle.LifFile => "https://github.com/cgohlke/liffile",
+    ConformanceOracle.MuPdf => "https://mupdf.com/",
     _ => null,
   };
 }

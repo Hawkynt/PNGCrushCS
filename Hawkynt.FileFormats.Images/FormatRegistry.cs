@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using FileFormat.ComicArchive;
 using FileFormat.Core;
 using FileFormat.EsriRaster;
 using FileFormat.Gould;
@@ -387,13 +388,14 @@ public static class FormatRegistry {
   /// <summary>
   /// The formats whose files open with bare samples, which can look like any signature: an SRTM tile is known by its
   /// name and size, an Esri raster by the header beside it, an IMAGIC .img by the .hed beside it. A Gould file opens
-  /// with bare numbers and is known by its name and the size they state.
+  /// with bare numbers and is known by its name and the size they state. A comic book is an archive like any other but for its name.
   /// </summary>
   private static ImageFormat _DetectByName(FileInfo file)
     => SrtmHgtReader.IsBareTile(file) ? ImageFormat.SrtmHgt
       : EsriRasterReader.IsLabelled(file) ? ImageFormat.EsriRaster
       : ImagicStackReader.IsPair(file) ? ImageFormat.ImagicStack
       : GouldFile.IsNamed(file) ? ImageFormat.Gould
+      : ComicArchiveFile.IsNamed(file) ? ImageFormat.ComicArchive
       : ImageFormat.Unknown;
 
   /// <summary>

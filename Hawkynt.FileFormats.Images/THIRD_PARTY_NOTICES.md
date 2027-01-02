@@ -307,6 +307,19 @@ Source: https://github.com/LJMUAstroecology/flirpy
 
 `Formats/DatumShiftGrid` follows GDAL's NTv2, GTX, LOSLAS, NOAA_B, BYN and ISG drivers (`frmts/raw`, `frmts/aaigrid`; MIT, Copyright (c) 2010 Frank Warmerdam, 2010-2013, 2018 and 2022 Even Rouault, 2018 Ivan Lucena). The notice is in `Formats/DatumShiftGrid/THIRD-PARTY-NOTICE.GDAL.txt`. Grids of the tests come from the test suites of GDAL and PROJ (MIT) from NOAA (public domain) and from the International Service for the Geoid (CC BY 4.0, authors named in the files).
 
+## Comic book archives (acefile, libarchive, XADMaster, Ppmd7, comicbox)
+
+`Codecs/Archives` holds decoders converted by way of Hawkynt's [CompressionWorkbench](https://github.com/Hawkynt/CompressionWorkbench) (LGPL-3.0-or-later):
+
+| Decoder | Source | Licence | Notice |
+|---|---|---|---|
+| ACE 1 and 2 | [acefile](https://github.com/droe/acefile), Copyright (c) 2017-2026 Daniel Roethlisberger and contributors | BSD-2-Clause | `Codecs/Archives/Ace/THIRD-PARTY-NOTICE.acefile.txt` |
+| RAR 2.9 and 5 | [libarchive](https://github.com/libarchive/libarchive), Copyright (c) 2003-2007 Tim Kientzle, 2011 Andres Mejia, 2018 Grzegorz Antoniak | BSD-2-Clause | `Codecs/Archives/Rar/THIRD-PARTY-NOTICE.libarchive.txt` |
+| RAR 1.5 and 2.0 | [XADMaster](https://github.com/MacPaw/XADMaster), Copyright (c) 2017-present MacPaw Way Ltd. | LGPL-2.1-or-later | `Codecs/Archives/Rar/THIRD-PARTY-NOTICE.RarLegacy.txt` |
+| PPMd variant H | Ppmd7 by Igor Pavlov, after Dmitry Shkarin | public domain | `Codecs/Archives/Ppmd/THIRD-PARTY-NOTICE.Ppmd7.txt` |
+
+Books of the tests come from [comicbox](https://github.com/ajslater/comicbox) (LGPL-3.0); their pages are from a comic book of 1950 in the public domain.
+
 ## Terrain grids (GDAL)
 
 `Formats/TerrainGrid` follows GDAL's BT and ZMap drivers (`frmts/raw`, `frmts/zmap`; MIT, Copyright (c) 2003 Frank Warmerdam, 2007-2012 Even Rouault). The notice is in `Formats/TerrainGrid/THIRD-PARTY-NOTICE.GDAL.txt`. Grids of the tests come from the U.S. Geological Survey (public domain), resqpy (MIT, Copyright (c) BP) and xtgeo-testdata (LGPL-3.0, Equinor).
