@@ -1,0 +1,16 @@
+Édition 1
+begin_of_head ================================================
+model name : Étoile
+lat min = -1.0
+lat max = 0.0
+lon min = 10.0
+lon max = 10.75
+delta lat = 0.5
+delta lon = 0.25
+nrows = 2
+ncols = 3
+nodata = -9999.0000
+ISG format = 1.01
+end_of_head ==================================================
+   -0.5000 12.34567890123 -9999.0000
+1E-07 -9998.9999     3.0000

@@ -259,6 +259,9 @@ Tests/Hawkynt.FileFormats.Images.Tests/Formats/DatumShiftGrid/Fixtures/*.las bin
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/DatumShiftGrid/Fixtures/*.geo binary
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/DatumShiftGrid/Fixtures/*.94 binary
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/DatumShiftGrid/Fixtures/*.b binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/DatumShiftGrid/Fixtures/*.byn binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/DatumShiftGrid/Fixtures/*.err binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/DatumShiftGrid/Fixtures/*.isg binary
 
 # Surfer grids; the tests compare them byte for byte.
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/SurferGrid/Fixtures/*.grd binary
