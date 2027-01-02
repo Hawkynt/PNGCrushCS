@@ -1,4 +1,5 @@
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -130,5 +131,24 @@ public sealed class NasaRasterMetafileTests {
     wrongRun[1024 + 5] = 0x60;
     Assert.Throws<InvalidDataException>(() => NasaRasterMetafileReader.FromBytes(wrongRun));
     Assert.That(FormatRegistry.DetectFromBytes(new byte[64]), Is.Not.EqualTo(ImageFormat.NasaRasterMetafile));
+  }
+
+  [TestCase(40000, 40000, 1, 1)]
+  [TestCase(4000, 3000, 16, 1)]
+  [TestCase(4000, 3000, 1, 9)]
+  [Category("Unit")]
+  public void ImagesFarLargerThanTheFile_AreRefused(int width, int height, int channels, int images) {
+    // Given header records alone, whose channels would be filled with the background.
+    var header = File.ReadAllBytes(_Fixture("grey.rm"))[..512];
+    var isBigEndian = header[0] == 0xE0;
+    foreach (var (word, value) in new[] { (2, width), (3, height), (7, channels) })
+      if (isBigEndian)
+        BinaryPrimitives.WriteInt32BigEndian(header.AsSpan(word * 4 - 4), value);
+      else
+        BinaryPrimitives.WriteInt32LittleEndian(header.AsSpan(word * 4 - 4), value);
+
+    var before = GC.GetAllocatedBytesForCurrentThread();
+    Assert.Throws<InvalidDataException>(() => NasaRasterMetafileReader.FromBytes([.. Enumerable.Repeat(header, images).SelectMany(static bytes => bytes)]));
+    Assert.That(GC.GetAllocatedBytesForCurrentThread() - before, Is.LessThan(100 << 20));
   }
 }

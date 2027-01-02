@@ -243,6 +243,11 @@ Tests/Hawkynt.FileFormats.Images.Tests/Formats/XFace/Fixtures/*.hex -text
 *.cp binary
 *.cpi binary
 
+# Fonts of AmigaOS, whose sizes are files without an extension.
+*.font binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/AmigaFont/Fixtures/Jubilee-colour binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/AmigaFont/Fixtures/Jubilee/* binary
+
 # Pixel enumerations of ImageMagick; the tests compare them byte for byte.
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/MagickText/Fixtures/*.txt -text
 

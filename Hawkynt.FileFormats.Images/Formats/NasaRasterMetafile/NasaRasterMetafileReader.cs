@@ -15,6 +15,12 @@ public static class NasaRasterMetafileReader {
   internal const ushort NoOperation = 0xFFFF;
   internal const int MaxChannels = 16;
 
+  /// <summary>Samples a file may always state, whatever its length.</summary>
+  private const long _AlwaysAllowedSamples = 1L << 24;
+
+  /// <summary>Samples a file may state for each of its bytes: a run of 4095 pixels takes four.</summary>
+  private const long _SamplesPerByte = 1024;
+
   public static NasaRasterMetafileFile FromFile(FileInfo file) {
     ArgumentNullException.ThrowIfNull(file);
     if (!file.Exists)
@@ -36,6 +42,7 @@ public static class NasaRasterMetafileReader {
     var images = new List<NasaRasterImage>();
     var at = 0;
     _Builder? image = null;
+    var samplesLeft = Math.Max(_AlwaysAllowedSamples, data.Length * _SamplesPerByte);
     while (at + 2 <= data.Length) {
       var word = _Word(data, at, isBigEndian);
       if (word == HeaderOpcode) {
@@ -45,6 +52,10 @@ public static class NasaRasterMetafileReader {
           throw new InvalidDataException($"The header record at {at} is cut off.");
 
         image = new(data.Slice(at, RecordSize), isBigEndian);
+        samplesLeft -= image.SampleCount;
+        if (samplesLeft < 0)
+          throw new InvalidDataException($"The images state more pixels than a file of {data.Length} bytes can draw.");
+
         at += RecordSize;
         continue;
       }
@@ -125,6 +136,9 @@ public static class NasaRasterMetafileReader {
 
       this._background = words[9..(9 + this._channelCount)];
     }
+
+    /// <summary>The samples of all channels together.</summary>
+    public long SampleCount => (long)this._width * this._height * this._channelCount;
 
     /// <summary>Reads one opcode (two with a continuation) and says where the next one is.</summary>
     public int Step(ReadOnlySpan<byte> data, int at, bool isBigEndian) {

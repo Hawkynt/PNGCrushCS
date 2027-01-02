@@ -68,6 +68,12 @@ The TM does not settle these; they are the reading taken here.
   before EF.
 * Run lengths and LDX/LDY counts may carry a CON prefix like any other data.
 
+## Limits
+
+Lines and channels that are missing are background, so a header alone could state any size. The samples of all images
+together (width x height x channels) may be at most 1024 for each byte of the file, the yield of a full run, or 2^24
+if that is more; beyond that the file is refused.
+
 ## Picture
 
 Every image is a frame. Colour table images are drawn through their table, intensity images as grey (one channel) or
