@@ -37,7 +37,7 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | [Modern & standard still-image codecs](#modern--standard-still-image-codecs) | [#513](https://github.com/Hawkynt/PNGCrushCS/issues/513) | 29 | 0 | 0 | 0 | 29 |
 | [Camera RAW & sensor data](#camera-raw--sensor-data) | [#514](https://github.com/Hawkynt/PNGCrushCS/issues/514) | 4 | 0 | 0 | 0 | 4 |
-| [Geospatial & remote sensing](#geospatial--remote-sensing) | [#515](https://github.com/Hawkynt/PNGCrushCS/issues/515) | 57 | 0 | 0 | 0 | 57 |
+| [Geospatial & remote sensing](#geospatial--remote-sensing) | [#515](https://github.com/Hawkynt/PNGCrushCS/issues/515) | 56 | 0 | 0 | 0 | 56 |
 | [Medical & scientific imaging](#medical--scientific-imaging) | [#516](https://github.com/Hawkynt/PNGCrushCS/issues/516) | 20 | 0 | 0 | 0 | 20 |
 | [GPU textures & game assets](#gpu-textures--game-assets) | [#517](https://github.com/Hawkynt/PNGCrushCS/issues/517) | 0 | 0 | 0 | 0 | 0 |
 | [Retro computer & legacy platforms](#retro-computer--legacy-platforms) | [#518](https://github.com/Hawkynt/PNGCrushCS/issues/518) | 82 | 0 | 0 | 0 | 82 |
@@ -52,7 +52,7 @@ and demuxers that lack the corresponding writer, encoder or muxer.
 | [Lossless & uncompressed video](#lossless--uncompressed-video) | [#527](https://github.com/Hawkynt/PNGCrushCS/issues/527) | 0 | 2 | 0 | 0 | 2 |
 | [Cinema camera RAW video](#cinema-camera-raw-video) | [#528](https://github.com/Hawkynt/PNGCrushCS/issues/528) | 0 | 4 | 5 | 0 | 9 |
 | [Elementary streams & streaming manifests](#elementary-streams--streaming-manifests) | [#529](https://github.com/Hawkynt/PNGCrushCS/issues/529) | 0 | 0 | 0 | 0 | 0 |
-| **All** | | **364** | **64** | **182** | **0** | **610** |
+| **All** | | **363** | **64** | **182** | **0** | **609** |
 
 Each issue carries the labels `cat: <category>`, its kind (`image-format`, `video-codec`, `video-container`, `video-encoder`), `priority: high|medium|low`, and `documented-blocker` where that applies.
 
@@ -144,7 +144,6 @@ GIS rasters, elevation models, SAR and planetary imagery. Tracked in [#515](http
 | KEA (HDF5-based GDAL raster) | Image | `.kea` | read + write | missing | low | [#664](https://github.com/Hawkynt/PNGCrushCS/issues/664) |
 | Meteosat Second Generation native (.nat) | Image | `.nat` | read + write | missing | low | [#665](https://github.com/Hawkynt/PNGCrushCS/issues/665) |
 | MiraMon raster (.img + .rel) | Image | `.img`, `.rel` | read + write | missing | low | [#666](https://github.com/Hawkynt/PNGCrushCS/issues/666) |
-| MRF (Meta Raster Format, NASA/Esri) | Image | `.mrf`, `.idx`, `.ptf`, `.pjg`, `.ppg`, `.pzp` | read + write | missing | low | [#667](https://github.com/Hawkynt/PNGCrushCS/issues/667) |
 | NLAPS Data Format (NDF) | Image | `.h1`, `.h2`, `.hd` | read + write | missing | low | [#669](https://github.com/Hawkynt/PNGCrushCS/issues/669) |
 | NOAA Polar Orbiter Level 1b (AVHRR L1B) | Image | `.l1b` | read + write | missing | low | [#671](https://github.com/Hawkynt/PNGCrushCS/issues/671) |
 | Northwood / Vertical Mapper grid (NWT_GRD / NWT_GRC) | Image | `.grd`, `.grc` | read + write | missing | low | [#673](https://github.com/Hawkynt/PNGCrushCS/issues/673) |

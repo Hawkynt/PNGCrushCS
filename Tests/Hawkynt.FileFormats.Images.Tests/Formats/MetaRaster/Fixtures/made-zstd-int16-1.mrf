@@ -1,0 +1,11 @@
+<MRF_META>
+  <Raster>
+    <Size x="138" y="119" c="3" />
+    <PageSize x="64" y="64" c="1" />
+    <Compression>ZSTD</Compression>
+    <DataType>Int16</DataType>
+  </Raster>
+  <GeoTags>
+    <BoundingBox minx="10" miny="-9.5" maxx="79" maxy="50" />
+  </GeoTags>
+</MRF_META>

@@ -1,0 +1,43 @@
+Lerc1Decoder.cs in this folder follows the decoder of LERC 1 as GDAL carries it
+(https://github.com/OSGeo/gdal, frmts/mrf/LERCV1; originally
+https://github.com/Esri/lerc).
+
+  Copyright 2015 - 2024 Esri
+
+  Licensed under the Apache License, Version 2.0 (the "License"); you may not
+  use these files except in compliance with the License. You may obtain a copy
+  of the License at http://www.apache.org/licenses/LICENSE-2.0
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+  WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+  License for the specific language governing permissions and limitations under
+  the License.
+
+  Contributors: Thomas Maurer, Lucian Plesea
+
+The notice that comes with it:
+
+  LERC
+  Copyright 2015-2018 Esri
+
+  This software embodiment is an implementation of
+
+  United States Patent 9,002,126, Limited Error Raster Compression (LERC).
+  Assignee: Esri.
+  Assignors/Inventors: Maurer, Thomas (Redlands, CA); Gao, Peng (Redlands, CA); Becker, Peter (Redlands, CA).
+
+  The right to practice this patent is hereby granted under the Apache V2.0 License Agreement,
+  Clause 3 - Grant of Patent License.
+
+  The license is available at
+  http://github.com/Esri/lerc/
+
+  For additional information, contact:
+
+  Environmental Systems Research Institute, Inc.
+  Attn: Contracts and Legal Department
+  380 New York Street
+  Redlands, CA 92373
+  E-mail: contracts@esri.com
+
+The files were converted to C# and changed: only reading was taken over.
