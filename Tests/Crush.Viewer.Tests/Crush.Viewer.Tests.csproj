@@ -363,9 +363,9 @@
     </None>
   </ItemGroup>
 
-  <!-- NTv2 and VDatum shift grids, shared from the format tests. -->
+  <!-- NTv2, VDatum and NADCON shift grids, shared from the format tests. -->
   <ItemGroup>
-    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\DatumShiftGrid\Fixtures\pvhpgn.gsb;..\Hawkynt.FileFormats.Images.Tests\Formats\DatumShiftGrid\Fixtures\hydroc1.gtx" Link="Fixtures\%(Filename)%(Extension)">
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\DatumShiftGrid\Fixtures\pvhpgn.gsb;..\Hawkynt.FileFormats.Images.Tests\Formats\DatumShiftGrid\Fixtures\hydroc1.gtx;..\Hawkynt.FileFormats.Images.Tests\Formats\DatumShiftGrid\Fixtures\pvhpgn.los;..\Hawkynt.FileFormats.Images.Tests\Formats\DatumShiftGrid\Fixtures\vertcone-excerpt.94;..\Hawkynt.FileFormats.Images.Tests\Formats\DatumShiftGrid\Fixtures\nadcon5.nad83_2007.nad83_2011.prvi.lat.trn.20160901.b" Link="Fixtures\%(Filename)%(Extension)">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>

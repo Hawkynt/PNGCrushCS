@@ -157,6 +157,17 @@ internal static class DatumShiftPicture {
   /// <summary>A number as a text entry holds it.</summary>
   public static string Text(double number) => number.ToString("R", CultureInfo.InvariantCulture);
 
+  /// <summary>Whether a net lies on the globe, by which grids without a signature are recognised.</summary>
+  public static bool LiesOnGlobe(int width, int height, double south, double west, double latitudeStep, double longitudeStep)
+    => _IsAngle(south, 90) && _IsAngle(west, 360)
+       && latitudeStep is >= 1e-6 and <= 90 && longitudeStep is >= 1e-6 and <= 90
+       && width >= 1 && height >= 1
+       && south + (height - 1) * latitudeStep <= 90.01
+       && (width - 1) * longitudeStep <= 360.01;
+
+  /// <summary>Whether a number is an angle somebody would state, which the tiniest ones next to zero are not.</summary>
+  private static bool _IsAngle(double value, double limit) => value == 0 || Math.Abs(value) is var size && size >= 1e-9 && size <= limit;
+
   /// <summary>The distance in degrees between the nodes of a picture that states none.</summary>
   public static double DefaultStep(int width, int height) => Math.Min(0.01, 90d / Math.Max(width, height));
 }
