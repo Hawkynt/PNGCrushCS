@@ -261,6 +261,10 @@ public static class VideoFormatRegistry {
           data.Length))
       return VideoFormat.Filmstrip;
 
+    // Tiertex SEQ has no magic, but its first chunk is laid out more strictly than the Data East records below.
+    if (FileFormat.TiertexSeq.TiertexSeqContainer.MatchesExtendedProbe(data.Span, data.Length))
+      return VideoFormat.TiertexSeq;
+
     // Data East's record signature is beyond the usual 4 KiB probe and some variants are heuristic.
     if (FileFormat.DataEastSegaCd.DataEastSegaCdContainer.MatchesFile(data.Span, data.Length))
       return VideoFormat.DataEastSegaCd;
@@ -345,6 +349,14 @@ public static class VideoFormatRegistry {
       stream.ReadExactly(trailer);
       if (FileFormat.Filmstrip.FilmstripContainer.MatchesTrailer(trailer, stream.Length))
         return VideoFormat.Filmstrip;
+    }
+
+    if (stream.Length >= FileFormat.TiertexSeq.TiertexSeqContainer.ExtendedProbeLength) {
+      var chunks = new byte[FileFormat.TiertexSeq.TiertexSeqContainer.ExtendedProbeLength];
+      stream.Position = 0;
+      stream.ReadExactly(chunks);
+      if (FileFormat.TiertexSeq.TiertexSeqContainer.MatchesExtendedProbe(chunks, stream.Length))
+        return VideoFormat.TiertexSeq;
     }
 
     if (stream.Length >= 0x5000) {

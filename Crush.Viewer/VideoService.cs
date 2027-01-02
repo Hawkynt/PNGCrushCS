@@ -362,7 +362,8 @@ internal static class VideoService {
     // The registry's MLVR encoder takes CFA directly; the viewer's other registered
     // encoders use display pixels (CineForm's explicit Bayer mode is a separate API).
     var retainMosaic = codec.EqualsIgnoringCase(CodecTag.FromCharacters("MLVR"));
-    var isMcraw = document.Container.Format == VideoFormat.Mcraw;
+    // MotionCam's nanoseconds, and the 1/25 s of Tiertex SEQ, whose pictures mostly stay for several of them.
+    var isFinerClocked = document.Container.Format is VideoFormat.Mcraw or VideoFormat.TiertexSeq;
     var rate = source.FrameRate is { Numerator: > 0, Denominator: > 0 } actualRate ? actualRate : new Rational(VideoDocument.DefaultFramesPerSecond, 1);
     // A stream that states no clock at all is exported at the rate the viewer plays it at, rather
     // than at whatever a writer falls back to; a stream with either clock keeps its own.
@@ -382,13 +383,13 @@ internal static class VideoService {
       BitsPerPixel = siffRgbTarget ? 16 : retainMosaic && source.Codec == CodecTag.FromCharacters("LJ92")
         ? source.BitsPerPixel : 0,
       // Encoders count pictures, so the export clock is one tick per picture wherever the source
-      // clock is not already that: MotionCam's nanosecond clock and native VID delay ticks.
-      TimeBase = isMcraw ? new Rational(rate.Denominator, rate.Numerator)
+      // clock is not already that: a finer clock and native VID delay ticks.
+      TimeBase = isFinerClocked ? new Rational(rate.Denominator, rate.Numerator)
         : nativeSource && effective.IsKnown ? new Rational(effective.Denominator, effective.Numerator)
         : codec.EqualsIgnoringCase(FileFormat.Codecs.CdgVideoEncoder.Codec) && source.FrameRate.IsKnown
           ? new Rational(source.FrameRate.Denominator, source.FrameRate.Numerator)
         : unclocked ? new Rational(1, VideoDocument.DefaultFramesPerSecond) : source.TimeBase,
-      FrameRate = siffRgbTarget && effective.IsKnown ? effective : isMcraw ? rate : nativeSource ? effective
+      FrameRate = siffRgbTarget && effective.IsKnown ? effective : isFinerClocked ? rate : nativeSource ? effective
         : unclocked ? new Rational(VideoDocument.DefaultFramesPerSecond, 1) : source.FrameRate,
       DeclaredFrameCount = source.DeclaredFrameCount,
       Language = source.Language,
