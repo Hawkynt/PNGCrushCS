@@ -281,6 +281,11 @@ Tests/Hawkynt.FileFormats.Images.Tests/Formats/Heightfield/Fixtures/*.ter binary
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/Heightfield/Fixtures/*.hf2 binary
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/Heightfield/Fixtures/*.hfz binary
 
+# GXF, GRASS ASCII and SIGDEM grids with what GDAL reads from them; the tests compare them byte for byte.
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/ExchangeGrid/Fixtures/*.gxf binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/ExchangeGrid/Fixtures/*.asc binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/ExchangeGrid/Fixtures/*.sigdem binary
+
 # Meta Raster Format and QB3 files with what GDAL and libQB3 read from them; the tests compare them byte for byte.
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/MetaRaster/Fixtures/*.mrf binary
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/MetaRaster/Fixtures/*.idx binary

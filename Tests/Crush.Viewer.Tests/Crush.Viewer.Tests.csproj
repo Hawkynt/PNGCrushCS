@@ -384,6 +384,13 @@
     </None>
   </ItemGroup>
 
+  <!-- GXF, GRASS ASCII and SIGDEM grids, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\ExchangeGrid\Fixtures\gdal-small2.gxf;..\Hawkynt.FileFormats.Images.Tests\Formats\ExchangeGrid\Fixtures\written-alpha.asc;..\Hawkynt.FileFormats.Images.Tests\Formats\ExchangeGrid\Fixtures\written-gray16.sigdem" Link="Fixtures\%(Filename)%(Extension)">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- Meta Raster Format files with index and tiles, shared from the format tests. -->
   <ItemGroup>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\MetaRaster\Fixtures\gdal-png.*;..\Hawkynt.FileFormats.Images.Tests\Formats\MetaRaster\Fixtures\gdal-lerc-v1.*;..\Hawkynt.FileFormats.Images.Tests\Formats\MetaRaster\Fixtures\onearth-paletted.*" Link="Fixtures\%(Filename)%(Extension)">
