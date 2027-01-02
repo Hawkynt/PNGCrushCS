@@ -1554,7 +1554,7 @@ public sealed class VideoServiceTests {
   }
 
   /// <summary>A film with sound saved as C93, opened, stepped through, copied unchanged and converted back.</summary>
-  /// <param name="isSoundCarried">C93 has one picture rate: sound made for another does not last as long as the pictures and is left out.</param>
+  /// <remarks>C93 has one picture rate: sound made for another does not last as long as the pictures and is left out.</remarks>
   [TestCase(25, 2, true)]
   [TestCase(25, 1, false)]
   public void CyberiaFilmsSaveOpenStepAndConvertBack(int rate, int per, bool isSoundCarried) {
@@ -1599,10 +1599,10 @@ public sealed class VideoServiceTests {
     Assert.That(video, Is.Not.Null);
     Assert.That(video!.FrameCount, Is.EqualTo(pictures));
     Assert.That(video.EffectiveFrameRate.ToDouble(), Is.EqualTo(12.5).Within(1e-9));
-    Assert.That(video.Frame(pictures - 1)!.ToRgb24(), Is.EqualTo(shown[^1].ToRgb24()));
-    Assert.That(video.Frame(0)!.ToRgb24(), Is.EqualTo(shown[0].ToRgb24()));
-    Assert.That(_Frames(film), Is.EqualTo(shown.Select(static p => p.ToRgb24())));
-    Assert.That(_Frames(back), Is.EqualTo(shown.Select(static p => p.ToRgb24())));
+    Assert.That(video.Frame(pictures - 1)!.ToRgb24().AsSpan().SequenceEqual(shown[^1].ToRgb24()), Is.True);
+    Assert.That(video.Frame(0)!.ToRgb24().AsSpan().SequenceEqual(shown[0].ToRgb24()), Is.True);
+    Assert.That(_Frames(film).Where((pixels, i) => pixels.AsSpan().SequenceEqual(shown[i].ToRgb24())).Count(), Is.EqualTo(pictures));
+    Assert.That(_Frames(back).Where((pixels, i) => pixels.AsSpan().SequenceEqual(shown[i].ToRgb24())).Count(), Is.EqualTo(pictures));
 
     var sound = VideoFormatRegistry.ReadPackets(System.IO.File.ReadAllBytes(film.FullName)).Where(static p => p.StreamIndex == 1).SelectMany(static p => p.Data.ToArray());
     Assert.That(sound, Is.EqualTo(isSoundCarried ? samples : []), saved.Message);
