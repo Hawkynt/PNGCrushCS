@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Text;
 using FileFormat.Core;
 using FileFormat.Png;
+using FileFormat.Sqlite;
 
 namespace FileFormat.ClipStudio;
 

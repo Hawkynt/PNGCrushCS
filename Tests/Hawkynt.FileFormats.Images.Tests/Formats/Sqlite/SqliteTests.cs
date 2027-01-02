@@ -3,7 +3,7 @@ using System.IO;
 using System.Linq;
 using NUnit.Framework;
 
-namespace FileFormat.ClipStudio.Tests;
+namespace FileFormat.Sqlite.Tests;
 
 [TestFixture]
 public sealed class SqliteTests {
@@ -86,5 +86,50 @@ public sealed class SqliteTests {
       data[root * 4096 + 11] = (byte)(root + 1);
       Assert.That(() => new SqliteDatabase(data).Read("A"), Throws.TypeOf<InvalidDataException>());
     });
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void RowNumbers_MayBeChosen_AlsoNegativeOnes() {
+    var writer = new SqliteWriter();
+    writer.AddTable("CREATE TABLE A(Name TEXT, Id INTEGER NOT NULL PRIMARY KEY)");
+    foreach (var number in new[] { long.MinValue, -1, 0, 4326, long.MaxValue })
+      writer.AddRow("A", number, ("Name", "n" + number));
+    var rows = new SqliteDatabase(writer.ToBytes()).Read("A");
+
+    Assert.That(rows.Select(static r => (r.Integer("Id"), r.Text("Name"))), Is.EqualTo(new[] { (long.MinValue, "n" + long.MinValue), (-1L, "n-1"), (0L, "n0"), (4326L, "n4326"), (long.MaxValue, "n" + long.MaxValue) }));
+    Assert.That(rows.Select(static r => r.Number), Is.EqualTo(rows.Select(static r => r.Integer("Id"))));
+  }
+
+  [TestCase("SELECT map.z AS zoom, images.d AS data FROM map JOIN images ON images.id = map.id")]
+  [TestCase("SELECT z zoom, d AS data FROM map LEFT OUTER JOIN images USING (id)")]
+  [TestCase("SELECT m.z as \"zoom\", i.d as [data] FROM map AS m INNER JOIN images i ON (m.id == i.id)")]
+  [TestCase("SELECT (1 << m.z) - 1 - m.z + m.z * 0 - (1 << m.z) + 1 + m.z + m.z AS zoom, d AS data FROM map m, images WHERE m.id = images.id", true)]
+  [TestCase("SELECT count(z) AS zoom, d AS data FROM map", true)]
+  [TestCase("SELECT z AS zoom, d AS data FROM map JOIN images ON map.id < images.id", true)]
+  [Category("Unit")]
+  public void Views_OfThePlainKind_AreRead(string select, bool isRefused = false) {
+    var writer = new SqliteWriter();
+    writer.AddTable("CREATE TABLE map (z INTEGER, id TEXT)");
+    writer.AddTable("CREATE TABLE images (d BLOB, id TEXT)");
+    writer.AddRow("images", ("d", new byte[] { 1 }), ("id", "one"));
+    writer.AddRow("images", ("d", new byte[] { 2 }), ("id", "two"));
+    writer.AddRow("map", ("z", 5L), ("id", "two"));
+    writer.AddRow("map", ("z", 6L), ("id", "one"));
+    writer.AddView("v", select);
+    var database = new SqliteDatabase(writer.ToBytes());
+
+    if (isRefused)
+      Assert.That(() => database.Read("v"), Throws.TypeOf<InvalidDataException>());
+    else
+      Assert.That(database.Read("v").Select(static r => (r.Integer("zoom"), r.Bytes("data")![0])), Is.EqualTo(new[] { (5L, (byte)2), (6L, (byte)1) }));
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void AViewOfItself_IsRefused() {
+    var writer = new SqliteWriter();
+    writer.AddView("v", "SELECT z FROM v");
+    Assert.That(() => new SqliteDatabase(writer.ToBytes()).Read("v"), Throws.TypeOf<InvalidDataException>());
   }
 }

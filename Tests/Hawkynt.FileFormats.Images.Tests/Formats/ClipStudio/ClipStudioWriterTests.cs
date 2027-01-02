@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using FileFormat.Core;
+using FileFormat.Sqlite;
 using NUnit.Framework;
 
 namespace FileFormat.ClipStudio.Tests;

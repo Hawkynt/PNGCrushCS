@@ -5,10 +5,11 @@ using System.IO;
 using System.Linq;
 using System.Text;
 
-namespace FileFormat.ClipStudio;
+namespace FileFormat.Sqlite;
 
-/// <summary>Writes an SQLite 3 database in one go: tables, indexes over one column of whole numbers, and their rows.</summary>
-/// <remarks>The layout is that of https://www.sqlite.org/fileformat2.html. Rows are numbered from 1 in the order they are added.</remarks>
+/// <summary>Writes an SQLite 3 database in one go: tables, their indexes and their rows.</summary>
+/// <remarks>The layout is that of https://www.sqlite.org/fileformat2.html. Rows are numbered from 1 in the order they are added,
+/// unless they bring a number. The indexes that keep PRIMARY KEY and UNIQUE columns are written too.</remarks>
 internal sealed class SqliteWriter {
 
   private const int _PageSize = 4096;
@@ -21,12 +22,16 @@ internal sealed class SqliteWriter {
   /// <summary>The release whose features are used, as SQLite numbers them.</summary>
   private const int _LibraryVersion = 3_008_000;
 
-  private sealed class Table(string name, string sql) {
-    public string Name => name;
+  private readonly record struct Row(long Number, object?[] Values);
+
+  private sealed class Table(string sql) {
+    private readonly SqliteSchema _schema = new(sql);
+    public string Name => this._schema.Name;
     public string Sql => sql;
-    public string[] Columns { get; } = _ColumnsOf(sql);
-    public bool IsNumbered { get; } = sql.Contains("AUTOINCREMENT", StringComparison.OrdinalIgnoreCase);
-    public List<object?[]> Rows { get; } = [];
+    public string[] Columns => field ??= [.. this._schema.Columns];
+    public bool IsNumbered => this._schema.IsNumbered;
+    public IReadOnlyList<IReadOnlyList<int>> UniqueKeys => this._schema.UniqueKeys;
+    public List<Row> Rows { get; } = [];
   }
 
   private sealed record Index(string Name, string Sql, string Table, string Column);
@@ -36,13 +41,17 @@ internal sealed class SqliteWriter {
 
   private readonly List<Table> _tables = [];
   private readonly List<Index> _indexes = [];
+  private readonly List<(string Name, string Select)> _views = [];
   private readonly List<byte[]> _pages = [];
 
-  /// <summary>Adds a table by its CREATE TABLE statement, which has to be plain: <c>CREATE TABLE Name(Column TYPE …, …)</c>.</summary>
-  public void AddTable(string sql) {
-    var name = sql["CREATE TABLE ".Length..sql.IndexOf('(')].Trim();
-    this._tables.Add(new(name, sql));
-  }
+  /// <summary>The number by which an application marks the databases that are its documents.</summary>
+  public uint ApplicationId { get; init; }
+
+  /// <summary>The version an application gives its documents.</summary>
+  public int UserVersion { get; init; }
+
+  /// <summary>Adds a table by its CREATE TABLE statement.</summary>
+  public void AddTable(string sql) => this._tables.Add(new(sql));
 
   /// <summary>Adds an index by its statement, as in <c>CREATE INDEX 'Name' on Table(Column)</c>.</summary>
   public void AddIndex(string sql) {
@@ -51,9 +60,21 @@ internal sealed class SqliteWriter {
     this._indexes.Add(new(words[2].Trim('\''), sql, words[4], sql[(open + 1)..sql.IndexOf(')')].Trim()));
   }
 
+  /// <summary>Adds a view of what a SELECT statement gives.</summary>
+  public void AddView(string name, string select) => this._views.Add((name, select));
+
   /// <summary>Adds a row; columns that are not named stay empty.</summary>
   public void AddRow(string table, params ReadOnlySpan<(string Column, object? Value)> values) {
     var target = this._tables.First(t => t.Name == table);
+    this.AddRow(table, target.Rows.Count == 0 ? 1 : target.Rows[^1].Number + 1, values);
+  }
+
+  /// <summary>Adds a row with a number of its own, which has to be higher than that of the row before.</summary>
+  public void AddRow(string table, long number, params ReadOnlySpan<(string Column, object? Value)> values) {
+    var target = this._tables.First(t => t.Name == table);
+    if (target.Rows.Count > 0 && target.Rows[^1].Number >= number)
+      throw new ArgumentException($"The rows of the table {table} are not in the order of their numbers.", nameof(number));
+
     var row = new object?[target.Columns.Length];
     foreach (var (column, value) in values) {
       var index = Array.IndexOf(target.Columns, column);
@@ -62,24 +83,32 @@ internal sealed class SqliteWriter {
       row[index] = value;
     }
 
-    target.Rows.Add(row);
+    target.Rows.Add(new(number, row));
   }
 
   public byte[] ToBytes() {
     this._pages.Clear();
     this._pages.Add(new byte[_PageSize]); // the first page holds the list of tables, which is known last
 
-    List<object?[]> schema = [];
-    foreach (var table in this._tables)
-      schema.Add(["table", table.Name, table.Name, (long)this._WriteTable(table.Rows), table.Sql]);
-
-    if (this._tables.Any(static t => t.IsNumbered)) {
-      var numbers = this._tables.Where(static t => t.IsNumbered && t.Rows.Count > 0).Select(static t => new object?[] { t.Name, (long)t.Rows.Count }).ToList();
-      schema.Add(["table", "sqlite_sequence", "sqlite_sequence", (long)this._WriteTable(numbers), "CREATE TABLE sqlite_sequence(name,seq)"]);
+    List<Row> schema = [];
+    foreach (var table in this._tables) {
+      _List("table", table.Name, table.Name, this._WriteTable(table.Rows), table.Sql);
+      for (var i = 0; i < table.UniqueKeys.Count; ++i)
+        _List("index", $"sqlite_autoindex_{table.Name}_{i + 1}", table.Name, this._WriteIndex(table, table.UniqueKeys[i]), null);
     }
 
-    foreach (var index in this._indexes)
-      schema.Add(["index", index.Name, index.Table, (long)this._WriteIndex(index), index.Sql]);
+    if (this._tables.Any(static t => t.IsNumbered)) {
+      var numbers = this._tables.Where(static t => t.IsNumbered && t.Rows.Count > 0).Select(static (t, i) => new Row(i + 1, [t.Name, t.Rows[^1].Number])).ToList();
+      _List("table", "sqlite_sequence", "sqlite_sequence", this._WriteTable(numbers), "CREATE TABLE sqlite_sequence(name,seq)");
+    }
+
+    foreach (var index in this._indexes) {
+      var table = this._tables.First(t => t.Name == index.Table);
+      _List("index", index.Name, index.Table, this._WriteIndex(table, [Array.IndexOf(table.Columns, index.Column)]), index.Sql);
+    }
+
+    foreach (var (name, select) in this._views)
+      _List("view", name, name, 0, $"CREATE VIEW {name} AS {select}");
 
     this._WriteTable(schema, isSchema: true);
 
@@ -94,6 +123,8 @@ internal sealed class SqliteWriter {
     BinaryPrimitives.WriteInt32BigEndian(header[40..], 1); // times the tables themselves changed
     BinaryPrimitives.WriteInt32BigEndian(header[44..], 4); // format of the list of tables
     BinaryPrimitives.WriteInt32BigEndian(header[56..], 1); // UTF-8
+    BinaryPrimitives.WriteInt32BigEndian(header[60..], this.UserVersion);
+    BinaryPrimitives.WriteUInt32BigEndian(header[68..], this.ApplicationId);
     BinaryPrimitives.WriteInt32BigEndian(header[92..], 1); // the count of pages belongs to change 1
     BinaryPrimitives.WriteInt32BigEndian(header[96..], _LibraryVersion);
 
@@ -101,21 +132,20 @@ internal sealed class SqliteWriter {
     for (var i = 0; i < this._pages.Count; ++i)
       this._pages[i].CopyTo(result, (long)i * _PageSize);
     return result;
+
+    void _List(string type, string name, string table, int root, string? sql) => schema.Add(new(schema.Count + 1, [type, name, table, (long)root, sql]));
   }
 
-  private static string[] _ColumnsOf(string sql)
-    => [.. sql[(sql.IndexOf('(') + 1)..sql.LastIndexOf(')')].Split(',').Select(static part => part.Trim().Split(' ')[0])];
-
-  private int _WriteTable(List<object?[]> rows, bool isSchema = false) {
+  private int _WriteTable(List<Row> rows, bool isSchema = false) {
     var capacity = _PageSize - (isSchema ? _HeaderSize : 0);
     List<Child> leaves = [];
     List<byte[]> cells = [];
     var used = 8;
     for (var i = 0; i < rows.Count; ++i) {
-      var record = _Record(rows[i]);
-      var cell = this._Cell(record, _PageSize - 35, [.. _Varint(record.Length), .. _Varint(i + 1)]);
+      var record = _Record(rows[i].Values);
+      var cell = this._Cell(record, _PageSize - 35, [.. _Varint(record.Length), .. _Varint(rows[i].Number)]);
       if (cells.Count > 0 && used + cell.Length + 2 > capacity) {
-        leaves.Add(new(this._AddPage(_TableLeaf, cells, 0), [.. _Varint(i)]));
+        leaves.Add(new(this._AddPage(_TableLeaf, cells, 0), [.. _Varint(rows[i - 1].Number)]));
         cells = [];
         used = 8;
       }
@@ -127,20 +157,16 @@ internal sealed class SqliteWriter {
     if (leaves.Count == 0)
       return this._AddPage(_TableLeaf, cells, 0, isSchema);
 
-    leaves.Add(new(this._AddPage(_TableLeaf, cells, 0), [.. _Varint(rows.Count)]));
+    leaves.Add(new(this._AddPage(_TableLeaf, cells, 0), [.. _Varint(rows[^1].Number)]));
     return this._WriteInterior(leaves, _TableInterior, capacity, isSchema);
   }
 
-  private int _WriteIndex(Index index) {
-    var table = this._tables.First(t => t.Name == index.Table);
-    var column = Array.IndexOf(table.Columns, index.Column);
-
-    // Rows without a value come first, and equal values in the order of the rows.
+  private int _WriteIndex(Table table, IReadOnlyList<int> columns) {
+    // Equal values stand in the order of the rows.
     var entries = table.Rows
-      .Select((row, i) => (Value: (long?)row[column], Row: (long)i + 1))
-      .OrderBy(static e => e.Value ?? long.MinValue).ThenBy(static e => e.Row)
-      .Select(static e => _Record([e.Value, e.Row]))
-      .Select(static record => (byte[])[.. _Varint(record.Length), .. record]);
+      .OrderBy(row => columns.Select(c => row.Values[c]).ToArray(), _KeyOrder.Instance).ThenBy(static row => row.Number)
+      .Select(row => _Record([.. columns.Select(c => row.Values[c]), row.Number]))
+      .Select(record => this._Cell(record, (_PageSize - 12) * 64 / 255 - 23, [.. _Varint(record.Length)]));
 
     List<Child> leaves = [];
     List<byte[]> cells = [];
@@ -165,6 +191,29 @@ internal sealed class SqliteWriter {
 
     leaves.Add(new(last, []));
     return this._WriteInterior(leaves, _IndexInterior, _PageSize, false);
+  }
+
+  /// <summary>The order of values in an index: nothing, numbers, texts by their bytes, bytes.</summary>
+  private sealed class _KeyOrder : IComparer<object?[]> {
+
+    public static readonly _KeyOrder Instance = new();
+
+    public int Compare(object?[]? x, object?[]? y) {
+      for (var i = 0; i < x!.Length; ++i)
+        if (_Compare(x[i], y![i]) is var order and not 0)
+          return order;
+      return 0;
+    }
+
+    private static int _Compare(object? a, object? b) => (a, b) switch {
+      (long x, long y) => x.CompareTo(y),
+      (long or double, long or double) => Convert.ToDouble(a).CompareTo(Convert.ToDouble(b)),
+      (string x, string y) => Encoding.UTF8.GetBytes(x).AsSpan().SequenceCompareTo(Encoding.UTF8.GetBytes(y)),
+      (byte[] x, byte[] y) => x.AsSpan().SequenceCompareTo(y),
+      _ => _Rank(a).CompareTo(_Rank(b))
+    };
+
+    private static int _Rank(object? value) => value switch { null => 0, long or double => 1, string => 2, _ => 3 };
   }
 
   /// <summary>Puts pages above pages until one is left.</summary>
@@ -305,6 +354,14 @@ internal sealed class SqliteWriter {
   }
 
   private static List<byte> _Varint(long value) {
+    // Negative numbers take all nine bytes, the last of them whole.
+    if (value is < 0 or >= 1L << 56) {
+      List<byte> longest = [(byte)value];
+      for (var (rest, i) = ((ulong)value >> 8, 0); i < 8; ++i, rest >>= 7)
+        longest.Insert(0, (byte)(rest & 0x7F | 0x80));
+      return longest;
+    }
+
     List<byte> result = [(byte)(value & 0x7F)];
     for (value >>= 7; value > 0; value >>= 7)
       result.Insert(0, (byte)(value & 0x7F | 0x80));
