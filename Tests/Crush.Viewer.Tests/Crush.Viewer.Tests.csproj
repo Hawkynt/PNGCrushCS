@@ -384,6 +384,13 @@
     </None>
   </ItemGroup>
 
+  <!-- Esri compact caches, shared from the format tests. -->
+  <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\EsriCompactCache\Fixtures\esri-usa.tpkx" Link="Fixtures\%(Filename)%(Extension)">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- MBTiles and GeoPackages, shared from the format tests. -->
   <ItemGroup>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\TileSet\Fixtures\gdal-byte.mbtiles;..\Hawkynt.FileFormats.Images.Tests\Formats\TileSet\Fixtures\made-colours.gpkg;..\Hawkynt.FileFormats.Images.Tests\Formats\TileSet\Fixtures\written-alpha16.gpkg" Link="Fixtures\%(Filename)%(Extension)">

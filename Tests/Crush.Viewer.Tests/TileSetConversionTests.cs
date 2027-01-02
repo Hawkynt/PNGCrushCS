@@ -5,13 +5,14 @@ using Hawkynt.FileFormats.Images;
 
 namespace Crush.Viewer.Tests;
 
-/// <summary>MBTiles and GeoPackages in the viewer.</summary>
+/// <summary>MBTiles, GeoPackages and Esri tile packages in the viewer.</summary>
 [TestFixture]
 public sealed class TileSetConversionTests {
 
   [TestCase(ImageFormat.MbTiles, "gdal-byte.mbtiles")]
   [TestCase(ImageFormat.GeoPackage, "made-colours.gpkg")]
   [TestCase(ImageFormat.GeoPackage, "written-alpha16.gpkg")]
+  [TestCase(ImageFormat.EsriCompactCache, "esri-usa.tpkx")]
   public void ConvertBatch_TileSetToAndFromPngTiffAndJpeg(ImageFormat kind, string name) {
     using var scratch = new ScratchFolder("batch-" + name);
     var entry = FormatRegistry.GetEntry(kind)!;

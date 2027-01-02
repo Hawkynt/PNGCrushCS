@@ -281,6 +281,14 @@ Tests/Hawkynt.FileFormats.Images.Tests/Formats/Heightfield/Fixtures/*.ter binary
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/Heightfield/Fixtures/*.hf2 binary
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/Heightfield/Fixtures/*.hfz binary
 
+# Esri compact caches with what GDAL reads from them; the tests compare them byte for byte.
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/EsriCompactCache/Fixtures/*.tpkx binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/EsriCompactCache/Fixtures/*.bundle binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/EsriCompactCache/Fixtures/*.bundlx binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/EsriCompactCache/Fixtures/*.xml binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/EsriCompactCache/Fixtures/*.cdi binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/EsriCompactCache/Fixtures/*.tsv text eol=lf
+
 # MBTiles and GeoPackages; the tests compare them byte for byte.
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/TileSet/Fixtures/*.mbtiles binary
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/TileSet/Fixtures/*.gpkg binary
