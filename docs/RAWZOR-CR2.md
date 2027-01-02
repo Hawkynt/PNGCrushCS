@@ -117,6 +117,8 @@ including the stuffed JPEG scans, both EOI markers and original metadata.
 Both section orders succeeded. Section order changes the archive offsets
 and digest without changing reconstruction.
 
+All six archives also reconstruct identically in the [0.41 decoder](RAWZOR-SPEC.md#compatibility-with-the-041-decoder) when the required version field is 41.
+
 | Profile | Archive bytes | Sensor-first SHA-256 | Metadata-first SHA-256 |
 | --- | ---: | --- | --- |
 | EOS 350D RAW | 5,362,458 | `cf90caf15820a83aadfb33087fca62f11ab35c270df3831bd4aaff1889bd377f` | `07e08b9b4e90ed521321daad0295e59c596024713e21b6c27327fdaa9679bc95` |

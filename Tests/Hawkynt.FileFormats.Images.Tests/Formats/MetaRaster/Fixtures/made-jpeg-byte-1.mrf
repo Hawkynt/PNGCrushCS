@@ -1,0 +1,11 @@
+<MRF_META>
+  <Raster>
+    <Size x="181" y="173" c="3" />
+    <PageSize x="64" y="64" c="1" />
+    <Compression>JPEG</Compression>
+    <Photometric>RGB</Photometric>
+  </Raster>
+  <GeoTags>
+    <BoundingBox minx="10" miny="-36.5" maxx="100.5" maxy="50" />
+  </GeoTags>
+</MRF_META>

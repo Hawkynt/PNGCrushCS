@@ -1,7 +1,7 @@
 # Writer coverage and specification handoff
 
-The compiled registries at commit `5b8e8751` expose 1,090 image entries, 200
-container demuxers, 278 video decoder entries and 248 encoder entries. This
+The compiled registries at commit `51edd40f` expose 1,132 image entries, 202
+container demuxers, 285 video decoder entries and 250 encoder entries. This
 inventory follows the registered formats and the input profiles documented for
 those formats. It records gaps in authoring as well as missing writer entries.
 
@@ -34,13 +34,13 @@ support for every version or metadata field. A format with an existing writer
 still needs profile coverage, including combinations across options and
 metadata variants.
 
-Of the 1,045 raster writers, 581 entries declare a `VerifiedBy` value.
-Two of these entries advertise typed write capabilities. Of 162 muxers and
-248 video encoders, 61 and 191 respectively declare a `VerifiedBy` value.
+Of the 1,086 raster writers, 613 entries declare a `VerifiedBy` value.
+Two of these entries advertise typed write capabilities. Of 164 muxers and
+250 video encoders, 62 and 193 respectively declare a `VerifiedBy` value.
 These are registry declarations. They do not measure verified combinations
 or count typed writer APIs outside the registry.
 
-## Image entries without a raster writer (45)
+## Image entries without a raster writer (46)
 
 `FormatEntry.SupportsWrite` checks whether a raster adapter is registered.
 The rows below include structured writers reached through a different entry
@@ -50,20 +50,21 @@ semantics independently of raster digitization.
 | Registry key | Starting evidence | Domain input and remaining authoring evidence |
 | --- | --- | --- |
 | `EmbeddedDibPreview` | [BTN 2.0, AutoSketch 5–10 and Callisto 2 bitmap resources](../Hawkynt.FileFormats.Images/Formats/EmbeddedDib/SPEC.md) | Just Buttons verifies editable BTN template rewrites and replacement BMPs at 8, 24 and 32 bits. NConvert verifies rewritten SKF 5–10 previews and contiguous Callisto 2 preview edits. QuickCAD previews, other dialects and native drawing-object authoring remain open. |
-| `Flir` | [FFF and radiometry](../Hawkynt.FileFormats.Images/Formats/Flir/SPEC.md#fff-and-radiometric-jpeg-authoring) | ExifTool verifies raw and PNG payloads, both directory byte orders and multipart JPEG. Native JPEG-LS, sequence export, nonzero checksums and proprietary record editing remain open. |
+| `Flir` | [FFF and radiometry](../Hawkynt.FileFormats.Images/Formats/Flir/SPEC.md#fff-and-radiometric-jpeg-authoring) | ExifTool verifies raw and PNG payloads, both directory byte orders and multipart JPEG. [FLIR sequence authoring](../Hawkynt.FileFormats.Images/Formats/Flir/SPEC.md#jpeg-ls-rawdata-and-sequence-timing) verifies lossless and native near-lossless JPEG-LS values, timestamp fields and per-frame calibration. Native application acceptance, nonzero checksums and further records remain open. |
 | `FlirFpf` | [FPF authoring](../Hawkynt.FileFormats.Images/Formats/Flir/SPEC.md#fpf-authoring-profile) | Native version 2 temperature export and four sample types in both byte orders verified at the row level. Native version 1 and big-endian exports and other producer image types remain open. |
 | `FotomanPixtura` | [Pixtura authoring](../Hawkynt.FileFormats.Images/Formats/FotomanPixtura/SPEC.md#authoring-profile) | LibRaw verifies five-bit Kodak RADC for 768 × 512 pixels. Original preview and camera header fields and native application acceptance need evidence. |
 | `HasselbladFff` | [Paired Huffman and Ixpress authoring](../Hawkynt.FileFormats.Images/Formats/HasselbladFff/SPEC.md) | LibRaw verifies two TIFF byte orders, ten predictor values, one, two and four exposures, and Ixpress CFA/RGB. Full Phocus/FlexColor acceptance, more native multi-shot layouts and model-derived calibration remain open. |
 | `Ipg` | [IPK01 and IPK03 handoff](https://github.com/Hawkynt/PNGCrushCS/pull/1972) | Encoded atlas, mask, edge or preview payloads, size groups and tile settings. Both generations can start from the wire spec. Native editor saves for all IPK03 groups and rendering-setting authoring still need evidence. |
+| `JpegXs` | [JPEG XS stills](../Hawkynt.FileFormats.Images/Formats/JpegXs/SPEC.md) | Bare and boxed codestream framing is specified. Cover codestream profiles, subsampling, colour and temporal coding separately from wrapping existing codestreams. |
 | `Lytro` | [LFP, LFR and XRAW authoring](../Hawkynt.FileFormats.Images/Formats/Lytro/SPEC.md#package-authoring) | TNT verifies F01, Illum and XRAW sensor packages and nine modern image/depth combinations. Desktop H.264 playback, standalone calibration packages and additional editable fields remain open. |
 | `MinoltaRd175` | [MDC physical layout](../Hawkynt.FileFormats.Images/Formats/MinoltaRd175/SPEC.md#physical-mdc-authoring) | The original Windows reader verifies the 512-byte header and permutation of all 1,482 CCD rows. The complete planes include samples lost in the LibRaw projection. Editable capture settings and full Grabber acceptance remain open. |
-| `MrSid` | [Raster authoring and metadata rewrites](../Hawkynt.FileFormats.Images/Formats/MrSid/SPEC.md#raster-authoring-and-metadata-rewrites) | All samples recover from seven fresh MG3 and MG4 raw-plane rasters, including 16-bit and NIR bands. Two native lossy MG3 payloads reconstruct exactly by plane selection. Metadata edits preserve coded rasters in all three generations. MG2 coding, other metadata and sample types, composite mosaics and native acceptance remain open. |
+| `MrSid` | [Raster authoring and metadata rewrites](../Hawkynt.FileFormats.Images/Formats/MrSid/SPEC.md#raster-authoring-and-metadata-rewrites) | All samples recover from seven fresh MG3 and MG4 raw-plane rasters, including 16-bit and NIR bands. Two native lossy MG3 payloads reconstruct exactly by plane selection. Metadata edits preserve coded rasters in all three generations. [MG2 Huffman and raster authoring](../Hawkynt.FileFormats.Images/Formats/MrSid/SPEC.md#mg2-raster-authoring) covers seven fresh 8-bit rasters and exact recoding of seven originals. Other sample types, composite mosaics, metadata profiles and native acceptance remain open. |
 | `PhaseOne` | [IIQ and EIP authoring](../Hawkynt.FileFormats.Images/Formats/CameraRaw/PhaseOne/SPEC.md) | LibRaw verifies five IIQ modes in both byte orders, including row controls. Legacy EIP manifests and ZIP payload preservation are specified. Native Capture One acceptance, newer EIP profiles, IIQ-X and model-specific calibration remain open. |
 | `QuickTake` | [QuickTake 100/150 and 200](../Hawkynt.FileFormats.Images/Formats/QuickTake/SPEC.md) | LibRaw verifies sensor authoring for 100 and 150. Original files establish native PICT wrapping and both thumbnail profiles. Exposure metadata and Apple application acceptance of fresh files remain open. |
 | `SinarSti` | [CaptureShop exposure authoring](../Hawkynt.FileFormats.Images/Formats/SinarSti/SPEC.md#structured-authoring) | LibRaw verifies one and four physical shots, the four-slot composite, both TIFF byte orders and tested private WB text. Original CaptureShop multi-shot dialects and sixteen exposures remain open. |
 | `SonyArq` | [Pixel-shift ARQ authoring](../Hawkynt.FileFormats.Images/Formats/SonyArq/SPEC.md#four-channel-authoring) | Independent merge and LibRaw checks cover alignment and exact four-channel storage for four and sixteen exposures. Motion correction, protected metadata preservation and Imaging Edge acceptance remain to be verified against native files. |
 | `Source2Texture` | [Resource layout](../Hawkynt.FileFormats.Images/Formats/Source2Texture/SPEC.md), [Workshop authoring](https://www.source2.wiki/CommunityGuides/animatedTextures) | ValveResourceFormat verifies fresh legacy and modern resources, mixed LZ4 mips, six embedded image codes and sprite sheets. Native engine and compiler dependency acceptance and the wider format and flag combinations remain open. |
-| `TiaSeries` | [SER layout](../Hawkynt.FileFormats.Images/Formats/TiaSeries/SPEC.md) | RosettaSciIO verifies both versions, both ranks, both tag kinds and all ten sample types. Two real series repack exactly with preserved sidecar metadata. Fresh EMI document authoring remains open. |
+| `TiaSeries` | [SER layout](../Hawkynt.FileFormats.Images/Formats/TiaSeries/SPEC.md) | RosettaSciIO verifies both versions, both ranks, both tag kinds and all ten sample types. Two real series repack exactly. [EMI template authoring](../Hawkynt.FileFormats.Images/Formats/TiaSeries/SPEC.md#emi-template-authoring) covers embedded rasters, XML length changes and numbered SER companions. Fresh outer documents, spectrum objects and native acceptance remain open. |
 | `TitleMaker` | [Structured title writer](../Hawkynt.FileFormats.Images/Formats/TitleMaker/SPEC.md) | Title elements, text, GIF streams and resources. Use the existing structured writer for domain inputs and specify any raster-to-title mapping separately. |
 
 ### Stitch and embroidery entries
@@ -78,18 +79,18 @@ which export revision the authoring application actually emits.
 
 | Registry key | Fields and cases to settle for writing |
 | --- | --- |
-| `AmecoNew` | [NEW authoring](../Hawkynt.FileFormats.Images/Formats/Embroidery/SPEC.md#ameco-new-gunold-stc-and-inbro-inb-authoring) covers the pre-terminal count, repeated end and movement records. Native trim and color semantics remain open. |
+| `AmecoNew` | [NEW authoring](../Hawkynt.FileFormats.Images/Formats/Embroidery/SPEC.md#ameco-new-gunold-stc-and-inbro-inb-authoring) covers the original repeated terminator and the Tarz count including its single end, jump-triplet trims and stationary color changes. Machine acceptance remains open. |
 | `BitsVoltsBro` | [BRO authoring](../Hawkynt.FileFormats.Images/Formats/BitsVoltsBro/SPEC.md) covers named and blank headers, signed moves, 15 needle codes, three terminal profiles and Wilcom split positioning. Native acceptance remains open. |
-| `BrotherPmv` | Brother sewing-pattern point spacing, bounds and control sections. Start with Pyembroidery's PMV writer. |
+| `BrotherPmv` | [PMV authoring](../Hawkynt.FileFormats.Images/Formats/BrotherPmv/SPEC.md) covers the existing stitch writer, table defaults, raw template edits, and three trailer profiles. Native device settings and high coordinate bits remain open. |
 | `Csd` | Distinct CSD header/record dialects, stitch encoding and color/needle tables. Use supported vendor import/export for any protected variant. |
 | `DataStitchStx` | [STX authoring](../Hawkynt.FileFormats.Images/Formats/DataStitchStx/SPEC.md) covers 1.00 and 1.10 offsets, palette edits, GIF relocation and EXP controls. Further producer metadata and native acceptance remain open. |
-| `ElnaEmd` | [JEMD0 template and stitch-stream profile](../Hawkynt.FileFormats.Images/Formats/Embroidery/SPEC.md#elna-emd-authoring). Native producer count, machine limits and additional header variants remain open. |
-| `EltacExy` | [EXY authoring](../Hawkynt.FileFormats.Images/Formats/Embroidery/SPEC.md#eltac-exy-and-fortron-fxy-authoring) covers the common header and Tajima stream, verified by pairs and translated files. Standalone count and native split jobs remain open. |
+| `ElnaEmd` | [EMD authoring](../Hawkynt.FileFormats.Images/Formats/Embroidery/SPEC.md#elna-emd-authoring) covers the JEMD0 template and zero-filled Tarz header with checked stitch, trim and change controls. The JEMD0 producer count and physical machine limits remain open. |
+| `EltacExy` | [EXY authoring](../Hawkynt.FileFormats.Images/Formats/Embroidery/SPEC.md#eltac-exy-and-fortron-fxy-authoring) covers the counted and native zero-filled headers, DST trims and thread controls. Split jobs and a standalone counted export remain open. |
 | `EmbroideryDat` | [DAT authoring](../Hawkynt.FileFormats.Images/Formats/EmbroideryDat/SPEC.md) covers headerless Barudan, the counted Sunstar profile, and the Star stream verified against Toyota 10O. Sunstar header options, additional Star controls and machine acceptance remain open. |
-| `FortronFxy` | [FXY authoring](../Hawkynt.FileFormats.Images/Formats/Embroidery/SPEC.md#eltac-exy-and-fortron-fxy-authoring) covers signed bounds, counts, stitch controls and format-specific termination. Native split jobs and other controls remain open. |
-| `GunoldStc` | [STC authoring](../Hawkynt.FileFormats.Images/Formats/Embroidery/SPEC.md#ameco-new-gunold-stc-and-inbro-inb-authoring) covers name and count fields, signed moves and terminal repetition. Native needle selection remains open. |
-| `InbroInb` | [INB authoring](../Hawkynt.FileFormats.Images/Formats/Embroidery/SPEC.md#ameco-new-gunold-stc-and-inbro-inb-authoring) covers both headers, complementary sign bits, terminators and moving color changes. Native acceptance remains open. |
-| `JanomeJpx` | Thread indices, record offsets, thumbnail/metadata records and color-change moves. |
+| `FortronFxy` | [FXY authoring](../Hawkynt.FileFormats.Images/Formats/Embroidery/SPEC.md#eltac-exy-and-fortron-fxy-authoring) covers counted and native zero-filled headers, twelve needle codes, trims and per-profile terminators. Split jobs and machine acceptance remain open. |
+| `GunoldStc` | [STC authoring](../Hawkynt.FileFormats.Images/Formats/Embroidery/SPEC.md#ameco-new-gunold-stc-and-inbro-inb-authoring) covers both header layouts, eight-character Tarz name, both count rules, trims, and fifteen observed needle values. Physical machine limits remain open. |
+| `InbroInb` | [INB authoring](../Hawkynt.FileFormats.Images/Formats/Embroidery/SPEC.md#ameco-new-gunold-stc-and-inbro-inb-authoring) covers named and blank headers, both sign-bit profiles, terminators, and moving or stationary color changes. Physical machine acceptance remains open. |
+| `JanomeJpx` | [JPX authoring](../Hawkynt.FileFormats.Images/Formats/Embroidery/SPEC.md#janome-jpx-authoring) covers publisher preview and stitch-only layouts and the compact Tarz header with independently checked palette edits. Cutwork commands and native machine acceptance remain open. |
 | `Ksm` | [KSM authoring](../Hawkynt.FileFormats.Images/Formats/Ksm/SPEC.md) covers both observed headers, needle and travel controls, native template replay, and a checked reader vector. Physical motion limits and machine acceptance remain open. |
 | `MitsubishiMit` | [MIT authoring](../Hawkynt.FileFormats.Images/Formats/MitsubishiMit/SPEC.md) covers the 0.2 mm grid, section sequences and trim boundaries checked against paired FXY exports. Other controls and native machine acceptance remain open. |
 | `Ofm` | [Compound, OFM8 and OFM9 authoring](../Hawkynt.FileFormats.Images/Formats/Ofm/SPEC.md) covers preview and project-title rewrites, hybrid offset updates, expanded stitch records and thread metadata. Native shell checks cover OFM8 and the compound BMP. Full editor, machine and newer object schema verification remains open. |
@@ -102,7 +103,7 @@ which export revision the authoring application actually emits.
 | `Toyota100` | [100 and 101 authoring](../Hawkynt.FileFormats.Images/Formats/Toyota10o/SPEC.md#100-and-101-streams) covers both verified control sets, sign coding, and termination. Other producer flags and native acceptance remain open. |
 | `Toyota10o` | [10O and 00O authoring](../Hawkynt.FileFormats.Images/Formats/Toyota10o/SPEC.md) covers the optional prologue, signed motion, counts, both bounds orders, and paired thread data. Native machine validation remains open. |
 | `Vp4` | [VP4 structural authoring](../Hawkynt.FileFormats.Images/Formats/Vp4/SPEC.md) covers native presence flags, nested transforms, thread and notes edits, and a checked synthetic two-design file. Rotation, native acceptance and other artwork metadata remain open. |
-| `WilcomEmb` | Design document creation through a supported Wilcom exporter, OLE stream hierarchy, properties and preview payloads. Preserve opaque design streams on container-only repacks. |
+| `WilcomEmb` | [EMB preview and summary authoring](../Hawkynt.FileFormats.Images/Formats/WilcomEmb/SPEC.md) covers compound-storage repacks, title edits, and both preview streams across the MiniFAT cutoff. Native editor acceptance and design-object authoring remain open. |
 | `ZengHsingZhs` | [ZHS authoring](../Hawkynt.FileFormats.Images/Formats/ZengHsingZhs/SPEC.md) covers packed moves, arithmetic block sums, text and BMP offsets. Both readers verify rewritten path and thread metadata. Native acceptance and other machine controls remain open. |
 | `ZskDsb` | [DSB authoring](../Hawkynt.FileFormats.Images/Formats/Embroidery/SPEC.md#zsk-dsz-gold-thread-gt-and-barudan-dsb-authoring) covers Wilcom and sign-clear control dialects. Native sign-clear writing limits and machine acceptance remain open. |
 | `ZskDsz` | [DSZ and GT authoring](../Hawkynt.FileFormats.Images/Formats/Embroidery/SPEC.md#zsk-dsz-gold-thread-gt-and-barudan-dsb-authoring) covers needle controls, observed header variants, and terminal framing. Native GT exports and machine acceptance remain open. |
@@ -124,42 +125,42 @@ and packet metadata. A native render or full-object writer is a distinct profile
 | `Cfo` | [CFO](../Hawkynt.FileFormats.Video/Formats/Cfo/SPEC.md) | NihAV verifies copy, word delta, byte run and palette replacement in fresh streams. Preserve command-slot ordering and verify active commands in the game engine. |
 | `Clpi` | [CLPI tables](../Hawkynt.FileFormats.Video/Formats/Mpls/SPEC.md) | Clip-program/PID data, sequence and entry-point indexes, time-to-source-packet map, extensions and corresponding M2TS. |
 | `CreativeCmv` | [Creative CMV](../Hawkynt.FileFormats.Video/Formats/CreativeCmv/SPEC.md) | Leading WAVE record, JPEG picture layouts, cadence and dimensions. Verify encoder and recorder/player pairing independently. |
-| `Dhav` | [DHAV](../Hawkynt.FileFormats.Video/Formats/Dhav/SPEC.md) | Channel, subnumber, clock and packed calendar, extensions, checksum, optional preamble and footer. FFmpeg verifies two extension profiles and a clock wrap. DVR acceptance and the checksum rule remain open. |
+| `Dhav` | [DHAV](../Hawkynt.FileFormats.Video/Formats/Dhav/SPEC.md) | Channel, subnumber, clock and packed calendar, extensions, checksum, optional preamble and footer. FFmpeg verifies two extension profiles and a clock wrap. Two recorder samples verify the additive header sum and AVC/A-law extension sequences. Native preamble metadata and recorder acceptance remain open. |
 | `DkAnimation` | [DK Animation](../Hawkynt.FileFormats.Video/Formats/DkAnimation/FORMAT.md) | External background/palette plus picture fragments and WAVE chunks. Preserve unknown controls and verify original scheduling. |
 | `Egg` | [EGG / YQS](../Hawkynt.FileFormats.Video/Formats/Egg/EGG-SPEC.md) | Saturn sector padding, opaque coded frames, sequence and timing. Verify each sector/flag variant and associated assets. |
-| `Emblaze` | [EV2](../Hawkynt.FileFormats.Video/Formats/Emblaze/FORMAT.md) | Stream descriptors and packet timing/size fields. Find original authoring evidence for flags and ancillary chunks. |
+| `Emblaze` | [EV2](../Hawkynt.FileFormats.Video/Formats/Emblaze/FORMAT.md) | Original player and managed demux verify native remux, fresh audio/video transport, payload totals and seek flags. Native H.263-derivative encoding and other producer revisions remain open. |
 | `Eva` | [EVA](../Hawkynt.FileFormats.Video/Formats/Eva/eva-format.md) | EVA3/4/5 header and timing differences, video packet codec and version-specific audio records. |
 | `Gng15` | [.15](../Hawkynt.FileFormats.Video/Formats/Gng15/FORMAT.md) | Sprite/image record geometry and packed offsets with companion palette or resources as specified. |
 | `GngAni` | [Guts'n'Garters ANI](../Hawkynt.FileFormats.Video/Formats/GngAni/FORMAT.md) | Nested set/frame offsets, palettes and sprite metadata. Preserve sparse frame ordering and relative references. |
 | `Hvqm` | [HVQM](../Hawkynt.FileFormats.Video/hvqm-container-spec.md) | HVQM2 and HVQM4 version-dependent headers, frame sizes/types, interleave and audio descriptors. Use separately identified video or synthetic frames. |
-| `Hxvs` | [HXVS/HXVT](../Hawkynt.FileFormats.Video/Formats/Hxvs/FORMAT.md) | AVC versus HEVC structure, optional A-law, record revision, clocks and channel flags. Verify native camera acceptance. |
-| `Ifv` | [IFV](../Hawkynt.FileFormats.Video/Formats/Ifv/SPEC.md) | DVR table and payload offsets, timing and keyframe flags. Rebuild index and test channel or configuration changes against the native reader. |
+| `Hxvs` | [HXVS/HXVT](../Hawkynt.FileFormats.Video/Formats/Hxvs/FORMAT.md) | Both demuxers verify eight AVC/HEVC, audio and index combinations. The original HEVC index verifies multiple seek entries at the same timestamp and the native A-law framing. Camera acceptance and other flags remain open. |
+| `Ifv` | [IFV indexed authoring](../Hawkynt.FileFormats.Video/Formats/Ifv/SPEC.md) | Five native index sets establish clocks, flags, capacity and offsets. Four authored AVC and optional PCM fixtures verify single and compact continued groups in two readers. The recorder's opaque metadata and native acceptance remain open. |
 | `IkarionMvi` | [MVI](../Hawkynt.FileFormats.Video/Formats/IkarionMvi/SPEC.md) | Record headers, palettes, sizes, picture order and associated sound semantics. Distinguish mux from playback rendering. |
 | `Imv` | [ICOM IMV](../Hawkynt.FileFormats.Video/Formats/Imv/IMV-SPEC.md) | NihAV verifies two linked sectors, both raw modes, masked deltas and 22,050 Hz PCM. Native global metadata and other recording variants remain open. |
 | `Ingenient` | [Ingenient](../Hawkynt.FileFormats.Video/Formats/Ingenient/SPEC.md) | Per-frame lengths and geometry, wall-clock text and uninterpreted header words. FFmpeg verifies fresh JPEG sequences with varying secondary lengths and date text. The vendor header semantics remain open. |
-| `Iv8` | [IV8](../Hawkynt.FileFormats.Video/Formats/Iv8/SPEC.md) | IndigoVision packet kinds, clocks, record header aliases and proprietary recorder metadata. |
+| `Iv8` | [IV8 RTP authoring](../Hawkynt.FileFormats.Video/Formats/Iv8/SPEC.md#authoring-one-video-stream) | 100 archived headers establish the single-video profile. Eight authored vectors cover exact fragment sizes, sequence and clock rollover, B-pictures and skipped records in two readers. Native acceptance and other record kinds remain open. |
 | `Ksv` | [KSV1](../Hawkynt.FileFormats.Video/Formats/Ksv/SPEC.md) | File/record fields, start codes and timing. Verify native indexes and profile flags. |
 | `Kux` | [KUX](../Hawkynt.FileFormats.Video/Formats/Kux/FORMAT.md) | Youku prefix and FLV data, metadata and changes in trailer/index behavior. Use public container framing and authorized samples. |
 | `Lfd` | [Landru resources](../Hawkynt.FileFormats.Video/Formats/Lfd/SPEC.md) | Named resource directory, animation/script object graph and external assets. Preserve opaque resources independently of FILM playback. |
 | `Lmlm4` | [LMLM4](../Hawkynt.FileFormats.Video/Formats/Lmlm4/SPEC.md) | 512-byte records, native type/channel and padding. FFmpeg verifies channel-zero I/P/B pictures and MP2 audio. Opaque audio types and multi-channel capture still need native evidence. |
 | `LuoDat` | [Luo DAT](../Hawkynt.FileFormats.Video/Formats/LuoDat/SPEC.md) | Secondary signature, DVR clocks, record offsets and audio/network metadata flags. |
-| `Lvf` | [LVFF](../Hawkynt.FileFormats.Video/Formats/Lvf/SPEC.md) | Recorder headers, coded stream map, packet records and indexes, with revision-specific metadata. |
+| `Lvf` | [LVFF authoring](../Hawkynt.FileFormats.Video/Formats/Lvf/SPEC.md#authoring) | Two readers verify 65 archived video packets, fresh H.264, PCM and G.711 combinations, and rollover and termination. Native acceptance and opaque recorder metadata remain open. |
 | `MagicLanternDiff` | [DIFF](../Hawkynt.FileFormats.Video/magic-lantern-diff-spec.md) | Chunk lengths, Amiga frame data, palettes and optional timing fields. Verify original playback and unknown chunk ordering. |
 | `MgsVp3` | [MGSTS](../Hawkynt.FileFormats.Video/Formats/MgsVp3/SPEC.md) | VP3 picture records, keyframe/repeat cases, chunk headers, timing and associated tracks. |
 | `Mpls` | [MPLS](../Hawkynt.FileFormats.Video/Formats/Mpls/SPEC.md) | Playitems, subpaths, multi-angle playlists, marks, per-stream attributes, extensions and CLPI dependencies. Test playback ordering and timestamps. |
 | `MsnwcTcp` | [MSN webcam](../Hawkynt.FileFormats.Video/Formats/MsnwcTcp/SPEC.md) | SwitchBoard preamble, two geometries, raw flags, per-packet timestamp and opaque word. FFmpeg verifies framing and timestamps. Native Mimic packet and session compatibility remain open. |
 | `Mvr` | [MVR](../Hawkynt.FileFormats.Video/Formats/Mvr/SPEC.md) | DVR payload types, clocks, stream changes and vendor recording metadata fields. |
-| `Mxg` | [MxPEG clip](../Hawkynt.FileFormats.Video/Formats/Mxg/SPEC.md) | JPEG app markers, camera timestamps and audio records, plus MxPEG codec metadata and reference tiles. |
+| `Mxg` | [MxPEG clip](../Hawkynt.FileFormats.Video/Formats/Mxg/SPEC.md) | Both demuxers verify full and sparse MxPEG, audio and timestamps. Native MXF and MXM lengths, audio placement and FFmpeg short-tail behavior are documented. Extended camera fields remain open. |
 | `Rt4` | [RT4](../Hawkynt.FileFormats.Video/Formats/Rt4/SPEC.md) | Panasonic DVR revisions, clocks, channel and payload changes, index/termination rules. Retain recovery and canonical writing as separate paths. |
 | `Sma` | [SMA](../Hawkynt.FileFormats.Video/Formats/Sma/SPEC.md) | Version-1 record framing and timing, original sequence flags and ancillary data. |
 | `Ty` | [TiVo TY](../Hawkynt.FileFormats.Video/Formats/Ty/SPEC.md) | Segment/header choices, PES and timing, discontinuities, stream metadata and record alignment. Cover capture generation differences with authorized media. |
 | `Vid1` | [VID1](../Hawkynt.FileFormats.Video/vid1-container-spec.md) | Source packet framing and codec metadata by subtype. Check opaque header retention, stream layout and real-player behavior. |
 
-## Video decoder entries without a matching encoder (29)
+## Video decoder entries without a matching encoder (34)
 
 The compiled probe compares decoder and encoder names first, then passes each
 encoder's default tag to each decoder's acceptance predicate without a textual ID
-or codec-private data. The 29
+or codec-private data. The 34
 rows have neither match. A match only establishes routing. Aliases, textual IDs,
 geometry, and codec-private data can change the supported profile. In particular,
 check the factories of ARRIRAW, both Caimans dialects, Defcon 5, DNxUncompressed,
@@ -170,6 +171,8 @@ registered encoder and still requires per-profile coverage.
 | Decoder | Starting evidence | Remaining encoding and metadata work |
 | --- | --- | --- |
 | Ascon SKS | [SKS](../Hawkynt.FileFormats.Video/ascon-sks-format.md) | Palette, rectangle and frame-control combinations, including native delta commands. |
+| AV1 | [AOMedia bitstream](https://aomediacodec.github.io/av1-spec/), [video decoder](../Hawkynt.FileFormats.Video/notes/av1.md) | AVIF has a separate still writer. Video authoring needs reference and operating-point control, time ordering, colour metadata, film grain and profile coverage in its encoder entry point. |
+| AV2 | [AV2 1.0.0](https://av2.aomedia.org/v1.0.0/index.html), [decoder profile](../Hawkynt.FileFormats.Images/Codecs/Av2/SPEC.md) | Start with the AOMedia AVM reference. Verify tool and profile combinations, picture timing and operating points independently from the carrier. |
 | Blackmagic RAW codec | [BRAW](../Hawkynt.FileFormats.Video/Formats/Braw/FORMAT.md), [Blackmagic RAW SDK](https://www.blackmagicdesign.com/developer/product/camera) | Original sensor coding, compression profiles, sensor geometry and per-picture calibration. A clip muxer alone cannot produce coded sensor data. |
 | Creative ZEN CMV stacked JPEG | [CMV](../Hawkynt.FileFormats.Video/Formats/CreativeCmv/SPEC.md) | Stack geometry, chroma and JPEG header conventions per player, and fresh player-readable output. |
 | CUP | [CUP](../Hawkynt.FileFormats.Video/Formats/Cup/SPEC.md) | Palette and delta commands across packet modes and picture timings. |
@@ -177,12 +180,14 @@ registered encoder and still requires per-profile coverage.
 | Dark Moon UM | [UM](../Hawkynt.FileFormats.Video/Formats/DarkMoonUm/SPEC.md) | Pixel opcode coverage and native frame boundaries with the existing packet writer. |
 | Data East Sega CD FMV | [Data East FMV](../Hawkynt.FileFormats.Video/data-east-sega-cd-spec.md) | Pixel/tile coding, palette and dialect selection across documented record families. |
 | Death Rally HAF | [HAF](../Hawkynt.FileFormats.Video/haf-format.md) | Frame-kind opcode inversion and palette/reference lifetime. |
+| Dolby Vision | [Dolby Vision composition](../Hawkynt.FileFormats.Video/Codecs/DolbyVision/SPEC.md) | RPU authoring, base and enhancement layer compatibility, HDR metadata and carrier signaling need verified profiles. Base video encoding is a separate dependency. |
 | DPEG | [DPEG](../Hawkynt.FileFormats.Video/Formats/Dpeg/SPEC.md) | NihAV verifies marker 0/7 tile opcodes, marker 3 square passes and mono ADPCM. Native indexes and stereo layout remain open. |
 | Ecco LMS tiles | [LMS](../Hawkynt.FileFormats.Video/Formats/Lms/SPEC.md) | Tile order, palette/bank selection, motion and supported tile operands. |
 | EVA animation (T. Yamamoto) | [EVA](../Hawkynt.FileFormats.Video/Formats/Eva/eva-format.md) | EVA3/4/5 picture syntax and native bit-depth, nibble and delta choices. |
 | Gates of Skeldal MGIF | [MGIF](../Hawkynt.FileFormats.Video/Formats/Mgif/SPEC.md) | The original engine verifies width 14. NihAV verifies the width-13 profile and a palette change applied to a partial picture. Original text and audio interleave remain open. |
 | Giga Link Video Codec (GLCC) | [GLCC reference spec](../Hawkynt.FileFormats.Video/Codecs/Glcc/SPEC.md) | The structured writer already emits video references. The vendor driver verifies Microsoft RLE inside those references. ACM verifies two PCM audio profiles. Complete AVI audio interleave and the DirectShow/DV path remain open. |
 | GTE Vantage animation | [Vantage](../Hawkynt.FileFormats.Video/Formats/Gav/SPEC.md) | Palette/indexed picture variants and original command selection. |
+| H.266/VVC (ITU-T H.266 \| ISO/IEC 23090-3) | [VVC decoder profile](../Hawkynt.FileFormats.Images/Codecs/H266/SPEC.md), [coded HEIF carriers](../Hawkynt.FileFormats.Images/Formats/Heif/SPEC.md#authoring-a-still-item-from-existing-h266-data) | Authoring a coded item is verified for existing picture NALs. Video encoder coverage still needs profile, chroma and bit-depth combinations, layers, timing and codec metadata. |
 | Highlander FMV Video | [Highlander](../Hawkynt.FileFormats.Video/Formats/HighlanderFmv/SPEC.md) | Picture bitstream and native frame parameters with the existing packet writer. |
 | Infinity IMM4 | [IMM4](../Hawkynt.FileFormats.Video/Codecs/Imm4/FORMAT.md), [archived decoder](https://samples.ffmpeg.org/drivers32/newcodecpack/) | Original encoder or recorder capture with representative block and field modes and codec-private data. |
 | Infocom/Activision PMV | [PMV](../Hawkynt.FileFormats.Video/Formats/Pmv/) | Palette changes, picture command modes and native timing metadata. |
@@ -191,6 +196,7 @@ registered encoder and still requires per-profile coverage.
 | Interspective animation | [Interspective](../Hawkynt.FileFormats.Video/Formats/Interspective/SPEC.md) | All bitmap modes and opcodes need authored pixel vectors. Preserve typed packet metadata through the existing writer. |
 | Iterated Systems ClearVideo | [Verified AVI and QuickTime profiles](https://github.com/Hawkynt/PNGCrushCS/pull/1972) | Version-5 DCT/quadtrees are specified. Older selectors, 64-pixel tiles, native rate control and original QuickTime acceptance still need evidence. |
 | JAM video | [JAM](../Hawkynt.FileFormats.Video/Formats/Jam/SPEC.md) | NihAV-verified raw, intra and previous-picture authoring recipes are ready. Verify native control and partial palette records separately. |
+| JPEG XS | [JPEG XS video carrier](../Hawkynt.FileFormats.Video/Codecs/JpegXs/SPEC.md) | Separate new codestream production from wrapping existing pictures. Verify temporal and field profiles, sample layout, colour metadata and each carrier. |
 | Landru FILM (visual preview) | [LFD](../Hawkynt.FileFormats.Video/Formats/Lfd/SPEC.md) | Full object/script authoring needs the film resources and command graph. Test preview rendering as its own signal. |
 | Lord of the Rings AV video | [LOTR AV](../Hawkynt.FileFormats.Video/Formats/LotrAv/FORMAT.md) | Palette, keyframes, motion/reference state and game-specific packet modes. |
 | Manic Karts AMF Video | [AMF](../Hawkynt.FileFormats.Video/amf-format.md) | Fresh picture commands and palettes per supported AMF variant. |
@@ -204,6 +210,7 @@ registered encoder and still requires per-profile coverage.
 | Format | Evidence and remaining work |
 | --- | --- |
 | GoPro GPR | [GoPro `gpr_tools` authoring spec](https://github.com/Hawkynt/PNGCrushCS/pull/1972) includes six quality presets, five input packings and five geometries with byte-exact elementary streams. Bind the native transform and packed-row rules to the exposed writer options and retain DNG metadata as structured fields. |
+| HEIF with H.266 | [VVC still-item remux](../Hawkynt.FileFormats.Images/Formats/Heif/SPEC.md#authoring-a-still-item-from-existing-h266-data) verifies all fitting NAL length widths, both extent locations, ICC and numeric colour, crop, rotate and mirror, Exif and XMP in 29 authored carriers. The registered HEIF writer emits H.265 for VVC inputs. Six [coded-sequence layouts](../Hawkynt.FileFormats.Images/Formats/Heif/SPEC.md#authoring-a-sequence-from-existing-h266-samples) also verify mixed durations and sample-table variants. Fresh VVC coding and full auxiliary profiles remain open. |
 | Nintendo GX2 GTX | [GTX specification](../Hawkynt.FileFormats.Images/Formats/Gtx/SPEC.md) records native texture preservation, RGBA8 and version coverage. Verify each texture format, swizzle/mipmap layout and metadata combination for fresh raster authoring. |
 | NXV | [NXV capture evidence](https://github.com/Hawkynt/PNGCrushCS/pull/1972) covers 1.0.0 native byte comparisons and the documented 3.0.1 layout. Original 3.0.2/4.0.0 recordings or early converters remain necessary to specify those writers. |
 | Rawzor | [Canon CR2](RAWZOR-CR2.md) covers byte-exact EOS 350D RAW, EOS 40D RAW and EOS 40D sRAW. The [earlier specification](https://github.com/Hawkynt/PNGCrushCS/pull/1972) covers 19 Canon CIFF identities and all six Nikon D700 modes. Older Rawzor releases, other cameras and full DNG reconstruction remain open. |
