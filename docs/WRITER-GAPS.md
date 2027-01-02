@@ -143,7 +143,7 @@ and packet metadata. A native render or full-object writer is a distinct profile
 | `Lfd` | [Landru resources](../Hawkynt.FileFormats.Video/Formats/Lfd/SPEC.md) | Named resource directory, animation/script object graph and external assets. Preserve opaque resources independently of FILM playback. |
 | `Lmlm4` | [LMLM4](../Hawkynt.FileFormats.Video/Formats/Lmlm4/SPEC.md) | 512-byte records, native type/channel and padding. FFmpeg verifies channel-zero I/P/B pictures and MP2 audio. Opaque audio types and multi-channel capture still need native evidence. |
 | `LuoDat` | [Luo DAT](../Hawkynt.FileFormats.Video/Formats/LuoDat/SPEC.md) | Secondary signature, DVR clocks, record offsets and audio/network metadata flags. |
-| `Lvf` | [LVFF](../Hawkynt.FileFormats.Video/Formats/Lvf/SPEC.md) | Recorder headers, coded stream map, packet records and indexes, with revision-specific metadata. |
+| `Lvf` | [LVFF authoring](../Hawkynt.FileFormats.Video/Formats/Lvf/SPEC.md#authoring) | Two readers verify 65 archived video packets, fresh H.264, PCM and G.711 combinations, and rollover and termination. Native acceptance and opaque recorder metadata remain open. |
 | `MagicLanternDiff` | [DIFF](../Hawkynt.FileFormats.Video/magic-lantern-diff-spec.md) | Chunk lengths, Amiga frame data, palettes and optional timing fields. Verify original playback and unknown chunk ordering. |
 | `MgsVp3` | [MGSTS](../Hawkynt.FileFormats.Video/Formats/MgsVp3/SPEC.md) | VP3 picture records, keyframe/repeat cases, chunk headers, timing and associated tracks. |
 | `Mpls` | [MPLS](../Hawkynt.FileFormats.Video/Formats/Mpls/SPEC.md) | Playitems, subpaths, multi-angle playlists, marks, per-stream attributes, extensions and CLPI dependencies. Test playback ordering and timestamps. |
