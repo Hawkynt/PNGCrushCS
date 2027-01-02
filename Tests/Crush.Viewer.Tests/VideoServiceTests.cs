@@ -3801,6 +3801,40 @@ public sealed class VideoServiceTests {
     }
   }
 
+  /// <summary>A film saved as Tiertex SEQ at ten pictures a second, opened, stepped through, copied unchanged, and converted back at the same speed.</summary>
+  [Test]
+  public void TiertexSeqFilmsSaveOpenStepAndConvertBack() {
+    using var scratch = new ScratchFolder("video-tiertex-seq");
+    FileInfo Named(string name) => new(Path.Combine(scratch.Directory.FullName, name));
+    var (source, film, copy, back) = (Named("source.avi"), Named("film.seq"), Named("copy.seq"), Named("back.avi"));
+    var pictures = Enumerable.Range(0, _FRAMES).Select(static i => ViewerTestPictures.Flat(256, 128, (byte)(i * 40), (byte)(255 - i * 30), (byte)(i * 7))).ToArray();
+    var encoder = VideoFormatRegistry.CreateEncoder(new() {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("ZMBV"), Width = 256, Height = 128, TimeBase = new(1, 10), FrameRate = new(10, 1),
+    });
+    var packets = pictures.Select((p, i) => encoder.TryEncode(p, i, out var packet) ? packet : throw new AssertionException("no packet")).ToArray();
+    File.WriteAllBytes(source.FullName, VideoFormatRegistry.Mux(VideoFormat.Avi, [encoder.DescribeStream()], packets));
+
+    var saved = VideoService.Convert(source, VideoFormat.TiertexSeq, CodecTag.FromCharacters("TSEQ"), film, overwrite: false);
+    Assert.That(saved.Succeeded, Is.True, saved.Message);
+    var remuxed = VideoService.Convert(film, VideoFormat.TiertexSeq, null, copy, overwrite: false);
+    Assert.That(remuxed.Succeeded, Is.True, remuxed.Message);
+    Assert.That(File.ReadAllBytes(copy.FullName), Is.EqualTo(File.ReadAllBytes(film.FullName)));
+    var converted = VideoService.Convert(film, VideoFormat.Avi, CodecTag.FromCharacters("HFYU"), back, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+
+    var video = VideoService.Open(film);
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video!.FrameCount, Is.EqualTo(_FRAMES));
+    Assert.That(video.EffectiveFrameRate.ToDouble(), Is.EqualTo(10).Within(0.5));
+    Assert.That(VideoService.Open(back)!.EffectiveFrameRate.ToDouble(), Is.EqualTo(video.EffectiveFrameRate.ToDouble()).Within(1e-6));
+    var shown = _Frames(film);
+    Assert.That(video.Frame(_FRAMES - 1)!.ToRgb24(), Is.EqualTo(shown[^1]));
+    Assert.That(video.Frame(0)!.ToRgb24(), Is.EqualTo(shown[0]));
+    Assert.That(_Frames(back), Is.EqualTo(shown));
+    for (var i = 0; i < _FRAMES; ++i)
+      Assert.That(shown[i].Zip(pictures[i].ToRgb24(), static (a, b) => Math.Abs(a - b)).Max(), Is.LessThanOrEqualTo(3), $"picture {i}: colours of six bits");
+  }
+
   /// <summary>A PlayStation film saved, opened, stepped through and converted back, on disc sectors and in EA's chunks.</summary>
   [TestCase(VideoFormat.Str, ".str", 10)]
   [TestCase(VideoFormat.Ea, ".dct", 15)]
