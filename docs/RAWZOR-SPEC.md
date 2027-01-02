@@ -92,6 +92,28 @@ extensions. The input archives were authored for these checks. Original
 0.41 compressor output, other camera families and complete DNG
 reconstruction remain unverified.
 
+### Windows SDK comparison
+
+The [Zoner Photo Studio 12 installer](https://download2.zoner.com/binary/zps12_en.exe)
+build 12.0.1.12 includes `app/Program/rwz_sdk_s.dll`, a 32-bit Windows
+decoder with a maximum required version of 41. The installer SHA-256 is
+`6f9fb32630e2a3bad0115af8d9e1dfd68c819dbbd4a512169f76bc131d2646b2`.
+The DLL SHA-256 is
+`c4456ad865e1304c2a3188b52249337c144b31daa14754261dfe40acbd9115d8`.
+Its version export returns 41 at RVA `0x34180`.
+
+In offline Wine, run the public SDK example executable with this DLL and
+the released Windows 0.47 DLL. Use the same three `m`, `t` and `d` modes
+and version-field change as above. EOS D30 and PowerShot Pro70 CIFF, EOS
+40D sRAW, and the 14-bit D700 NEF with a padded split at row 1422 give the
+same metadata and thumbnail buffers in both DLLs and restore the complete
+original RAW bytes. For an authored Leica M8 DNG envelope both Windows DLLs
+can extract metadata and thumbnail but the example reports full
+decompression failure. The Linux SDKs also return status 3 for full
+decompression of this example, a Pentax K10D envelope and two synthetic
+64 × 64 DNG envelopes. The result limits these particular envelopes. A
+camera-specific DNG payload requires its own reference material.
+
 ## Metadata section
 
 The metadata section begins with a 44-byte header followed immediately by a
