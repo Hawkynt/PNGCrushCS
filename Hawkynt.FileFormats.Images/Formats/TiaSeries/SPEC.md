@@ -52,8 +52,10 @@ whose ID differs from the header's is ignored, as ncempy does.
 
 ## .emi
 
-Undocumented binary with an `<ObjectInfo>` XML block; `name.emi` sits beside `name_1.ser`.
-The block is kept as text, as ncempy reads it.
+`name.emi` sits beside one or more numbered series such as `name_1.ser`.
+It can contain embedded rasters and one or more `ObjectInfo` XML records.
+See [EMI template authoring](#emi-template-authoring) for the checked object
+layout and companion association.
 
 ## Structured writing profile
 
@@ -154,3 +156,99 @@ and acquisition metadata fields when reopened next to the reconstructed
 series. Retain the full sidecar and its filename relationships for that
 profile. New EMI documents and edits to settings tied to its binary objects
 need a native TIA export and an independently verified layout.
+
+### EMI template authoring
+
+The checked EMI documents begin with `4A 4B 00 02` and contain typed
+objects interleaved with display settings, links and metadata. For an
+existing template, preserve the unedited binary object bytes and their
+order. Embedded raster objects can contain a preview or a copy of one
+element of a companion series. A five-element SER may have only one
+embedded raster in its EMI. The `_1.ser`, `_2.ser` suffixes identify
+external series, with the corresponding XML objects in one-based file
+order. The object titles alone do not identify a particular SER element.
+
+The following raster layout was confirmed in eleven embedded objects in
+nine originals from [RosettaSciIO's TIA corpus](https://github.com/hyperspy/rosettasciio/tree/main/rsciio/tests/data/tia)
+and openNCEM. The [standalone openNCEM reader](https://github.com/ercius/openNCEM/blob/0bf3d987ae7ddc6bf3d756c5cd5a1caf5cb8487d/ncempy/io/emi.py)
+serves as an additional oracle for its supported types. The object start
+contains `60 00`, a two-byte field preserved from the original, a
+little-endian unsigned 32-bit title length and the title bytes. After the
+title, this fixed raster header begins.
+
+| Offset after title | Size | Observed value or field |
+| --- | ---: | --- |
+| 0 | 2 | Object framing code `0x0070` in the checked originals |
+| 2 | 2 | Image object `0x0412` |
+| 4 | 6 | Preserve the typed-object fields |
+| 10 | 2 | Sample code |
+| 12 | 2 | `0x0202` in the checked raster objects |
+| 14 | 4 | Byte count of the dimensions and raster, equal to `8 + raster bytes` |
+| 18 | 4 | Raster width |
+| 22 | 4 | Raster height |
+| 26 | Variable | Raster samples, bottom row first and columns left to right |
+
+Verified sample codes are `0x2206` for unsigned 16-bit integers,
+`0x2208` for signed 32-bit integers, and `0x220C` for IEEE float32.
+Eight of the eleven embedded raster payloads matched bytes of a specific
+SER element exactly. The signed type matches SER type 6, including a
+128×128 preview stored as element 0 and a 128×128 profile view stored
+as element 4. The standalone openNCEM reader recognizes the checked
+unsigned and float types and skips the signed type. Its other published
+type mappings need native vectors before they are used for authoring.
+
+The following XML framing was verified for all twenty `ObjectInfo`
+records from the same nine originals:
+
+```text
+60 00 19 04 | u32le XML byte length | <ObjectInfo>…</ObjectInfo> 0D 0A
+```
+
+Include the trailing CRLF in the byte length. Keep each XML document in
+its original position in object order. For an edit, change only its XML
+field value, apply XML escaping, and replace the length and the whole
+counted payload. Recalculate later record positions from the actual
+bytes. Keeping the rest of the binary data verbatim works in the
+independent reader profiles below for both growth and shrinkage. Internal
+native link serialization and absolute references in other EMI variants
+remain open. For paired pixel edits, update the corresponding SER
+element in its original storage order and leave all other elements
+and tags intact.
+
+Given unchanged geometry and sample type, a raster substitution must
+preserve the edited samples both from the embedded object and from the
+paired SER. Given two XML objects and two SER companions, editing one
+microscope name must leave the other companion's metadata independent.
+RosettaSciIO 0.16.0 read all five edited rasters and associated each
+numbered SER with the intended XML. The standalone openNCEM reader read
+the four supported embedded rasters directly; read the signed raster via
+its companion in RosettaSciIO. The current managed SER reader attaches
+the first XML object to both companions of the two-series template.
+A structured writer needs to preserve the ordinal association even
+when a reader exposes only the first object's metadata.
+
+For the edits below, replace the matching raster with samples derived
+from `v = (31*y + 13*x + 79*i) mod 50000`, where `x,y` are visible
+coordinates and `i` is the zero-based raster ordinal in its EMI. Use
+`v` for unsigned samples, `v - 24000` for signed integers, and
+`v/32 + 0.125` for float32. In the existing XML replace the
+`ExperimentalDescription/Root/Data` entry with label `Microscope`
+by changing its `Value` text. Use
+`Fixture microscope N & calibration, software compatibility and detector settings demonstration`
+with `N` the one-based XML ordinal and escape the ampersand in the XML.
+For the first object of the two-series STEM template, use `F1` instead.
+Write the replacement in the same original filename next to its updated
+companions.
+
+| Edited EMI template | Raster objects | XML lengths including CRLF | Output SHA-256 |
+| --- | --- | --- | --- |
+| `03_Scanning Preview.emi` | 128×128 unsigned 16-bit | 6,763 | `51901a8182fbd68ee22d456476613b921012f28a8c84a88a3d7466927a2e641f` |
+| `128x128-TEM_search.emi` | 128×128 signed 32-bit | 6,751 | `8a8b5e5835a464a18836571b984edeca0218e083c23b76ff41849dbda3955f41` |
+| `16x16_STEM_BF_DF_acquire.emi` | Two 16×16 unsigned 16-bit | 6,258 and 6,354 | `1230b29306d82dd001ee93bbbe5e17d46b374104b318c0fd51c260e0d1427f4e` |
+| `64x64_TEM_images_acquire.emi` | 64×64 float32 | 6,366 | `1b52756a00d90d2ba2a58856927c5e12a1ce866e8c961aee488acf1ab9815aca` |
+
+Fresh outer documents, spectrum objects, display settings and native
+TIA acceptance of rewritten files are still open. Thermo Fisher
+[documents an EMI compatibility change](https://documents.thermofisher.com/TFS-Assets/MSD/Product-Updates/Imaging-Codec-Pack-Release-Notes.pdf#page=10)
+at TIA 4.15.0 build 2311. Do not infer the outer dialect from a SER
+header version.
