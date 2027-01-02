@@ -83,11 +83,17 @@ public sealed class Rl2RealSampleOracleTests {
       var temp = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".rl2");
       try {
         File.WriteAllBytes(temp, remux);
-        // FFmpeg is the independent decoder on both sides: this checks the container, not the
-        // separately tracked RL2 picture decoder. Per-frame hashes avoid buffering decoded movies.
+        // Per-frame hashes avoid buffering decoded movies.
         string PictureHashes(string file) => _Run(FFmpegOracle.ExecutablePath!, "-v", "error", "-f", "rl2", "-i", file,
           "-map", "0:v:0", "-pix_fmt", "rgb24", "-f", "framemd5", "-");
         Assert.That(PictureHashes(temp), Is.EqualTo(PictureHashes(path)), $"{name}: RGB24 frames");
+        var decoder = VideoFormatRegistry.CreateDecoder(streams[0]);
+        var ours = packets.Where(static p => p.StreamIndex == 0).Select(p => {
+          Assert.That(decoder.TryDecode(p, out var picture), Is.True);
+          return Convert.ToHexString(MD5.HashData(picture.ToRgb24())).ToLowerInvariant();
+        });
+        var theirs = PictureHashes(path).Split('\n').Where(static l => l.Length > 0 && l[0] != '#').Select(static l => l.Split(',')[^1].Trim());
+        Assert.That(ours, Is.EqualTo(theirs), $"{name}: pictures decoded here");
         if (streams.Count == 2) {
           string AudioHash(string file) => _Run(FFmpegOracle.ExecutablePath!, "-v", "error", "-f", "rl2", "-i", file,
             "-map", "0:a:0", "-c:a", "pcm_u8", "-f", "hash", "-hash", "sha256", "-");

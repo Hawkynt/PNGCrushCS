@@ -5665,7 +5665,8 @@ public sealed class EncoderOracleTests {
     // first, so a container of one codec does not trial-encode every other one at its size.
     var size = _ContainerPictureSizes.GetValueOrDefault(container, (64, 48));
     var format = VideoFormatRegistry.AllFormats.FirstOrDefault(f => f.Name == container);
-    encoders = encoders.OrderBy(e => format != null && _Takes(format.Format, e, size) ? 0 : 1);
+    var ownCodec = _ContainerOwnCodecs.GetValueOrDefault(container);
+    encoders = encoders.OrderBy(e => e.CodecName == ownCodec || format != null && _Takes(format.Format, e, size) ? 0 : 1);
 
     foreach (var encoder in encoders) {
       var (accepted, why) = _AskFFmpegAbout(encoder, container, [size]);
@@ -5805,6 +5806,7 @@ public sealed class EncoderOracleTests {
     ("Ea", ".cmv", static (streams, packets) => VideoIO.Mux<EaWriter>(streams, packets)),
     ("Str", ".str", static (streams, packets) => VideoIO.Mux<FileFormat.Str.StrWriter>(streams, packets)),
     ("Thp", ".thp", static (streams, packets) => VideoIO.Mux<FileFormat.Thp.ThpWriter>(streams, packets)),
+    ("Rl2", ".rl2", static (streams, packets) => VideoIO.Mux<FileFormat.Rl2.Rl2Writer>(streams, packets)),
     ("Vqa", ".vqa", static (streams, packets) => VideoIO.Mux<VqaWriter>(streams, packets)),
     ("Rpl", ".rpl", static (streams, packets) => VideoIO.Mux<RplWriter>(streams, packets)),
     ("Mve", ".mve", static (streams, packets) => VideoIO.Mux<MveWriter>(streams, packets)),
@@ -5846,7 +5848,13 @@ public sealed class EncoderOracleTests {
     ["H261Video"] = (176, 144),
     ["DvVideo"] = (720, 576),
     ["Hnm4"] = (320, 200),
+    ["Rl2"] = (320, 200),
     ["Vivo"] = (176, 144),
+  };
+
+  /// <summary>Containers whose muxer refuses a stream without its codec's configuration, and the codec to try first.</summary>
+  private static readonly Dictionary<string, string> _ContainerOwnCodecs = new(StringComparer.Ordinal) {
+    ["Rl2"] = "RL2 Video",
   };
 
   /// <summary>
@@ -5929,6 +5937,7 @@ public sealed class EncoderOracleTests {
         "Mimic" => [(160, 120), (320, 240)],
         // HNM4's readers agree on 256 to 320 or 640 across and 150 to 480 down, none of the usual sizes.
         "Cryo HNM4 video" => [(320, 200)],
+        "RL2 Video" => [(320, 200)],
         _ => _Sizes,
       })
       foreach (var picture in _Pictures(width, height)) {
