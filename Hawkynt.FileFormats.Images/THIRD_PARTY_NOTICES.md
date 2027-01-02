@@ -311,6 +311,10 @@ Source: https://github.com/LJMUAstroecology/flirpy
 
 `Formats/TerrainGrid` follows GDAL's BT and ZMap drivers (`frmts/raw`, `frmts/zmap`; MIT, Copyright (c) 2003 Frank Warmerdam, 2007-2012 Even Rouault). The notice is in `Formats/TerrainGrid/THIRD-PARTY-NOTICE.GDAL.txt`. Grids of the tests come from the U.S. Geological Survey (public domain), resqpy (MIT, Copyright (c) BP) and xtgeo-testdata (LGPL-3.0, Equinor).
 
+## Exchange grids (GDAL)
+
+`Formats/ExchangeGrid` follows GDAL's GXF, GRASS ASCII and SIGDEM drivers (`frmts/gxf`, `frmts/aaigrid`, `frmts/sigdem`; MIT, Copyright (c) 1998 Global Geomatics, 1998-2001 Frank Warmerdam, 2007-2012 Even Rouault, 2014 Kyle Shannon, 2018 Paul Austin). The notice is in `Formats/ExchangeGrid/THIRD-PARTY-NOTICE.GDAL.txt`. Two grids of the tests come from GDAL's test suite (MIT).
+
 ## Heightfields (GDAL, tgter, LibHFZ)
 
 `Formats/Heightfield` follows GDAL's Terragen, Leveller and HF2 drivers (`frmts/terragen`, `frmts/leveller`, `frmts/hf2`; MIT, Copyright (c) 2005-2007 Daylon Graphics Ltd., 2007-2013 Even Rouault), Planetside's `tgter` (MIT, Copyright (c) 2020 Matt Fairclough) and LibHFZ (LGPL-2.1 or later, Copyright (c) 2007-2009 Aaron Torpy). The notice is in `Formats/Heightfield/THIRD-PARTY-NOTICE.Heightfields.txt`. Heightfields of the tests come from GDAL's test suite (MIT) and from assimp (BSD-3-Clause).

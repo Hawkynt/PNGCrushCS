@@ -67,6 +67,14 @@
     </None>
   </ItemGroup>
 
+  <!-- GXF, GRASS ASCII and SIGDEM grids, and what GDAL reads from them. -->
+  <ItemGroup>
+    <None Include="Formats\ExchangeGrid\Fixtures\*.*" Exclude="Formats\ExchangeGrid\Fixtures\*.py">
+      <Link>ExchangeGridFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- Surfer grids, and what GDAL reads from them. -->
   <ItemGroup>
     <None Include="Formats\SurferGrid\Fixtures\*.*" Exclude="Formats\SurferGrid\Fixtures\*.py">
