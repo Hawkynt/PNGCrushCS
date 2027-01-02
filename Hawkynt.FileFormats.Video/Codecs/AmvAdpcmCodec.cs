@@ -23,7 +23,7 @@ public sealed class AmvAdpcmCodec {
   public const int MaxSamplesPerBlock = 220_500;
 
   // IMA/DVI ADPCM reference tables, as FFmpeg's adpcm_data.c carries them.
-  private static ReadOnlySpan<short> _StepTable => [
+  internal static ReadOnlySpan<short> ImaSteps => [
     7, 8, 9, 10, 11, 12, 13, 14, 16, 17,
     19, 21, 23, 25, 28, 31, 34, 37, 41, 45,
     50, 55, 60, 66, 73, 80, 88, 97, 107, 118,
@@ -35,7 +35,7 @@ public sealed class AmvAdpcmCodec {
     15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767,
   ];
 
-  private static ReadOnlySpan<sbyte> _IndexTable => [-1, -1, -1, -1, 2, 4, 6, 8, -1, -1, -1, -1, 2, 4, 6, 8];
+  internal static ReadOnlySpan<sbyte> ImaIndexSteps => [-1, -1, -1, -1, 2, 4, 6, 8, -1, -1, -1, -1, 2, 4, 6, 8];
 
   // FFmpeg's encoder reconstructs with the Yamaha difference table, not with the decoder's formula.
   private static ReadOnlySpan<sbyte> _EncoderDifference => [1, 3, 5, 7, 9, 11, 13, 15, -1, -3, -5, -7, -9, -11, -13, -15];
@@ -83,8 +83,8 @@ public sealed class AmvAdpcmCodec {
     for (var i = 0; i < count; ++i) {
       var value = nibbles[i >> 1];
       var nibble = (i & 1) == 0 ? value >> 4 : value & 0x0F;
-      var step = _StepTable[stepIndex];
-      stepIndex = Math.Clamp(stepIndex + _IndexTable[nibble], 0, 88);
+      var step = ImaSteps[stepIndex];
+      stepIndex = Math.Clamp(stepIndex + ImaIndexSteps[nibble], 0, 88);
       var difference = ((2 * (nibble & 7) + 1) * step) >> 3;
       predictor = Math.Clamp((nibble & 8) != 0 ? predictor - difference : predictor + difference, short.MinValue, short.MaxValue);
       samples[i] = (short)predictor;
@@ -106,11 +106,11 @@ public sealed class AmvAdpcmCodec {
     block[2] = (byte)this._stepIndex;
     BinaryPrimitives.WriteUInt32LittleEndian(block.AsSpan(4), (uint)samples.Length);
     for (var i = 0; i < samples.Length; ++i) {
-      var step = _StepTable[this._stepIndex];
+      var step = ImaSteps[this._stepIndex];
       var delta = samples[i] - previous;
       var nibble = Math.Min(7, Math.Abs(delta) * 4 / step) + (delta < 0 ? 8 : 0);
       previous = Math.Clamp(previous + step * _EncoderDifference[nibble] / 8, short.MinValue, short.MaxValue);
-      this._stepIndex = Math.Clamp(this._stepIndex + _IndexTable[nibble], 0, 88);
+      this._stepIndex = Math.Clamp(this._stepIndex + ImaIndexSteps[nibble], 0, 88);
       block[HeaderSize + (i >> 1)] |= (byte)((i & 1) == 0 ? nibble << 4 : nibble);
     }
 

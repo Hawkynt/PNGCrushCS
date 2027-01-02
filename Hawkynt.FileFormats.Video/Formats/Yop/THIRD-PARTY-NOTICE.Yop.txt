@@ -1,0 +1,11 @@
+YOP films (YopContainer.cs), their pictures (../../Codecs/Yop) and their sound (../../Codecs/YopAdpcmCodec.cs) are converted
+from FFmpeg (https://github.com/FFmpeg/FFmpeg):
+
+  libavformat/yop.c and libavcodec/yop.c
+                      Copyright (C) 2010 Mohamed Naufal Basheer <naufal11@gmail.com>
+                      derived from the code by Copyright (C) 2009 Thomas P. Higdon <thomas.p.higdon@gmail.com>
+  libavcodec/adpcm.c  Copyright (c) 2001-2003 The FFmpeg project
+
+FFmpeg distributes them under the GNU Lesser General Public License, version 2.1 or (at your option) any
+later version. This work is distributed under the GNU Lesser General Public License version 3 or later,
+which the "or later" clause permits; the licence text is in LICENSE at the root of this repository.

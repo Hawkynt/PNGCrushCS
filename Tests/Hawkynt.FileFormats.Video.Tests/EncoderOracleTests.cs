@@ -5806,6 +5806,7 @@ public sealed class EncoderOracleTests {
     ("Str", ".str", static (streams, packets) => VideoIO.Mux<FileFormat.Str.StrWriter>(streams, packets)),
     ("Thp", ".thp", static (streams, packets) => VideoIO.Mux<FileFormat.Thp.ThpWriter>(streams, packets)),
     ("Rl2", ".rl2", static (streams, packets) => VideoIO.Mux<FileFormat.Rl2.Rl2Writer>(streams, packets)),
+    ("Yop", ".yop", static (streams, packets) => VideoIO.Mux<FileFormat.Yop.YopWriter>(streams, packets)),
     ("Vqa", ".vqa", static (streams, packets) => VideoIO.Mux<VqaWriter>(streams, packets)),
     ("Rpl", ".rpl", static (streams, packets) => VideoIO.Mux<RplWriter>(streams, packets)),
     ("Mve", ".mve", static (streams, packets) => VideoIO.Mux<MveWriter>(streams, packets)),
