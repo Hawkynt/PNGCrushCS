@@ -281,6 +281,21 @@ Tests/Hawkynt.FileFormats.Images.Tests/Formats/Heightfield/Fixtures/*.ter binary
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/Heightfield/Fixtures/*.hf2 binary
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/Heightfield/Fixtures/*.hfz binary
 
+# Meta Raster Format and QB3 files with what GDAL and libQB3 read from them; the tests compare them byte for byte.
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/MetaRaster/Fixtures/*.mrf binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/MetaRaster/Fixtures/*.idx binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/MetaRaster/Fixtures/*.til binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/MetaRaster/Fixtures/*.ppg binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/MetaRaster/Fixtures/*.pjg binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/MetaRaster/Fixtures/*.pjp binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/MetaRaster/Fixtures/*.pzp binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/MetaRaster/Fixtures/*.ptf binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/MetaRaster/Fixtures/*.pzs binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/MetaRaster/Fixtures/*.lrc binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/MetaRaster/Fixtures/*.tar binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/MetaRaster/Fixtures/*.expected binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/MetaRaster/Fixtures/qb3/*.qb3 binary
+
 # Surfer grids; the tests compare them byte for byte.
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/SurferGrid/Fixtures/*.grd binary
 
