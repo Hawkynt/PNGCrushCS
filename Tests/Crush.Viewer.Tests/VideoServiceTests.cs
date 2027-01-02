@@ -3739,6 +3739,35 @@ public sealed class VideoServiceTests {
     Assert.That(_Frames(back), Is.EqualTo(expected));
   }
 
+  /// <summary>A film of Nintendo's saved, opened, stepped through, and converted from one container to the other and back to an AVI.</summary>
+  [TestCase(VideoFormat.Thp, ".thp", VideoFormat.Mth, ".mth")]
+  [TestCase(VideoFormat.Mth, ".mth", VideoFormat.Thp, ".thp")]
+  public void NintendoFilmsSaveOpenStepAndConvertBack(VideoFormat format, string extension, VideoFormat other, string otherExtension) {
+    using var scratch = new ScratchFolder("video-thp");
+    var (source, pictures) = _Film(scratch.Directory, "source.avi");
+    var film = new FileInfo(Path.Combine(scratch.Directory.FullName, "film" + extension));
+    var moved = new FileInfo(Path.Combine(scratch.Directory.FullName, "moved" + otherExtension));
+    var back = new FileInfo(Path.Combine(scratch.Directory.FullName, "back.avi"));
+    var saved = VideoService.Convert(source, format, CodecTag.FromCharacters("THP "), film, overwrite: false);
+    Assert.That(saved.Succeeded, Is.True, saved.Message);
+    var remuxed = VideoService.Convert(film, other, null, moved, overwrite: false);
+    Assert.That(remuxed.Succeeded, Is.True, remuxed.Message);
+    var converted = VideoService.Convert(moved, VideoFormat.Avi, CodecTag.FromCharacters("HFYU"), back, overwrite: false);
+    Assert.That(converted.Succeeded, Is.True, converted.Message);
+
+    var video = VideoService.Open(film);
+    Assert.That(video, Is.Not.Null);
+    Assert.That(video!.FrameCount, Is.EqualTo(_FRAMES));
+    var shown = _Frames(film);
+    Assert.That(video.Frame(_FRAMES - 1)!.ToRgb24(), Is.EqualTo(shown[^1]));
+    Assert.That(_Frames(moved), Is.EqualTo(shown));
+    Assert.That(_Frames(back), Is.EqualTo(shown));
+    for (var i = 0; i < _FRAMES; ++i) {
+      var expected = pictures[i].ToRgb24();
+      Assert.That(shown[i].Zip(expected, static (a, b) => Math.Abs(a - b)).Max(), Is.LessThanOrEqualTo(6), $"picture {i}");
+    }
+  }
+
   /// <summary>A PlayStation film saved, opened, stepped through and converted back, on disc sectors and in EA's chunks.</summary>
   [TestCase(VideoFormat.Str, ".str", 10)]
   [TestCase(VideoFormat.Ea, ".dct", 15)]

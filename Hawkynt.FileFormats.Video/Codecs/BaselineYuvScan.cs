@@ -31,6 +31,36 @@ internal static class BaselineYuvScan {
     return table;
   }
 
+  /// <summary>Reads the Huffman tables of a DHT segment, refusing those no prefix code can have.</summary>
+  internal static void ReadHuffmanTables(string codec, ReadOnlySpan<byte> payload, JpegHuffmanTable?[] dc, JpegHuffmanTable?[] ac) {
+    while (!payload.IsEmpty) {
+      Require(codec, payload.Length >= 17, "truncated Huffman table");
+      var id = payload[0];
+      Require(codec, (id >> 4) <= 1 && (id & 15) < 4, "invalid Huffman table id");
+      var bits = payload.Slice(1, 16).ToArray();
+      var count = 0;
+      var available = 1;
+      foreach (var n in bits) {
+        available = available * 2 - n;
+        Require(codec, available >= 0, "oversubscribed Huffman table");
+        count += n;
+      }
+      Require(codec, count is > 0 and <= 256 && count <= payload.Length - 17, "invalid Huffman symbols");
+      (id < 16 ? dc : ac)[id & 15] = Table(bits, payload.Slice(17, count).ToArray());
+      payload = payload[(17 + count)..];
+    }
+  }
+
+  /// <summary>Reads the eight-bit quantisation tables of a DQT segment.</summary>
+  internal static void ReadQuantTables(string codec, byte[] data, int start, int length, JpegQuantTable?[] quant) {
+    var payload = data.AsSpan(start, length);
+    Require(codec, length > 0 && length % 65 == 0, "invalid eight-bit DQT");
+    for (var i = 0; i < length; i += 65)
+      Require(codec, payload[i] < 4 && !payload.Slice(i + 1, 64).Contains((byte)0), "invalid quantisation table");
+    foreach (var table in JpegMarkerParser.ParseDqt(data, start, length))
+      quant[table.TableId] = table;
+  }
+
   /// <summary>
   /// Decodes the scan starting at <paramref name="start"/> into padded planes of whole MCUs.
   /// </summary>
@@ -52,10 +82,11 @@ internal static class BaselineYuvScan {
   /// <param name="cols">Tile columns.</param>
   /// <param name="rows">Tile rows.</param>
   /// <param name="requireEoi">Whether the entropy data has to end in EOI immediately.</param>
+  /// <param name="stuffed">Whether a zero follows each 0xFF of the entropy data and markers stand at restarts; THP has neither.</param>
   internal static void Decode(string codec, byte[] data, int start, JpegFrameHeader header, JpegScanHeader scan,
     JpegQuantTable?[] quant, JpegHuffmanTable?[] dc, JpegHuffmanTable?[] ac, int restart, byte[]? mask,
-    byte[][] planes, int cols, int rows, bool requireEoi = true) {
-    var reader = new Entropy(codec, data, start);
+    byte[][] planes, int cols, int rows, bool requireEoi = true, bool stuffed = true) {
+    var reader = new Entropy(codec, data, start, stuffed);
     var predictors = new int[3];
     var indices = new int[3];
     var seen = 0;
@@ -139,8 +170,8 @@ internal static class BaselineYuvScan {
       throw new InvalidDataException($"{codec}: {reason}.");
   }
 
-  /// <summary>Reads byte-stuffed entropy bits and the markers that end or interrupt them.</summary>
-  private sealed class Entropy(string codec, byte[] data, int position) {
+  /// <summary>Reads entropy bits and the markers that end or interrupt them.</summary>
+  private sealed class Entropy(string codec, byte[] data, int position, bool stuffed) {
     private int _pos = position;
     private int _bits;
     private int _value;
@@ -149,7 +180,7 @@ internal static class BaselineYuvScan {
       if (this._bits == 0) {
         Require(codec, this._pos < data.Length, "truncated entropy");
         this._value = data[this._pos++];
-        if (this._value == 255) {
+        if (this._value == 255 && stuffed) {
           Require(codec, this._pos < data.Length && data[this._pos] == 0, "unexpected entropy marker");
           ++this._pos;
         }
@@ -188,7 +219,13 @@ internal static class BaselineYuvScan {
       Require(codec, this._pos < data.Length && data[this._pos++] == marker, "unexpected entropy terminator");
     }
 
-    public void Restart(int index) => this.Marker(0xD0 + index);
+    /// <summary>Goes on at a whole byte, behind the restart marker; a bare scan has none, as FFmpeg reads THP.</summary>
+    public void Restart(int index) {
+      if (stuffed)
+        this.Marker(0xD0 + index);
+      else
+        this._bits = 0;
+    }
     public void Finish() => this.Marker(0xD9);
   }
 }
