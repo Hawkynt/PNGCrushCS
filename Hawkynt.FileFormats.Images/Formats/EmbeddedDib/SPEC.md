@@ -174,8 +174,53 @@ with a different size and depth. The replacement uses 37 × 19 pixels and
 `R=(13*x+3*y) mod 256`, `G=(7*x+11*y) mod 256` and
 `B=(3*x+17*y) mod 256`, with zero row padding. The three originals without a
 type 2 record have no bitmap output. Native application acceptance and
-authoring or editing the drawing objects remain open. The QuickCAD `.cad`
-dialects require their own layout evidence.
+authoring or editing the drawing objects remain open.
+
+### QuickCAD `.cad` extension and legacy Drafix drawings
+
+NConvert registers `qcad` for Autodesk QuickCAD thumbnails and `skf`
+for AutoSketch thumbnails. It accepts the AutoSketch record layout above
+under either suffix. Given any of the four checked AutoSketch format
+codes with a validated type 2 record, writing the same bytes to `.cad`
+selects its QuickCAD reader. For a replacement, use the same type 2
+length, BMP and trailer rules as for `.skf`. In `.cad` form NConvert
+recovered all seven original previews and seven replacements pixel for
+pixel, and produced no raster output for the three no-preview drawings.
+The original previews are 256 × 188 indexed BMPs. Each replacement has
+37 × 19 RGB pixels with SHA-256
+`6ced63bda40938a5887c92d8ee04474be418e663ad1b7a3abe2af1e26ddcdf99` in
+top-to-bottom RGB byte order. The 412 fixture saved in the 7/8
+compatibility mode also passed under `.cad`. This establishes the
+thumbnail interchange behavior for the tested AutoSketch bytes.
+Fresh Autodesk QuickCAD 7/8 saves and native application acceptance need
+separate evidence. [XnView format identifiers](https://chmlib.com/help-en/Source/topic-misc/v-format.htm),
+[AutoSketch and QuickCAD compatibility](https://www.cadforum.cz/cz/qaID.asp?tip=4446).
+
+The 1995 Drafix QuickCAD 3.01 media includes 640 binary `.cad` drawings.
+All start with byte `0A`, a nonzero little-endian 32-bit value, then
+`0B` and a one-byte string length. The early header contains tagged
+strings, each stored as a one-byte tag, a one-byte length and its bytes.
+The `0B`/`0C` string pairs are `230`/`1.0` in 437 drawings,
+`230`/`3.00` in 18, and `300`/`3.00` in 185. Tag `0E` reads
+`Drafix Windows CAD`. The signed-number storage strings appear in tags
+`13` and `14`. Keep these legacy drawing records opaque. No valid
+standard BMP or DIB candidate was found in the 640 drawings, and
+NConvert produced no previews. The `.cad` extension also applies to the
+plain-text readmes on that disc. [Drafix QuickCAD 3.01 disc](https://archive.org/details/drafix_quick_cad_v3.01).
+
+A Drafix Windows CAD 2.1a specimen starts `0A 81 00 00 00 0B 03 32 31
+30` and has the same `0E` product string. An apparent `BM` inside the
+header belongs to `IBM PC`. The sibling PNG is an external render.
+NConvert reports no thumbnail for the original drawing. Require a
+bounded BMP carrying a valid pixel offset and geometry within a
+recognized preview record. [Drafix 2.1a reference archive](https://forum.qcad.org/t/drafix-cad-dfx-file-format-compatability/1604).
+
+TrID independently distinguishes legacy Drafix from later QuickCAD
+files sampled under the same extension. Its six-file QuickCAD definition
+has `0A 00 00 00 00 0B 03` at byte zero, `2E` at byte 12 and a counted
+`Build ` string at byte 14. These positions also occur in the checked
+AutoSketch 7/8-compatible headers. Use version and record evidence to
+select the thumbnail profile. [TrID CAD definitions](https://www.mark0.net/soft-trid-deflist-c.html).
 
 ## Zoner Callisto 2 preview
 

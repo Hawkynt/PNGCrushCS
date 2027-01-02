@@ -1,7 +1,7 @@
 # Writer coverage and specification handoff
 
-The compiled registries at commit `51edd40f` expose 1,132 image entries, 202
-container demuxers, 285 video decoder entries and 250 encoder entries. This
+The compiled registries at commit `3d2894be` expose 1,143 image entries, 204
+container demuxers, 287 video decoder entries and 252 encoder entries. This
 inventory follows the registered formats and the input profiles documented for
 those formats. It records gaps in authoring as well as missing writer entries.
 
@@ -34,9 +34,9 @@ support for every version or metadata field. A format with an existing writer
 still needs profile coverage, including combinations across options and
 metadata variants.
 
-Of the 1,086 raster writers, 613 entries declare a `VerifiedBy` value.
-Two of these entries advertise typed write capabilities. Of 164 muxers and
-250 video encoders, 62 and 193 respectively declare a `VerifiedBy` value.
+Of the 1,097 raster writers, 624 entries declare a `VerifiedBy` value.
+Two of these entries advertise typed write capabilities. Of 166 muxers and
+252 video encoders, 64 and 195 respectively declare a `VerifiedBy` value.
 These are registry declarations. They do not measure verified combinations
 or count typed writer APIs outside the registry.
 
@@ -49,7 +49,7 @@ semantics independently of raster digitization.
 
 | Registry key | Starting evidence | Domain input and remaining authoring evidence |
 | --- | --- | --- |
-| `EmbeddedDibPreview` | [BTN 2.0, AutoSketch 5–10 and Callisto 2 bitmap resources](../Hawkynt.FileFormats.Images/Formats/EmbeddedDib/SPEC.md) | Just Buttons verifies editable BTN template rewrites and replacement BMPs at 8, 24 and 32 bits. NConvert verifies rewritten SKF 5–10 previews and contiguous Callisto 2 preview edits. QuickCAD previews, other dialects and native drawing-object authoring remain open. |
+| `EmbeddedDibPreview` | [BTN 2.0, AutoSketch 5–10 and Callisto 2 bitmap resources](../Hawkynt.FileFormats.Images/Formats/EmbeddedDib/SPEC.md) | Just Buttons verifies editable BTN template rewrites and replacement BMPs at 8, 24 and 32 bits. NConvert verifies rewritten AutoSketch 5–10 previews under both `.skf` and `.cad`, and contiguous Callisto 2 preview edits. Original QuickCAD 7/8 saves and native drawing-object authoring remain open. |
 | `Flir` | [FFF and radiometry](../Hawkynt.FileFormats.Images/Formats/Flir/SPEC.md#fff-and-radiometric-jpeg-authoring) | ExifTool verifies raw and PNG payloads, both directory byte orders and multipart JPEG. [FLIR sequence authoring](../Hawkynt.FileFormats.Images/Formats/Flir/SPEC.md#jpeg-ls-rawdata-and-sequence-timing) verifies lossless and native near-lossless JPEG-LS values, timestamp fields and per-frame calibration. Native application acceptance, nonzero checksums and further records remain open. |
 | `FlirFpf` | [FPF authoring](../Hawkynt.FileFormats.Images/Formats/Flir/SPEC.md#fpf-authoring-profile) | Native version 2 temperature export and four sample types in both byte orders verified at the row level. Native version 1 and big-endian exports and other producer image types remain open. |
 | `FotomanPixtura` | [Pixtura authoring](../Hawkynt.FileFormats.Images/Formats/FotomanPixtura/SPEC.md#authoring-profile) | LibRaw verifies five-bit Kodak RADC for 768 × 512 pixels. Original preview and camera header fields and native application acceptance need evidence. |
