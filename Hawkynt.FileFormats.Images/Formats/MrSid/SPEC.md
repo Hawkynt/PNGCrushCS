@@ -45,11 +45,10 @@ The sources searched for oracles, and what each held, are listed under [Oracle s
   restrictions to pass down to every sublicensee. The licence is published at
   `https://www.lizardtech.com/mrsidsdkeula` (where Extensis' download page redirects) and shipped with OSGeo4W's
   `gdal-mrsid` package. It (§1.1, §1.2, §1.4) allows the SDK only inside products that view `.sid` files through it, and not for
-  checking another decoder. The SDK was therefore not downloaded, installed or run. GeoViewer, Extensis' free viewer,
+  checking another decoder. The SDK was not installed or run for the investigation. GeoViewer, Extensis' free viewer,
   is limited to "internal business use only" (§1.2) and forbids publishing "any results of any benchmark tests run on
   the Software" (§1.4).
-* **Oracles: decoded output published by others.** Nothing from Extensis was downloaded, installed or run. Two
-  published sets of decoded output serve as oracles:
+* **Oracles: decoded output published by others.** The following published evidence serves as an oracle:
   * GDAL's autotest (`autotest/gdrivers/mrsid.py`, MIT) asserts SDK statistics for `mercator.sid`: full resolution
     (min 0, max 255, mean 103.319, std 55.153), the "approximate" statistics GDAL takes from overview 2
     (2, 243, 103.131, 43.978), and overview 3 to 1e-4 (11, 230, 103.42607897153351, 39.952592422557757). Its
@@ -1190,6 +1189,123 @@ the native lossy output byte for byte. Choosing the selection to
 meet a requested quality, bitrate or region policy is a separate
 optimization step.
 
+### MG2 raster authoring
+
+The 8-bit authoring profile uses the MG2 tile and subblock layouts above.
+The [WSQ reference material](https://www.nist.gov/services-resources/software/nist-biometric-image-software-nbis)
+defines the entropy alphabet and the wavelet family. MrSID's subband
+placement, dither and colour steps come from the [MG2 coding](#mg2-coding)
+evidence above. The verified writer starts with one grey plane, three
+R/G/B planes, or four C/M/Y/K planes. For CMYK, form each light proxy
+`v = 255 - (ink + K)/2`, apply the same forward YIQ matrix to the three
+proxies, and code `min(C,M,Y)` as the fourth plane.
+
+1. Apply the forward analysis separably, using the inverse of the
+   documented whole-sample-symmetric synthesis operator on each row
+   and column. For a finite reference implementation, construct the
+   synthesis matrix for each length and invert it. For the input
+   plane `S` at one level and the 1-D inverse matrices `A_y, A_x`,
+   the interleaved coefficient matrix is `A_y · S · transpose(A_x)`.
+   Even rows and columns form LL, even rows and odd columns are HL,
+   odd rows and even columns are LH, and odd rows and columns are HH.
+   Repeat analysis only on LL. This construction also specifies edge
+   lifting behavior for odd dimensions without dropping the final
+   low-pass sample.
+2. Select a positive finite bin width `Q` per coded band of each block.
+   For a desired coefficient `c`, use the stored float32 `Q` and compute
+   `t = c/Q - n` with that subband's dither in band 0 and zero dither
+   in other bands. Choose the integer index `p` minimizing
+   `abs(p + 0.06·sign(p) - t)`. It suffices to check zero, the nearest
+   integer to `t`, and its two neighbors. This respects the wider gap
+   around zero. The unsigned magnitude of a nonzero index must fit
+   in 16 bits. Split the coefficient planes into disjoint rectangles
+   no larger than 254 per side. Omit a band by writing offset 0. An
+   omitted band has zero coefficient values, including at the dither step.
+3. For each band's coded rectangle, choose one canonical Huffman table
+   for all its subblocks. Cut up to 128 columns and rows per subblock
+   in raster order and scan the coefficients row by row. Keep runs within
+   the current subblock. Use a direct symbol for a nonzero index in
+   `[-73,74]`, the 8-bit magnitude escapes for other magnitudes up to
+   255, and the 16-bit magnitude escapes beyond that. For zeros use the
+   direct run symbol for 1–100, and `105` or `106` for the larger 8-bit
+   or 16-bit counts. Positive and negative escapes use the corresponding
+   sign-specific symbol plus unsigned magnitude.
+4. Write the 16 code-length counts and symbols in canonical order.
+   One simple construction assigns all `N` symbols a length
+   `ceil(log2(N+1))` and orders them by symbol number. For shorter
+   output, count tokens across all subblocks, construct a binary
+   Huffman tree, and reserve one deepest leaf for padding. Sorting by
+   length and then symbol assigns canonical codes. The reserved leaf
+   would have the largest code at the deepest length. Drop it from the
+   table so a real codeword is never all ones. Limit lengths to 16 bits.
+   The tested adaptive construction adds a zero-frequency dummy leaf
+   and uses the uniform table if the tree exceeds 16 bits.
+5. Prepend `FF A3` to each subblock, append one bits to align its entropy
+   payload to a byte boundary, then stuff `00` after each entropy byte
+   `FF`. Write `FF AA`, the shared table, the float32 bin width,
+   the subblock dimensions and the absolute subblock offsets. Set
+   the inclusive rectangle coordinates in the `FF AC` directory and
+   fill the band offsets after placing the packets.
+6. Write the LL directory first, followed by detail directories from
+   coarsest to finest, in HL, LH, HH order. Write their absolute offsets
+   into the header. Include the dither offset tag for each directory.
+   The standard observed dither sequence and seed in [The dither](#the-dither)
+   are suitable defaults. With no metadata, clear the field at byte 5
+   and terminate with `FF A1`. For an authored metadata tail, write the
+   `FF D0` locator, metadata records and final markers as in
+   [Metadata preservation and edits](#metadata-preservation-and-edits).
+
+Given seven archival MG2 files, rewriting the Huffman tables and all
+entropy subblocks must preserve every quantized index, bin width,
+rectangle, dither tag and metadata record. Both of the table constructions
+above were tested on the six [OSGeo files](https://download.osgeo.org/gdal/data/mrsid/lossy-mg2/)
+and the separate [GDAL fixture](https://github.com/OSGeo/gdal/blob/master/autotest/gdrivers/data/sid/mercator.sid).
+An independent byte-level parser recovered all 1,324,068 signed indices
+across 145 nonempty band blocks after each rewrite. The managed decoder
+gave identical full-resolution pixels and metadata for every original and
+both rewrites. The uniform tables produced 323,862 bytes in total. The
+adaptive tables produced 209,862 bytes from 218,057 original bytes, with a
+size reduction on each file. These are entropy-only rewrites of lossy files.
+
+For fresh rasters, the geometry, typed metadata and decoded samples must
+match independent reconstruction of the quantized planes. For the
+vectors below, plane `k` has the 8-bit value
+`(13*x + 17*y + 53*k + 9*floor(x/7) + 19*floor(y/11)) mod 256`
+at zero-based coordinates `x,y`. The flat example uses 128 at every
+sample. Use the fixed-length canonical tables, 254×254 maximum
+rectangles and the usual 128×128 entropy subblocks and dither tags.
+The RGB detail-omission example stores offset 0 for I and Q in all
+three level-1 directories. SHA-256 values refer to decoded 8-bit
+grayscale bytes or interleaved RGB bytes, including the CMYK projection.
+
+| Raster | Levels | Bin width | File bytes | Decoded SHA-256 |
+| --- | ---: | ---: | ---: | --- |
+| 63×47 grey | 3 | 0.0625 | 6,298 | `a60a47585ea1ca6fbcb428f4b8f70b34db77dc327e4d643d49666f9e463905d3` |
+| 531×291 grey | 2 | 0.125 | 274,623 | `95fcc3bf4cf5fef24a873413b0b9c6f16cc575a1eb0a0195b9adadc9a03aff65` |
+| 96×65 RGB | 3 | 0.0625 | 41,574 | `74919f91ad1b4b2533bee6a94da4c4d374692b058659081635f6f8e772248e55` |
+| 71×57 CMYK | 3 | 0.0625 | 35,325 | `561a207fac6e5be252e65c0c5e3a3bef750911d3116c0f4d5be3b4e9e3c94881` |
+| 193×145 grey | 3 | 6 | 19,224 | `3d2a1a0ec82344fdf225a2a88a91ac6b0552c29d1b2bd4b45f297442bc069b2f` |
+| 193×145 RGB, detail omission | 3 | 4 | 35,994 | `d918d86810ccf21bbf8789be25a4d398cd54feac48685220b2a69b0dd42b2499` |
+| 533×291 grey, flat and georeferenced | 2 | 0.0625 | 21,851 | `638ae790dfadbcb86306911b207bd9a77f35ab5b2024bc2231ae793bd85c0041` |
+
+The flat case carries four one-dimensional records. Write ASCII
+`IMAGE::INPUT_NAME` as `Synthetic MG2`. Write the origin
+`(123.25,456.75)` and the X and Y resolutions `0.5` and `0.25` as
+float64 records. The projection of the stored positive Y resolution
+has pixel height `-0.25`. The ASCII payload is NUL-terminated.
+The smaller bin widths restored each tested source's grayscale or RGB
+display samples exactly. This choice does not guarantee sample equality
+for arbitrary inputs. The two coarse profiles differed from the input by
+up to 7 and 135 sample values respectively and still matched the
+independently reconstructed output exactly.
+
+The current LizardTech Linux GeoExpress archive contains the native
+encoder. Its packaged license restricts reverse engineering. The
+[Decode SDK license](https://www.lizardtech.com/mrsidsdkeula) also restricts
+use for encoder development. Native acceptance of newly generated
+streams, the original quantization and rate policy, and 16-bit MG2 were
+outside these checks.
+
 ### Metadata preservation and edits
 
 In MG2 with tail metadata, a similarly located rewrite can change the
@@ -1248,14 +1364,13 @@ The native OSGeo lossless `mercator` and its rewrite both match the
 source GeoTIFF at every pixel.
 
 The GeoExpress manual documents block sizes 5–64 for MG3 and MG4.
-The raw-plane vectors cover size 64. Fresh MG2 Huffman coding, native GeoExpress acceptance of new raw
-planes, general MQ encoder parameter choices, alternative block
+The MG3 and MG4 raw-plane vectors cover size 64. Native acceptance of all
+fresh rasters, general MQ encoder parameter choices, alternative block
 sizes, composite mosaics and other sample types remain open.
 
 ## Oracle search
 
-Sources checked for further oracles (rung 2: output that others published; nothing from LizardTech or Extensis was
-downloaded or run), and what each held:
+Sources checked for further published oracles:
 
 | Source | What it held | Result |
 | --- | --- | --- |
