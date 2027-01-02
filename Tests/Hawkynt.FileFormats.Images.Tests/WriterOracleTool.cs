@@ -74,6 +74,7 @@ internal static class WriterOracleTool {
     ConformanceOracle.MrTrix,
     ConformanceOracle.LibCups,
     ConformanceOracle.LifFile,
+    ConformanceOracle.MuPdf,
     ConformanceOracle.Gimp,
     ConformanceOracle.Deark,
     ConformanceOracle.AnsiLove,
@@ -236,6 +237,16 @@ internal static class WriterOracleTool {
     with open(sys.argv[2], "wb") as out:
         out.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, slice.itemsize * 8, 0, 0, 0, 0))
                   + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+    """;
+
+  /// <summary>The Python program MuPDF is driven by: it draws the first page, one pixel of the picture to one of the page.</summary>
+  internal const string MuPdfRenderer = """
+    import sys
+    import pymupdf
+    with pymupdf.open(sys.argv[1]) as book:
+        page = book[0]
+        width, height = (page.get_image_info()[0][key] for key in ("width", "height"))
+        page.get_pixmap(matrix=pymupdf.Matrix(width / page.rect.width, height / page.rect.height), alpha=False).save(sys.argv[2])
     """;
 
   /// <summary>The Python program liffile is driven by: it reads the first image and draws its first plane as a PNG.</summary>
@@ -421,6 +432,8 @@ internal static class WriterOracleTool {
 
   private static readonly Lazy<string?> _lifFilePython = new(static () => _PythonWith("LIFFILE_PYTHON", "liffile", ConformanceOracle.LifFile));
 
+  private static readonly Lazy<string?> _muPdfPython = new(static () => _PythonWith("PYMUPDF_PYTHON", "pymupdf", ConformanceOracle.MuPdf));
+
   /// <summary><c>mrconvert</c>, from <c>MRCONVERT</c> or the path, or null.</summary>
   private static string? _MrConvert {
     get {
@@ -506,6 +519,8 @@ internal static class WriterOracleTool {
     ConformanceOracle.MrTrix => new[] { ".mif", ".mih" },
     ConformanceOracle.LibCups => new[] { ".cups", ".pwg" },
     ConformanceOracle.LifFile => new[] { ".lif", ".lof", ".xlef", ".xlif", ".xlcf" },
+    // MuPDF opens far more; in this table it stands for comic books, of which it reads the packings written here.
+    ConformanceOracle.MuPdf => new[] { ".cbz", ".cbt" },
     // GIMP opens far more; it takes seconds to start and is asked about brushes only.
     ConformanceOracle.Gimp => new[] { ".gih", ".abr" },
     // Deark opens far more, and names what it writes differently for each; the names are known for resource forks.
@@ -815,6 +830,7 @@ internal static class WriterOracleTool {
     ConformanceOracle.MrTrix => ["-I", "-c", MrTrixRenderer, input, output, _MrConvert!],
     ConformanceOracle.LibCups => ["-I", "-c", LibCupsRenderer, input, output],
     ConformanceOracle.LifFile => ["-I", "-c", LifFileRenderer, input, output],
+    ConformanceOracle.MuPdf => ["-I", "-c", MuPdfRenderer, input, output],
     ConformanceOracle.Gimp => ["-i", "-d", "-f", "-s", "--batch-interpreter=python-fu-eval", "-b", _GimpCommand(input, output), "--quit"],
     ConformanceOracle.Deark => ["-q", "-m", "macrsrc", "-od", Path.GetDirectoryName(output)!, "-o", "deark", input],
     // Only for .ans, .nfo and .tnd does ansilove need to be told to take width and grounds from SAUCE, and for others it means more than that.
@@ -937,6 +953,9 @@ internal static class WriterOracleTool {
 
     if (oracle == ConformanceOracle.LifFile)
       return _lifFilePython.Value;
+
+    if (oracle == ConformanceOracle.MuPdf)
+      return _muPdfPython.Value;
 
     if (oracle == ConformanceOracle.Gimp)
       return _gimpConsole.Value;

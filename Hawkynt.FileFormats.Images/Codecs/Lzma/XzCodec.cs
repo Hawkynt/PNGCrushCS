@@ -21,6 +21,36 @@ internal static class XzCodec {
 
   private const ulong _FilterDelta = 0x03, _FilterLzma2 = 0x21;
 
+  /// <summary>How many bytes an .xz file unpacks to, by the index at its end.</summary>
+  /// <exception cref="InvalidDataException">The file is damaged, or is several streams one behind the other.</exception>
+  public static long UnpackedLength(byte[] data) {
+    ArgumentNullException.ThrowIfNull(data);
+    var end = data.Length;
+    while (end >= 4 && data.AsSpan(end - 4, 4).IndexOfAnyExcept((byte)0) < 0)
+      end -= 4;
+    if (end < 32 || data[end - 2] != (byte)'Y' || data[end - 1] != (byte)'Z' || Crc32.HashToUInt32(data.AsSpan(end - 8, 6)) != BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(end - 12)))
+      throw new InvalidDataException("The .xz file does not end with a stream footer.");
+
+    var indexSize = (BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(end - 8)) + 1L) * 4;
+    var start = end - 12 - indexSize;
+    if (start < 12 || data[start] != 0 || Crc32.HashToUInt32(data.AsSpan((int)start, (int)indexSize - 4)) != BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(end - 16)))
+      throw new InvalidDataException("The index of the .xz file is damaged.");
+
+    var at = (int)start + 1;
+    var records = _Varint(data, ref at, end - 16);
+    ulong packed = 12, unpacked = 0;
+    for (ulong i = 0; i < records; ++i) {
+      packed += (_Varint(data, ref at, end - 16) + 3) & ~3UL;
+      unpacked += _Varint(data, ref at, end - 16);
+      if (packed > (ulong)start || unpacked > long.MaxValue)
+        throw new InvalidDataException("The index of the .xz file is damaged.");
+    }
+
+    if (packed != (ulong)start)
+      throw new InvalidDataException("An .xz file of several streams is not read.");
+    return (long)unpacked;
+  }
+
   /// <summary>Decodes the first stream's blocks into exactly <paramref name="expectedLength"/> bytes.</summary>
   /// <remarks>Output beyond the expected length is not decoded, as libtiff decodes only what a strip holds; less is refused.</remarks>
   public static byte[] Decompress(ReadOnlySpan<byte> data, int expectedLength) {

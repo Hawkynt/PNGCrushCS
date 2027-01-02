@@ -263,6 +263,14 @@ Tests/Hawkynt.FileFormats.Images.Tests/Formats/DatumShiftGrid/Fixtures/*.byn bin
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/DatumShiftGrid/Fixtures/*.err binary
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/DatumShiftGrid/Fixtures/*.isg binary
 
+# Comic book archives with what other unpackers find in them; the tests compare them byte for byte.
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/ComicArchive/Fixtures/*.cbz binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/ComicArchive/Fixtures/*.cbr binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/ComicArchive/Fixtures/*.cb7 binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/ComicArchive/Fixtures/*.cbt binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/ComicArchive/Fixtures/*.cba binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/ComicArchive/Fixtures/*.tsv text eol=lf
+
 # Surfer grids; the tests compare them byte for byte.
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/SurferGrid/Fixtures/*.grd binary
 

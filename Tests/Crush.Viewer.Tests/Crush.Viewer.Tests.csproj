@@ -372,6 +372,9 @@
 
   <!-- Surfer grids from GDAL's tests, shared from the format tests. -->
   <ItemGroup>
+    <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\ComicArchive\Fixtures\science.cb*" Link="Fixtures\%(Filename)%(Extension)">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
     <None Include="..\Hawkynt.FileFormats.Images.Tests\Formats\SurferGrid\Fixtures\gsg_*.grd" Link="Fixtures\%(Filename)%(Extension)">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
