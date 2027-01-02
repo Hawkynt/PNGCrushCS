@@ -5665,7 +5665,8 @@ public sealed class EncoderOracleTests {
     // first, so a container of one codec does not trial-encode every other one at its size.
     var size = _ContainerPictureSizes.GetValueOrDefault(container, (64, 48));
     var format = VideoFormatRegistry.AllFormats.FirstOrDefault(f => f.Name == container);
-    encoders = encoders.OrderBy(e => format != null && _Takes(format.Format, e, size) ? 0 : 1);
+    var ownCodec = _ContainerOwnCodecs.GetValueOrDefault(container);
+    encoders = encoders.OrderBy(e => e.CodecName == ownCodec || format != null && _Takes(format.Format, e, size) ? 0 : 1);
 
     foreach (var encoder in encoders) {
       var (accepted, why) = _AskFFmpegAbout(encoder, container, [size]);
@@ -5850,6 +5851,12 @@ public sealed class EncoderOracleTests {
     ["Hnm4"] = (320, 200),
     ["Rl2"] = (320, 200),
     ["Vivo"] = (176, 144),
+  };
+
+  /// <summary>Containers whose muxer refuses a stream without its codec's configuration, and the codec to try first.</summary>
+  private static readonly Dictionary<string, string> _ContainerOwnCodecs = new(StringComparer.Ordinal) {
+    ["Rl2"] = "RL2 Video",
+    ["Yop"] = "Psygnosis YOP Video",
   };
 
   /// <summary>

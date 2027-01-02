@@ -324,6 +324,10 @@ Books of the tests come from [comicbox](https://github.com/ajslater/comicbox) (L
 
 `Formats/TerrainGrid` follows GDAL's BT and ZMap drivers (`frmts/raw`, `frmts/zmap`; MIT, Copyright (c) 2003 Frank Warmerdam, 2007-2012 Even Rouault). The notice is in `Formats/TerrainGrid/THIRD-PARTY-NOTICE.GDAL.txt`. Grids of the tests come from the U.S. Geological Survey (public domain), resqpy (MIT, Copyright (c) BP) and xtgeo-testdata (LGPL-3.0, Equinor).
 
+## Esri compact caches (GDAL)
+
+`Formats/EsriCompactCache` follows GDAL's ESRIC driver (`frmts/esric`; MIT, Copyright (c) 2020 Esri). The notice is in `Formats/EsriCompactCache/THIRD-PARTY-NOTICE.GDAL.txt`. Caches of the tests come from Esri's tile-package-spec (Apache-2.0, Copyright 2019 Esri) and osgEarth (MIT).
+
 ## Tile sets (GDAL)
 
 `Formats/TileSet` follows GDAL's MBTiles and GeoPackage drivers (`frmts/mbtiles`, `ogr/ogrsf_frmts/gpkg`; MIT, Copyright (c) 2013 Paul Ramsey, 2012-2016 Even Rouault). The notice is in `Formats/TileSet/THIRD-PARTY-NOTICE.GDAL.txt`. Three maps of the tests come from GDAL's test suite (MIT).
