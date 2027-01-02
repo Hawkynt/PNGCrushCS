@@ -268,6 +268,11 @@ Tests/Hawkynt.FileFormats.Images.Tests/Formats/TerrainGrid/Fixtures/*.bt binary
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/TerrainGrid/Fixtures/*.dat binary
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/TerrainGrid/Fixtures/*.zmap binary
 
+# Terragen, Leveller and HF2 heightfields with what GDAL reads from them; the tests compare them byte for byte.
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/Heightfield/Fixtures/*.ter binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/Heightfield/Fixtures/*.hf2 binary
+Tests/Hawkynt.FileFormats.Images.Tests/Formats/Heightfield/Fixtures/*.hfz binary
+
 # Surfer grids; the tests compare them byte for byte.
 Tests/Hawkynt.FileFormats.Images.Tests/Formats/SurferGrid/Fixtures/*.grd binary
 
