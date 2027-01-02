@@ -2,12 +2,18 @@ using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
+using System.Numerics;
 using FileFormat.Core;
 
 namespace FileFormat.Rl2;
 
 /// <summary>Writes RL2 picture and optional PCM packets without re-encoding.</summary>
+/// <remarks>Silent films run at 11025/1103 pictures a second; any other rate is stated by the fields of a sound track without samples.</remarks>
+[VerifiedBy(ConformanceOracle.FFmpeg)]
 public sealed class Rl2Writer : IVideoContainerWriter<Rl2Writer> {
+  /// <summary>The sampling rate of the films of the game.</summary>
+  private const int _USUAL_RATE = 11025;
+
   private readonly byte[] _header;
   private readonly ReadOnlyMemory<byte> _configuration;
   private readonly int _channels;
@@ -66,11 +72,30 @@ public sealed class Rl2Writer : IVideoContainerWriter<Rl2Writer> {
       _U16(this._header, 24, (ushort)audio.SampleRate);
       _U16(this._header, 26, (ushort)audio.Channels);
       _U16(this._header, 28, (ushort)samples);
-    } else {
-      if ((Int128)timing.Numerator * 11025 != (Int128)timing.Denominator * 1103)
-        throw new NotSupportedException("Silent RL2 has fixed timing 1103/11025.");
+    } else if ((Int128)timing.Numerator * 11025 == (Int128)timing.Denominator * 1103)
       _U16(this._header, 22, 0);
-    }
+    else
+      this._StateSilentTiming(timing);
+  }
+
+  /// <summary>States a frame rate through the sound fields, keeping them where they already say it.</summary>
+  private void _StateSilentTiming(Rational timing) {
+    var header = this._header.AsSpan();
+    if (BinaryPrimitives.ReadUInt16LittleEndian(header[22..]) != 0
+        && (Int128)timing.Numerator * BinaryPrimitives.ReadUInt16LittleEndian(header[24..])
+          == (Int128)timing.Denominator * BinaryPrimitives.ReadUInt16LittleEndian(header[28..]))
+      return;
+
+    var divisor = (long)BigInteger.GreatestCommonDivisor(timing.Numerator, timing.Denominator);
+    var (samples, rate) = (timing.Numerator / divisor, timing.Denominator / divisor);
+    if (samples > ushort.MaxValue || rate > ushort.MaxValue)
+      throw new NotSupportedException($"RL2 cannot state the frame rate {timing.Denominator}/{timing.Numerator} in 16-bit fields.");
+
+    var factor = Math.Max(1, Math.Min(_USUAL_RATE / rate, ushort.MaxValue / samples));
+    _U16(this._header, 22, 1);
+    _U16(this._header, 24, (ushort)(rate * factor));
+    _U16(this._header, 26, 1);
+    _U16(this._header, 28, (ushort)(samples * factor));
   }
 
   public static string PrimaryExtension => ".rl2";

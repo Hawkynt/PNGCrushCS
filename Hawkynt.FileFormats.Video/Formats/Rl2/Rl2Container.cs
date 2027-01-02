@@ -2,6 +2,7 @@ using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
+using FileFormat.Codecs;
 using FileFormat.Core;
 
 namespace FileFormat.Rl2;
@@ -11,7 +12,7 @@ namespace FileFormat.Rl2;
 public sealed class Rl2Container : IVideoContainerReader<Rl2Container> {
   internal const int HeaderSize = 804;
   internal const int ConfigurationSize = 774;
-  internal static readonly CodecTag VideoCodec = CodecTag.FromCharacters("RL2V");
+  internal static readonly CodecTag VideoCodec = Rl2VideoDecoder.Tag;
   internal static readonly CodecTag AudioCodec = new(1);
 
   private readonly ReadOnlyMemory<byte> _data;
@@ -20,6 +21,7 @@ public sealed class Rl2Container : IVideoContainerReader<Rl2Container> {
   private readonly int _channels;
   private readonly int _rate;
   private readonly int _samplesPerFrame;
+  private readonly bool _hasSound;
 
   private Rl2Container(ReadOnlyMemory<byte> data) {
     var header = data.Span;
@@ -52,6 +54,7 @@ public sealed class Rl2Container : IVideoContainerReader<Rl2Container> {
         throw new InvalidDataException($"Invalid RL2 index entry {i}.");
       if (this._channels == 0 ? audioSize != 0 : audioSize % this._channels != 0)
         throw new InvalidDataException($"Invalid RL2 PCM size in index entry {i}.");
+      this._hasSound |= audioSize != 0;
       previousEnd = (long)offset + size;
     }
   }
@@ -83,7 +86,8 @@ public sealed class Rl2Container : IVideoContainerReader<Rl2Container> {
       CodecPrivateData = container._data.Slice(30, container._table - 30),
       ContainerPrivateData = container._data[..30],
     };
-    return container._channels == 0 ? [video] : [video, new() {
+    // A film may state sound only for the sake of its frame rate, as the writer here does.
+    return !container._hasSound ? [video] : [video, new() {
       Index = 1, Kind = MediaStreamKind.Audio, Codec = AudioCodec, CodecId = "pcm_u8",
       SampleRate = rate, Channels = container._channels, BitsPerSample = 8, TimeBase = new(1, rate),
     }];
@@ -94,7 +98,7 @@ public sealed class Rl2Container : IVideoContainerReader<Rl2Container> {
     var ticks = (Int128)container._count * timeBase.Numerator * TimeSpan.TicksPerSecond / timeBase.Denominator;
     return new() {
       Duration = ticks <= long.MaxValue ? TimeSpan.FromTicks((long)ticks) : null,
-      Streams = container._channels == 0
+      Streams = !container._hasSound
         ? [new(0, MediaStreamKind.Video, VideoCodec)]
         : [new(0, MediaStreamKind.Video, VideoCodec), new(1, MediaStreamKind.Audio, AudioCodec)],
     };

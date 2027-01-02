@@ -5805,6 +5805,7 @@ public sealed class EncoderOracleTests {
     ("Ea", ".cmv", static (streams, packets) => VideoIO.Mux<EaWriter>(streams, packets)),
     ("Str", ".str", static (streams, packets) => VideoIO.Mux<FileFormat.Str.StrWriter>(streams, packets)),
     ("Thp", ".thp", static (streams, packets) => VideoIO.Mux<FileFormat.Thp.ThpWriter>(streams, packets)),
+    ("Rl2", ".rl2", static (streams, packets) => VideoIO.Mux<FileFormat.Rl2.Rl2Writer>(streams, packets)),
     ("Vqa", ".vqa", static (streams, packets) => VideoIO.Mux<VqaWriter>(streams, packets)),
     ("Rpl", ".rpl", static (streams, packets) => VideoIO.Mux<RplWriter>(streams, packets)),
     ("Mve", ".mve", static (streams, packets) => VideoIO.Mux<MveWriter>(streams, packets)),
@@ -5846,6 +5847,7 @@ public sealed class EncoderOracleTests {
     ["H261Video"] = (176, 144),
     ["DvVideo"] = (720, 576),
     ["Hnm4"] = (320, 200),
+    ["Rl2"] = (320, 200),
     ["Vivo"] = (176, 144),
   };
 
@@ -5929,6 +5931,7 @@ public sealed class EncoderOracleTests {
         "Mimic" => [(160, 120), (320, 240)],
         // HNM4's readers agree on 256 to 320 or 640 across and 150 to 480 down, none of the usual sizes.
         "Cryo HNM4 video" => [(320, 200)],
+        "RL2 Video" => [(320, 200)],
         _ => _Sizes,
       })
       foreach (var picture in _Pictures(width, height)) {

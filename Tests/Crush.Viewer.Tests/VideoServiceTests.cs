@@ -184,7 +184,7 @@ public sealed class VideoServiceTests {
 
   [TestCase(false)]
   [TestCase(true)]
-  public void Rl2OpensStepsAndRemuxesOnceItsPictureDecoderIsAvailable(bool background) {
+  public void Rl2OpensStepsRemuxesAndConverts(bool background) {
     using var scratch = new ScratchFolder("video-rl2");
     var runs = Enumerable.Range(0, 251)
       .SelectMany(i => new byte[] { 0x81, (byte)(i == 250 ? 250 : 255) }).ToArray();
@@ -205,15 +205,13 @@ public sealed class VideoServiceTests {
     var file = new FileInfo(Path.Combine(scratch.Directory.FullName, "clip.rl2"));
     File.WriteAllBytes(file.FullName, bytes);
     Assert.That(VideoService.HasVideoHeader(bytes), Is.True);
-    if (!VideoFormatRegistry.CanDecode(VideoFormatRegistry.ReadStreams(bytes)[0]))
-      Assert.Inconclusive("RL2 picture decoding is tracked in #1365.");
     var document = VideoService.Open(file);
     Assert.That(document, Is.Not.Null);
     Assert.That(document!.FrameCount, Is.EqualTo(2));
-    var expected = new[] {
-      ViewerTestPictures.Flat(320, 200, background ? (byte)0 : (byte)255, background ? (byte)255 : (byte)0, 0).ToRgb24(),
-      ViewerTestPictures.Flat(320, 200, background ? (byte)255 : (byte)0, 0, background ? (byte)0 : (byte)255).ToRgb24(),
-    };
+    var red = ViewerTestPictures.Flat(320, 200, blue: 0, green: 0, red: 255).ToRgb24();
+    var green = ViewerTestPictures.Flat(320, 200, blue: 0, green: 255, red: 0).ToRgb24();
+    var blue = ViewerTestPictures.Flat(320, 200, blue: 255, green: 0, red: 0).ToRgb24();
+    byte[][] expected = background ? [green, red] : [red, blue];
     Assert.That(document.Frame(1)!.ToRgb24(), Is.EqualTo(expected[1]));
     Assert.That(document.Frame(0)!.ToRgb24(), Is.EqualTo(expected[0]));
     var target = new FileInfo(Path.Combine(scratch.Directory.FullName, "copy.rl2"));
@@ -224,6 +222,11 @@ public sealed class VideoServiceTests {
     var transcode = VideoService.Convert(file, VideoFormat.Avi, CodecTag.FromCharacters("ZMBV"), avi, overwrite: false);
     Assert.That(transcode.Succeeded, Is.True, transcode.Message);
     Assert.That(_Frames(avi), Is.EqualTo(expected));
+    var saved = new FileInfo(Path.Combine(scratch.Directory.FullName, "saved.rl2"));
+    var encoded = VideoService.Convert(avi, VideoFormat.Rl2, CodecTag.FromCharacters("RL2V"), saved, overwrite: false);
+    Assert.That(encoded.Succeeded, Is.True, encoded.Message);
+    Assert.That(_Frames(saved), Is.EqualTo(expected));
+    Assert.That(VideoService.Open(saved)!.EffectiveFrameRate.ToDouble(), Is.EqualTo(document.EffectiveFrameRate.ToDouble()).Within(0.001));
   }
 
   [Test]

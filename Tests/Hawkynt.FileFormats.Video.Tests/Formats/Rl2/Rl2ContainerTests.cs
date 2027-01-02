@@ -71,6 +71,40 @@ public sealed class Rl2ContainerTests {
     Assert.That(VideoIO.Mux<Rl2Writer>(streams, packets), Is.EqualTo(file));
   }
 
+  /// <summary>Given a silent film, when its rate is not RL2's own, then the sound fields state it and no sound track appears.</summary>
+  [TestCase(1, 10, 1, 1102, 11020)]
+  [TestCase(1001, 24000, 1, 1001, 24000)]
+  [TestCase(40, 1000, 1, 441, 11025)]
+  [TestCase(1177, 11025, 1, 1177, 11025)]
+  [TestCase(1103, 11025, 0, 0, 0)]
+  [Category("Unit")]
+  public void SilentFilmsKeepTheirFrameRate(int numerator, int denominator, int sound, int samples, int rate) {
+    MediaStreamInfo stream = new() {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("RL2V"), Width = 320, Height = 200,
+      TimeBase = new(numerator, denominator), CodecPrivateData = new byte[774],
+    };
+    var file = VideoIO.Mux<Rl2Writer>([stream], [new CodedPacket(0, new byte[] { 0x80, 0 }, 0, 0, 1, true)]);
+    var container = Rl2Container.FromBytes(file);
+    var streams = Rl2Container.Streams(container);
+    int Field(int at) => BinaryPrimitives.ReadUInt16LittleEndian(file.AsSpan(at));
+    Assert.Multiple(() => {
+      Assert.That((Field(22), Field(28), Field(24)), Is.EqualTo((sound, samples, rate)));
+      Assert.That(streams, Has.Count.EqualTo(1));
+      Assert.That((double)streams[0].TimeBase.Numerator / streams[0].TimeBase.Denominator, Is.EqualTo((double)numerator / denominator).Within(1e-12));
+      Assert.That(VideoIO.Mux<Rl2Writer>(streams, Rl2Container.ReadPackets(container)), Is.EqualTo(file));
+    });
+  }
+
+  [Test]
+  [Category("Unit")]
+  public void AFrameRateTooFineForTheHeaderIsRefused() {
+    MediaStreamInfo stream = new() {
+      Index = 0, Kind = MediaStreamKind.Video, Codec = CodecTag.FromCharacters("RL2V"), Width = 320, Height = 200,
+      TimeBase = new(1, 90001), CodecPrivateData = new byte[774],
+    };
+    Assert.Throws<NotSupportedException>(() => VideoIO.Mux<Rl2Writer>([stream], []));
+  }
+
   [Test]
   [Category("Unit")]
   public void TruncatedLastPacketDoesNotHideFirstPacket() {
