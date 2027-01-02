@@ -67,6 +67,14 @@
     </None>
   </ItemGroup>
 
+  <!-- Esri compact caches, and what GDAL reads from them. -->
+  <ItemGroup>
+    <None Include="Formats\EsriCompactCache\Fixtures\*.*" Exclude="Formats\EsriCompactCache\Fixtures\*.py">
+      <Link>EsriCompactCacheFixtures\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- MBTiles and GeoPackages, and what GDAL reads from them. -->
   <ItemGroup>
     <None Include="Formats\TileSet\Fixtures\*.*" Exclude="Formats\TileSet\Fixtures\*.py">

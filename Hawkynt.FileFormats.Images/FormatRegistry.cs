@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using FileFormat.Core;
+using FileFormat.EsriCompactCache;
 using FileFormat.EsriRaster;
 using FileFormat.Gould;
 using FileFormat.ImagicStack;
@@ -387,20 +388,21 @@ public static class FormatRegistry {
   /// <summary>
   /// The formats whose files open with bare samples, which can look like any signature: an SRTM tile is known by its
   /// name and size, an Esri raster by the header beside it, an IMAGIC .img by the .hed beside it. A Gould file opens
-  /// with bare numbers and is known by its name and the size they state.
+  /// with bare numbers and is known by its name and the size they state. An Esri cache is known by the parts of its package or by its conf.xml.
   /// </summary>
   private static ImageFormat _DetectByName(FileInfo file)
     => SrtmHgtReader.IsBareTile(file) ? ImageFormat.SrtmHgt
       : EsriRasterReader.IsLabelled(file) ? ImageFormat.EsriRaster
       : ImagicStackReader.IsPair(file) ? ImageFormat.ImagicStack
       : GouldFile.IsNamed(file) ? ImageFormat.Gould
+      : EsriCompactCacheFile.IsNamed(file) ? ImageFormat.EsriCompactCache
       : ImageFormat.Unknown;
 
   /// <summary>
   /// Formats whose extension is better known for files that are no pictures: .dv for raw DV video, .rm for RealMedia,
-  /// .stk for game archives, .xml for anything, .hex for the contents of memory chips. The extension alone does not name them; their signature has to be there as well.
+  /// .stk for game archives, .xml for anything, .bundle for archives of Git, .hex for the contents of memory chips. The extension alone does not name them; their signature has to be there as well.
   /// </summary>
-  private static readonly HashSet<ImageFormat> _signatureRequired = [ImageFormat.DeltaVision, ImageFormat.NasaRasterMetafile, ImageFormat.MetaMorphStk, ImageFormat.Pds4, ImageFormat.UnifontHex, ImageFormat.GeoPackage];
+  private static readonly HashSet<ImageFormat> _signatureRequired = [ImageFormat.DeltaVision, ImageFormat.NasaRasterMetafile, ImageFormat.MetaMorphStk, ImageFormat.Pds4, ImageFormat.UnifontHex, ImageFormat.GeoPackage, ImageFormat.EsriCompactCache];
 
   /// <summary>How much of a file is read to find the signature of a format its extension alone does not name.</summary>
   /// <remarks>A PDS4 label opens with a list of its schemas, which takes one to three thousand bytes.</remarks>
